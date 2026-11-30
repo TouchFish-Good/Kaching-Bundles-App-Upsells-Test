@@ -1358,3 +1358,8 @@ Admin REST 服务请求统一改为 `v20260901`，保留原有 SDK OAuth、offli
 - 赠品和捆绑模块公共设置主行均先显示添加商品，再显示标签位置／选择方式。
 - 移除预览与3.0、2.1轮播按钮容器的 justify-content:space-between，保留两侧绝对定位。
 - 控件交互8/8、主题同步检查通过；未浏览器视觉验收，未推送部署。
+
+## 2026-11-30 纠正轮播设置样式作用范围
+- 用户明确轮播按钮指样式设置内开关：移除 offer-style-editor.module.css 的 .editor .carousel 的 justify-content:space-between，使文字与开关按原gap相邻。
+- 恢复上一批误改的预览及3.0／2.1前台轮播导航样式；添加商品前置保持。
+- theme:check、diff检查通过；未浏览器视觉验收，未推送部署。
