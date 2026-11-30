@@ -209,9 +209,9 @@ function OfferGroup({
       style={css}
       aria-busy={preview?.state === "loading"}
     >
-      <div className={styles.groupHeading}>
-        {title && <h3>{title}</h3>}
-      </div>
+      {title.trim() && <div className={styles.groupHeading}>
+        <h3>{title}</h3>
+      </div>}
       {preview?.state === "loading" && <p role="status">{text("loading")}</p>}
       {preview?.retryAt && (
         <p role="status">

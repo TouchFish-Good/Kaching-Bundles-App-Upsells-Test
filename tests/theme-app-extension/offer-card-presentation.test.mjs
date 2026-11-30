@@ -136,3 +136,13 @@ test('native carousel remeasures mounted bounds and makes room for a tall corner
   assert.equal(buttons[0].disabled, false);
   assert.equal(buttons[1].disabled, true);
 });
+
+test('empty offer titles omit the whole native heading without hiding cards', async () => {
+ for (const title of ['', '   ']) {
+  const campaign=offerCampaign();campaign.offerTitles={gifts:title,bundles:title};
+  const h=setupOffers({campaign});await h.theme.mountBlock(h.block);
+  assert.equal(h.block.querySelector('.qb-offer-heading'),null);
+  assert.ok(h.block.querySelector('[data-offer-rule="a"]'));
+  assert.ok(h.block.querySelector('[data-offer-rule="c"]'));
+ }
+});

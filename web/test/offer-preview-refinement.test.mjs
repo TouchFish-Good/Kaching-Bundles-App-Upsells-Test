@@ -244,3 +244,16 @@ test('editing one offer card skips React render of unchanged cards and keeps lat
  await render(OfferPreview,{...props,selection:nextSelection});assert.equal(titleReads,before,'unchanged card component must not execute again');
  await click(document.querySelector('[data-rule-id="a"]'));assert.equal(newCalls,1);assert.equal(oldCalls,0,'memo must dispatch through current callback');
 }));
+
+test('empty offer title translations remove the complete heading while keeping cards',()=>harness(async({vite,render})=>{
+ const {OfferPreview}=await vite.ssrLoadModule('/src/prototype/OfferPreview.tsx');
+ for(const kind of ['gifts','bundles']) {
+  const props=previewProps(moduleFor(kind,[rule('a')]),kind);
+  await render(OfferPreview,props);assert.ok(document.querySelector('[class*="groupHeading"]'));
+  for(const title of ['', '   ']) {
+   await render(OfferPreview,{...props,translations:{[`widget.${kind}.title`]:title}});
+   assert.equal(document.querySelector('[class*="groupHeading"]'),null);
+   assert.ok(document.querySelector('[data-rule-id="a"]'));
+  }
+ }
+}));

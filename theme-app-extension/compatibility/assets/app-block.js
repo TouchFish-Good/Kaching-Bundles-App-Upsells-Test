@@ -910,7 +910,7 @@ return exports; })();
       for (const {kind,module} of groups) {
         const section=element(doc,'section','qb-offer-section'); section.dataset.offerModule=kind;
         const title=campaign.offerTitles?.[kind];
-        if (typeof title==='string' && title) section.append(element(doc,'h4','qb-offer-heading',title));
+        if (typeof title==='string' && title.trim()) section.append(element(doc,'h4','qb-offer-heading',title));
         const device=module.style[mediaQuery.matches?'mobile':'desktop'];
         const grid=element(doc,'div',`qb-offer-grid${device.layout.mode==='carousel'?' qb-offer-carousel':''}`);
         grid.dataset.cardLayout=device.layout.cardLayout || (device.layout.columns===1?'stacked':device.layout.columns===2?'grid':'horizontal');
