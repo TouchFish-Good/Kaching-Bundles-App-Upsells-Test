@@ -1,3 +1,4 @@
+import { requestMarketPrice } from './market-price-request';
 import type { AuthContext } from '../auth/session';
 import { fetchShopCurrency, ShoplineAdminApiError } from './collection-publication';
 import { trustedCurrencyDecimals, type OfferSelection } from './offer-config';
@@ -20,24 +21,37 @@ function money(raw: unknown, currencyCode: string): Price | null {
   return amount <= BigInt(Number.MAX_SAFE_INTEGER) ? { amountMinor: Number(amount), currencyCode, currencyDecimals } : null;
 }
 
-type PriceContext = { currency?: string; reason?: OfferUnavailableReason; retryAfter?: number };
+type PriceContext = { countryCode?: string; currency?: string; reason?: OfferUnavailableReason; retryAfter?: number };
 async function resolvePriceContext(session: AuthContext, context: Context, signal?: AbortSignal): Promise<PriceContext> {
   if (!context.marketId) return { reason: 'unsupported_market' };
   try {
     signal?.throwIfAborted();
     const currency = await fetchShopCurrency(session, signal); trustedCurrencyDecimals(currency);
     signal?.throwIfAborted();
-    if (context.currencyCode !== currency) return { reason: 'unsupported_currency' };
     const response = await fetch(`https://${session.handle}.myshopline.com/admin/openapi/v20260901/markets.json?limit=100`, { headers: shoplineAdminHeaders(session.accessToken), signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(8_000)]) : AbortSignal.timeout(8_000) });
     if (response.status === 429) { await response.body?.cancel(); return { reason: 'rate_limited', retryAfter: shoplineAdminRetryAfter(response.headers.get('Retry-After')) }; }
     if (!response.ok) { await response.body?.cancel(); return { reason: 'price_context_unavailable' }; }
     const payload: unknown = await response.json();
     if (response.headers.get('Link') || !object(payload) || !Array.isArray(payload.markets)) return { reason: 'price_context_unavailable' };
-    const primary = payload.markets.filter(item => object(item) && item.primary === true && item.enabled === true);
-    if (primary.length !== 1 || !object(primary[0])) return { reason: 'price_context_unavailable' };
-    if ((primary[0].market_id ?? primary[0].id) !== context.marketId) return { reason: 'unsupported_market' };
-    if (context.countryCode && (!Array.isArray(primary[0].regions) || !primary[0].regions.some(region => object(region) && region.code === context.countryCode))) return { reason: 'unsupported_country' };
-    return { currency };
+    const matches = payload.markets.filter(item => object(item) && (item.market_id ?? item.id) === context.marketId && item.enabled === true);
+    if (matches.length !== 1 || !object(matches[0])) return { reason: 'unsupported_market' };
+    const market = matches[0];
+    const regions = Array.isArray(market.regions) ? market.regions.filter(object) : [];
+    if (context.countryCode && !regions.some(region => region.code === context.countryCode)) return { reason: 'unsupported_country' };
+    if (market.primary === true) {
+      if (context.currencyCode !== currency) return { reason: 'unsupported_currency' };
+      return { currency };
+    }
+    if (!context.countryCode) return { reason: 'unsupported_country' };
+    const settings = object(market.currency_settings) ? market.currency_settings : undefined;
+    const base = settings && object(settings.base_currency) ? settings.base_currency : undefined;
+    const region = regions.find(region => region.code === context.countryCode);
+    const regionCurrency = region && object(region.currency) ? region.currency.currency_code : undefined;
+    const marketCurrency = base?.currency_code ?? market.currency_code ?? regionCurrency;
+    if (context.currencyCode !== marketCurrency || typeof marketCurrency !== 'string') return { reason: 'unsupported_currency' };
+    trustedCurrencyDecimals(marketCurrency);
+    return { currency: marketCurrency, countryCode: context.countryCode };
+
   } catch (failure) {
     return failure instanceof ShoplineAdminApiError && failure.status === 429
       ? { reason: 'rate_limited', retryAfter: failure.retryAfter ?? 1 }
@@ -103,10 +117,26 @@ export async function resolveOfferPreview(session: AuthContext, selections: Offe
         const resolved = payload.data.productVariant;
         if (resolved.id !== variantGid || resolved.productId !== productGid) { variant.unavailableReason = 'identity_unverified'; continue; }
         variant.availability = resolved.availableForSale === true ? 'available' : resolved.availableForSale === false ? 'sold_out' : 'unknown';
-        variant.price = pricing.currency ? money(resolved.price, pricing.currency) : null;
+        variant.price = pricing.currency && !pricing.countryCode ? money(resolved.price, pricing.currency) : null;
+        if (pricing.currency && pricing.countryCode) {
+          const marketResponse = await requestMarketPrice(session, `/markets/${encodeURIComponent(variant.id)}/price.json?country_codes=${encodeURIComponent(pricing.countryCode)}`, signal);
+          if (marketResponse.status === 429) {
+            retry = Math.max(retry ?? 0, shoplineAdminRetryAfter(marketResponse.headers.get('Retry-After')));
+            variant.unavailableReason = 'rate_limited';
+            await marketResponse.body?.cancel();
+          } else if (marketResponse.ok) {
+            const body: unknown = await marketResponse.json();
+            const rows = object(body) && Array.isArray(body.market_prices) ? body.market_prices.filter(row => object(row) && row.country_code === pricing.countryCode) : [];
+            if (rows.length === 1 && object(rows[0]) && object(rows[0].market_price)) {
+              const price = rows[0].market_price;
+              if (price.currency_code === pricing.currency && typeof price.amount === 'string' && /^\d+$/.test(price.amount) && Number.isSafeInteger(Number(price.amount)))
+                variant.price = { amountMinor: Number(price.amount), currencyCode: pricing.currency, currencyDecimals: trustedCurrencyDecimals(pricing.currency) };
+            }
+          } else await marketResponse.body?.cancel();
+        }
         // Keep legacy available as the priced/usable flag for existing API consumers.
         variant.available = variant.availability === 'available' && variant.price !== null;
-        variant.unavailableReason = pricing.reason ?? (variant.availability === 'sold_out' ? 'sold_out' : variant.availability === 'unknown' ? 'availability_unknown' : variant.price === null ? 'price_unavailable' : undefined);
+        variant.unavailableReason = (variant.unavailableReason === 'rate_limited' ? 'rate_limited' : undefined) ?? pricing.reason ?? (variant.availability === 'sold_out' ? 'sold_out' : variant.availability === 'unknown' ? 'availability_unknown' : variant.price === null ? 'price_unavailable' : undefined);
       } catch { /* Failed availability remains unknown; verified REST metadata is retained. */ }
     }
   }

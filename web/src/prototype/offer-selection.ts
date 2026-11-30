@@ -55,6 +55,7 @@ export function useOfferSelection({
   mainQuantity,
   currencyCode,
   marketId,
+  pricingContext,
 }: {
   gifts?: OfferModuleConfig;
   bundles?: OfferModuleConfig;
@@ -64,6 +65,7 @@ export function useOfferSelection({
   mainQuantity: number;
   currencyCode?: string;
   marketId?: string;
+  pricingContext?: { primary: boolean; shopCurrencyCode?: string; autoExchangeRate: boolean; exchangeRate: number | null };
 }) {
   const offerTiers = tiers.filter(
     (t): t is Tier & { tierId: string } => typeof t.tierId === "string",
@@ -126,9 +128,17 @@ export function useOfferSelection({
           : offerEligible(rule, offerTiers, mainQuantity)
             ? count
             : 0;
-        const override = marketId
-          ? rule.marketOverrides?.[marketId]
-          : undefined;
+        let override = marketId ? rule.marketOverrides?.[marketId] : undefined;
+        const currencyIndependent = rule.discountType === "percentage" || rule.discountValue === 0;
+        if (override?.mode === "auto_convert" && (currencyIndependent || pricingContext?.primary || (pricingContext?.shopCurrencyCode && pricingContext.shopCurrencyCode === currencyCode))) override = undefined;
+        const needsConversion = !currencyIndependent && pricingContext && !pricingContext.primary && pricingContext.shopCurrencyCode !== currencyCode;
+        if (needsConversion && override?.mode !== "specified_amount") {
+          const rate = pricingContext.exchangeRate;
+          if (!pricingContext.autoExchangeRate && rate && rate > 0 && currencyCode && pricingContext.shopCurrencyCode) {
+            const amountMinor = Math.round(rule.discountValue * rate * 10 ** (minorUnits(currencyCode) - minorUnits(pricingContext.shopCurrencyCode)));
+            override = Number.isSafeInteger(amountMinor) && amountMinor >= 0 ? { mode: "specified_amount", currencyCode, amountMinor } : { mode: "auto_convert" };
+          } else override = { mode: "auto_convert" };
+        }
         // Unknown conversion / mismatching specified currency cannot produce a quoted discounted price.
         const discountReady =
           !override ||

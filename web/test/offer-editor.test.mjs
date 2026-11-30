@@ -213,15 +213,9 @@ test("bundle choices support multiple cancel, variant totals and explicit empty 
     await click(checkboxes()[0]);
     await click(checkboxes()[1]);
     assert.equal(area.querySelectorAll('[data-included="true"]').length, 2);
-    assert.match(
-      document.querySelector("[data-offer-summary]").textContent,
-      /10\.00/,
-    );
+    assert.equal(document.querySelector("[data-offer-summary]"), null);
     await change(area.querySelector("select"), "al");
-    assert.match(
-      document.querySelector("[data-offer-summary]").textContent,
-      /15\.00/,
-    );
+    assert.equal(document.querySelector("[data-offer-summary]"), null);
     await click(checkboxes()[1]);
     assert.equal(area.querySelectorAll('[data-included="true"]').length, 1);
   }));
@@ -454,7 +448,7 @@ test("single mode chooses one explicitly selected fixed-one rule by actual savin
       "b",
     );
     assert.equal(document.querySelector('[data-rule-id="b"] input[type="number"]'), null);
-    assert.match(document.querySelector("[data-offer-summary]").textContent, /2\.00/);
+    assert.equal(document.querySelector("[data-offer-summary]"), null);
   }));
 test("grid and carousel honor independent devices, keep choices and support keyboard scrolling", () =>
   harness(async ({ vite, render, click }) => {
@@ -1151,7 +1145,7 @@ test('visual and disabled draft edits preserve canonical enabled price demand',(
 test('accessory Product has full main tier prices in React preview',()=>harness(async({vite,render})=>{
  const {StorefrontWidget}=await vite.ssrLoadModule('/src/prototype/StorefrontWidget.tsx');
  const props={...base,tiers:base.tiers.map(t=>({...t,discountPercent:50})),campaignProduct:{...pickerProducts()[0],variants:pickerProducts()[0].variants.map(v=>({...v,price:10}))},gifts:moduleFor('gifts',[rule('a')]),offerPreview:{state:'ready',products}};
- await render(StorefrontWidget,props);assert.match(document.querySelector('[data-offer-summary]').textContent,/\$40\.00/);assert.doesNotMatch(document.querySelector('[data-offer-summary]').textContent,/\$20\.00/);
+ await render(StorefrontWidget,props);assert.equal(document.querySelector('[data-offer-summary]'),null);assert.ok(document.querySelector('[data-rule-id="a"]'));
 }));
 
 test('bundle market amounts reuse authenticated markets and Settings Style tabs',()=>harness(async({vite,render,click,change})=>{
@@ -1220,7 +1214,7 @@ test('offer refinement: thumbnails and color-popover opacity persist independent
  await render(Form,{});const grid=document.querySelector('input[value="grid"]');assert.ok(grid);await click(grid);assert.equal(current.layout.cardLayout,'grid');assert.equal(current.layout.columns,2);await click(document.querySelector('[role="switch"]'));assert.equal(current.layout.mode,'carousel');assert.equal(current.layout.cardLayout,'grid');const color=document.querySelector('summary[aria-label="Section title color"]');assert.ok(color);await click(color);const alpha=document.querySelector('input[aria-label="Section title opacity"]');assert.ok(alpha);await change(alpha,'50');assert.match(current.colors.sectionTitle,/80$/i);assert.ok(alpha.closest('details'));assert.equal(document.querySelectorAll('[data-offer-font] input[type="number"]').length,6);
 }));
 test('offer refinement: unpriced known variants allow simulated checkbox choice without valid quote',()=>harness(async({vite,render,click})=>{
- const {StorefrontWidget}=await vite.ssrLoadModule('/src/prototype/StorefrontWidget.tsx');await render(StorefrontWidget,{...base,bundles:moduleFor('bundles',[rule('a')]),offerPreview:{state:'ready',products:[{...products[0],available:false,reason:'unsupported_market',variants:products[0].variants.map(v=>({...v,available:true,availability:'available',price:null}))}]}});const card=()=>document.querySelector('[data-rule-id="a"]'),input=()=>card().querySelector('input[type="checkbox"]');assert.equal(input().disabled,false);await click(input());assert.equal(input().checked,true);assert.equal(card().dataset.included,'false');assert.match(document.querySelector('[data-offer-summary]').textContent,/unavailable/i);await click(input());assert.equal(input().checked,false);
+ const {StorefrontWidget}=await vite.ssrLoadModule('/src/prototype/StorefrontWidget.tsx');await render(StorefrontWidget,{...base,bundles:moduleFor('bundles',[rule('a')]),offerPreview:{state:'ready',products:[{...products[0],available:false,reason:'unsupported_market',variants:products[0].variants.map(v=>({...v,available:true,availability:'available',price:null}))}]}});const card=()=>document.querySelector('[data-rule-id="a"]'),input=()=>card().querySelector('input[type="checkbox"]');assert.equal(input().disabled,false);await click(input());assert.equal(input().checked,true);assert.equal(card().dataset.included,'false');assert.equal(document.querySelector('[data-offer-summary]'),null);await click(input());assert.equal(input().checked,false);
 }));
 test('offer refinement: hide sold-out variants and replace sold-out selections with first available',()=>harness(async({vite,render,change})=>{
  const {StorefrontWidget}=await vite.ssrLoadModule('/src/prototype/StorefrontWidget.tsx');const props={...base,bundles:moduleFor('bundles',[rule('a')])};await render(StorefrontWidget,{...props,offerPreview:{state:'ready',products}});const card=()=>document.querySelector('[data-rule-id="a"]');assert.equal(card().textContent.split('Product a').length-1,1);await change(card().querySelector('select'),'al');const stock={...products[0],variants:products[0].variants.map(v=>({...v,available:v.id==='as',availability:v.id==='as'?'available':'sold_out'}))};await render(StorefrontWidget,{...props,offerPreview:{state:'ready',products:[stock]}});assert.equal(card().querySelector('select').value,'as');assert.equal(card().querySelectorAll('select option').length,1);await render(StorefrontWidget,{...props,offerPreview:{state:'ready',products:[{...stock,available:false,variants:stock.variants.map(v=>({...v,available:false,availability:'sold_out'}))}]}});assert.equal(card(),null);

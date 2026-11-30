@@ -162,7 +162,7 @@ export function StorefrontWidget({ device, accent, locale, config, notify, tiers
   const original = marketPriceReady ? pricing.original : selected.reduce((sum, variant) => sum + Math.round((variant.compareAtPrice ?? variant.price) * previewScale), 0);
   const discounted = pricing.discounted;
   const previewBlocked = Boolean(previewPricing && (!marketPriceReady || previewTier.status === 'unavailable'));
-  const offers = useOfferSelection({ gifts, bundles, preview: offerPreview, tiers: activeTiers, mainProductId: campaignProduct?.id ?? '__simulated_main', mainQuantity: quantity, currencyCode: previewPricing?.currencyCode ?? offerCurrencyCode ?? 'USD', marketId: previewMarketId });
+  const offers = useOfferSelection({ gifts, bundles, preview: offerPreview, tiers: activeTiers, mainProductId: campaignProduct?.id ?? '__simulated_main', mainQuantity: quantity, currencyCode: previewPricing?.currencyCode ?? offerCurrencyCode ?? 'USD', marketId: previewMarketId, pricingContext: previewPricing ? previewMarket : undefined });
   const combinedQuantity = quantity + offers.quantity;
   const combinedTotal = discounted + offers.discounted;
   const combinedOriginal = original + offers.original;

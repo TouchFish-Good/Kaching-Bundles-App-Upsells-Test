@@ -183,3 +183,24 @@ it('preserves the longest retry-after across concurrent rate limits', async () =
   } finally { source.first.resolve(); source.others.resolve(); source.cancellation.resolve(); }
   expect((await pending).retryAfter).toBe(11);
 });
+
+it.each([['EUR','1234',2],['JPY','1200',0]] as const)('reads verified secondary market %s prices in minor units', async (currency, amount, decimals) => {
+ const base=upstream();
+ vi.stubGlobal('fetch',async(url:RequestInfo|URL,init?:RequestInit)=>{
+  if(String(url).includes('/markets.json')) return Response.json({markets:[{id:'secondary',enabled:true,currency_code:currency,regions:[{code:'DE'}]}]});
+  if(String(url).includes('/price.json?')) return Response.json({market_prices:[{country_code:'DE',market_price:{amount,currency_code:currency}}]});
+  return base(url,init);
+ });
+ const result=await resolveOfferPreview(session,selection,{marketId:'secondary',currencyCode:currency,countryCode:'DE'});
+ expect(result.products[0].variants[0]).toMatchObject({available:true,availability:'available',price:{amountMinor:Number(amount),currencyCode:currency,currencyDecimals:decimals}});
+});
+it('rejects mismatching market currency without using shop prices',async()=>{
+ const base=upstream();
+ vi.stubGlobal('fetch',async(url:RequestInfo|URL,init?:RequestInit)=>{
+  if(String(url).includes('/markets.json')) return Response.json({markets:[{id:'secondary',enabled:true,currency_code:'EUR',regions:[{code:'DE'}]}]});
+  if(String(url).includes('/price.json?')) return Response.json({market_prices:[{country_code:'DE',market_price:{amount:'1234',currency_code:'USD'}}]});
+  return base(url,init);
+ });
+ const result=await resolveOfferPreview(session,selection,{marketId:'secondary',currencyCode:'EUR',countryCode:'DE'});
+ expect(result.products[0].variants[0]).toMatchObject({availability:'available',available:false,price:null,unavailableReason:'price_unavailable'});
+});

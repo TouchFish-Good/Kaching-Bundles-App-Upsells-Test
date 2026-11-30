@@ -289,3 +289,22 @@ test('mixed translation preview responses hide sold out cards and retain the ava
  assert.equal(document.querySelectorAll('[data-offer-kind="bundles"] article').length,1);
  assert.match(document.querySelector('[data-offer-kind="bundles"] article').textContent,/Product b/);
 }));
+
+test('market previews allow selection and apply specified or trusted fixed conversion without a simulated summary',()=>harness(async({vite,render,click})=>{
+ const {OfferPreview}=await vite.ssrLoadModule('/src/prototype/OfferPreview.tsx');
+ const {useOfferSelection}=await vite.ssrLoadModule('/src/prototype/offer-selection.ts');
+ const priced={...products[0],availability:'available',variants:products[0].variants.map(v=>({...v,availability:'available',price:{amountMinor:2000,currencyCode:'EUR',currencyDecimals:2}}))};
+ let latest;
+ function Form({discountType,discountValue,override,pricingContext}) {
+  const bundles=moduleFor('bundles',[{...rule('a'),discountType,discountValue,marketOverrides:override?{eu:override}:undefined}]);
+  latest=useOfferSelection({bundles,preview:{state:'ready',products:[priced]},tiers:base.tiers,mainProductId:'main',mainQuantity:2,currencyCode:'EUR',marketId:'eu',pricingContext});
+  return React.createElement(OfferPreview,{selection:latest,device:'desktop',locale:'en',translations:{},tiers:base.tiers,onUnlock(){},mainTotal:1000,mainReady:true,currencyCode:'EUR'});
+ }
+ const context={primary:false,shopCurrencyCode:'USD',autoExchangeRate:false,exchangeRate:2};
+ await render(Form,{discountType:'percentage',discountValue:2000,override:{mode:'auto_convert'},pricingContext:context});
+ await click(document.querySelector('article'));
+ assert.equal(latest.groups[0].cards[0].checked,true);assert.equal(latest.savings,400);assert.equal(document.querySelector('[data-offer-summary]'),null);
+ await render(Form,{discountType:'fixed_amount',discountValue:100,pricingContext:context});assert.equal(latest.savings,200);
+ await render(Form,{discountType:'fixed_amount',discountValue:100,override:{mode:'specified_amount',currencyCode:'EUR',amountMinor:300},pricingContext:context});assert.equal(latest.savings,300);
+ await render(Form,{discountType:'fixed_amount',discountValue:100,pricingContext:{...context,autoExchangeRate:true}});assert.equal(latest.groups[0].cards[0].ready,false);assert.equal(latest.groups[0].cards[0].checked,true);
+}));

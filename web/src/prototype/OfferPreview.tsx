@@ -58,31 +58,7 @@ export function OfferPreview({
           }}
         />
       ))}
-      {selection.groups.some((g) => g.cards.length > 0) && (
-        <div data-offer-summary className={styles.summary}>
-          <span>
-            {offerText(locale, "summary")}{" "}
-            <strong>
-              {selection.quoteReady ? formatMinorMoney(selection.discounted, currencyCode, locale) : offerUiText(locale, "unknownPrice")}
-            </strong>
-          </span>
-          <span>
-            {offerText(locale, "total")}{" "}
-            <strong>
-              {mainReady &&
-              selection.safe &&
-              Number.isSafeInteger(mainTotal + selection.discounted)
-                ? formatMinorMoney(
-                    mainTotal + selection.discounted,
-                    currencyCode,
-                    locale,
-                  )
-                : offerUiText(locale, "unknownPrice")}
-            </strong>
-          </span>
-          <small>{offerText(locale, "simulated")}</small>
-        </div>
-      )}
+
     </>
   );
 }
