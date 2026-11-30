@@ -1,6 +1,10 @@
 import shared from "../pages/quantity-breaks.module.css";
 import { useEffect, useRef, useState } from "react";
-import { ChevronRight, Gift, Package, Trash2 } from "lucide-react";
+import { DndContext, PointerSensor, closestCenter, useSensor } from "@dnd-kit/core";
+import { SortableContext, useSortable, verticalListSortingStrategy, arrayMove } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import type { ReactNode } from "react";
+import { ChevronRight, Gift, Package, Trash2, GripVertical } from "lucide-react";
 import type {
   OfferModuleConfig,
   OfferModuleKind,
@@ -33,6 +37,17 @@ type Props = {
   markets?: { state: "loading" | "ready" | "error"; data?: MarketsResponse };
   onRetryMarkets?: () => void;
 };
+function SortableOfferRow({ id, label, children, onMove }: { id: string; label: string; children: ReactNode; onMove: (direction: -1 | 1) => void }) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
+  return <div ref={setNodeRef} className={`${shared.offerPanelRow} ${isDragging ? shared.offerPanelDragging : ""}`} style={{ transform: CSS.Transform.toString(transform), transition }}>
+    <button type="button" className={shared.tierDragHandle} {...attributes} {...listeners} aria-describedby={undefined} aria-label={label} onKeyDown={event => {
+      if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+      event.preventDefault();
+      onMove(event.key === "ArrowUp" ? -1 : 1);
+    }}><GripVertical size={16} aria-hidden="true" /></button>
+    {children}
+  </div>;
+}
 export function OfferModulePanel({
   device: controlledDevice,
   onDeviceChange,
@@ -47,6 +62,7 @@ export function OfferModulePanel({
   markets,
   onRetryMarkets,
 }: Props) {
+  const dragSensor = useSensor(PointerSensor, { activationConstraint: { distance: 5 } });
   const [tab, setTab] = useState<"settings" | "style">("settings");
   const [expanded, setExpanded] = useState(false);
   const [localDevice, setLocalDevice] = useState<"desktop" | "mobile">("desktop");
@@ -100,7 +116,7 @@ export function OfferModulePanel({
         if (!controller.signal.aborted) setLoadError(true);
       });
     return () => controller.abort();
-  }, [ids.join(","), expanded, value.enabled, fetcher, retry]);
+  }, [JSON.stringify([...ids].sort()), expanded, value.enabled, fetcher, retry]);
   const patch = (id: string, change: Partial<OfferRule>) =>
     onChange({
       ...value,
@@ -287,10 +303,20 @@ export function OfferModulePanel({
               </button>
             </p>
           )}
-          {value.items.map((rule) => {
+          <DndContext sensors={[dragSensor]} collisionDetection={closestCenter} onDragEnd={({ active, over }) => {
+            if (!over || active.id === over.id) return;
+            const from = value.items.findIndex(rule => rule.ruleId === active.id);
+            const to = value.items.findIndex(rule => rule.ruleId === over.id);
+            if (from >= 0 && to >= 0) replaceItems(arrayMove(value.items, from, to));
+          }}><SortableContext items={value.items.map(rule => rule.ruleId)} strategy={verticalListSortingStrategy}>
+          {value.items.map((rule, index) => {
             const product = products[rule.productId];
             return (
-              <fieldset key={rule.ruleId} className={styles.rule}>
+              <SortableOfferRow key={rule.ruleId} id={rule.ruleId} label={ct("reorderTier").replace("{tier}", product?.title ?? `${title} ${index + 1}`)} onMove={direction => {
+                const to = index + direction;
+                if (to >= 0 && to < value.items.length) replaceItems(arrayMove(value.items, index, to));
+              }}>
+              <fieldset className={styles.rule} style={{ minWidth: 0, flex: 1 }}>
                 <legend>
                   {product?.title ??
                     text(loadError ? "unavailable" : "loading")}
@@ -416,8 +442,10 @@ export function OfferModulePanel({
                   </div>}
                 </div>
               </fieldset>
+              </SortableOfferRow>
             );
           })}
+          </SortableContext></DndContext>
           </div>}
           {tab === "style" && <div role="tabpanel" id={`offer-${kind}-style`} aria-labelledby={`offer-${kind}-style-tab`}>
             <OfferStyleEditor

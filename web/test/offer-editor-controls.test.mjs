@@ -220,3 +220,25 @@ test('offer panels follow shared preview device and propagate changes', () => ha
   await click(button('gifts', 'PC'));
   for (const kind of ['gifts', 'bundles']) assert.equal(button(kind, 'PC').getAttribute('aria-pressed'), 'true');
 }));
+
+test('gift and bundle reorder handles move stable rules and preserve their settings', () => harness(async ({ vite, render, click }) => {
+  const { OfferModulePanel } = await vite.ssrLoadModule('/src/prototype/OfferModulePanel.tsx');
+  for (const kind of ['gifts', 'bundles']) {
+    const items = ['a', 'b', 'c'].map(id => ({ ruleId: id, productId: id, productHandle: id, allowedVariantIds: [], quantity: 1, label: id, trigger: { type: 'tiers', tierIds: ['gid:bar:two'] }, discountType: 'percentage', discountValue: 10 }));
+    let current;
+    const fetcher = async () => new Response(JSON.stringify({ products: [], missingIds: [] }));
+    function Form() {
+      const [value, setValue] = React.useState({ ...defaultOfferModule(kind), items }); current = value;
+      return React.createElement(OfferModulePanel, { kind, value, onChange: setValue, tiers, locale: 'en', fetcher, currencyCode: 'USD', onDraftError() {} });
+    }
+    await render(Form, { key: kind });
+    await click(document.querySelector('[aria-expanded]')); await settle();
+    const handle = document.querySelector('button[aria-roledescription="sortable"]');
+    assert.ok(handle);
+    await act(() => handle.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })));
+    assert.deepEqual(current.items.map(rule => rule.ruleId), ['b', 'a', 'c']);
+    assert.deepEqual(current.items[1], items[0]);
+    await act(() => document.querySelector('button[aria-roledescription="sortable"]').dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true })));
+    assert.deepEqual(current.items.map(rule => rule.ruleId), ['b', 'a', 'c']);
+  }
+}));
