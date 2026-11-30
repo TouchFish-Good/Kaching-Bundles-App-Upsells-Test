@@ -242,3 +242,26 @@ test('gift and bundle reorder handles move stable rules and preserve their setti
     assert.deepEqual(current.items.map(rule => rule.ruleId), ['b', 'a', 'c']);
   }
 }));
+
+test('module primary controls share a row with Add products and bundle mode uses radio controls', () => harness(async ({ vite, render, click }) => {
+  const { OfferModulePanel } = await vite.ssrLoadModule('/src/prototype/OfferModulePanel.tsx');
+  for (const kind of ['gifts', 'bundles']) {
+    let current;
+    function Form() {
+      const [value, setValue] = React.useState(defaultOfferModule(kind)); current = value;
+      return React.createElement(OfferModulePanel, { kind, value, onChange: setValue, tiers, locale: 'en', fetcher: fetch, currencyCode: 'USD', onDraftError() {} });
+    }
+    await render(Form, { key: kind });
+    await click(document.querySelector('[aria-expanded]'));
+    const primary = document.querySelector('[data-offer-settings-row="primary"]');
+    assert.ok([...primary.querySelectorAll('button')].some(button => button.textContent === 'Add products'));
+    assert.equal(primary.closest('[data-offer-settings-row="display"]'), null);
+    assert.equal(primary.querySelectorAll('input[type="radio"]').length, 2);
+    if (kind === 'bundles') {
+      await click(primary.querySelectorAll('input[type="radio"]')[1]);
+      assert.equal(current.selectionMode, 'multiple');
+      await click(primary.querySelectorAll('input[type="radio"]')[0]);
+      assert.equal(current.selectionMode, 'single');
+    }
+  }
+}));

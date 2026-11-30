@@ -221,21 +221,13 @@ export function OfferModulePanel({
           />
   );
   const selectionControl = (
-            <label>
-              {text("selection")}
-              <select
-                value={value.selectionMode}
-                onChange={(e) =>
-                  onChange({
-                    ...value,
-                    selectionMode: e.target.value as "single" | "multiple",
-                  })
-                }
-              >
-                <option value="single">{text("single")}</option>
-                <option value="multiple">{text("multiple")}</option>
-              </select>
-            </label>
+    <div className={`${shared.styleBadgePosition} ${styles.badgePositions}`} data-offer-selection-mode>
+      <span>{text("selection")}</span>
+      <div>{(["single", "multiple"] as const).map(mode => <label key={mode}>
+        <input type="radio" name={`${kind}-selection-mode`} checked={value.selectionMode === mode} onChange={() => onChange({ ...value, selectionMode: mode })} />
+        {text(mode)}
+      </label>)}</div>
+    </div>
   );
   return (
     <section className={styles.panel} data-offer-panel={kind}>
@@ -283,12 +275,11 @@ export function OfferModulePanel({
           {tab === "settings" && <div role="tabpanel" id={`offer-${kind}-settings`} aria-labelledby={`offer-${kind}-settings-tab`}>
 
           <div data-offer-module-display={kind} className={styles.moduleSettings}>
-            <div className={styles.moduleSettingsRow} data-offer-settings-row="display">
             <div className={styles.moduleSettingsRow} data-offer-settings-row="primary">
               {kind === "gifts" ? labelPositionControl : selectionControl}
               <div className={styles.moduleProductPicker}>{addProductsControl}</div>
             </div>
-
+            <div className={styles.moduleSettingsRow} data-offer-settings-row="display">
             <label className={styles.check}><input type="checkbox" checked={value.display?.showImage ?? true} onChange={event => onChange({ ...value, display: { labelPosition: "corner", ...value.display, showImage: event.target.checked } })} />{text("showImage")}</label>
             {kind === "gifts" && <label className={styles.check}><input type="checkbox" checked={value.display?.showSavings !== false} onChange={event => onChange({ ...value, display: { showImage: true, labelPosition: "corner", ...value.display, showSavings: event.target.checked } })} />{offerRefinementText(locale, "showSavings")}</label>}
 
