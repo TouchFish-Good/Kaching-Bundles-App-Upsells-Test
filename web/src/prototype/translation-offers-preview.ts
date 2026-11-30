@@ -6,7 +6,7 @@ import { selectPreviewMarket } from './market-preview';
 import type { MarketsResponse } from './market-config';
 
 export function sampleTranslationOffers(products: Product[], random = Math.random, excludedId?: string): Product[] {
-  const pool = [...new Map(products.filter(p => p.id !== excludedId && p.variants?.length).map(p => [p.id, p])).values()];
+  const pool = [...new Map(products.filter(p => p.id !== excludedId && p.variants?.some(v => v.available === true)).map(p => [p.id, p])).values()];
   for (let i = pool.length - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1));
     [pool[i], pool[j]] = [pool[j], pool[i]];
@@ -16,7 +16,7 @@ export function sampleTranslationOffers(products: Product[], random = Math.rando
 export function translationOfferModule(kind: OfferModuleKind, products: Product[]): OfferModuleConfig {
   return { ...defaultOfferModule(kind), enabled: true, ...(kind === 'bundles' ? { selectionMode: 'multiple' as const } : {}), items: products.map((p, i) => ({
     ruleId: `translation-${kind}-${p.id}`, displayOrder: i, productId: p.id,
-    allowedVariantIds: p.variants!.map(v => v.id), quantity: 1, label: '', labelPosition: 'corner', showImage: true,
+    allowedVariantIds: p.variants!.filter(v => v.available === true).map(v => v.id), quantity: 1, label: '', labelPosition: 'corner', showImage: true,
     discountType: kind === 'gifts' ? 'fixed_price' : 'percentage', discountValue: kind === 'gifts' ? 0 : 20,
     trigger: { type: 'quantity', operator: 'gte', quantity: i + 1 },
   })) };

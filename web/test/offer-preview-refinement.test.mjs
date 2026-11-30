@@ -274,3 +274,18 @@ test('offer receipt labels and lock text follow translations, including blank va
   assert.ok(document.querySelector('[data-offer-lock] svg'));
  }
 }));
+
+test('mixed translation preview responses hide sold out cards and retain the available product',()=>harness(async({vite,render})=>{
+ const {OfferPreview}=await vite.ssrLoadModule('/src/prototype/OfferPreview.tsx');
+ const {useOfferSelection}=await vite.ssrLoadModule('/src/prototype/offer-selection.ts');
+ const gifts=moduleFor('gifts',[rule('a'),rule('c')]),bundles=moduleFor('bundles',[rule('b')]);
+ const sold=id=>({...products.find(p=>p.id===id),availability:'sold_out',available:false,variants:products.find(p=>p.id===id).variants.map(v=>({...v,availability:'sold_out',available:false}))});
+ function Form(){
+  const selection=useOfferSelection({gifts,bundles,preview:{gifts:{state:'ready',products:[sold('a'),sold('c')]},bundles:{state:'ready',products:[products[1]]}},tiers:base.tiers,mainProductId:'main',mainQuantity:2,currencyCode:'USD'});
+  return React.createElement(OfferPreview,{selection,device:'desktop',locale:'en',translations:{},tiers:base.tiers,onUnlock(){},mainTotal:1000,mainReady:true,currencyCode:'USD'});
+ }
+ await render(Form,{});
+ assert.equal(document.querySelectorAll('[data-offer-kind="gifts"] article').length,0);
+ assert.equal(document.querySelectorAll('[data-offer-kind="bundles"] article').length,1);
+ assert.match(document.querySelector('[data-offer-kind="bundles"] article').textContent,/Product b/);
+}));
