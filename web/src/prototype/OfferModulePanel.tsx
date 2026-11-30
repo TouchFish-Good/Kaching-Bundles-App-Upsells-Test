@@ -283,11 +283,11 @@ export function OfferModulePanel({
           {tab === "settings" && <div role="tabpanel" id={`offer-${kind}-settings`} aria-labelledby={`offer-${kind}-settings-tab`}>
 
           <div data-offer-module-display={kind} className={styles.moduleSettings}>
+            <div className={styles.moduleSettingsRow} data-offer-settings-row="display">
             <div className={styles.moduleSettingsRow} data-offer-settings-row="primary">
               {kind === "gifts" ? labelPositionControl : selectionControl}
               <div className={styles.moduleProductPicker}>{addProductsControl}</div>
             </div>
-            <div className={styles.moduleSettingsRow} data-offer-settings-row="display">
 
             <label className={styles.check}><input type="checkbox" checked={value.display?.showImage ?? true} onChange={event => onChange({ ...value, display: { labelPosition: "corner", ...value.display, showImage: event.target.checked } })} />{text("showImage")}</label>
             {kind === "gifts" && <label className={styles.check}><input type="checkbox" checked={value.display?.showSavings !== false} onChange={event => onChange({ ...value, display: { showImage: true, labelPosition: "corner", ...value.display, showSavings: event.target.checked } })} />{offerRefinementText(locale, "showSavings")}</label>}
