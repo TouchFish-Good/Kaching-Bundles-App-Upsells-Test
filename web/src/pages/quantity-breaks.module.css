@@ -877,7 +877,7 @@ label:has(:global(input#schedule-never-expires)) input { cursor:pointer; }
 .styleLayoutThumbnail[data-layout="grid"]{grid-template-columns:repeat(2,minmax(0,1fr));align-items:center}
 .styleLayoutThumbnail[data-layout="grid"] i{height:20px}
 .styleLayoutThumbnail[data-layout="list"] i{height:9px;border:0;background:linear-gradient(#9eacb9,#9eacb9) 16px 4px/55% 2px no-repeat}
-.styleFieldGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;min-width:0}
+.styleFieldGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;min-width:0}
 .styleBadgePosition{display:grid;gap:7px;font-size:12px;font-weight:600}
 .styleBadgePosition>div{display:flex;flex-wrap:wrap;gap:8px}
 .styleBadgePosition label{display:flex;align-items:center;gap:6px;min-height:32px;padding:4px 9px;border:1px solid #d7d7d7;border-radius:5px;font-weight:500;cursor:pointer}

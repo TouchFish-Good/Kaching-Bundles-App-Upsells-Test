@@ -196,3 +196,27 @@ test('new products default to configured tiers at quantity two or higher', () =>
   await click([...document.querySelectorAll('[role="dialog"] button')].find(el => /Select 1/.test(el.textContent))); await settle();
   assert.deepEqual(current.items[0].trigger, { type: 'tiers', tierIds: ['gid:bar:two', 'gid:bar:four'] });
 }));
+
+test('offer panels follow shared preview device and propagate changes', () => harness(async ({ vite, render, click }) => {
+  const { OfferModulePanel } = await vite.ssrLoadModule('/src/prototype/OfferModulePanel.tsx');
+  function Form() {
+    const [device, setDevice] = React.useState('desktop');
+    return React.createElement(React.Fragment, null,
+      React.createElement('button', { id: 'preview-mobile', onClick: () => setDevice('mobile') }, 'Preview Mobile'),
+      ...['gifts', 'bundles'].map(kind => React.createElement('div', { key: kind, 'data-panel': kind },
+        React.createElement(OfferModulePanel, { kind, device, onDeviceChange: setDevice,
+          value: defaultOfferModule(kind), onChange() {}, tiers, locale: 'en', fetcher: fetch,
+          currencyCode: 'USD', onDraftError() {} }))));
+  }
+  await render(Form, {});
+  for (const kind of ['gifts', 'bundles']) {
+    const panel = document.querySelector(`[data-panel="${kind}"]`);
+    await click(panel.querySelector('[aria-expanded]'));
+    await click(panel.querySelector('[role="tab"][id$="style-tab"]'));
+  }
+  const button = (kind, text) => [...document.querySelector(`[data-panel="${kind}"]`).querySelectorAll('button')].find(el => el.textContent === text);
+  await click(document.querySelector('#preview-mobile'));
+  for (const kind of ['gifts', 'bundles']) assert.equal(button(kind, 'Mobile').getAttribute('aria-pressed'), 'true');
+  await click(button('gifts', 'PC'));
+  for (const kind of ['gifts', 'bundles']) assert.equal(button(kind, 'PC').getAttribute('aria-pressed'), 'true');
+}));

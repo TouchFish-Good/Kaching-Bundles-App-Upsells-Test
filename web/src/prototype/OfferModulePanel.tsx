@@ -20,6 +20,8 @@ import type { MarketsResponse } from "./market-config";
 import styles from "./offers.module.css";
 import controls from "./offer-module-controls.module.css";
 type Props = {
+  device?: "desktop" | "mobile";
+  onDeviceChange?: (device: "desktop" | "mobile") => void;
   kind: OfferModuleKind;
   value: OfferModuleConfig;
   onChange: (v: OfferModuleConfig) => void;
@@ -32,6 +34,8 @@ type Props = {
   onRetryMarkets?: () => void;
 };
 export function OfferModulePanel({
+  device: controlledDevice,
+  onDeviceChange,
   kind,
   value,
   onChange,
@@ -45,7 +49,9 @@ export function OfferModulePanel({
 }: Props) {
   const [tab, setTab] = useState<"settings" | "style">("settings");
   const [expanded, setExpanded] = useState(false);
-  const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
+  const [localDevice, setLocalDevice] = useState<"desktop" | "mobile">("desktop");
+  const device = controlledDevice ?? localDevice;
+  const setDevice = onDeviceChange ?? setLocalDevice;
   const [products, setProducts] = useState<Record<string, Product>>({});
   const [loadError, setLoadError] = useState(false);
   const [retry, setRetry] = useState(0);
