@@ -282,7 +282,7 @@
 .quantity-breaks-app-block .qb-offer-select input { flex: 0 0 auto; margin-block-start: 3px; }
 .quantity-breaks-app-block .qb-offer-select input:disabled { opacity: .5; cursor: default; }
 .quantity-breaks-app-block .qb-offer-list { position: relative; min-width: 0; }
-.quantity-breaks-app-block .qb-offer-nav { position: absolute; inset: 0; display: flex; align-items: center; justify-content: space-between; pointer-events: none; }
+.quantity-breaks-app-block .qb-offer-nav { position: absolute; inset: 0; display: flex; align-items: center; pointer-events: none; }
 .quantity-breaks-app-block .qb-offer-nav button { position: absolute; top: 50%; transform: translateY(-50%); pointer-events: auto; z-index: 4; padding: 6px 10px; font-size: 24px; }
 .quantity-breaks-app-block .qb-offer-nav button:first-child { inset-inline-start: 0; }
 .quantity-breaks-app-block .qb-offer-nav button:last-child { inset-inline-end: 0; }

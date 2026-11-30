@@ -276,8 +276,8 @@ export function OfferModulePanel({
 
           <div data-offer-module-display={kind} className={styles.moduleSettings}>
             <div className={styles.moduleSettingsRow} data-offer-settings-row="primary">
-              {kind === "gifts" ? labelPositionControl : selectionControl}
               <div className={styles.moduleProductPicker}>{addProductsControl}</div>
+              {kind === "gifts" ? labelPositionControl : selectionControl}
             </div>
             <div className={styles.moduleSettingsRow} data-offer-settings-row="display">
             <label className={styles.check}><input type="checkbox" checked={value.display?.showImage ?? true} onChange={event => onChange({ ...value, display: { labelPosition: "corner", ...value.display, showImage: event.target.checked } })} />{text("showImage")}</label>

@@ -256,6 +256,7 @@ test('module primary controls share a row with Add products and bundle mode uses
     const primary = document.querySelector('[data-offer-settings-row="primary"]');
     assert.ok([...primary.querySelectorAll('button')].some(button => button.textContent === 'Add products'));
     assert.equal(primary.closest('[data-offer-settings-row="display"]'), null);
+    assert.ok(primary.firstElementChild.querySelector('button'), 'Add products precedes the position or mode controls');
     assert.equal(primary.querySelectorAll('input[type="radio"]').length, 2);
     if (kind === 'bundles') {
       await click(primary.querySelectorAll('input[type="radio"]')[1]);

@@ -380,7 +380,7 @@
 .panel .badgePositions { margin-top: 0; }
 .groupHeading::before, .groupHeading::after { content: ""; height: 1px; background: currentColor; opacity: .2; }
 .cardList { position: relative; min-width: 0; }
-.cardList .arrows { position: absolute; inset: 0; z-index: 4; pointer-events: none; align-items: center; justify-content: space-between; }
+.cardList .arrows { position: absolute; inset: 0; z-index: 4; pointer-events: none; align-items: center; }
 .cardList .arrows button { pointer-events: auto; position: absolute; top: 50%; transform: translateY(-50%); }
 .cardList .arrows button:first-child { inset-inline-start: 0; }
 .cardList .arrows button:last-child { inset-inline-end: 0; }
