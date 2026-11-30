@@ -388,8 +388,10 @@ export function OfferReceipt({
   locale,
   currencyCode,
   translations = {},
+  device = "desktop",
 }: {
   selection: OfferSelection;
+  device?: "desktop" | "mobile";
   locale: string;
   currencyCode: string;
   translations?: StorefrontTranslations;
@@ -417,7 +419,7 @@ export function OfferReceipt({
               });
             }
             return (
-              <div key={`${group.kind}:${card.rule.ruleId}`}>
+              <div key={`${group.kind}:${card.rule.ruleId}`} data-offer-receipt-kind={group.kind}>
                 <span>
                   {formatOfferReceiptName(
                     renderStorefrontCopy(`widget.${group.kind}.cart_label`, translations),
@@ -425,8 +427,15 @@ export function OfferReceipt({
                     [...variants.values()].map(v => v.title).join(' / '),
                   )}{group.kind === 'bundles' ? ` × ${[...variants.values()].reduce((sum, v) => sum + v.quantity, 0)}` : ''}
                 </span>
-                {(group.kind === "bundles" || (card.savings > 0 && (group.module.display?.showSavings ?? card.rule.showSavings) !== false)) && <strong data-offer-receipt-amount>
-                  {group.kind === "gifts" ? renderStorefrontCopy("widget.tier_savings_badge", translations, { saving_amount: formatMinorMoney(card.savings, currencyCode, locale) }) : formatMinorMoney(card.original - card.savings, currencyCode, locale)}
+                {group.kind === 'bundles' ? <b className={styles.receiptPrices} data-offer-receipt-amount>
+                  <strong data-offer-receipt-sale className={tierStyles.summarySalePrice}>{formatMinorMoney(card.original - card.savings, currencyCode, locale)}</strong>
+                  {card.savings > 0 && <del data-offer-receipt-original className={tierStyles.summaryOriginalPrice}>{formatMinorMoney(card.original, currencyCode, locale)}</del>}
+                </b> : card.savings > 0 && (group.module.display?.showSavings ?? card.rule.showSavings) !== false && <strong data-offer-receipt-amount className={styles.receiptGiftSavings} style={{
+                  '--offer-receipt-savings-color': group.module.style[device].colors?.receiptSavings ?? '#171717',
+                  '--offer-receipt-savings-size': `${group.module.style[device].typography?.receiptSavings?.sizePx ?? 11}px`,
+                  '--offer-receipt-savings-weight': group.module.style[device].typography?.receiptSavings?.weight ?? 700,
+                } as CSSProperties}>
+                  {renderStorefrontCopy('widget.tier_savings_badge', translations, { saving_amount: formatMinorMoney(card.savings, currencyCode, locale) })}
                 </strong>}
               </div>
             );

@@ -288,7 +288,22 @@
 .quantity-breaks-app-block .qb-offer-nav button:last-child { inset-inline-end: 0; }
 .quantity-breaks-app-block .qb-offer-nav button[hidden] { display: none; }
 .quantity-breaks-app-block .qb-offer-nav button:disabled { border-color: #dedede; background: #f4f4f4; color: #a3a3a3; cursor: default; }
-.quantity-breaks-app-block .qb-offer-receipt { overflow-wrap: anywhere; font-size: 12px; }
+.quantity-breaks-app-block .qb-offer-receipt { width: 100%; min-width: 0; flex-wrap: wrap; overflow-wrap: anywhere; font-size: 12px; }
+.quantity-breaks-app-block .qb-offer-receipt .qb-offer-receipt-savings {
+  color: var(--qb-offer-receipt-savings-color, #171717);
+  font-size: var(--qb-offer-receipt-savings-size, 11px);
+  font-weight: var(--qb-offer-receipt-savings-weight, 700);
+}
+.quantity-breaks-app-block .qb-offer-receipt .qb-product-price {
+  color: var(--qb-variant-price, #6d6d6d);
+  font-size: var(--qb-variant-price-size, 11px);
+  font-weight: var(--qb-variant-price-weight, 700);
+}
+.quantity-breaks-app-block .qb-offer-receipt .qb-product-original {
+  color: var(--qb-variant-original-price, #8a8a8a);
+  font-size: var(--qb-variant-original-price-size, 11px);
+  font-weight: var(--qb-variant-original-price-weight, 600);
+}
 
 .quantity-breaks-app-block .qb-offer-card[data-offer-role="gift"] > .qb-offer-label { left: 0; right: 0; margin-inline: auto; transform: translateY(-50%); text-align: center; }
 

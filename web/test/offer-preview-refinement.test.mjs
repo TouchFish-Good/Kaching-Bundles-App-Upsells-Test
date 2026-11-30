@@ -308,3 +308,40 @@ test('market previews allow selection and apply specified or trusted fixed conve
  await render(Form,{discountType:'fixed_amount',discountValue:100,override:{mode:'specified_amount',currencyCode:'EUR',amountMinor:300},pricingContext:context});assert.equal(latest.savings,300);
  await render(Form,{discountType:'fixed_amount',discountValue:100,pricingContext:{...context,autoExchangeRate:true}});assert.equal(latest.groups[0].cards[0].ready,false);assert.equal(latest.groups[0].cards[0].checked,true);
 }));
+
+test('receipt savings use independent gift styles per device and bundle lines show sale plus original',()=>harness(async({vite,render})=>{
+ const {OfferReceipt}=await vite.ssrLoadModule('/src/prototype/OfferPreview.tsx');
+ const gifts=moduleFor('gifts',[rule('a')]);
+ gifts.style.desktop={...gifts.style.desktop,colors:{receiptSavings:'#123456',savings:'#abcdef'},typography:{receiptSavings:{sizePx:19,weight:800}}};
+ gifts.style.mobile={...gifts.style.mobile,colors:{receiptSavings:'#654321'},typography:{receiptSavings:{sizePx:15,weight:500}}};
+ const props=previewProps(gifts,'gifts');
+ for(const [device,color,size,weight] of [['desktop','#123456','19px','800'],['mobile','#654321','15px','500']]){
+  await render(OfferReceipt,{...props,device});
+  const amount=document.querySelector('[data-offer-receipt-amount]');
+  assert.equal(amount.style.getPropertyValue('--offer-receipt-savings-color'),color);
+  assert.equal(amount.style.getPropertyValue('--offer-receipt-savings-size'),size);
+  assert.equal(amount.style.getPropertyValue('--offer-receipt-savings-weight'),weight);
+ }
+ const bundle=previewProps(moduleFor('bundles',[rule('a')]),'bundles');
+ bundle.selection.groups[0].cards[0].savings=250;
+ await render(OfferReceipt,bundle);
+ assert.equal(document.querySelector('[data-offer-receipt-sale]').textContent,'$7.50');
+ assert.equal(document.querySelector('[data-offer-receipt-original]').textContent,'$10.00');
+ bundle.selection.groups[0].cards[0].savings=0;await render(OfferReceipt,bundle);
+ assert.equal(document.querySelector('[data-offer-receipt-original]'),null);
+}));
+
+test('gift receipt savings font controls edit only their own styling',()=>harness(async({vite,render,change})=>{
+ const {OfferStyleEditor}=await vite.ssrLoadModule('/src/prototype/OfferStyleEditor.tsx');
+ let value=moduleFor('gifts',[]).style.desktop;
+ const props=()=>({kind:'gifts',locale:'en',value,onChange:next=>{value=next;}});
+ await render(OfferStyleEditor,props());
+ const row=document.querySelector('[data-offer-font="receiptSavings"]');assert.ok(row);
+ await change(row.querySelector('input'), '18');
+ await render(OfferStyleEditor,props());
+ await change(document.querySelector('[data-offer-font="receiptSavings"] select'),'800');
+ assert.deepEqual(value.typography.receiptSavings,{sizePx:18,weight:800});
+ assert.equal(value.typography.savings,undefined);
+ await render(OfferStyleEditor,{...props(),kind:'bundles'});
+ assert.equal(document.querySelector('[data-offer-font="receiptSavings"]'),null);
+}));

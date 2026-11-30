@@ -313,12 +313,19 @@
   transform: translateX(14px);
 }
 
-.receipt {
+.receipt[data-offer-receipt] {
+  width: 100%;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  justify-content: stretch;
   display: grid !important;
   gap: 8px;
 }
 .receipt > div {
+  width: 100%;
+  min-width: 0;
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: start;
   gap: 12px;
@@ -327,8 +334,12 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.receipt strong {
-  flex-shrink: 0;
+.receipt strong { min-width: 0; overflow-wrap: anywhere; }
+.receiptPrices { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: flex-end; gap: 6px; min-width: 0; }
+.receiptGiftSavings {
+  color: var(--offer-receipt-savings-color, #171717);
+  font-size: var(--offer-receipt-savings-size, 11px);
+  font-weight: var(--offer-receipt-savings-weight, 700);
 }
 
 .marketAmounts {

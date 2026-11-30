@@ -1,0 +1,86 @@
+{
+  "desktop": [
+    {
+      "color": "rgb(102, 102, 102)",
+      "size": "12px",
+      "text": "🎁 Example Gift Shirt RED / EXTRA LARGESave $20.00Bundled products · Example Bundled Product with a long descriptive title to check wrapping · RED / EXTRA LARGE × 1$16.00$20.00",
+      "weight": "400",
+      "width": 506,
+      "wrap": "wrap"
+    },
+    {
+      "color": "rgb(102, 102, 102)",
+      "size": "12px",
+      "text": "🎁 Example Gift Shirt RED / EXTRA LARGESave $20.00",
+      "weight": "400",
+      "width": 506,
+      "wrap": "wrap"
+    },
+    {
+      "color": "rgb(17, 102, 68)",
+      "size": "17px",
+      "text": "Save $20.00",
+      "weight": "800",
+      "width": 96.421875,
+      "wrap": "nowrap"
+    },
+    {
+      "color": "rgb(102, 102, 102)",
+      "size": "12px",
+      "text": "Bundled products · Example Bundled Product with a long descriptive title to check wrapping · RED / EXTRA LARGE × 1$16.00$20.00",
+      "weight": "400",
+      "width": 506,
+      "wrap": "wrap"
+    },
+    {
+      "color": "rgb(34, 68, 170)",
+      "size": "16px",
+      "text": "$16.00$20.00",
+      "weight": "800",
+      "width": 94.703125,
+      "wrap": "wrap"
+    },
+    {
+      "color": "rgb(34, 68, 170)",
+      "size": "16px",
+      "text": "$16.00",
+      "weight": "800",
+      "width": 48.9375,
+      "wrap": "nowrap"
+    },
+    {
+      "color": "rgb(170, 85, 85)",
+      "size": "13px",
+      "text": "$20.00",
+      "weight": "400",
+      "width": 39.765625,
+      "wrap": "nowrap"
+    }
+  ],
+  "mobile": [
+    {
+      "color": "rgb(102, 102, 102)",
+      "size": "12px",
+      "text": "🎁 Example Gift Shirt RED / EXTRA LARGESave $20.00",
+      "weight": "400",
+      "width": 296,
+      "wrap": "wrap"
+    },
+    {
+      "color": "rgb(170, 51, 85)",
+      "size": "14px",
+      "text": "Save $20.00",
+      "weight": "500",
+      "width": 78.625,
+      "wrap": "nowrap"
+    },
+    {
+      "color": "rgb(102, 102, 102)",
+      "size": "12px",
+      "text": "Bundled products · Example Bundled Product with a long descriptive title to check wrapping · RED / EXTRA LARGE × 1$16.00$20.00",
+      "weight": "400",
+      "width": 296,
+      "wrap": "wrap"
+    }
+  ]
+}

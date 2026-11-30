@@ -1399,8 +1399,18 @@ return exports; })();
         const row=element(doc,'div','qb-summary-row qb-offer-receipt');row.dataset.offerRole=line.role;
         const roleLabel=copy(line.role==='gift'?'widget.gifts.cart_label':'widget.bundles.cart_label',line.role==='gift'?'🎁 {product_title} {variant_name}':'Bundled products · {product_title} · {variant_name}');
         row.append(element(doc,'span','',`${OfferCore.formatOfferReceiptName(roleLabel,line.title,line.variantTitle)}${line.role==='gift'?'':` × ${line.quantity}`}`));
-        if(line.role!=='gift')row.append(element(doc,'b','',moneyMinor(line.discountedMinor,currency,locale)));
-        else if(line.showSavings!==false && line.priceMinor>line.discountedMinor)row.append(element(doc,'b','',copy('widget.tier_savings_badge','Save {saving_amount}',{saving_amount:moneyMinor(line.priceMinor-line.discountedMinor,currency,locale)})));
+        if(line.role!=='gift') {
+          const prices=element(doc,'span','qb-product-prices');
+          prices.append(element(doc,'b','qb-product-price',moneyMinor(line.discountedMinor,currency,locale)));
+          if(line.priceMinor>line.discountedMinor)prices.append(element(doc,'del','qb-product-original',moneyMinor(line.priceMinor,currency,locale)));
+          row.append(prices);
+        } else if(line.showSavings!==false && line.priceMinor>line.discountedMinor) {
+          const style=campaign.gifts.style[mediaQuery.matches?'mobile':'desktop'];
+          row.style.setProperty('--qb-offer-receipt-savings-color',style.colors?.receiptSavings ?? '#171717');
+          row.style.setProperty('--qb-offer-receipt-savings-size',`${style.typography?.receiptSavings?.sizePx ?? 11}px`);
+          row.style.setProperty('--qb-offer-receipt-savings-weight',String(style.typography?.receiptSavings?.weight ?? 700));
+          row.append(element(doc,'b','qb-offer-receipt-savings',copy('widget.tier_savings_badge','Save {saving_amount}',{saving_amount:moneyMinor(line.priceMinor-line.discountedMinor,currency,locale)})));
+        }
         lineItems.append(row);
       }
       originalAmount.textContent = summaryPricing ? moneyMinor(summaryPricing.original+(accessoryActive?accessory.original:0), currency, locale) : copy('widget.calculated_at_checkout', 'Calculated at checkout');

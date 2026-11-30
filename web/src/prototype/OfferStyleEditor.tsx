@@ -2,7 +2,7 @@ import { useId, useState } from 'react';
 import type { OfferDeviceStyle, OfferLayout, OfferModuleKind } from '../../../shared/offer-core.mjs';
 import { campaignText, type CampaignEditorMessageKey } from './campaign-editor-messages';
 import { offerText } from './offer-messages';
-import { offerUiText, offerPriceTitle, offerBadgeRadiusTitle } from './offer-ui-copy';
+import { offerUiText, offerPriceTitle, offerBadgeRadiusTitle, offerReceiptSavingsTitle } from './offer-ui-copy';
 import { OfferColorPicker } from './OfferColorPicker';
 import styles from '../pages/quantity-breaks.module.css';
 import local from './offer-style-editor.module.css';
@@ -30,6 +30,7 @@ export function OfferStyleEditor({ value, onChange, locale, kind = 'bundles' }: 
       { key: 'comparePrice', label: 'styleColorcomparePrice', fallback: '#777777' },
     ]),
     { key: 'savings', label: 'styleColorsavingsPrice', fallback: '#171717' },
+    ...(kind === 'gifts' ? [{ key: 'receiptSavings', label: null, fallback: '#171717' }] : []),
     { key: 'selectedBorder', label: 'styleColorborder', fallback: '#171717' },
   ];
   const fonts = [...baseFonts,
@@ -38,12 +39,13 @@ export function OfferStyleEditor({ value, onChange, locale, kind = 'bundles' }: 
       { key: 'comparePrice', label: 'styleTypecomparePrice', sizePx: 12, weight: 400 },
     ]),
     { key: 'savings', label: 'styleTypesavingsPrice', sizePx: 12, weight: 400 },
+    ...(kind === 'gifts' ? [{ key: 'receiptSavings', label: null, sizePx: 11, weight: 700 }] : []),
   ];
   const id = useId();
   const [openColor, setOpenColor] = useState<string | null>(null);
   const text = (key: Parameters<typeof offerText>[1]) => offerText(locale, key);
   const label = (key: CampaignEditorMessageKey) => campaignText(locale, key);
-  const fieldLabel = (key: string, message: string | null) => key === 'price' || key === 'comparePrice' ? offerPriceTitle(locale, key === 'comparePrice') : message ? label(message as CampaignEditorMessageKey) : key === 'title' ? offerUiText(locale, 'productTitle') : text(key === 'text' ? 'textColor' : 'background');
+  const fieldLabel = (key: string, message: string | null) => key === 'receiptSavings' ? offerReceiptSavingsTitle(locale) : key === 'price' || key === 'comparePrice' ? offerPriceTitle(locale, key === 'comparePrice') : message ? label(message as CampaignEditorMessageKey) : key === 'title' ? offerUiText(locale, 'productTitle') : text(key === 'text' ? 'textColor' : 'background');
   const cardLayout = value.layout.cardLayout ?? (value.layout.columns === 3 ? 'horizontal' : value.layout.columns === 2 ? 'grid' : 'stacked');
   const changeLayout = (patch: Partial<OfferLayout>) => onChange({ ...value, layout: { ...value.layout, ...patch } });
   return <div className={`${styles.campaignStyleEditor} ${local.editor}`}>

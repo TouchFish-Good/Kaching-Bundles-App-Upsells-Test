@@ -76,3 +76,17 @@ export function offerBadgeRadiusTitle(locale: string): string {
  const language = lower.startsWith('zh-hant') || lower === 'zh-tw' ? 'zh-hant' : lower.startsWith('zh') ? 'zh-hans' : lower.startsWith('pt') ? 'pt-br' : lower.split('-')[0];
  return badgeRadiusTitles[language] ?? badgeRadiusTitles.en;
 }
+
+
+const receiptSavingsTitles: Record<string, string> = {
+ en: 'Cart details savings amount', 'zh-hans': '购物车明细优惠金额', 'zh-hant': '購物車明細優惠金額',
+ fr: 'Économies dans le détail du panier', de: 'Ersparnis in den Warenkorbdetails', es: 'Ahorro en el detalle del carrito',
+ it: 'Risparmio nei dettagli del carrello', nl: 'Besparing in de winkelwagendetails', sv: 'Besparing i varukorgsdetaljer',
+ tr: 'Sepet ayrıntılarındaki tasarruf', 'pt-br': 'Economia nos detalhes do carrinho', ja: 'カート明細の割引額',
+ id: 'Penghematan di rincian keranjang', ms: 'Penjimatan dalam butiran troli', th: 'ยอดประหยัดในรายละเอียดตะกร้า', vi: 'Tiền tiết kiệm trong chi tiết giỏ hàng',
+};
+export function offerReceiptSavingsTitle(locale: string): string {
+ const lower = locale.toLowerCase();
+ const language = lower.startsWith('zh-hant') || lower === 'zh-tw' ? 'zh-hant' : lower.startsWith('zh') ? 'zh-hans' : lower.startsWith('pt') ? 'pt-br' : lower.split('-')[0];
+ return receiptSavingsTitles[language] ?? receiptSavingsTitles.en;
+}

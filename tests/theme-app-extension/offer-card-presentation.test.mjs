@@ -176,3 +176,21 @@ test('native receipt templates interpolate variants independently from product n
  assert.match(bundle.textContent,/S Product c ✨ × 1/);
  assert.doesNotMatch(gift.textContent+bundle.textContent,/\{variant_name\}/);
 });
+
+test('native receipts show discounted bundle prices and responsive gift receipt savings styles',async()=>{
+ const campaign=offerCampaign();
+ campaign.gifts.style.desktop.colors={receiptSavings:'#123456'};campaign.gifts.style.desktop.typography={receiptSavings:{sizePx:19,weight:800}};
+ campaign.gifts.style.mobile.colors={receiptSavings:'#654321'};campaign.gifts.style.mobile.typography={receiptSavings:{sizePx:15,weight:500}};
+ const h=setupOffers({campaign});await h.theme.mountBlock(h.block);changeOfferSelection(h,'c');
+ const row=()=>h.block.querySelector('.qb-offer-receipt[data-offer-role="gift"]');
+ assert.equal(row().style.getPropertyValue('--qb-offer-receipt-savings-color'),'#123456');
+ assert.equal(row().style.getPropertyValue('--qb-offer-receipt-savings-size'),'19px');
+ assert.equal(row().style.getPropertyValue('--qb-offer-receipt-savings-weight'),'800');
+ const bundle=h.block.querySelector('.qb-offer-receipt[data-offer-role="bundle"]');
+ assert.equal(bundle.querySelector('.qb-product-price').textContent,'$10.00');
+ assert.equal(bundle.querySelector('.qb-product-original').textContent,'$20.00');
+ h.resize();
+ assert.equal(row().style.getPropertyValue('--qb-offer-receipt-savings-color'),'#654321');
+ assert.equal(row().style.getPropertyValue('--qb-offer-receipt-savings-size'),'15px');
+ assert.equal(row().style.getPropertyValue('--qb-offer-receipt-savings-weight'),'500');
+});
