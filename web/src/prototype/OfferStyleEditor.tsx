@@ -79,7 +79,7 @@ export function OfferStyleEditor({ value, onChange, locale, kind = 'bundles' }: 
     </fieldset>
     <fieldset className={styles.styleGroup}>
       <legend>{label('styleColors')}</legend>
-      <div className={styles.styleColorGrid}>
+      <div className={`${styles.styleColorGrid} ${local.colors}`}>
         {colorFields.map(({ key, label: message, fallback }) => <OfferColorPicker key={key}
           name={fieldLabel(key, message)}
           value={value.colors?.[key] ?? ((key === "sectionTitle" || key === "title") ? value.colors?.text ?? fallback : fallback)} fallback={fallback} locale={locale} open={openColor === key}
