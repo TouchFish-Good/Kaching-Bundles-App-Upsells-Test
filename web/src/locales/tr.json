@@ -146,6 +146,7 @@
   "translationUsageNoStock": "Geçersiz veya satılamayan seçimlerde ya da SHOPLINE yetersiz stok nedeniyle sepete eklemeyi reddettiğinde düğmenin altında.",
   "translationUsageSoldOut": "Seçilen varyant tükendiğinde düğmede; açık sepet ayrıntılarında da gösterilir.",
   "translationUsageCheckout": "Toplam hesaplanamadığında tutar yerine ve özetin altında.",
+  "translationUsageOfferVariant": "{product_title} = ürün başlığı; {variant_name} = varyant. Değişkenleri sıralayın veya kaldırın, ör. 🎁 {product_title} {variant_name}. Adet ve fiyat ayrı gösterilir.",
   "translationUsageChoice": "Değer seçilmeden önce varyant açılır listesinde.",
   "translationUsageTier": "Özel başlık yoksa kademe başlığı olarak.",
   "translationUsageUncertain": "Sonuç doğrulanamazsa düğmenin altında; yeniden denemeden önce sepeti kontrol edin.",

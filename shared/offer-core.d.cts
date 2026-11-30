@@ -32,3 +32,5 @@ export function offerQuota(rule: Pick<OfferRule, 'trigger' | 'quantity' | 'produ
 /** Per-unit savings. Unknown prices or unresolved auto-conversion return zero. */
 export function offerDiscountMinor(unitPrice: number, rule: Pick<OfferRule, 'discountType' | 'discountValue'>, override?: OfferMarketOverride): number;
 export function effectiveOfferColumns(width: number, layout: OfferLayout): 1 | 2 | 3;
+
+export function formatOfferReceiptName(template: string, productTitle: string, variantName: string): string;

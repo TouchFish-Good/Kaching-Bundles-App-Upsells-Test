@@ -146,6 +146,7 @@
   "translationUsageNoStock": "Di bawah tombol jika pilihan tidak valid atau tidak dapat dijual, atau SHOPLINE menolak penambahan karena stok tidak cukup.",
   "translationUsageSoldOut": "Pada tombol jika varian terpilih habis; juga dalam detail keranjang yang diaktifkan.",
   "translationUsageCheckout": "Menggantikan nominal dan di bawah ringkasan jika total tidak dapat dihitung.",
+  "translationUsageOfferVariant": "{product_title} = judul produk; {variant_name} = varian. Atur urutan atau hapus variabel, misalnya 🎁 {product_title} {variant_name}. Jumlah dan harga terpisah.",
   "translationUsageChoice": "Dalam daftar varian sebelum nilai dipilih.",
   "translationUsageTier": "Sebagai judul tingkat jika tidak ada judul khusus.",
   "translationUsageUncertain": "Di bawah tombol jika hasil tidak dapat dikonfirmasi; periksa keranjang sebelum mencoba lagi.",

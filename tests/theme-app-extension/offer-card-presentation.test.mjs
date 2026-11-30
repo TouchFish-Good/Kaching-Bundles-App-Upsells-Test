@@ -158,11 +158,21 @@ test('native offer receipt labels use saved translations and omit blank labels',
  const campaign=offerCampaign();campaign.copy={'widget.gifts.cart_label':'Bonus','widget.bundles.cart_label':'Extras'};
  const h=setupOffers({campaign});await h.theme.mountBlock(h.block);
  changeOfferSelection(h,'c');
- assert.match(h.block.querySelector('.qb-offer-receipt[data-offer-role="gift"]').textContent,/Bonus · Product a/);
- assert.match(h.block.querySelector('.qb-offer-receipt[data-offer-role="bundle"]').textContent,/Extras · Product c/);
+ assert.equal(h.block.querySelector('.qb-offer-receipt[data-offer-role="gift"] span').textContent,'Bonus');
+ assert.equal(h.block.querySelector('.qb-offer-receipt[data-offer-role="bundle"] span').textContent,'Extras × 1');
  const blank=offerCampaign();blank.copy={'widget.gifts.cart_label':'','widget.bundles.cart_label':' '};
  const b=setupOffers({campaign:blank});await b.theme.mountBlock(b.block);
  changeOfferSelection(b,'c');
- assert.match(b.block.querySelector('.qb-offer-receipt[data-offer-role="gift"]').textContent,/^Product a/);
- assert.match(b.block.querySelector('.qb-offer-receipt[data-offer-role="bundle"]').textContent,/^Product c/);
+ assert.equal(b.block.querySelector('.qb-offer-receipt[data-offer-role="gift"] span').textContent,'');
+ assert.equal(b.block.querySelector('.qb-offer-receipt[data-offer-role="bundle"] span').textContent,' × 1');
+});
+
+test('native receipt templates interpolate variants independently from product names and quantity',async()=>{
+ const campaign=offerCampaign();campaign.copy={'widget.gifts.cart_label':'🎁 {product_title} {variant_name}','widget.bundles.cart_label':'{variant_name} {product_title} ✨'};
+ const h=setupOffers({campaign});await h.theme.mountBlock(h.block);changeOfferSelection(h,'c');
+ const gift=h.block.querySelector('.qb-offer-receipt[data-offer-role="gift"]');
+ const bundle=h.block.querySelector('.qb-offer-receipt[data-offer-role="bundle"]');
+ assert.match(gift.textContent,/🎁 Product a S/);
+ assert.match(bundle.textContent,/S Product c ✨ × 1/);
+ assert.doesNotMatch(gift.textContent+bundle.textContent,/\{variant_name\}/);
 });

@@ -146,6 +146,7 @@
   "translationUsageNoStock": "Under knappen vid ogiltiga eller osäljbara val, eller när SHOPLINE nekar tillägg på grund av otillräckligt lager.",
   "translationUsageSoldOut": "På knappen om vald variant är slutsåld; även i aktiverade varukorgsdetaljer.",
   "translationUsageCheckout": "I stället för beloppet och under sammanfattningen när summan inte kan beräknas.",
+  "translationUsageOfferVariant": "{product_title} = produkttitel; {variant_name} = variant. Ändra ordning eller ta bort variabler, t.ex. 🎁 {product_title} {variant_name}. Antal och pris visas separat.",
   "translationUsageChoice": "I variantlistan innan ett värde valts.",
   "translationUsageTier": "Som nivårubrik om en egen rubrik saknas.",
   "translationUsageUncertain": "Under knappen vid obekräftat resultat; kontrollera varukorgen innan du försöker igen.",

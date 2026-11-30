@@ -2,6 +2,7 @@ import { memo, useCallback, useEffect, useRef, useState, type CSSProperties } fr
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import {
   effectiveOfferColumns,
+  formatOfferReceiptName,
   offerUnlockTier,
 } from "../../../shared/offer-core.mjs";
 import type { OfferModuleKind } from "../../../shared/offer-core.mjs";
@@ -418,10 +419,11 @@ export function OfferReceipt({
             return (
               <div key={`${group.kind}:${card.rule.ruleId}`}>
                 <span>
-                  {renderStorefrontCopy(`widget.${group.kind}.cart_label`, translations) && <>{renderStorefrontCopy(`widget.${group.kind}.cart_label`, translations)} · </>}{card.product?.title} ·{" "}
-                  {[...variants.values()]
-                    .map((v) => group.kind === "gifts" ? v.title : `${v.title} × ${v.quantity}`)
-                    .join(" / ")}
+                  {formatOfferReceiptName(
+                    renderStorefrontCopy(`widget.${group.kind}.cart_label`, translations),
+                    card.product?.title ?? '',
+                    [...variants.values()].map(v => v.title).join(' / '),
+                  )}{group.kind === 'bundles' ? ` × ${[...variants.values()].reduce((sum, v) => sum + v.quantity, 0)}` : ''}
                 </span>
                 {(group.kind === "bundles" || (card.savings > 0 && (group.module.display?.showSavings ?? card.rule.showSavings) !== false)) && <strong data-offer-receipt-amount>
                   {group.kind === "gifts" ? renderStorefrontCopy("widget.tier_savings_badge", translations, { saving_amount: formatMinorMoney(card.savings, currencyCode, locale) }) : formatMinorMoney(card.original - card.savings, currencyCode, locale)}

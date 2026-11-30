@@ -722,6 +722,14 @@ exports.offerQuota = offerQuota;
 exports.offerDiscountMinor = offerDiscountMinor;
 exports.effectiveOfferColumns = effectiveOfferColumns;
 
+// Replace in one pass so product text containing placeholders stays literal.
+function formatOfferReceiptName(template, productTitle, variantName) {
+  return template.replace(/\{(product_title|variant_name)\}/g, (_match, name) =>
+    name === 'product_title' ? productTitle : variantName);
+}
+
+exports.formatOfferReceiptName = formatOfferReceiptName;
+
 return exports; })();
   // Included in the existing app-block asset. No accessory asset/network request
   // is introduced for legacy or disabled modules. Business math comes from core.
@@ -1389,8 +1397,8 @@ return exports; })();
       if(!accessoryActive && accessory.quantity>0)accessory=offers.invalidate();
       for(const line of accessoryActive?accessory.lines:[]) {
         const row=element(doc,'div','qb-summary-row qb-offer-receipt');row.dataset.offerRole=line.role;
-        const roleLabel=copy(line.role==='gift'?'widget.gifts.cart_label':'widget.bundles.cart_label',line.role==='gift'?'Gifts':'Bundled products');
-        row.append(element(doc,'span','',`${roleLabel?roleLabel+' · ':''}${line.title} / ${line.variantTitle}${line.role==='gift'?'':` × ${line.quantity}`}`));
+        const roleLabel=copy(line.role==='gift'?'widget.gifts.cart_label':'widget.bundles.cart_label',line.role==='gift'?'🎁 {product_title} {variant_name}':'Bundled products · {product_title} · {variant_name}');
+        row.append(element(doc,'span','',`${OfferCore.formatOfferReceiptName(roleLabel,line.title,line.variantTitle)}${line.role==='gift'?'':` × ${line.quantity}`}`));
         if(line.role!=='gift')row.append(element(doc,'b','',moneyMinor(line.discountedMinor,currency,locale)));
         else if(line.showSavings!==false && line.priceMinor>line.discountedMinor)row.append(element(doc,'b','',copy('widget.tier_savings_badge','Save {saving_amount}',{saving_amount:moneyMinor(line.priceMinor-line.discountedMinor,currency,locale)})));
         lineItems.append(row);

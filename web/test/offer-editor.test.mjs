@@ -898,7 +898,7 @@ test("shopper preview uses storefront option copy and lists gifts plus selected 
     assert.doesNotMatch(gift.textContent, /Allowed variants/);
     const receipt = document.querySelector("[data-offer-receipt]");
     assert.ok(receipt);
-    assert.match(receipt.textContent, /Gifts.*Product a.*s/);
+    assert.match(receipt.textContent, /🎁 Product a.*s/);
     assert.doesNotMatch(receipt.firstElementChild.textContent, /×/);
     assert.match(receipt.textContent, /Bundled products.*Product b.*s.*1/);
   }));
@@ -1305,3 +1305,18 @@ for (const omitRecoveredVariant of [false, true]) test(`preview reloads a cached
  const props={gifts:moduleFor('gifts',[{...rule('a'),allowedVariantIds:['as']}]),fetcher};
  try{await render(Probe,props);await settle();offset=299000;await render(Probe,{...props,gifts:moduleFor('gifts',[rule('a')])});assert.deepEqual(requests[1],[{productId:'a',variantIds:['al']}]);offset=301000;await act(async()=>resolve());await settle();assert.deepEqual(requests[2],[{productId:'a',variantIds:['as']}],'expired old variant is loaded immediately');assert.deepEqual(state.products[0].variants.map(v=>v.id).sort(),omitRecoveredVariant?['al']:['al','as']);await settle();assert.equal(requests.length,3,'a truly omitted variant does not cause an immediate retry loop');}finally{Date.now=now;}
 }));
+
+test('receipt templates place the actual variant before or after merchant emoji', () =>
+  harness(async ({ vite, render, click }) => {
+    const { StorefrontWidget } = await vite.ssrLoadModule('/src/prototype/StorefrontWidget.tsx');
+    await render(StorefrontWidget, { ...base,
+      translations: { 'widget.gifts.cart_label': '🎁 {product_title} {variant_name}', 'widget.bundles.cart_label': '{variant_name} {product_title} ✨' },
+      gifts: moduleFor('gifts', [rule('a')]), bundles: moduleFor('bundles', [rule('b')]),
+      offerPreview: { state: 'ready', products },
+    });
+    await click(document.querySelector('[data-offer-kind="bundles"] input[type="checkbox"]'));
+    const receipt = document.querySelector('[data-offer-receipt]');
+    assert.match(receipt.textContent, /🎁 Product a s/);
+    assert.match(receipt.textContent, /s Product b ✨ × 1/);
+    assert.doesNotMatch(receipt.textContent, /\{variant_name\}/);
+  }));

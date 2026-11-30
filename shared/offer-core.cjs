@@ -187,3 +187,11 @@ exports.offerUnlockTier = offerUnlockTier;
 exports.offerQuota = offerQuota;
 exports.offerDiscountMinor = offerDiscountMinor;
 exports.effectiveOfferColumns = effectiveOfferColumns;
+
+// Replace in one pass so product text containing placeholders stays literal.
+function formatOfferReceiptName(template, productTitle, variantName) {
+  return template.replace(/\{(product_title|variant_name)\}/g, (_match, name) =>
+    name === 'product_title' ? productTitle : variantName);
+}
+
+exports.formatOfferReceiptName = formatOfferReceiptName;

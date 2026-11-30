@@ -40,7 +40,7 @@ test('non-English drafts localize established copy and preserve confirmed Englis
 
     for (const locale of STOREFRONT_LOCALES.filter((locale) => locale !== 'en')) {
       const draft = initialTranslationDraft(locale, {});
-      const offerTitles = { 'widget.gifts.title': '🎁 Free gifts with your order', 'widget.bundles.title': 'Frequently Bought Together' };
+      const offerTitles = { 'widget.gifts.title': '🎁 Free gifts with your order', 'widget.bundles.title': 'Frequently Bought Together', 'widget.gifts.cart_label': '🎁 {product_title} {variant_name}' };
       for (const entry of storefrontCopy) {
         if (Object.hasOwn(offerTitles, entry.key)) {
           assert.equal(entry.source, offerTitles[entry.key]);

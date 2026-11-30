@@ -146,6 +146,7 @@
   "translationUsageNoStock": "Sous le bouton panier si la sélection est invalide ou indisponible, ou si SHOPLINE refuse l’ajout pour stock insuffisant.",
   "translationUsageSoldOut": "Sur le bouton panier si une variante choisie est épuisée ; aussi dans les détails du panier activés.",
   "translationUsageCheckout": "À la place du montant et sous le récapitulatif si le total ne peut pas être calculé.",
+  "translationUsageOfferVariant": "{product_title} = nom du produit ; {variant_name} = variante choisie. Réorganisez ou supprimez les variables, p. ex. 🎁 {product_title} {variant_name}. Quantité et prix séparés.",
   "translationUsageChoice": "Dans la liste des variantes avant de choisir une valeur.",
   "translationUsageTier": "Titre du palier lorsqu’aucun titre personnalisé n’est défini.",
   "translationUsageUncertain": "Sous le bouton panier si le résultat est incertain ; vérifier le panier avant de réessayer.",

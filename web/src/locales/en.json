@@ -146,6 +146,7 @@
   "translationUsageNoStock": "Below the cart button when selections are invalid or unsellable, or SHOPLINE rejects the add because stock is insufficient.",
   "translationUsageSoldOut": "On the cart button when a selected variant is sold out; also in enabled cart item details.",
   "translationUsageCheckout": "In place of an amount, and below the summary, when the widget cannot calculate a total.",
+  "translationUsageOfferVariant": "{product_title} = product title; {variant_name} = selected variant. Reorder or remove either variable, e.g. 🎁 {product_title} {variant_name}. Quantity and price are separate.",
   "translationUsageChoice": "In a variant dropdown before a value is selected.",
   "translationUsageTier": "As the tier title when the campaign has no custom title for that tier.",
   "translationUsageUncertain": "Below the cart button when the cart result cannot be confirmed; check the cart before retrying.",

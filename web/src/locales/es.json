@@ -146,6 +146,7 @@
   "translationUsageNoStock": "Debajo del botón si la selección no es válida o no está disponible, o si SHOPLINE rechaza la adición por falta de existencias.",
   "translationUsageSoldOut": "En el botón si una variante seleccionada está agotada; también en los detalles del carrito activados.",
   "translationUsageCheckout": "En lugar del importe y bajo el resumen cuando no se puede calcular el total.",
+  "translationUsageOfferVariant": "{product_title} = título; {variant_name} = variante. Reordene o elimine las variables, p. ej. 🎁 {product_title} {variant_name}. Cantidad y precio por separado.",
   "translationUsageChoice": "En el desplegable de variantes antes de elegir un valor.",
   "translationUsageTier": "Como título del tramo si no tiene un título personalizado.",
   "translationUsageUncertain": "Debajo del botón si no se confirma el resultado; revisar el carrito antes de reintentar.",

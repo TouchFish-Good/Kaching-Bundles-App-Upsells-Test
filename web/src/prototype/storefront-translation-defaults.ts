@@ -202,8 +202,8 @@ export function initialTranslationDraft(locale: string, saved: StorefrontTransla
   const resolvedLocale = baseLocale(locale);
   const extras: Partial<Record<string,string>> = {
     'widget.offer_locked': lockedLabels[resolvedLocale] ?? 'Locked',
-    'widget.gifts.cart_label': resolvedLocale === 'en' ? 'Gifts' : (themeWidgetDefaults[resolvedLocale as keyof typeof themeWidgetDefaults]?.app_block.widget as Record<string,string> | undefined)?.gift_property_label ?? 'Gifts',
-    'widget.bundles.cart_label': bundleCartLabels[resolvedLocale] ?? 'Bundled products',
+    'widget.gifts.cart_label': '🎁 {product_title} {variant_name}',
+    'widget.bundles.cart_label': `${bundleCartLabels[resolvedLocale] ?? 'Bundled products'} · {product_title} · {variant_name}`,
     'widget.tier_savings_badge': tierSavingsBadgeDefaults[resolvedLocale] ?? 'Save {saving_amount}',
     'widget.checkout_note': checkoutNoteDefaults[resolvedLocale],
     ...(runtimeDefaults[resolvedLocale] ?? {}),

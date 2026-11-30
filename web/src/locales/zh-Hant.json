@@ -146,6 +146,7 @@
   "translationUsageNoStock": "加入購物車驗證發現選擇無效、規格不可售，或 SHOPLINE 加購介面明確回傳庫存不足時，顯示在按鈕下方。",
   "translationUsageSoldOut": "所選款式缺貨時顯示在按鈕上；開啟購物車規格明細時也標註在對應明細中。",
   "translationUsageCheckout": "元件無法計算總額時，代替金額顯示，並在彙總下方提示。",
+  "translationUsageOfferVariant": "{product_title} = 商品標題；{variant_name} = 商品規格。可自由排序或刪除變數，例如 🎁 {product_title} {variant_name}。數量和價格單獨顯示。",
   "translationUsageChoice": "使用下拉規格選擇器且尚未選擇規格值時顯示。",
   "translationUsageTier": "活動未自訂該級距標題時，用作級距標題。",
   "translationUsageUncertain": "無法確認購物車操作結果時，顯示在按鈕下方；提示買家先檢查購物車再重試。",

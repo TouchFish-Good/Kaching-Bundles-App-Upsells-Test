@@ -2,6 +2,8 @@ import { storefrontCopy, type StorefrontCopyKey } from './storefront-copy';
 
 // Show usage hints only for storefront copy that appears under specific conditions.
 const conditionalUsage = {
+  'widget.gifts.cart_label': 'translationUsageOfferVariant',
+  'widget.bundles.cart_label': 'translationUsageOfferVariant',
   'widget.cart_failure': 'translationUsageFailure',
   'widget.cart_success': 'translationUsageSuccess',
   'widget.no_stock': 'translationUsageNoStock',
