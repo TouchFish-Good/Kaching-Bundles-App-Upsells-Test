@@ -146,3 +146,23 @@ test('empty offer titles omit the whole native heading without hiding cards', as
   assert.ok(h.block.querySelector('[data-offer-rule="c"]'));
  }
 });
+
+test('native blank lock translation hides text while retaining unlock control',async()=>{
+ const campaign=lockedCampaign();campaign.copy={'widget.offer_locked':'   '};
+ const h=setupOffers({campaign});await h.theme.mountBlock(h.block);
+ const lock=h.block.querySelector('[data-offer-rule="c"] .qb-offer-lock');
+ assert.ok(lock);assert.ok(lock.querySelector('svg'));assert.equal(lock.querySelector('span'),null);
+});
+
+test('native offer receipt labels use saved translations and omit blank labels',async()=>{
+ const campaign=offerCampaign();campaign.copy={'widget.gifts.cart_label':'Bonus','widget.bundles.cart_label':'Extras'};
+ const h=setupOffers({campaign});await h.theme.mountBlock(h.block);
+ changeOfferSelection(h,'c');
+ assert.match(h.block.querySelector('.qb-offer-receipt[data-offer-role="gift"]').textContent,/Bonus · Product a/);
+ assert.match(h.block.querySelector('.qb-offer-receipt[data-offer-role="bundle"]').textContent,/Extras · Product c/);
+ const blank=offerCampaign();blank.copy={'widget.gifts.cart_label':'','widget.bundles.cart_label':' '};
+ const b=setupOffers({campaign:blank});await b.theme.mountBlock(b.block);
+ changeOfferSelection(b,'c');
+ assert.match(b.block.querySelector('.qb-offer-receipt[data-offer-role="gift"]').textContent,/^Product a/);
+ assert.match(b.block.querySelector('.qb-offer-receipt[data-offer-role="bundle"]').textContent,/^Product c/);
+});

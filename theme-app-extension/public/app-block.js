@@ -770,7 +770,7 @@ return exports; })();
       if (!offerId(item.id) || !offerId(item.productId) || !['main','gift','bundle'].includes(item.role) || !Number.isSafeInteger(item.quantity) || item.quantity <= 0 || (item.role !== 'main' && (!offerId(item.ruleId) || item.productId === context.productId))) throw Error('Invalid composite item');
       const data = { _qb_protocol:'gift-bundles-v1', _qb_campaign:context.campaignId, _qb_role:item.role, ...(item.role !== 'main' ? {_qb_rule:item.ruleId} : {}), _qb_source_product:context.productId, _qb_context:context.context };
       const properties = propertyNames.filter(name => name in data).map(name => ({name,value:data[name],type:'text',roleVisibility:'none'}));
-      if (item.role === 'gift' && context.giftProperty) {
+      if (item.role === 'gift' && context.giftProperty?.name?.trim() && context.giftProperty?.value?.trim()) {
         const {name,value}=context.giftProperty;
         if(typeof name!=='string' || !name.trim() || name.startsWith('_qb_') || typeof value!=='string' || !value.trim())throw Error('Invalid gift property');
         properties.push({name,value,type:'text',roleVisibility:'all'});
@@ -1037,7 +1037,7 @@ return exports; })();
             const icon=doc.createElementNS('http://www.w3.org/2000/svg','svg');icon.setAttribute('viewBox','0 0 48 56');icon.setAttribute('aria-hidden','true');
             const shackle=doc.createElementNS('http://www.w3.org/2000/svg','path');shackle.setAttribute('d','M12 23V15a12 12 0 0 1 24 0v8');shackle.setAttribute('fill','none');shackle.setAttribute('stroke','currentColor');shackle.setAttribute('stroke-width','5');
             const body=doc.createElementNS('http://www.w3.org/2000/svg','path');body.setAttribute('d','M7 22h34a4 4 0 0 1 4 4v26a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V26a4 4 0 0 1 4-4Zm17 9a4 4 0 0 0-2 7.46V44a2 2 0 0 0 4 0v-5.54A4 4 0 0 0 24 31Z');body.setAttribute('fill','currentColor');body.setAttribute('fill-rule','evenodd');icon.append(shackle,body);
-            overlay.append(icon,element(doc,'span','',locked));
+            overlay.append(icon);if(locked)overlay.append(element(doc,'span','',locked));
             overlay.addEventListener('click',()=>{if(overlay.disabled)return;if(kind==='bundles'){if(module.selectionMode==='single')cards.forEach(other=>other.choice.selected=false);choice.selected=true;}chooseTier(tier);});
             card.append(overlay);
           }
@@ -1169,6 +1169,7 @@ return exports; })();
     const staticCopy = saved.copy;
     const copy = (key, fallback, variables = {}) => {
       const translated = campaign.copy?.[key];
+      if (['widget.offer_locked','widget.gifts.cart_label','widget.bundles.cart_label','widget.gift_property_label','widget.gift_property_value'].includes(key) && typeof translated === 'string' && !translated.trim()) return '';
       const template = typeof translated === 'string' && translated.trim() ? translated : staticCopy[key] || fallback;
       return template.replace(/\{([a-z_]+)\}/g, (match, name) => Object.prototype.hasOwnProperty.call(variables, name) ? String(variables[name]) : match);
     };
@@ -1388,7 +1389,8 @@ return exports; })();
       if(!accessoryActive && accessory.quantity>0)accessory=offers.invalidate();
       for(const line of accessoryActive?accessory.lines:[]) {
         const row=element(doc,'div','qb-summary-row qb-offer-receipt');row.dataset.offerRole=line.role;
-        row.append(element(doc,'span','',`${line.title} / ${line.variantTitle}${line.role==='gift'?'':` × ${line.quantity}`}`));
+        const roleLabel=copy(line.role==='gift'?'widget.gifts.cart_label':'widget.bundles.cart_label',line.role==='gift'?'Gifts':'Bundled products');
+        row.append(element(doc,'span','',`${roleLabel?roleLabel+' · ':''}${line.title} / ${line.variantTitle}${line.role==='gift'?'':` × ${line.quantity}`}`));
         if(line.role!=='gift')row.append(element(doc,'b','',moneyMinor(line.discountedMinor,currency,locale)));
         else if(line.showSavings!==false && line.priceMinor>line.discountedMinor)row.append(element(doc,'b','',copy('widget.tier_savings_badge','Save {saving_amount}',{saving_amount:moneyMinor(line.priceMinor-line.discountedMinor,currency,locale)})));
         lineItems.append(row);

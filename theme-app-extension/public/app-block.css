@@ -274,7 +274,7 @@
 .quantity-breaks-app-block .qb-offer-lock { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; width: 100%; height: 100%; padding: 16px; border: 0; border-radius: inherit; background: rgb(238 238 238 / 50%); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); color: #525252; font: inherit; font-size: 14px; cursor: pointer; }
 .quantity-breaks-app-block .qb-offer-lock svg { flex: none; width: 42px; height: 56px; color: #667085; }
 .quantity-breaks-app-block .qb-offer-lock:disabled { cursor: default; }
-.quantity-breaks-app-block .qb-offer-variant { color: var(--qb-offer-variant-color); font-size: var(--qb-offer-variant-size, 13px); font-weight: var(--qb-offer-variant-weight, 600); box-sizing: border-box; flex: none; width: 100%; }
+.quantity-breaks-app-block .qb-offer-variant { height: auto; min-height: 0; max-height: none; line-height: 1.4; color: var(--qb-offer-variant-color); font-size: var(--qb-offer-variant-size, 13px); font-weight: var(--qb-offer-variant-weight, 600); box-sizing: border-box; flex: none; width: 100%; }
 .quantity-breaks-app-block .qb-offer-quantity { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 12px; }
 .quantity-breaks-app-block .qb-offer-quantity input { width: 100%; }
 .quantity-breaks-app-block .qb-offer-unlock, .quantity-breaks-app-block .qb-offer-nav button { min-height: 36px; border: 1px solid #c6c6c6; border-radius: 6px; padding: 6px 12px; background: #fff; color: #171717; font: inherit; cursor: pointer; }
@@ -290,7 +290,7 @@
 .quantity-breaks-app-block .qb-offer-nav button:disabled { border-color: #dedede; background: #f4f4f4; color: #a3a3a3; cursor: default; }
 .quantity-breaks-app-block .qb-offer-receipt { overflow-wrap: anywhere; font-size: 12px; }
 
-.quantity-breaks-app-block .qb-offer-card[data-offer-role="gift"] > .qb-offer-label { left: 50%; right: auto; transform: translate(-50%, -50%); text-align: center; }
+.quantity-breaks-app-block .qb-offer-card[data-offer-role="gift"] > .qb-offer-label { left: 0; right: 0; margin-inline: auto; transform: translateY(-50%); text-align: center; }
 
 .quantity-breaks-app-block .qb-offer-content, .quantity-breaks-app-block .qb-offer-description { display: flex; flex-direction: column; gap: 9px; min-width: 0; width: 100%; }
 .quantity-breaks-app-block .qb-offer-product { display: flex; gap: 12px; align-items: center; min-width: 0; width: 100%; }

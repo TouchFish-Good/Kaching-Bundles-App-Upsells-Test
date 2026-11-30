@@ -401,7 +401,7 @@ const OfferCard = memo(function OfferCard({card, group, selection, columns, text
                   if (!unlock) return;
                   onUnlock(unlock.quantity);
                   if (group.kind === "bundles") selection.select(group.module, card.rule, true);
-                }}><svg width="42" height="56" viewBox="0 0 48 56" aria-hidden="true"><path d="M12 23V15a12 12 0 0 1 24 0v8" fill="none" stroke="currentColor" strokeWidth="5" /><path d="M7 22h34a4 4 0 0 1 4 4v26a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V26a4 4 0 0 1 4-4Zm17 9a4 4 0 0 0-2 7.46V44a2 2 0 0 0 4 0v-5.54A4 4 0 0 0 24 31Z" fill="currentColor" fillRule="evenodd" /></svg><span>{renderStorefrontCopy("widget.offer_locked", translations)}</span></button>}
+                }}><svg width="42" height="56" viewBox="0 0 48 56" aria-hidden="true"><path d="M12 23V15a12 12 0 0 1 24 0v8" fill="none" stroke="currentColor" strokeWidth="5" /><path d="M7 22h34a4 4 0 0 1 4 4v26a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V26a4 4 0 0 1 4-4Zm17 9a4 4 0 0 0-2 7.46V44a2 2 0 0 0 4 0v-5.54A4 4 0 0 0 24 31Z" fill="currentColor" fillRule="evenodd" /></svg>{renderStorefrontCopy("widget.offer_locked", translations) && <span>{renderStorefrontCopy("widget.offer_locked", translations)}</span>}</button>}
               </article>
             );
 }, (before, after) => before.renderKey === after.renderKey);
@@ -442,7 +442,7 @@ export function OfferReceipt({
             return (
               <div key={`${group.kind}:${card.rule.ruleId}`}>
                 <span>
-                  {offerText(locale, group.kind)} · {card.product?.title} ·{" "}
+                  {renderStorefrontCopy(`widget.${group.kind}.cart_label`, translations) && <>{renderStorefrontCopy(`widget.${group.kind}.cart_label`, translations)} · </>}{card.product?.title} ·{" "}
                   {[...variants.values()]
                     .map((v) => group.kind === "gifts" ? v.title : `${v.title} × ${v.quantity}`)
                     .join(" / ")}

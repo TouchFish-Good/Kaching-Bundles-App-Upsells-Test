@@ -1,24 +1,41 @@
+import offerLocale0 from '../../../theme-app-extension/i18n/ar.json';
+import offerLocale2 from '../../../theme-app-extension/i18n/bg.json';
+import offerLocale4 from '../../../theme-app-extension/i18n/cs.json';
+import offerLocale6 from '../../../theme-app-extension/i18n/da.json';
+import offerLocale8 from '../../../theme-app-extension/i18n/de.json';
+import offerLocale10 from '../../../theme-app-extension/i18n/el.json';
+import offerLocale12 from '../../../theme-app-extension/i18n/en.json';
+import offerLocale14 from '../../../theme-app-extension/i18n/es.json';
+import offerLocale16 from '../../../theme-app-extension/i18n/et.json';
+import offerLocale18 from '../../../theme-app-extension/i18n/fi.json';
+import offerLocale20 from '../../../theme-app-extension/i18n/fr.json';
+import offerLocale22 from '../../../theme-app-extension/i18n/hi.json';
+import offerLocale24 from '../../../theme-app-extension/i18n/hr.json';
+import offerLocale26 from '../../../theme-app-extension/i18n/hu.json';
+import offerLocale28 from '../../../theme-app-extension/i18n/id.json';
+import offerLocale30 from '../../../theme-app-extension/i18n/it.json';
+import offerLocale32 from '../../../theme-app-extension/i18n/ja.json';
+import offerLocale34 from '../../../theme-app-extension/i18n/ko.json';
+import offerLocale36 from '../../../theme-app-extension/i18n/lt.json';
+import offerLocale38 from '../../../theme-app-extension/i18n/lv.json';
+import offerLocale40 from '../../../theme-app-extension/i18n/ms.json';
+import offerLocale42 from '../../../theme-app-extension/i18n/nb.json';
+import offerLocale44 from '../../../theme-app-extension/i18n/nl.json';
+import offerLocale46 from '../../../theme-app-extension/i18n/pl.json';
+import offerLocale48 from '../../../theme-app-extension/i18n/pt-br.json';
+import offerLocale50 from '../../../theme-app-extension/i18n/pt-pt.json';
+import offerLocale52 from '../../../theme-app-extension/i18n/ro.json';
+import offerLocale54 from '../../../theme-app-extension/i18n/ru.json';
+import offerLocale56 from '../../../theme-app-extension/i18n/sk.json';
+import offerLocale58 from '../../../theme-app-extension/i18n/sl.json';
+import offerLocale60 from '../../../theme-app-extension/i18n/sv.json';
+import offerLocale62 from '../../../theme-app-extension/i18n/th.json';
+import offerLocale64 from '../../../theme-app-extension/i18n/tr.json';
+import offerLocale66 from '../../../theme-app-extension/i18n/vi.json';
+import offerLocale68 from '../../../theme-app-extension/i18n/zh-hans-cn.json';
+import offerLocale70 from '../../../theme-app-extension/i18n/zh-hant-tw.json';
 import { storefrontCopy, type StorefrontTranslations } from './storefront-copy';
 import { resolveStorefrontLocale } from './storefront-locales';
-import bg from '../../../theme-app-extension/i18n/bg.json';
-import cs from '../../../theme-app-extension/i18n/cs.json';
-import da from '../../../theme-app-extension/i18n/da.json';
-import el from '../../../theme-app-extension/i18n/el.json';
-import et from '../../../theme-app-extension/i18n/et.json';
-import fi from '../../../theme-app-extension/i18n/fi.json';
-import hi from '../../../theme-app-extension/i18n/hi.json';
-import hr from '../../../theme-app-extension/i18n/hr.json';
-import hu from '../../../theme-app-extension/i18n/hu.json';
-import ko from '../../../theme-app-extension/i18n/ko.json';
-import lt from '../../../theme-app-extension/i18n/lt.json';
-import lv from '../../../theme-app-extension/i18n/lv.json';
-import nb from '../../../theme-app-extension/i18n/nb.json';
-import pl from '../../../theme-app-extension/i18n/pl.json';
-import ptPt from '../../../theme-app-extension/i18n/pt-pt.json';
-import ro from '../../../theme-app-extension/i18n/ro.json';
-import ru from '../../../theme-app-extension/i18n/ru.json';
-import sk from '../../../theme-app-extension/i18n/sk.json';
-import sl from '../../../theme-app-extension/i18n/sl.json';
 
 const defaults: Record<string, string[]> = {
   fr: [
@@ -158,7 +175,7 @@ const checkoutNoteDefaults: Record<string, string> = {
   sl: 'Davke in končni popust SHOPLINE izračuna ob zaključku nakupa.',
 };
 
-const themeWidgetDefaults = { bg, cs, da, el, et, fi, hi, hr, hu, ko, lt, lv, nb, pl, 'pt-pt': ptPt, ro, ru, sk, sl };
+const themeWidgetDefaults = {'ar':offerLocale0,'bg':offerLocale2,'cs':offerLocale4,'da':offerLocale6,'de':offerLocale8,'el':offerLocale10,'en':offerLocale12,'es':offerLocale14,'et':offerLocale16,'fi':offerLocale18,'fr':offerLocale20,'hi':offerLocale22,'hr':offerLocale24,'hu':offerLocale26,'id':offerLocale28,'it':offerLocale30,'ja':offerLocale32,'ko':offerLocale34,'lt':offerLocale36,'lv':offerLocale38,'ms':offerLocale40,'nb':offerLocale42,'nl':offerLocale44,'pl':offerLocale46,'pt-br':offerLocale48,'pt-pt':offerLocale50,'ro':offerLocale52,'ru':offerLocale54,'sk':offerLocale56,'sl':offerLocale58,'sv':offerLocale60,'th':offerLocale62,'tr':offerLocale64,'vi':offerLocale66,'zh-hans':offerLocale68,'zh-hant':offerLocale70};
 
 const defaultCopyOrder = [
   'widget.title', 'widget.description', 'widget.tier_rule', 'widget.original', 'widget.savings', 'widget.total',
@@ -174,10 +191,19 @@ function baseLocale(locale: string): string {
   return code.toLowerCase();
 }
 
+const bundleCartLabels: Record<string,string> = {
+ en:'Bundled products',id:'Produk bundel',ms:'Produk pakej',ar:'منتجات الحزمة',bg:'Продукти в комплект',cs:'Produkty v sadě',da:'Produkter i pakken',de:'Bundle-Produkte',el:'Προϊόντα πακέτου',es:'Productos del paquete',et:'Komplekti tooted',fi:'Pakettituotteet',fr:'Produits du lot',hi:'बंडल उत्पाद',hr:'Proizvodi u paketu',hu:'Csomagtermékek',it:'Prodotti del pacchetto',ja:'セット商品',ko:'묶음 상품',lt:'Rinkinio prekės',lv:'Komplekta preces',nb:'Pakkeprodukter',nl:'Bundelproducten',pl:'Produkty w zestawie','pt-br':'Produtos do pacote','pt-pt':'Produtos do conjunto',ro:'Produse din pachet',ru:'Товары в комплекте',sk:'Produkty v súprave',sl:'Izdelki v paketu',sv:'Paketprodukter',th:'สินค้าในชุด',tr:'Paket ürünleri',uk:'Товари в комплекті',vi:'Sản phẩm theo bộ','zh-hans':'捆绑商品','zh-hant':'捆綁商品'
+};
+const lockedLabels: Record<string,string> = {
+ en:'Locked',ar:'مقفل',bg:'Заключено',cs:'Uzamčeno',da:'Låst',de:'Gesperrt',el:'Κλειδωμένο',es:'Bloqueado',et:'Lukustatud',fi:'Lukittu',fr:'Verrouillé',hi:'लॉक है',hr:'Zaključano',hu:'Zárolva',id:'Terkunci',it:'Bloccato',ja:'未解放',ko:'잠김',lt:'Užrakinta',lv:'Bloķēts',ms:'Dikunci',nb:'Låst',nl:'Vergrendeld',pl:'Zablokowane','pt-br':'Bloqueado','pt-pt':'Bloqueado',ro:'Blocat',ru:'Заблокировано',sk:'Zamknuté',sl:'Zaklenjeno',sv:'Låst',th:'ล็อกอยู่',tr:'Kilitli',vi:'Đã khóa','zh-hans':'未解锁','zh-hant':'未解鎖'
+};
 export function initialTranslationDraft(locale: string, saved: StorefrontTranslations): StorefrontTranslations {
   const localized = defaults[baseLocale(locale)];
   const resolvedLocale = baseLocale(locale);
   const extras: Partial<Record<string,string>> = {
+    'widget.offer_locked': lockedLabels[resolvedLocale] ?? 'Locked',
+    'widget.gifts.cart_label': resolvedLocale === 'en' ? 'Gifts' : (themeWidgetDefaults[resolvedLocale as keyof typeof themeWidgetDefaults]?.app_block.widget as Record<string,string> | undefined)?.gift_property_label ?? 'Gifts',
+    'widget.bundles.cart_label': bundleCartLabels[resolvedLocale] ?? 'Bundled products',
     'widget.tier_savings_badge': tierSavingsBadgeDefaults[resolvedLocale] ?? 'Save {saving_amount}',
     'widget.checkout_note': checkoutNoteDefaults[resolvedLocale],
     ...(runtimeDefaults[resolvedLocale] ?? {}),

@@ -257,3 +257,20 @@ test('empty offer title translations remove the complete heading while keeping c
   }
  }
 }));
+
+test('offer receipt labels and lock text follow translations, including blank values',()=>harness(async({vite,render})=>{
+ const {OfferPreview,OfferReceipt}=await vite.ssrLoadModule('/src/prototype/OfferPreview.tsx');
+ for(const kind of ['gifts','bundles']) {
+  const props=previewProps(moduleFor(kind,[rule('a')]),kind);
+  await render(OfferReceipt,{selection:props.selection,locale:'en',currencyCode:'USD',translations:{[`widget.${kind}.cart_label`]:'My accessory'}});
+  assert.match(document.querySelector('[data-offer-receipt]').textContent,/My accessory/);
+  await render(OfferReceipt,{selection:props.selection,locale:'en',currencyCode:'USD',translations:{[`widget.${kind}.cart_label`]:''}});
+  assert.doesNotMatch(document.querySelector('[data-offer-receipt]').textContent,/My accessory|Gifts|Bundled products/);
+  props.selection.groups[0].cards[0].eligible=false;
+  await render(OfferPreview,{...props,translations:{'widget.offer_locked':'Not unlocked'}});
+  assert.match(document.querySelector('[data-offer-lock]').textContent,/Not unlocked/);
+  await render(OfferPreview,{...props,translations:{'widget.offer_locked':'   '}});
+  assert.equal(document.querySelector('[data-offer-lock]').textContent,'');
+  assert.ok(document.querySelector('[data-offer-lock] svg'));
+ }
+}));

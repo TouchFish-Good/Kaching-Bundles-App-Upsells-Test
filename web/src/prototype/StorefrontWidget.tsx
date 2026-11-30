@@ -5,7 +5,7 @@ import type { SlotSelection, Tier, Variant } from "./model";
 import type { ProductVariant } from './CampaignProductPicker';
 import { Button } from "./ui";
 import { calculateTierPricing, validateTierPricing } from "./tier-pricing";
-import { formatMinorMoney } from './money';
+import { minorUnits, formatMinorMoney } from './money';
 import { resolveMarketPreviewTier } from './market-preview';
 import { chooseAvailableVariant, extendSlotsWithInventory, hasPurchasableOption, isVariantSoldOut } from "./slot-selection";
 import { renderStorefrontCopy, type StorefrontCopyKey, type StorefrontTranslations } from "./storefront-copy";
@@ -60,6 +60,7 @@ const cartFeedbackKeys = { success: 'widget.cart_success', failure: 'widget.cart
 type WidgetProps = {
   gifts?: OfferModuleConfig;
   bundles?: OfferModuleConfig;
+  offerCurrencyCode?: string;
   offerPreview?: OfferPreviewState | OfferModulePreviewState;
   device: "desktop" | "mobile";
   accent: string;
@@ -82,7 +83,7 @@ type WidgetProps = {
 
 const safeColor = (value: string, fallback: string) => /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/.test(value) ? value : fallback;
 
-export function StorefrontWidget({ device, accent, locale, config, notify, tiers, compact = false, translations = {}, campaignConfig, previewOnly = false, previewCartOutcome, campaignProduct, previewPricing, previewMarketId, previewMessages, onPreviewPriceDemand, onRetryPreviewPrices, gifts, bundles, offerPreview }: WidgetProps) {
+export function StorefrontWidget({ device, accent, locale, config, notify, tiers, compact = false, translations = {}, campaignConfig, previewOnly = false, previewCartOutcome, campaignProduct, previewPricing, previewMarketId, previewMessages, onPreviewPriceDemand, onRetryPreviewPrices, gifts, bundles, offerPreview, offerCurrencyCode }: WidgetProps) {
   const tierChoicesRef = useRef<HTMLFieldSetElement>(null);
   const copy = (key: StorefrontCopyKey, variables?: Record<string, string | number>) => renderStorefrontCopy(key, translations, variables);
   const activeTiers = useMemo(() => {
@@ -150,17 +151,18 @@ export function StorefrontWidget({ device, accent, locale, config, notify, tiers
     return Number.isSafeInteger(amountMinor) && (amountMinor ?? -1) >= 0 ? amountMinor : undefined;
   };
   const marketPriceReady = marketCurrencyReady && selected.every((variant) => marketPriceFor(variant) !== undefined);
+  const previewScale = offerCurrencyCode ? 10 ** minorUnits(offerCurrencyCode) : 100;
   const moneyFor = (amountMinor: number) => marketCurrencyReady
     ? formatMinorMoney(amountMinor, previewPricing!.currencyCode!, locale)
-    : money(amountMinor / 100);
+    : offerCurrencyCode ? formatMinorMoney(amountMinor, offerCurrencyCode, locale) : money(amountMinor / 100);
   const previewMarket = { primary: previewPricing?.isPrimaryMarket === true, shopCurrencyCode: previewPricing?.shopCurrencyCode, marketCurrencyCode: previewPricing?.currencyCode, autoExchangeRate: previewPricing?.autoExchangeRate !== false, exchangeRate: previewPricing?.exchangeRate ?? null };
   const previewTier = marketPriceReady && previewMarketId ? resolveMarketPreviewTier(tier, previewMarketId, previewMarket) : { status: 'ready' as const, tier };
-  const tierPrices = selected.map((variant) => marketPriceReady ? marketPriceFor(variant)! : Math.round(variant.price * 100));
+  const tierPrices = selected.map((variant) => marketPriceReady ? marketPriceFor(variant)! : Math.round(variant.price * previewScale));
   const pricing = calculatePreviewPricing(tierPrices, previewTier.status === 'unavailable' ? undefined : previewTier.tier);
-  const original = marketPriceReady ? pricing.original : selected.reduce((sum, variant) => sum + Math.round((variant.compareAtPrice ?? variant.price) * 100), 0);
+  const original = marketPriceReady ? pricing.original : selected.reduce((sum, variant) => sum + Math.round((variant.compareAtPrice ?? variant.price) * previewScale), 0);
   const discounted = pricing.discounted;
   const previewBlocked = Boolean(previewPricing && (!marketPriceReady || previewTier.status === 'unavailable'));
-  const offers = useOfferSelection({ gifts, bundles, preview: offerPreview, tiers: activeTiers, mainProductId: campaignProduct?.id ?? '__simulated_main', mainQuantity: quantity, currencyCode: previewPricing?.currencyCode ?? 'USD', marketId: previewMarketId });
+  const offers = useOfferSelection({ gifts, bundles, preview: offerPreview, tiers: activeTiers, mainProductId: campaignProduct?.id ?? '__simulated_main', mainQuantity: quantity, currencyCode: previewPricing?.currencyCode ?? offerCurrencyCode ?? 'USD', marketId: previewMarketId });
   const combinedQuantity = quantity + offers.quantity;
   const combinedTotal = discounted + offers.discounted;
   const combinedOriginal = original + offers.original;
@@ -346,7 +348,7 @@ export function StorefrontWidget({ device, accent, locale, config, notify, tiers
               const optionTier = marketCurrencyReady && previewMarketId ? resolveMarketPreviewTier(option, previewMarketId, previewMarket) : { status: 'ready' as const, tier: option };
               const optionPrices = tierSlots.map((slot) => {
                 const variant = selectedVariant(slot, catalog);
-                return previewPricing ? marketPriceFor(variant) ?? 0 : Math.round((variant?.price ?? 0) * 100);
+                return previewPricing ? marketPriceFor(variant) ?? 0 : Math.round((variant?.price ?? 0) * previewScale);
               });
               const optionPricing = calculatePreviewPricing(optionPrices, optionTier.status === 'unavailable' ? undefined : optionTier.tier);
               const displayedOriginal = isSelectedTier ? original : optionPricing.original;
@@ -368,7 +370,7 @@ export function StorefrontWidget({ device, accent, locale, config, notify, tiers
                     catalog={catalog}
                     optionLabels={optionLabels}
                     optionValues={optionValues}
-                    priceOverridesByVariant={previewPricing ? previewPricing.amountsByVariant ?? {} : undefined}
+                    priceOverridesByVariant={previewPricing ? previewPricing.amountsByVariant ?? {} : offerCurrencyCode ? Object.fromEntries(catalog.map(v => [v.id, Math.round(v.price * previewScale)])) : undefined}
                     formatMoney={moneyFor}
                   />
                 )}
@@ -376,16 +378,16 @@ export function StorefrontWidget({ device, accent, locale, config, notify, tiers
               </div>;
             })}
           </fieldset>
-          <OfferPreview selection={offers} device={device} locale={locale} translations={translations} preview={offerPreview} tiers={activeTiers} onUnlock={chooseTier} mainTotal={discounted} mainReady={!previewBlocked && !missingSelection && !stockIssue} currencyCode={previewPricing?.currencyCode ?? 'USD'} />
+          <OfferPreview selection={offers} device={device} locale={locale} translations={translations} preview={offerPreview} tiers={activeTiers} onUnlock={chooseTier} mainTotal={discounted} mainReady={!previewBlocked && !missingSelection && !stockIssue} currencyCode={previewPricing?.currencyCode ?? offerCurrencyCode ?? 'USD'} />
           {!previewBlocked && (showCartVariantDetails || showPriceSummary || missingSelection) && <div className={styles.bundleSummary}>{showCartVariantDetails && Object.values(grouped).map(({ variant, quantity: count }) => {
             const itemName = Object.values(variant.options).join(' / ') || campaignProduct?.title || '';
             const itemSoldOut = isVariantSoldOut(variant) || (variant.inventoryTracker !== false && variant.inventoryPolicy !== 'continue' && count > variant.inventory);
-            const itemBasePrice = marketPriceReady ? marketPriceFor(variant)! : Math.round(variant.price * 100);
-            const itemOriginal = marketPriceReady ? itemBasePrice * count : Math.round((variant.compareAtPrice ?? variant.price) * 100) * count;
+            const itemBasePrice = marketPriceReady ? marketPriceFor(variant)! : Math.round(variant.price * previewScale);
+            const itemOriginal = marketPriceReady ? itemBasePrice * count : Math.round((variant.compareAtPrice ?? variant.price) * previewScale) * count;
             const itemDiscounted = calculatePreviewPricing([itemBasePrice], previewTier.status === 'unavailable' ? undefined : previewTier.tier).discounted * count;
             return <div key={variant.id}><span>{itemName}{itemSoldOut ? ` (${copy('widget.sold_out')})` : ''} × {count}</span><b><strong className={styles.summarySalePrice}>{moneyFor(itemDiscounted)}</strong> {showOriginalPrices && itemDiscounted < itemOriginal && <del className={styles.summaryOriginalPrice}>{moneyFor(itemOriginal)}</del>}</b></div>;
           })}
-            {showCartVariantDetails && <OfferReceipt selection={offers} translations={translations} locale={locale} currencyCode={previewPricing?.currencyCode ?? 'USD'} />}
+            {showCartVariantDetails && <OfferReceipt selection={offers} translations={translations} locale={locale} currencyCode={previewPricing?.currencyCode ?? offerCurrencyCode ?? 'USD'} />}
             {missingSelection && <p className={styles.stockError} role="alert">{copy("widget.no_stock")}</p>}
             {showPriceSummary && !stockIssue && <><div className={styles.totalRow}><span>{copy("widget.original")}</span><b>{(combinedSafe ? moneyFor(combinedOriginal) : '…')}</b></div><div className={styles.savingsRow}><span>{copy("widget.savings")}</span><b>-{(combinedSafe ? moneyFor(combinedOriginal - combinedTotal) : '…')}</b></div></>}
             {showPriceSummary && !stockIssue && <div className={styles.grandTotal}><span>{copy("widget.total")}</span><b>{(combinedSafe ? moneyFor(combinedTotal) : '…')}</b></div>}

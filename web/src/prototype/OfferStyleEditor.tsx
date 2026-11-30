@@ -12,8 +12,6 @@ const layoutColumns = { stacked: 1, horizontal: 3, grid: 2, list: 1 } as const;
 const baseColorFields = [
   { key: 'sectionTitle', label: 'styleColorsectionTitle', fallback: '#171717' },
   { key: 'title', label: null, fallback: '#171717' },
-  { key: 'text', label: null, fallback: '#171717' },
-  { key: 'background', label: null, fallback: '#ffffff' },
   { key: 'badgeText', label: 'styleColorbadgeText', fallback: '#ffffff' },
   { key: 'badgeBackground', label: 'styleColorbadgeBackground', fallback: '#171717' },
 ] as const;

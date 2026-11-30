@@ -350,7 +350,7 @@
 .group h3 { color: var(--offer-section-color); font-size: var(--offer-section-size); font-weight: var(--offer-section-weight); }
 .productTitle { color: var(--offer-title-color); }
 .badge, .inlineBadge { color: var(--offer-badge-text); background: var(--offer-badge-background); font-size: var(--offer-badge-size); font-weight: var(--offer-badge-weight); border-radius: var(--offer-badge-radius, 4px); padding: 3px 7px; max-width: 100%; }
-.badge { position: absolute; inset-inline-end: 5px; top: -8px; width: max-content; max-width: calc(100% - 10px); box-sizing: border-box; white-space: normal; overflow-wrap: anywhere; z-index: 3; pointer-events: none; }
+.badge { position: absolute; inset-inline-end: 5px; top: 0; transform: translateY(-50%); width: max-content; max-width: calc(100% - 10px); box-sizing: border-box; white-space: normal; overflow-wrap: anywhere; z-index: 3; pointer-events: none; }
 .inlineBadge { align-self: flex-start; }
 .cards { padding-top: 8px; }
 .card label.check { align-items: flex-start; }
@@ -384,11 +384,11 @@
 .cardList .arrows button:first-child { inset-inline-start: 0; }
 .cardList .arrows button:last-child { inset-inline-end: 0; }
 .cardList .arrows button[hidden] { display: none; }
-.group[data-offer-kind="gifts"] .badge { inset-inline-end: auto; left: 50%; transform: translateX(-50%); }
+.group[data-offer-kind="gifts"] .badge { inset-inline: 0; margin-inline: auto; transform: translateY(-50%); }
 .price { justify-content: space-between; color: var(--offer-price-color); font-size: var(--offer-price-size); font-weight: var(--offer-price-weight); }
 .price del { color: var(--offer-compare-price-color); font-size: var(--offer-compare-price-size); font-weight: var(--offer-compare-price-weight); }
 .savings { color: var(--offer-savings-color); font-size: var(--offer-savings-size); font-weight: var(--offer-savings-weight); }
-.card .variantDropdown select { color: var(--offer-variant-color); font-size: var(--offer-variant-size); font-weight: var(--offer-variant-weight); }
+.card .variantDropdown select { height: auto; min-height: 0; max-height: none; line-height: 1.4; color: var(--offer-variant-color); font-size: var(--offer-variant-size); font-weight: var(--offer-variant-weight); }
 
 /* Internal card composition follows the effective responsive column count. */
 .card[data-offer-orientation="horizontal"] { display: grid; grid-template-columns: minmax(0, min(35%, var(--offer-image-size))) minmax(0, 1fr); align-items: start; }

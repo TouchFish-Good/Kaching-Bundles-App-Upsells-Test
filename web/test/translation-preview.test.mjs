@@ -70,15 +70,22 @@ test('translation preview shows inline cart outcomes without examples or real ca
     const { Translations } = await vite.ssrLoadModule('/src/prototype/Translations.tsx');
     const { translationCopy } = await vite.ssrLoadModule('/src/prototype/translation-preview.ts');
     const requests = [];
+    const catalog = Array.from({length:6}, (_,i) => ({id:`p${i}`,title:`Preview product ${i}`,imageUrl:null,variants:[{id:`v${i}`,title:'Small',price:12,compareAtPrice:null,available:true,inventory:20,inventoryPolicy:'deny',inventoryTracker:true,options:[{name:'Size',value:'Small'}],imageUrl:null}]}));
     const fetcher = async (url, options) => {
       requests.push({ url, method: options?.method ?? 'GET' });
-      return { ok: true, json: async () => url.includes('store-languages') ? { defaultLanguage: 'en', languages: ['en'] } : url.includes('/products') ? { products: [], nextPageInfo: null, missingIds: [] } : { translations: {} } };
+      if (String(url).match(/\/(gifts|bundles)\/preview/)) return new Response(JSON.stringify({version:2,...JSON.parse(options.body),products:JSON.parse(options.body).selection.map(item => ({id:item.productId,title:catalog.find(p=>p.id===item.productId).title,identityVerified:true,available:true,availability:'available',variants:item.variantIds.map(id=>({id,title:'Small',available:true,availability:'available',price:{amountMinor:1200,currencyCode:'USD',currencyDecimals:2}}))}))}),{headers:{'Content-Type':'application/json'}});
+      if (String(url).includes('/markets')) return {ok:true,json:async()=>({shopCurrencyCode:'USD',markets:[{id:'primary',enabled:true,primary:true,currencyCode:'USD',defaultLocale:'en',regionCodes:['US']}]})};
+      return { ok: true, json: async () => url.includes('store-languages') ? { defaultLanguage: 'en', languages: ['en'] } : url.includes('/products') ? { products: catalog, nextPageInfo: null, missingIds: [] } : { translations: {} } };
     };
     root = createRoot(document.getElementById('root'));
     await act(async () => { root.render(React.createElement(I18nextProvider, { i18n }, React.createElement(Translations, { shopId: 'preview-shop', notify: () => {}, fetcher }))); });
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+    await act(async () => { await new Promise(resolve=>setTimeout(resolve,400)); });
+    assert.equal(document.querySelectorAll('[data-rule-id]').length,4);
+    const sampleIds=[...document.querySelectorAll('[data-rule-id]')].map(el=>el.dataset.ruleId);
+    const sampleCalls=requests.filter(r=>r.url.includes('/preview')).length;
     assert.equal(document.querySelector('[data-translation-example]'), null);
-    assert.equal(document.querySelectorAll('textarea').length, 16);
+    assert.equal(document.querySelectorAll('textarea').length, 21);
     assert.equal(document.querySelector('textarea[aria-label$="Adding bundle..."]'), null);
     for (const text of ['Bundle & save', 'Save {saving_amount}', 'Original', 'Estimated savings', 'Bundle total', 'Add {quantity} to cart · {price}']) {
       const row = [...document.querySelectorAll('textarea')].find((field) => field.getAttribute('aria-label').endsWith(text)).parentElement.parentElement;
@@ -95,6 +102,8 @@ test('translation preview shows inline cart outcomes without examples or real ca
       assert.ok(widget.querySelector('[data-offer-kind]'), 'empty heading retains offer preview');
     }
 
+    assert.deepEqual([...document.querySelectorAll('[data-rule-id]')].map(el=>el.dataset.ruleId),sampleIds);
+    assert.equal(requests.filter(r=>r.url.includes('/preview')).length,sampleCalls,'editing translations must not refetch products');
     assert.ok(widget.querySelector('[class*="grandTotal"]'));
     assert.ok(widget.querySelector('[class*="summarySalePrice"]'));
     const field = document.querySelector('textarea[aria-label$="Bundle total"]');
@@ -128,7 +137,8 @@ test('translation preview shows inline cart outcomes without examples or real ca
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 750)); });
     assert.equal(button.getAttribute('aria-busy'), 'false');
     assert.equal(widget.querySelector('[data-cart-feedback]').textContent, '', 'switching scenarios cancels the pending result');
-    assert.ok(requests.every(({ method }) => method === 'GET'));
+    assert.ok(requests.every(({url,method}) => method === 'GET' || (method === 'POST' && /\/(gifts|bundles)\/preview/.test(url))));
+    assert.ok(!requests.some(({url})=>url.includes('/cart/')||url.includes('/campaigns')));
   } finally {
     if (root) await act(() => root.unmount());
     Object.assign(globalThis, previous);
@@ -143,7 +153,7 @@ test('translation hints only describe conditional copy and cart outcome controls
   try {
     const { translationCopy, translationUsageKeys } = await vite.ssrLoadModule('/src/prototype/translation-preview.ts');
     const { APP_LOCALES } = await vite.ssrLoadModule('/src/prototype/admin-locale.ts');
-    assert.equal(translationCopy.length, 16);
+    assert.equal(translationCopy.length, 21);
     for (const key of ['widget.gifts.title', 'widget.bundles.title']) assert.ok(translationCopy.some(entry => entry.key === key && entry.location === 'Widget header'));
     for (const key of ['widget.title', 'widget.tier_savings_badge', 'widget.original', 'widget.savings', 'widget.total', 'widget.add_to_cart']) assert.equal(translationUsageKeys[key], undefined);
     for (const key of ['widget.description', 'widget.tier_rule', 'widget.checkout_note', 'widget.adding']) assert.equal(translationCopy.some((entry) => entry.key === key), false);
