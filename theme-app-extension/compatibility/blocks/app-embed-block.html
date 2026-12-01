@@ -3,7 +3,7 @@
   data-position="{{ block.settings.gift_badge_position }}"
   data-font-size="{{ block.settings.gift_badge_font_size }}"
   data-icon-size="{{ block.settings.gift_badge_icon_size }}"
-  style="--qb-cart-gift-badge-background: {{ block.settings.gift_badge_background }}; --qb-cart-gift-badge-color: {{ block.settings.gift_badge_color }};"></div>
+  style="--qb-cart-gift-badge-background: {{ block.settings.gift_badge_background }}; --qb-cart-gift-badge-color: {{ block.settings.gift_badge_color.hex }};"></div>
 <script src="{{ asset_url 'cart-associations.js' }}" defer></script>
 {{#schema}}
 {
