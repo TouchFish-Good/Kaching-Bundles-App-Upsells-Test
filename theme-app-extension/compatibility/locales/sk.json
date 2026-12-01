@@ -30,7 +30,8 @@
       "offer_unlock": "Unlock with {quantity} items",
       "check_cart": "Skontrolovať košík",
       "gift_property_label": "Darček",
-      "gift_property_value": "Získané s {product_title}"
+      "gift_property_value": "Získané s {product_title}",
+      "cart_gift_badge": "Darček"
     }
   }
 }

@@ -131,11 +131,14 @@
   function giftBadgeConfig() {
     const node = host.document.querySelector('[data-qb-gift-badge-config]');
     const position = node?.getAttribute('data-position');
+    const label = (node?.getAttribute('data-label') || host.document.querySelector('[data-qb-copy="widget.cart_gift_badge"]')?.textContent)?.trim();
     const size = (name, min, max, fallback) => {
       const raw = node?.getAttribute(name), value = Number(raw);
       return raw && Number.isFinite(value) ? Math.max(min, Math.min(max, Math.round(value))) : fallback;
     };
     return { enabled:node?.getAttribute('data-enabled') !== 'false',
+      showText:node?.getAttribute('data-show-text') !== 'false', showIcon:node?.getAttribute('data-show-icon') !== 'false',
+      label:label && label !== 'app_block.widget.cart_gift_badge' && !/^translation missing/i.test(label) ? label : 'Gift',
       position:['top-left','top-right','bottom-left','bottom-right'].includes(position) ? position : 'top-left',
       fontSize:size('data-font-size', 8, 20, 11), iconSize:size('data-icon-size', 8, 24, 14),
       background:node ? node.style.getPropertyValue('--qb-cart-gift-badge-background') || 'transparent' : '',
@@ -163,7 +166,7 @@
       for (const row of host.document.querySelectorAll('.cart-item[data-key]')) {
         const picture = row.querySelector('.cart-item__picture');
         const owned = [...row.querySelectorAll('[data-qb-gift-badge]')];
-        if (!config.enabled || !keys.get(row.getAttribute('data-key')) || !picture) {
+        if (!config.enabled || (!config.showText && !config.showIcon) || !keys.get(row.getAttribute('data-key')) || !picture) {
           owned.forEach(node => node.remove());
           continue;
         }
@@ -181,9 +184,19 @@
           path.setAttribute('fill-rule', 'evenodd'); path.setAttribute('clip-rule', 'evenodd'); path.setAttribute('fill', 'currentColor');
           path.setAttribute('d', 'M14.5 2C16.433 2 18 3.567 18 5.5C18 6.03681 17.8791 6.54536 17.6631 7H19C20.6569 7 22 8.34315 22 10V11C22 11.7398 21.5971 12.3835 21 12.7295V18C21 20.2091 19.2091 22 17 22H7C4.79086 22 3 20.2091 3 18V12.7295C2.4029 12.3835 2 11.7398 2 11V10C2 8.34315 3.34315 7 5 7H6.33691C6.12093 6.54536 6 6.03681 6 5.5C6 3.567 7.567 2 9.5 2C10.4797 2 11.3647 2.40311 12 3.05176C12.6353 2.40311 13.5203 2 14.5 2ZM5 18C5 19.1046 5.89543 20 7 20H11V13H5V18ZM13 20H17C18.1046 20 19 19.1046 19 18V13H13V20ZM13 11H20V10C20 9.44771 19.5523 9 19 9H13V11ZM5 9C4.44772 9 4 9.44772 4 10V11H11V9H5ZM9.5 4C8.67157 4 8 4.67157 8 5.5C8 6.32843 8.67157 7 9.5 7H11V5.5C11 4.67157 10.3284 4 9.5 4ZM14.5 4C13.6716 4 13 4.67157 13 5.5V7H14.5C15.3284 7 16 6.32843 16 5.5C16 4.67157 15.3284 4 14.5 4Z');
           icon.appendChild(path); tag.appendChild(icon);
-          tag.appendChild(host.document.createTextNode('Gift'));
+          const label = host.document.createElement('span');
+          label.className = 'qb-cart-gift-badge__label';
+          tag.appendChild(label);
           slot.appendChild(tag);
         }
+        const label = slot.querySelector('.qb-cart-gift-badge__label');
+        if (label.textContent !== config.label) label.textContent = config.label;
+        for (const [node, visible] of [[label, config.showText], [slot.querySelector('svg'), config.showIcon]]) {
+          if (node.hasAttribute('hidden') === visible) {
+            if (visible) node.removeAttribute('hidden'); else node.setAttribute('hidden', '');
+          }
+        }
+        if (slot.getAttribute('aria-label') !== config.label) slot.setAttribute('aria-label', config.label);
         applyGiftBadgeConfig(slot, config);
         picture.classList.add('qb-cart-gift-badge-anchor');
         badgeAnchors.add(picture); liveAnchors.add(picture);
@@ -201,6 +214,8 @@
 :where(.qb-cart-gift-badge-anchor) { position: relative; }
 .qb-cart-gift-badge { position: absolute; top: 0; left: 0; z-index: 1; display: inline-flex; max-width: 100%; box-sizing: border-box; pointer-events: none; }
 .qb-cart-gift-badge__text { display: inline-flex; align-items: center; justify-content: center; flex-wrap: wrap; max-width: 100%; box-sizing: border-box; gap: 3px; padding: 3px 6px; border-radius: 4px; background: var(--qb-cart-gift-badge-background, linear-gradient(134deg, #E91E63 0%, #FF6584 100%)); color: var(--qb-cart-gift-badge-color, #fff); font-family: inherit; font-size: var(--qb-cart-gift-badge-font-size, 11px); font-weight: 600; line-height: 1.2; white-space: nowrap; text-align: left; }
+.qb-cart-gift-badge__label { white-space: normal; overflow-wrap: anywhere; min-width: 0; }
+.qb-cart-gift-badge__label[hidden], .qb-cart-gift-badge__icon[hidden] { display: none; }
 .qb-cart-gift-badge__icon { flex: none; color: inherit; font-size: var(--qb-cart-gift-badge-icon-size, 14px); }
 `;
         (host.document.head || host.document.documentElement).appendChild(style);
@@ -333,7 +348,7 @@
           node.matches?.('.cart-item, ' + configSelector) || node.querySelector?.('.cart-item, ' + configSelector)))) return;
       badgeTimer = setTimeout(() => { badgeTimer = null; renderGiftBadges(); }, 0);
     });
-    observer.observe(host.document.documentElement || host.document, {childList:true, subtree:true, attributes:true, attributeFilter:['data-key', 'disabled', 'max', 'style', 'data-enabled', 'data-position', 'data-font-size', 'data-icon-size']});
+    observer.observe(host.document.documentElement || host.document, {childList:true, subtree:true, attributes:true, attributeFilter:['data-key', 'disabled', 'max', 'style', 'data-enabled', 'data-show-text', 'data-show-icon', 'data-label', 'data-position', 'data-font-size', 'data-icon-size']});
   }
   host.fetch = function (input, init) {
     if (!isCartWrite(input, init)) return rawFetch(input, init);

@@ -30,7 +30,8 @@
       "offer_unlock": "Unlock with {quantity} items",
       "check_cart": "Semak troli",
       "gift_property_label": "Hadiah",
-      "gift_property_value": "Diterima bersama {product_title}"
+      "gift_property_value": "Diterima bersama {product_title}",
+      "cart_gift_badge": "Hadiah"
     }
   }
 }

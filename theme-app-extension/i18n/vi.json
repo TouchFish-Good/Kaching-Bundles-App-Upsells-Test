@@ -30,7 +30,8 @@
       "offer_unlock": "Unlock with {quantity} items",
       "check_cart": "Kiểm tra giỏ hàng",
       "gift_property_label": "Quà tặng",
-      "gift_property_value": "Nhận kèm {product_title}"
+      "gift_property_value": "Nhận kèm {product_title}",
+      "cart_gift_badge": "Quà tặng"
     }
   }
 }

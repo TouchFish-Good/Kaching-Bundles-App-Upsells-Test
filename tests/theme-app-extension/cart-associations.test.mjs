@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import Handlebars from 'handlebars';
 import {parseHTML} from 'linkedom';
 const source=()=>fs.readFileSync(new URL('../../theme-app-extension/public/cart-associations.js',import.meta.url),'utf8');
 function load(host={}) { vm.runInNewContext(source(),{globalThis:host,URL,setTimeout,clearTimeout,AbortController,console}); return host.QuantityBreaksCart; }
@@ -376,4 +377,50 @@ test('badge controls clamp size inputs and use safe corner defaults',async()=>{
  const h=harness({items:[line('main'),line()]});h.host.document.body.innerHTML='<div hidden data-qb-gift-badge-config data-position="invalid" data-font-size="1000" data-icon-size="NaN"></div>'+quantityRow('gift:gift');await h.api.reconcile();
  const badge=h.host.document.querySelector('[data-qb-gift-badge]');assert.equal(badge.style.top,'0');assert.equal(badge.style.left,'0');assert.equal(badge.style.getPropertyValue('--qb-cart-gift-badge-font-size'),'20px');assert.equal(badge.style.getPropertyValue('--qb-cart-gift-badge-icon-size'),'14px');
  assert.equal(badge.style.getPropertyValue('--qb-cart-gift-badge-background'),'transparent');
+});
+
+
+test('gift badge independently toggles localized text and icon without unlocking quantities or reading cart again',async()=>{
+ const {document,window}=parseHTML('<html><body></body></html>');let reads=0;
+ const host={document,MutationObserver:window.MutationObserver,Event:window.Event,location:{href:'https://shop.test/cart',origin:'https://shop.test',reload(){}},fetch:async()=>{reads++;return {ok:true,json:async()=>({items:[line('main'),line()]})};}};
+ const api=load(host);document.body.innerHTML='<div hidden data-qb-gift-badge-config data-label="赠品" data-show-text="true" data-show-icon="true"></div>'+quantityRow('gift:gift');await api.reconcile();await tick();const initialReads=reads;
+ const config=document.querySelector('[data-qb-gift-badge-config]');
+ for(const [showText,showIcon] of [[true,true],[false,true],[true,false],[false,false],[true,true]]){
+  config.setAttribute('data-show-text',String(showText));config.setAttribute('data-show-icon',String(showIcon));await tick();
+  const badge=document.querySelector('[data-qb-gift-badge]');
+  assert.equal(!!badge,showText||showIcon);
+  if(badge){assert.equal(badge.querySelector('.qb-cart-gift-badge__label').hidden,!showText);assert.equal(badge.querySelector('svg').hasAttribute('hidden'),!showIcon);assert.equal(badge.getAttribute('aria-label'),'赠品');}
+  assert.equal(document.querySelector('[name=plus]').hasAttribute('disabled'),true);
+ }
+ config.setAttribute('data-label','<img src=x onerror=alert(1)>');await tick();
+ assert.equal(document.querySelector('.qb-cart-gift-badge__label').textContent,'<img src=x onerror=alert(1)>');assert.equal(document.querySelector('.qb-cart-gift-badge img'),null);
+ assert.equal(reads,initialReads);
+});
+
+test('every existing storefront locale renders a gift badge through the OS2.1 embed and carries the same OS3 copy',async()=>{
+ const root=new URL('../../theme-app-extension/',import.meta.url);const template=fs.readFileSync(new URL('compatibility/blocks/app-embed-block.html',root),'utf8');
+ const schema=JSON.parse(template.match(/{{#schema}}([\s\S]*?){{\/schema}}/)[1]);const hb=Handlebars.create();
+ const names=fs.readdirSync(new URL('i18n/',root)).filter(name=>name.endsWith('.json')&&!name.endsWith('.schema.json'));assert.equal(names.length,36);
+ for(const name of names){
+  const locale=name.slice(0,-5),copy=JSON.parse(fs.readFileSync(new URL('i18n/'+name,root),'utf8'));const label=copy.app_block.widget.cart_gift_badge;
+  assert.ok(typeof label==='string'&&label.trim(),locale+' has translated gift badge');
+  hb.registerHelper('t',key=>key.split('.').reduce((v,k)=>v?.[k],schema.locales[locale])||key);
+  const settings=Object.fromEntries(schema.settings.map(s=>[s.id,s.default]));
+  assert.equal(settings.gift_badge_show_text,true);assert.equal(settings.gift_badge_show_icon,true);
+  const h=harness({items:[line('main'),line()]});h.host.document.body.innerHTML=hb.compile(template.split('<script')[0])({block:{settings}})+quantityRow('gift:gift');await h.api.reconcile();
+  assert.equal(h.host.document.querySelector('.qb-cart-gift-badge__label').textContent,label,locale);
+  if(locale==='zh-hans-cn')assert.equal(label,'赠品');if(locale==='zh-hant-tw')assert.equal(label,'贈品');if(locale==='en')assert.equal(label,'Gift');
+ }
+});
+
+test('missing badge copy falls back to Gift while translated copy updates after embed replacement',async()=>{
+ const h=harness({items:[line('main'),line()]});h.host.document.body.innerHTML='<div hidden data-qb-gift-badge-config data-label="app_block.widget.cart_gift_badge"></div>'+quantityRow('gift:gift');await h.api.reconcile();
+ assert.equal(h.host.document.querySelector('.qb-cart-gift-badge__label').textContent,'Gift');
+ h.host.document.querySelector('[data-qb-gift-badge-config]').setAttribute('data-label','贈品');await h.api.reconcile();
+ assert.equal(h.host.document.querySelector('.qb-cart-gift-badge__label').textContent,'贈品');
+});
+
+test('product-only runtime uses localized product copy when global embed is absent',async()=>{
+ const h=harness({items:[line('main'),line()]});h.host.document.body.innerHTML='<span hidden data-qb-copy="widget.cart_gift_badge">赠品</span>'+quantityRow('gift:gift');await h.api.reconcile();
+ assert.equal(h.host.document.querySelector('.qb-cart-gift-badge__label')?.textContent,'赠品');
 });

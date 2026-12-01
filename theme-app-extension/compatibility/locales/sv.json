@@ -30,7 +30,8 @@
       "offer_unlock": "Unlock with {quantity} items",
       "check_cart": "Kontrollera varukorgen",
       "gift_property_label": "Gåva",
-      "gift_property_value": "Erhållen med {product_title}"
+      "gift_property_value": "Erhållen med {product_title}",
+      "cart_gift_badge": "Gåva"
     }
   }
 }

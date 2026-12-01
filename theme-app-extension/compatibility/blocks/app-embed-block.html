@@ -1,5 +1,8 @@
 <div hidden data-qb-gift-badge-config
   data-enabled="{{ block.settings.gift_badge_enabled }}"
+  data-show-text="{{ block.settings.gift_badge_show_text }}"
+  data-show-icon="{{ block.settings.gift_badge_show_icon }}"
+  data-label="{{t 'app_block.widget.cart_gift_badge'}}"
   data-position="{{ block.settings.gift_badge_position }}"
   data-font-size="{{ block.settings.gift_badge_font_size }}"
   data-icon-size="{{ block.settings.gift_badge_icon_size }}"
@@ -14,6 +17,18 @@
       "type": "switch",
       "id": "gift_badge_enabled",
       "label": "显示赠品标签",
+      "default": true
+    },
+    {
+      "type": "switch",
+      "id": "gift_badge_show_text",
+      "label": "显示文字",
+      "default": true
+    },
+    {
+      "type": "switch",
+      "id": "gift_badge_show_icon",
+      "label": "显示图标",
       "default": true
     },
     {
@@ -72,14 +87,260 @@
     }
   ],
   "locales": {
+    "ar": {
+      "app_block": {
+        "widget": {
+          "cart_gift_badge": "هدية"
+        }
+      }
+    },
+    "bg": {
+      "app_block": {
+        "widget": {
+          "cart_gift_badge": "Подарък"
+        }
+      }
+    },
+    "cs": {
+      "app_block": {
+        "widget": {
+          "cart_gift_badge": "Dárek"
+        }
+      }
+    },
+    "da": {
+      "app_block": {
+        "widget": {
+          "cart_gift_badge": "Gave"
+        }
+      }
+    },
+    "de": {
+      "app_block": {
+        "widget": {
+          "cart_gift_badge": "Geschenk"
+        }
+      }
+    },
+    "el": {
+      "app_block": {
+        "widget": {
+          "cart_gift_badge": "Δώρο"
+        }
+      }
+    },
     "en": {
-      "name": "Cart offer linking"
+      "name": "Cart offer linking",
+      "app_block": {
+        "widget": {
+          "cart_gift_badge": "Gift"
+        }
+      }
+    },
+    "es": {
+      "app_block": {
+        "widget": {
+          "cart_gift_badge": "Regalo"
+        }
+      }
+    },
+    "et": {
+      "app_block": {
+        "widget": {
+          "cart_gift_badge": "Kingitus"
+        }
+      }
+    },
+    "fi": {
+      "app_block": {
+        "widget": {
+          "cart_gift_badge": "Lahja"
+        }
+      }
+    },
+    "fr": {
+      "app_block": {
+        "widget": {
+          "cart_gift_badge": "Cadeau"
+        }
+      }
+    },
+    "hi": {
+      "app_block": {
+        "widget": {
+          "cart_gift_badge": "उपहार"
+        }
+      }
+    },
+    "hr": {
+      "app_block": {
+        "widget": {
+          "cart_gift_badge": "Poklon"
+        }
+      }
+    },
+    "hu": {
+      "app_block": {
+        "widget": {
+          "cart_gift_badge": "Ajándék"
+        }
+      }
+    },
+    "id": {
+      "app_block": {
+        "widget": {
+          "cart_gift_badge": "Hadiah"
+        }
+      }
+    },
+    "it": {
+      "app_block": {
+        "widget": {
+          "cart_gift_badge": "Omaggio"
+        }
+      }
+    },
+    "ja": {
+      "app_block": {
+        "widget": {
+          "cart_gift_badge": "プレゼント"
+        }
+      }
+    },
+    "ko": {
+      "app_block": {
+        "widget": {
+          "cart_gift_badge": "사은품"
+        }
+      }
+    },
+    "lt": {
+      "app_block": {
+        "widget": {
+          "cart_gift_badge": "Dovana"
+        }
+      }
+    },
+    "lv": {
+      "app_block": {
+        "widget": {
+          "cart_gift_badge": "Dāvana"
+        }
+      }
+    },
+    "ms": {
+      "app_block": {
+        "widget": {
+          "cart_gift_badge": "Hadiah"
+        }
+      }
+    },
+    "nb": {
+      "app_block": {
+        "widget": {
+          "cart_gift_badge": "Gave"
+        }
+      }
+    },
+    "nl": {
+      "app_block": {
+        "widget": {
+          "cart_gift_badge": "Cadeau"
+        }
+      }
+    },
+    "pl": {
+      "app_block": {
+        "widget": {
+          "cart_gift_badge": "Prezent"
+        }
+      }
+    },
+    "pt-br": {
+      "app_block": {
+        "widget": {
+          "cart_gift_badge": "Brinde"
+        }
+      }
+    },
+    "pt-pt": {
+      "app_block": {
+        "widget": {
+          "cart_gift_badge": "Oferta"
+        }
+      }
+    },
+    "ro": {
+      "app_block": {
+        "widget": {
+          "cart_gift_badge": "Cadou"
+        }
+      }
+    },
+    "ru": {
+      "app_block": {
+        "widget": {
+          "cart_gift_badge": "Подарок"
+        }
+      }
+    },
+    "sk": {
+      "app_block": {
+        "widget": {
+          "cart_gift_badge": "Darček"
+        }
+      }
+    },
+    "sl": {
+      "app_block": {
+        "widget": {
+          "cart_gift_badge": "Darilo"
+        }
+      }
+    },
+    "sv": {
+      "app_block": {
+        "widget": {
+          "cart_gift_badge": "Gåva"
+        }
+      }
+    },
+    "th": {
+      "app_block": {
+        "widget": {
+          "cart_gift_badge": "ของแถม"
+        }
+      }
+    },
+    "tr": {
+      "app_block": {
+        "widget": {
+          "cart_gift_badge": "Hediye"
+        }
+      }
+    },
+    "vi": {
+      "app_block": {
+        "widget": {
+          "cart_gift_badge": "Quà tặng"
+        }
+      }
     },
     "zh-hans-cn": {
-      "name": "购物车赠品与捆绑联动"
+      "name": "购物车赠品与捆绑联动",
+      "app_block": {
+        "widget": {
+          "cart_gift_badge": "赠品"
+        }
+      }
     },
     "zh-hant-tw": {
-      "name": "購物車贈品與捆綁連動"
+      "name": "購物車贈品與捆綁連動",
+      "app_block": {
+        "widget": {
+          "cart_gift_badge": "贈品"
+        }
+      }
     }
   }
 }

@@ -87,3 +87,14 @@ test('refuses missing template translations and oversized blocks before writing 
   assert.match(oversized.stderr, /102400|100\s*KiB/);
   assert.equal(readFileSync(file('compatibility/blocks/app-block.html'), 'utf8'), template);
 });
+
+
+test('sync generates embed-local translations for all locales and detects drift without copying unrelated widget text',t=>{
+ const {file,run}=fixture(t);
+ writeFileSync(file('compatibility/blocks/app-embed-block.html'),`<div data-label="{{t 'app_block.widget.title'}}"></div>\n{{#schema}}${JSON.stringify({name:'Cart offer linking',target:'body',settings:[],locales:{en:{name:'Cart offer linking'}}})}{{/schema}}`);
+ assert.equal(run().status,0);
+ const schema=JSON.parse(readFileSync(file('compatibility/blocks/app-embed-block.html'),'utf8').match(/{{#schema}}([\s\S]*?){{\/schema}}/)[1]);
+ assert.equal(schema.locales.en.name,'Cart offer linking');assert.equal(schema.locales['zh-hans-cn'].app_block.widget.title,'多件折扣');assert.equal(schema.locales.en.app_block.widget.add,undefined);
+ const path=file('compatibility/blocks/app-embed-block.html');writeFileSync(path,readFileSync(path,'utf8').replace('多件折扣','过期文案'));assert.notEqual(run('--check').status,0);
+ assert.equal(run().status,0);writeFileSync(file('i18n/zh-hans-cn.json'),'{"app_block":{"widget":{"add":"添加"}}}');assert.notEqual(run().status,0);
+});

@@ -1,5 +1,8 @@
 <div hidden data-qb-gift-badge-config
   data-enabled="{{ block.settings.gift_badge_enabled }}"
+  data-show-text="{{ block.settings.gift_badge_show_text }}"
+  data-show-icon="{{ block.settings.gift_badge_show_icon }}"
+  data-label="{{ "app_block.widget.cart_gift_badge" | t() }}"
   data-position="{{ block.settings.gift_badge_position }}"
   data-font-size="{{ block.settings.gift_badge_font_size }}"
   data-icon-size="{{ block.settings.gift_badge_icon_size }}"
@@ -14,6 +17,18 @@
       "type": "switch",
       "id": "gift_badge_enabled",
       "label": "显示赠品标签",
+      "default": true
+    },
+    {
+      "type": "switch",
+      "id": "gift_badge_show_text",
+      "label": "显示文字",
+      "default": true
+    },
+    {
+      "type": "switch",
+      "id": "gift_badge_show_icon",
+      "label": "显示图标",
       "default": true
     },
     {

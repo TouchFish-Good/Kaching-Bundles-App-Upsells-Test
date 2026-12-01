@@ -30,7 +30,8 @@
       "offer_unlock": "Unlock with {quantity} items",
       "check_cart": "Sprawdź koszyk",
       "gift_property_label": "Prezent",
-      "gift_property_value": "Otrzymano z {product_title}"
+      "gift_property_value": "Otrzymano z {product_title}",
+      "cart_gift_badge": "Prezent"
     }
   }
 }

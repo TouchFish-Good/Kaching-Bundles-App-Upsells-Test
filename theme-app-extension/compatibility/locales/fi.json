@@ -30,7 +30,8 @@
       "offer_unlock": "Unlock with {quantity} items",
       "check_cart": "Tarkista ostoskori",
       "gift_property_label": "Lahja",
-      "gift_property_value": "Saatu tuotteen {product_title} mukana"
+      "gift_property_value": "Saatu tuotteen {product_title} mukana",
+      "cart_gift_badge": "Lahja"
     }
   }
 }

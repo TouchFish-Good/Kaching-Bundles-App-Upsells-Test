@@ -30,7 +30,8 @@
       "offer_unlock": "Unlock with {quantity} items",
       "check_cart": "Winkelwagen controleren",
       "gift_property_label": "Cadeau",
-      "gift_property_value": "Ontvangen bij {product_title}"
+      "gift_property_value": "Ontvangen bij {product_title}",
+      "cart_gift_badge": "Cadeau"
     }
   }
 }

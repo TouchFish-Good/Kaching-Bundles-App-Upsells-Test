@@ -1475,3 +1475,10 @@ Implemented switch, four positions, color_background direct CSS gradient, shared
 2026-12-01 follow-up: OS3 default gradient changed to `linear-gradient(134deg, #E91E63 0%, #FF6584 100%)`. OS2.1 compatibility schema uses `color` with default `#E91E63` because current official search did not establish color_background support for 2.1. Actual 2.1 editor verification pending. Earlier screenshot predates this default change.
 
 2026-12-01: Gift badge corner offsets changed from 6px to 0 in both runtimes; maximum width now 100%. Internal text padding retained. Updated four-corner regression assertions; live storefront visual verification pending.
+
+## 2026-12-01 购物车赠品标签多语言及独立开关
+
+- 已本地实现：覆盖现有36种店铺语言，新增 `app_block.widget.cart_gift_badge`；简体“赠品”、繁体“贈品”、英文“Gift”。OS3使用i18n和t过滤器，OS2.1同步locales及嵌入块schema.locales；商品块单独加载脚本时也提供本地化文案。
+- 两套App Embed新增默认开启的“显示文字”“显示图标”switch，支持文字+图标、仅文字、仅图标；两者关闭时隐藏整个标签，赠品数量保护仍保持。配置改变和购物车重绘无需额外API读取。缺少翻译时回退Gift；译文以textContent写入。
+- 红绿测试验证：相关购物车与同步测试53/53通过。完整主题测试222项221通过，唯一既有失败为 `unchanged default desktop and mobile configuration renders a usable widget` 的圆角10px/8px差异。主题同步、JS语法、OS3嵌入模板SLine语法与diff检查通过；OS2.1 blocks总计82413字节，低于102400字节限制。
+- 本地Chrome验证简体/繁体/德语，独立开关、重绘、隐藏后数量仍受限；390px移动端最大字号长译文未超出80px图片。参考和验证截图及模拟服务见local/gift-badge-i18n-switches。实际SHOPLINE编辑器控件保存、平台语言回退、实店发布效果尚待验证。未推送或部署本批改动。

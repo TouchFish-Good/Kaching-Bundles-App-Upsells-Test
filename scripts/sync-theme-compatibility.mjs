@@ -15,13 +15,16 @@ const schemaPattern = /{{#schema}}([\s\S]*?){{\/schema}}/;
 const schemaMatch = schemaPattern.exec(template);
 if (!schemaMatch) throw new Error(`${templatePath}: missing schema block`);
 const schema = JSON.parse(schemaMatch[1]);
+const embedPath = 'compatibility/blocks/app-embed-block.html';
+const embed = (await optionalRead(embedPath))?.toString('utf8');
+const embedKeys = [...(embed || '').matchAll(/{{\s*t\s+'([^']+)'\s*}}/g)].map(([, key]) => key);
 const keys = [...template.matchAll(/{{\s*t\s+'([^']+)'\s*}}/g)].map(([, key]) => key);
 const sources = (await list('i18n/')).filter(name => name.endsWith('.json') && !name.endsWith('.schema.json')).sort();
 for (const name of sources) {
   const content = await read(`i18n/${name}`);
   const locale = name.slice(0, -5);
   const copy = JSON.parse(content.toString('utf8'));
-  for (const key of keys) {
+  for (const key of [...keys, ...embedKeys]) {
     if (typeof key.split('.').reduce((value, part) => value?.[part], copy) !== 'string') {
       throw new Error(`${locale}: missing storefront translation ${key}`);
     }
@@ -39,9 +42,23 @@ const generatedSchema = { ...schema, name, settings: schema.settings ?? [], loca
 // Use a callback so merchant copy containing $& or $1 is never interpreted as
 // a String.replace substitution. Preserve placeholder strings verbatim.
 const generatedTemplate = template.replace(schemaPattern, () => `{{#schema}}\n${JSON.stringify(generatedSchema, null, 2)}\n{{/schema}}`);
+if (embed && embedKeys.length) {
+  const embedSchema = JSON.parse(schemaPattern.exec(embed)[1]);
+  const embedLocales = {};
+  for (const [locale, copy] of Object.entries(locales)) {
+    const translated = embedSchema.locales?.[locale]?.name ? { name:embedSchema.locales[locale].name } : {};
+    for (const key of embedKeys) {
+      const parts = key.split('.'); let target = translated;
+      for (const part of parts.slice(0, -1)) target = target[part] ||= {};
+      target[parts.at(-1)] = parts.reduce((value, part) => value[part], copy);
+    }
+    embedLocales[locale] = translated;
+  }
+  outputs.set(embedPath, Buffer.from(embed.replace(schemaPattern, () => `{{#schema}}\n${JSON.stringify({...embedSchema, locales:embedLocales}, null, 2)}\n{{/schema}}`)));
+}
 let blockBytes = Buffer.byteLength(generatedTemplate);
 for (const block of await list('compatibility/blocks/')) {
-  if (block !== 'app-block.html' && block.endsWith('.html')) blockBytes += (await read(`compatibility/blocks/${block}`)).length;
+  if (block !== 'app-block.html' && block.endsWith('.html')) blockBytes += (outputs.get(`compatibility/blocks/${block}`) || await read(`compatibility/blocks/${block}`)).length;
 }
 if (blockBytes > 102400) throw new Error(`OS2.1 blocks exceed 100 KiB (102400 bytes): ${blockBytes}`);
 outputs.set(templatePath, Buffer.from(generatedTemplate));

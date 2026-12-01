@@ -30,7 +30,8 @@
       "offer_unlock": "Unlock with {quantity} items",
       "check_cart": "Verifică coșul",
       "gift_property_label": "Cadou",
-      "gift_property_value": "Primit cu {product_title}"
+      "gift_property_value": "Primit cu {product_title}",
+      "cart_gift_badge": "Cadou"
     }
   }
 }

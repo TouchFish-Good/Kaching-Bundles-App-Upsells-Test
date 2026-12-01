@@ -30,7 +30,8 @@
       "offer_unlock": "Unlock with {quantity} items",
       "check_cart": "Έλεγχος καλαθιού",
       "gift_property_label": "Δώρο",
-      "gift_property_value": "Λήφθηκε με {product_title}"
+      "gift_property_value": "Λήφθηκε με {product_title}",
+      "cart_gift_badge": "Δώρο"
     }
   }
 }
