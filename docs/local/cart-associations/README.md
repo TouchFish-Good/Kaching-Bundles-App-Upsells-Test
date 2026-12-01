@@ -7,7 +7,7 @@
 - `theme-app-extension/public/cart-associations.js` 为全站单例。按 `_qb_protocol=gift-bundles-v1`、campaign/source/context精确分组，只处理gift／bundle角色。完整购物车GET读取后，删除前再次读取核验；通过 `POST /cart/update` 的 `id`、`groupId`、`quantity:0` 精确删除。
 - 监听同源fetch／XHR购物车写入，以及主题刷新事件、页面恢复／回到前台。序列化清理，加购未结束或快照过期时不清理；写入结果不确定时只读取确认，不盲目重发。
 - groupId缺失、重复行身份、非字符串款式ID、关联标记错误等场景采取保留策略。普通购物车商品不会仅因同款而被识别为赠品。
-- 新增无可见UI的 `Cart offer linking` App Embed，OS3／OS2.1两套入口；商品块也加载同一脚本作为回退。**发布主题扩展后，还需在主题编辑器启用此App Embed，才能覆盖独立购物车页。仅部署Worker不会使这批主题脚本生效。**
+- 使用现有 `app-embed-block.html` 承载无可见UI的 `Cart offer linking` App Embed，OS3／OS2.1各一个入口；商品块也加载同一脚本作为回退。**发布主题扩展后，还需在主题编辑器启用此App Embed，才能覆盖独立购物车页。仅部署Worker不会使这批主题脚本生效。**
 - OS3已打开抽屉通过 `cart:open` + `refresh:true`刷新；购物车页／旧主题默认整页刷新以更新商品和总额。自定义主题可处理并取消 `quantity-breaks:cart-cleaned` 事件，自行刷新UI。
 - 多个附件逐行删除，不是原子操作。网络失败可能保留部分附件；现有服务端折扣函数继续校验主商品资格。JS未加载、禁用或跨标签页并发时不能靠此功能保证结账安全。本批不修改折扣函数，也不声称解决此前重叠活动测试失败。
 
@@ -31,3 +31,10 @@
 ## 变更范围
 
 新增cart-associations运行时、两代全局embed、运行时兼容副本及联动测试。修改两代商品块脚本加载、兼容同步脚本与同步测试。补充计划、进度和本目录验收证据。无删除、无focus CSS变化，无推送／部署／主题发布。
+
+## 2026-12-01：合并嵌入入口
+
+- 将联动脚本集中到两代主题的 `app-embed-block.html`，删除重复的 `cart-associations-embed.html`；移除旧演示按钮及其无其他引用的JS／CSS。商品块回退及联动运行时不变。
+- `cart-associations-embed.html` 是项目自定义文件名，并非官方提供的扩展。官方能力是 schema 的 `target: "body"` App Embed 机制，文件名不代表官方身份。
+- 发布扩展后只启用 `Cart offer linking` 对应的现有嵌入入口；真实主题编辑器中旧入口移除和已有启用状态尚未验收，需发布后检查。
+- 更新结构测试后先确认旧入口导致失败，合并后联动20/20通过，theme:check与diff检查通过。此批仅调整加载入口，无新增可见页面；沿用上面的运行时本地截图，不声称完成真实主题编辑器视觉验收。

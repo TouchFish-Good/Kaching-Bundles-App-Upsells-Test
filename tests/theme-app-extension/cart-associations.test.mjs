@@ -99,7 +99,9 @@ test('XHR cart writes are observed, including updates from legacy drawers',async
 });
 test('OS3 and OS2.1 load an invisible global embed and the product fallback',()=>{
  for(const [folder,filter] of [['blocks','asset_url()'],['compatibility/blocks',"asset_url 'cart-associations.js'"]]){
- const embed=fs.readFileSync(new URL(`../../theme-app-extension/${folder}/cart-associations-embed.html`,import.meta.url),'utf8');
+ const embed=fs.readFileSync(new URL(`../../theme-app-extension/${folder}/app-embed-block.html`,import.meta.url),'utf8');
+ assert.equal(fs.existsSync(new URL(`../../theme-app-extension/${folder}/cart-associations-embed.html`,import.meta.url)),false);
+ assert.doesNotMatch(embed,/showButton|buttonText|app-embed-block__|public\/app-embed-block/);
  assert.match(embed,/cart-associations\.js/);assert.ok(embed.includes(filter));assert.equal(JSON.parse(embed.match(/{{#schema}}([\s\S]*?){{\/schema}}/)[1]).target,'body');
  const block=fs.readFileSync(new URL(`../../theme-app-extension/${folder}/app-block.html`,import.meta.url),'utf8');assert.ok(block.indexOf('cart-associations.js')<block.indexOf('app-block.js'));
  }
