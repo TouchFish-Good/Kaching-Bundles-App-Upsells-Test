@@ -1,3 +1,13 @@
+## 2026-12-01：赠品商品图左上角专属角标（本地待推送）
+
+- 用户要求移除与其他插件冲突的标签类名，并将赠品标签移动至商品图左上角；追加指定礼物SVG，文案从Free Gift改为Gift。当前规则取代之前放在options后方的展示约定。
+- Sparrow实店只读核对 `.cart-item__picture` 为140px图片容器，内部链接包裹img，原始position为static；未写入实店购物车。
+- 仅使用 `.qb-cart-gift-badge`、`.qb-cart-gift-badge__text` 与定位辅助类，移除生成逻辑对slot-cart-item-info／sales-gift-custom-tag和plugin-gift变量的依赖；不触碰其他插件标签。
+- 图标使用用户提供的完整SVG路径，14px、rgb(151,100,21)，aria-hidden且不可聚焦；与Gift文字水平居中，间距3px。
+- 使用专属 `--qb-cart-gift-badge-background`／`--qb-cart-gift-badge-color`，默认浅橙底深橙字；左上6px、11px字号、600字重、3px/6px内边距、4px圆角。pointer-events:none，缺失已观察图片容器时不猜测位置。复用现有item.key精确识别、数量限制和MutationObserver，无新增API请求。
+- 新行为测试先失败再实现；购物车66/66通过，theme:check／JS语法／diff检查通过。全主题214项213通过，既有圆角10px/8px测试失败1项。
+- Chrome本地桌面及390px宽度验证实际图片加载、6px定位、无横向溢出、角标下仍命中图片链接、重绘唯一角标及数量禁用保持。截图及复现见 [验收记录](local/gift-image-badge/README.md)。真实店铺发布后效果未验收，未推送或部署。
+
 ## 2026-12-01：实店赠品标签与数量限制未生效修复（本地待推送）
 
 - Sparrow已连接Fashion2 1.1.14商品预览；只读确认最新数量限制脚本已加载且运行时存在。购物车带有效gift标识，但页面无本应用标签、赠品plus未禁用。

@@ -46,6 +46,7 @@
   const requested = new Map();
   let badgeCart = null, badgeTimer = null;
   const quantityControls = new Map();
+  const badgeAnchors = new Set();
   const api = { plan, reconcile, schedule };
   host.QuantityBreaksCart = api;
   function isCartWrite(input, init) {
@@ -132,11 +133,11 @@
     try {
       const keys = giftQuantities();
       renderGiftQuantityLimits(keys);
+      const liveAnchors = new Set();
       for (const row of host.document.querySelectorAll('.cart-item[data-key]')) {
-        const options = row.querySelector('.cart-item__options');
+        const picture = row.querySelector('.cart-item__picture');
         const owned = [...row.querySelectorAll('[data-qb-gift-badge]')];
-        const native = [...row.querySelectorAll('.sales-gift-custom-tag')].some(tag => !tag.closest('[data-qb-gift-badge]'));
-        if (!keys.get(row.getAttribute('data-key')) || !options || native) {
+        if (!keys.get(row.getAttribute('data-key')) || !picture) {
           owned.forEach(node => node.remove());
           continue;
         }
@@ -144,15 +145,38 @@
         owned.forEach(node => node.remove());
         if (!slot) {
           slot = host.document.createElement('div');
-          slot.className = 'slot-cart-item-info';
+          slot.className = 'qb-cart-gift-badge';
           slot.setAttribute('data-qb-gift-badge', '');
           const tag = host.document.createElement('span');
-          tag.className = 'sales-gift-custom-tag notranslate';
-          tag.setAttribute('style', 'background-color: var(--plugin-gift-color_discount_5); color: var(--plugin-gift-color_discount);');
-          tag.textContent = 'Free Gift';
+          tag.className = 'qb-cart-gift-badge__text notranslate';
+          const icon = host.document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+          for (const [name, value] of Object.entries({class:'qb-cart-gift-badge__icon', width:'1em', height:'1em', viewBox:'0 0 24 24', fill:'currentColor', 'aria-hidden':'true', focusable:'false'})) icon.setAttribute(name, value);
+          const path = host.document.createElementNS('http://www.w3.org/2000/svg', 'path');
+          path.setAttribute('fill-rule', 'evenodd'); path.setAttribute('clip-rule', 'evenodd'); path.setAttribute('fill', 'currentColor');
+          path.setAttribute('d', 'M14.5 2C16.433 2 18 3.567 18 5.5C18 6.03681 17.8791 6.54536 17.6631 7H19C20.6569 7 22 8.34315 22 10V11C22 11.7398 21.5971 12.3835 21 12.7295V18C21 20.2091 19.2091 22 17 22H7C4.79086 22 3 20.2091 3 18V12.7295C2.4029 12.3835 2 11.7398 2 11V10C2 8.34315 3.34315 7 5 7H6.33691C6.12093 6.54536 6 6.03681 6 5.5C6 3.567 7.567 2 9.5 2C10.4797 2 11.3647 2.40311 12 3.05176C12.6353 2.40311 13.5203 2 14.5 2ZM5 18C5 19.1046 5.89543 20 7 20H11V13H5V18ZM13 20H17C18.1046 20 19 19.1046 19 18V13H13V20ZM13 11H20V10C20 9.44771 19.5523 9 19 9H13V11ZM5 9C4.44772 9 4 9.44772 4 10V11H11V9H5ZM9.5 4C8.67157 4 8 4.67157 8 5.5C8 6.32843 8.67157 7 9.5 7H11V5.5C11 4.67157 10.3284 4 9.5 4ZM14.5 4C13.6716 4 13 4.67157 13 5.5V7H14.5C15.3284 7 16 6.32843 16 5.5C16 4.67157 15.3284 4 14.5 4Z');
+          icon.appendChild(path); tag.appendChild(icon);
+          tag.appendChild(host.document.createTextNode('Gift'));
           slot.appendChild(tag);
         }
-        if (options.nextElementSibling !== slot) options.after(slot);
+        picture.classList.add('qb-cart-gift-badge-anchor');
+        badgeAnchors.add(picture); liveAnchors.add(picture);
+        if (slot.parentElement !== picture) picture.appendChild(slot);
+      }
+      for (const picture of badgeAnchors) {
+        if (liveAnchors.has(picture)) continue;
+        picture.classList.remove('qb-cart-gift-badge-anchor');
+        badgeAnchors.delete(picture);
+      }
+      if (liveAnchors.size && !host.document.querySelector('[data-qb-cart-gift-badge-styles]')) {
+        const style = host.document.createElement('style');
+        style.setAttribute('data-qb-cart-gift-badge-styles', '');
+        style.textContent = `
+:where(.qb-cart-gift-badge-anchor) { position: relative; }
+.qb-cart-gift-badge { position: absolute; top: 6px; left: 6px; z-index: 1; display: inline-flex; max-width: calc(100% - 12px); box-sizing: border-box; pointer-events: none; }
+.qb-cart-gift-badge__text { display: inline-flex; align-items: center; gap: 3px; padding: 3px 6px; border-radius: 4px; background-color: var(--qb-cart-gift-badge-background, #fff1e8); color: var(--qb-cart-gift-badge-color, #b83b00); font-family: inherit; font-size: 11px; font-weight: 600; line-height: 1.2; white-space: nowrap; text-align: left; }
+.qb-cart-gift-badge__icon { flex: none; color: rgb(151, 100, 21); font-size: 14px; }
+`;
+        (host.document.head || host.document.documentElement).appendChild(style);
       }
     } catch (_) { /* Badge rendering must not interfere with cart operations. */ }
   }
