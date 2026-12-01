@@ -146,6 +146,8 @@
   "translationUsageNoStock": "Onder de knop bij ongeldige of niet-verkoopbare keuzes, of wanneer SHOPLINE het toevoegen weigert wegens onvoldoende voorraad.",
   "translationUsageSoldOut": "Op de knop bij een uitverkochte keuze; ook in ingeschakelde winkelwagendetails.",
   "translationUsageCheckout": "In plaats van het bedrag en onder het overzicht als het totaal niet berekend kan worden.",
+  "translationUsageGiftPropertyName": "Attribuutnaam zichtbaar in de winkelwagen. Standaard: Gift Source (Engels), 赠品来源 (Chinees).",
+  "translationUsageGiftPropertyValue": "Attribuutwaarde zichtbaar in de winkelwagen. Standaard: {product_title} (titel van het bronproduct).",
   "translationUsageOfferVariant": "{product_title} = producttitel; {variant_name} = variant. Herschik of verwijder variabelen, bijv. 🎁 {product_title} {variant_name}. Aantal en prijs apart.",
   "translationUsageChoice": "In de variantkeuzelijst voordat een waarde is gekozen.",
   "translationUsageTier": "Als staffeltitel als er geen aangepaste titel is.",

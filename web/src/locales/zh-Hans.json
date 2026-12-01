@@ -146,6 +146,8 @@
   "translationUsageNoStock": "加购校验发现选择无效、规格不可售，或 SHOPLINE 加购接口明确返回库存不足时，显示在按钮下方。",
   "translationUsageSoldOut": "所选款式缺货时显示在加购按钮上；开启购物车规格明细时也标注在对应明细中。",
   "translationUsageCheckout": "组件无法计算总额时，代替金额显示，并在汇总下方提示。",
+  "translationUsageGiftPropertyName": "购物车可见属性名",
+  "translationUsageGiftPropertyValue": "购物车可见属性值，商品标题：{product_title}",
   "translationUsageOfferVariant": "商品标题：{product_title}、商品规格：{variant_name}",
   "translationUsageChoice": "使用下拉规格选择器且尚未选择规格值时显示。",
   "translationUsageTier": "活动未自定义该档位标题时，用作档位标题。",

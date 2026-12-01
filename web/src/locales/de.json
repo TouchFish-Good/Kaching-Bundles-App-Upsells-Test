@@ -146,6 +146,8 @@
   "translationUsageNoStock": "Unter dem Warenkorbbutton bei ungültiger oder unverkäuflicher Auswahl oder wenn SHOPLINE das Hinzufügen wegen unzureichenden Bestands ablehnt.",
   "translationUsageSoldOut": "Auf dem Warenkorbbutton bei ausverkaufter Auswahl; auch in aktivierten Warenkorbdetails.",
   "translationUsageCheckout": "Anstelle des Betrags und unter der Übersicht, wenn keine Summe berechnet werden kann.",
+  "translationUsageGiftPropertyName": "Im Warenkorb sichtbarer Attributname. Standard: Gift Source (Englisch), 赠品来源 (Chinesisch).",
+  "translationUsageGiftPropertyValue": "Im Warenkorb sichtbarer Attributwert. Standard: {product_title} (Titel des Quellprodukts).",
   "translationUsageOfferVariant": "{product_title} = Produkttitel; {variant_name} = gewählte Variante. Variablen frei anordnen oder entfernen, z. B. 🎁 {product_title} {variant_name}. Menge und Preis separat.",
   "translationUsageChoice": "In der Variantenliste, solange kein Wert gewählt ist.",
   "translationUsageTier": "Als Staffeltitel, wenn kein eigener Titel festgelegt wurde.",

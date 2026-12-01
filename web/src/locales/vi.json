@@ -146,6 +146,8 @@
   "translationUsageNoStock": "Dưới nút khi lựa chọn không hợp lệ hoặc không thể bán, hoặc SHOPLINE từ chối thêm vào giỏ vì không đủ hàng.",
   "translationUsageSoldOut": "Trên nút khi biến thể đã chọn hết hàng; cũng có trong chi tiết giỏ hàng được bật.",
   "translationUsageCheckout": "Thay số tiền và dưới tổng hợp khi không tính được tổng.",
+  "translationUsageGiftPropertyName": "Tên thuộc tính hiển thị trong giỏ hàng. Mặc định: Gift Source (tiếng Anh), 赠品来源 (tiếng Trung).",
+  "translationUsageGiftPropertyValue": "Giá trị thuộc tính hiển thị trong giỏ hàng. Mặc định: {product_title} (tên sản phẩm nguồn).",
   "translationUsageOfferVariant": "{product_title} = tên sản phẩm; {variant_name} = biến thể. Sắp xếp hoặc xóa biến, ví dụ 🎁 {product_title} {variant_name}. Số lượng và giá hiển thị riêng.",
   "translationUsageChoice": "Trong danh sách biến thể trước khi chọn giá trị.",
   "translationUsageTier": "Dùng làm tiêu đề mức khi chưa có tiêu đề tùy chỉnh.",

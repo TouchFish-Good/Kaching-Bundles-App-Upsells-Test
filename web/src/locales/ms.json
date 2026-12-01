@@ -146,6 +146,8 @@
   "translationUsageNoStock": "Di bawah butang jika pilihan tidak sah atau tidak boleh dijual, atau SHOPLINE menolak penambahan kerana stok tidak mencukupi.",
   "translationUsageSoldOut": "Pada butang jika varian dipilih habis; juga dalam butiran troli yang diaktifkan.",
   "translationUsageCheckout": "Menggantikan amaun dan di bawah ringkasan apabila jumlah tidak dapat dikira.",
+  "translationUsageGiftPropertyName": "Nama atribut yang kelihatan dalam troli. Lalai: Gift Source (Inggeris), 赠品来源 (Cina).",
+  "translationUsageGiftPropertyValue": "Nilai atribut yang kelihatan dalam troli. Lalai: {product_title} (tajuk produk sumber).",
   "translationUsageOfferVariant": "{product_title} = tajuk produk; {variant_name} = varian. Susun atau buang pemboleh ubah, contohnya 🎁 {product_title} {variant_name}. Kuantiti dan harga berasingan.",
   "translationUsageChoice": "Dalam senarai varian sebelum nilai dipilih.",
   "translationUsageTier": "Sebagai tajuk peringkat apabila tiada tajuk tersuai.",

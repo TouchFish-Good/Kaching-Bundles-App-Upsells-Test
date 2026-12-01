@@ -146,6 +146,8 @@
   "translationUsageNoStock": "ใต้ปุ่มเมื่อเลือกตัวเลือกไม่ถูกต้องหรือขายไม่ได้ หรือ SHOPLINE ปฏิเสธการเพิ่มลงตะกร้าเพราะสต็อกไม่เพียงพอ",
   "translationUsageSoldOut": "บนปุ่มเมื่อตัวเลือกสินค้าที่เลือกหมด และในรายละเอียดรถเข็นที่เปิดไว้",
   "translationUsageCheckout": "แทนยอดเงินและใต้สรุปเมื่อคำนวณยอดรวมไม่ได้",
+  "translationUsageGiftPropertyName": "ชื่อแอตทริบิวต์ที่แสดงในตะกร้า ค่าเริ่มต้น: Gift Source (อังกฤษ), 赠品来源 (จีน)",
+  "translationUsageGiftPropertyValue": "ค่าแอตทริบิวต์ที่แสดงในตะกร้า ค่าเริ่มต้น: {product_title} (ชื่อสินค้าต้นทาง)",
   "translationUsageOfferVariant": "{product_title} = ชื่อสินค้า; {variant_name} = ตัวเลือกสินค้า จัดลำดับหรือลบตัวแปรได้ เช่น 🎁 {product_title} {variant_name} จำนวนและราคาแสดงแยกกัน",
   "translationUsageChoice": "ในรายการตัวเลือกแบบเลื่อนลงก่อนเลือกค่า",
   "translationUsageTier": "ใช้เป็นชื่อระดับเมื่อไม่มีชื่อที่กำหนดเอง",

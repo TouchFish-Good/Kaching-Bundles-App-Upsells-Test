@@ -38,6 +38,18 @@ test('gift property on actual add uses the main title and store translated copy'
   assert.ok(posted);const gift=posted.items.find(i=>i.properties?.some(p=>p.name==='_qb_role'&&p.value==='gift'));
   assert.ok(gift.properties.some(p=>p.name==='赠品'&&p.value==='参与「商品A」活动获得'&&p.roleVisibility==='all'));
 });
+test('gift property default on actual add uses Gift Source and the source title',async()=>{
+  const campaign=offerCampaign();campaign.copy={};
+  let posted;const h=setupOffers({campaign,markup:offerMarkup(campaign).replace('data-product-handle="main-handle"','data-product-handle="main-handle" data-product-title="商品A"'),fetcher:async(url,init)=>{
+    if(url.includes('/campaign'))return {ok:true,json:async()=>({version:2,clientFeatures:'gift-bundles-v1',campaign})};
+    if(url==='/cart/add'){posted=JSON.parse(init.body);return {ok:true,json:async()=>({items:posted.items})};}
+    return {ok:true,json:async()=>url.includes('/api/carts')?{items:[]}:{version:2,clientFeatures:'gift-bundles-v1',campaign}};
+  }});
+  await h.theme.mountBlock(h.block);h.block.querySelector('[data-add-bundle]').click();
+  for(let i=0;i<15&&!posted;i++)await new Promise(resolve=>setTimeout(resolve,0));
+  assert.ok(posted);const gift=posted.items.find(i=>i.properties?.some(p=>p.name==='_qb_role'&&p.value==='gift'));
+  assert.ok(gift.properties.some(p=>p.name==='Gift Source'&&p.value==='商品A'&&p.roleVisibility==='all'));
+});
 test('carousel hides the corresponding arrow at each boundary and keeps both in the list wrapper',async()=>{
  const pending=[];const campaign=offerCampaign();campaign.bundles.style.desktop.layout.mode='carousel';
  const h=setupOffers({campaign,timers:{setTimeout(fn){pending.push(fn);return pending.length;},clearTimeout(){}}});await h.theme.mountBlock(h.block);

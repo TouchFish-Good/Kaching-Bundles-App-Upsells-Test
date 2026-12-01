@@ -1477,7 +1477,7 @@ return exports; })();
       const safeComposite=summaryPricing && [summaryPricing.original+accessory.original,summaryPricing.discounted+accessory.discounted,quantity+accessory.quantity].every(safeAmount);
       const useComposite=offers.enabled;
       const context = scope.crypto?.randomUUID?.() || `qb-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-      const items=useComposite?buildCompositeItems(mainItems,accessory.safe && safeComposite?accessory.lines:[],{campaignId:campaign.id,productId,productHandle:block.dataset.productHandle || '',context,giftProperty:{name:copy('widget.gift_property_label','Gift'),value:copy('widget.gift_property_value','Received with {product_title}',{product_title:block.dataset.productTitle || block.dataset.productHandle || productId})}}):mainItems;
+      const items=useComposite?buildCompositeItems(mainItems,accessory.safe && safeComposite?accessory.lines:[],{campaignId:campaign.id,productId,productHandle:block.dataset.productHandle || '',context,giftProperty:{name:copy('widget.gift_property_label','Gift Source'),value:copy('widget.gift_property_value','{product_title}',{product_title:block.dataset.productTitle || block.dataset.productHandle || productId})}}):mainItems;
       const transaction=useComposite?{status:'pending',items,productId,productHandle:block.dataset.productHandle || '',themeVersion:block.dataset.themeVersion,fetcher}:null;
       if(transaction)saved.transaction=transaction;
       const result = useComposite?await addComposite(items,fetcher):await addBundle(selectedItems,catalog.variants,fetcher);

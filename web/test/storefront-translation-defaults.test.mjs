@@ -47,6 +47,8 @@ test('non-English drafts localize established copy and preserve confirmed Englis
           assert.equal(draft[entry.key], offerTitles[entry.key], `${locale}: confirmed title default`);
           assert.equal(initialTranslationDraft(locale, { [entry.key]: 'Merchant title' })[entry.key], 'Merchant title');
           assert.equal(initialTranslationDraft(locale, { [entry.key]: '' })[entry.key], '', 'explicit empty is not missing');
+        } else if (entry.key === 'widget.gift_property_value' && locale.startsWith('zh-')) {
+          assert.equal(draft[entry.key], '{product_title}');
         } else assert.notEqual(draft[entry.key], entry.source, `${locale}: ${entry.key} fell back to English`);
       }
     }
@@ -61,4 +63,23 @@ test('every non-English theme language localizes the tier savings badge', () => 
     const translations = JSON.parse(fs.readFileSync(path.join(i18nDirectory, file), 'utf8'));
     assert.notEqual(translations.app_block.widget.tier_savings_badge, 'Save {saving_amount}', `${file}: tier savings badge fell back to English`);
   }
+});
+
+test('gift source defaults describe cart-visible properties and preserve saved custom copy', async () => {
+  const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
+  try {
+    const { initialTranslationDraft } = await vite.ssrLoadModule('/src/prototype/storefront-translation-defaults.ts');
+    const { translationUsageKeys } = await vite.ssrLoadModule('/src/prototype/translation-preview.ts');
+    for (const [locale, name] of [['en','Gift Source'],['zh-Hans','赠品来源'],['zh-Hant','贈品來源']]) {
+      const draft = initialTranslationDraft(locale, {});
+      assert.equal(draft['widget.gift_property_label'], name);
+      assert.equal(draft['widget.gift_property_value'], '{product_title}');
+      for (const saved of [{ 'widget.gift_property_label':'Gift', 'widget.gift_property_value':'Received with {product_title}' }, { 'widget.gift_property_label':'', 'widget.gift_property_value':'' }]) {
+        const retained = initialTranslationDraft(locale, saved);
+        for (const key of Object.keys(saved)) assert.equal(retained[key], saved[key]);
+      }
+    }
+    assert.equal(translationUsageKeys['widget.gift_property_label'], 'translationUsageGiftPropertyName');
+    assert.equal(translationUsageKeys['widget.gift_property_value'], 'translationUsageGiftPropertyValue');
+  } finally { await vite.close(); }
 });

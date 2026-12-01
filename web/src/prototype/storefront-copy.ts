@@ -1,8 +1,8 @@
 export const storefrontCopy = [
   { key: "widget.gifts.cart_label", source: "🎁 {product_title} {variant_name}", location: "Price summary" },
   { key: "widget.bundles.cart_label", source: "Bundled products · {product_title} · {variant_name}", location: "Price summary" },
-  { key: "widget.gift_property_label", source: "Gift", location: "Cart feedback" },
-  { key: "widget.gift_property_value", source: "Received with {product_title}", location: "Cart feedback" },
+  { key: "widget.gift_property_label", source: "Gift Source", location: "Cart feedback" },
+  { key: "widget.gift_property_value", source: "{product_title}", location: "Cart feedback" },
   { key: "widget.offer_locked", source: "Locked", location: "Variant selection" },
   { key: "widget.gifts.title", source: "🎁 Free gifts with your order", location: "Widget header" },
   { key: "widget.bundles.title", source: "Frequently Bought Together", location: "Widget header" },

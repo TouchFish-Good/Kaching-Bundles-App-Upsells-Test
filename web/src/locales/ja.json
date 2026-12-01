@@ -146,6 +146,8 @@
   "translationUsageNoStock": "選択が無効・販売不可の場合、または SHOPLINE が在庫不足でカート追加を拒否した場合、ボタンの下に表示。",
   "translationUsageSoldOut": "選択したバリエーションが売り切れの場合、ボタンに表示。有効なカート明細にも表示。",
   "translationUsageCheckout": "合計を計算できない場合、金額の代わりと集計の下に表示。",
+  "translationUsageGiftPropertyName": "カートに表示される属性名。既定：Gift Source（英語）、赠品来源（中国語）。",
+  "translationUsageGiftPropertyValue": "カートに表示される属性値。既定：{product_title}（元の商品名）。",
   "translationUsageOfferVariant": "{product_title} = 商品名、{variant_name} = バリエーション。変数は自由に並べ替え・削除できます。例：🎁 {product_title} {variant_name}。数量と価格は別表示です。",
   "translationUsageChoice": "バリエーションのドロップダウンで値を選ぶ前に表示。",
   "translationUsageTier": "段階のカスタムタイトルがない場合にタイトルとして使用。",

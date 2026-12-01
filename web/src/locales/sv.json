@@ -146,6 +146,8 @@
   "translationUsageNoStock": "Under knappen vid ogiltiga eller osäljbara val, eller när SHOPLINE nekar tillägg på grund av otillräckligt lager.",
   "translationUsageSoldOut": "På knappen om vald variant är slutsåld; även i aktiverade varukorgsdetaljer.",
   "translationUsageCheckout": "I stället för beloppet och under sammanfattningen när summan inte kan beräknas.",
+  "translationUsageGiftPropertyName": "Attributnamn som visas i varukorgen. Standard: Gift Source (engelska), 赠品来源 (kinesiska).",
+  "translationUsageGiftPropertyValue": "Attributvärde som visas i varukorgen. Standard: {product_title} (källproduktens titel).",
   "translationUsageOfferVariant": "{product_title} = produkttitel; {variant_name} = variant. Ändra ordning eller ta bort variabler, t.ex. 🎁 {product_title} {variant_name}. Antal och pris visas separat.",
   "translationUsageChoice": "I variantlistan innan ett värde valts.",
   "translationUsageTier": "Som nivårubrik om en egen rubrik saknas.",

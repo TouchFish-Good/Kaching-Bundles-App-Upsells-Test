@@ -146,6 +146,8 @@
   "translationUsageNoStock": "Abaixo do botão se a seleção for inválida ou indisponível, ou se a SHOPLINE recusar a adição por estoque insuficiente.",
   "translationUsageSoldOut": "No botão para uma variante esgotada; também nos detalhes do carrinho ativados.",
   "translationUsageCheckout": "No lugar do valor e abaixo do resumo quando o total não pode ser calculado.",
+  "translationUsageGiftPropertyName": "Nome do atributo visível no carrinho. Padrão: Gift Source (inglês), 赠品来源 (chinês).",
+  "translationUsageGiftPropertyValue": "Valor visível no carrinho. Padrão: {product_title} (título do produto de origem).",
   "translationUsageOfferVariant": "{product_title} = título; {variant_name} = variante. Reordene ou remova as variáveis, por exemplo 🎁 {product_title} {variant_name}. Quantidade e preço separados.",
   "translationUsageChoice": "Na lista de variantes antes de selecionar um valor.",
   "translationUsageTier": "Como título da faixa quando não há título personalizado.",
