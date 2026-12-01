@@ -69,7 +69,9 @@ test('in-flight composite add defers cleanup until its main has arrived',async()
 test('same-origin filter never observes or changes unrelated and cross-origin fetches',async()=>{
  const h=harness({items:[]});await h.api.reconcile();await tick();const count=h.calls.length;
  await h.host.fetch('https://other.test/cart/update',{method:'POST'});
- await h.host.fetch('/api/preferences',{method:'POST'});await tick();assert.equal(h.calls.length,count+2);
+ await h.host.fetch('/api/preferences',{method:'POST'});
+ await h.host.fetch('https://other.test/ajax/openapi/cart/change',{method:'POST'});
+ await h.host.fetch('/ajax/openapi/cart/change',{method:'GET'});await tick();assert.equal(h.calls.length,count+4);
 });
 test('an uncertain write which committed is confirmed by read before refreshing',async()=>{
  const h=harness({items:[line()]},{fetcher:async(url,init,get,set)=>{
@@ -94,7 +96,7 @@ test('XHR cart writes are observed, including updates from legacy drawers',async
  const host={document,XMLHttpRequest:XHR,CustomEvent:window.CustomEvent,location:{href:'https://shop.test/cart',origin:'https://shop.test',reload(){}},fetch:async(url,init)=>{
   if(url==='/cart/update'){writes.push(JSON.parse(init.body));cart={items:[]};}return {ok:true,json:async()=>copy(cart)};
  }};
- const api=load(host);await api.reconcile();const xhr=new host.XMLHttpRequest();xhr.open('POST','/cart/update');xhr.send();await tick();
+ const api=load(host);await api.reconcile();const xhr=new host.XMLHttpRequest();xhr.open('POST','/ajax/openapi/cart/change');xhr.send();await tick();
  assert.deepEqual(writes,[{id:'gift',groupId:'gift',quantity:0}]);
 });
 test('OS3 and OS2.1 load an invisible global embed and the product fallback',()=>{
@@ -122,4 +124,23 @@ test('simultaneous reconciliation requests serialize and do not duplicate remova
 });
 test('non-string variant IDs in a snapshot cannot bypass duplicate identity protection',()=>{
  const api=load();assert.equal(api.plan({items:[line('gift','one','123','0'),{id:123,variant_id:123,group_id:'0',quantity:1,properties:[]}]}).length,0);
+});
+
+test('observed openapi change removes linked accessories and refreshes the open drawer without navigation',async()=>{
+ const url='/ajax/openapi/cart/change';
+ const h=harness({items:[line('main'),line(),line('bundle')]},{fetcher:async(path,init,get,set)=>{
+  if(path===url)set({items:get().items.filter(l=>l.product_id!=='source')});
+  if(path==='/cart/update'){const p=JSON.parse(init.body);set({items:get().items.filter(l=>!(l.variant_id===p.id&&l.group_id===p.groupId))});}
+  return {ok:true,json:async()=>copy(get())};
+ }});
+ const listeners={},events=[];
+ h.host.themeEventCenter={addListener(name,fn){listeners[name]=fn;},dispatch(e){events.push(e);}};
+ h.host.ThemeEvent=class{constructor(type,init){this.type=type;this.detail=init.detail;}};
+ h.api.schedule();listeners['cart:opened']();await h.api.reconcile();await tick();
+ const response=await h.host.fetch(url,{method:'POST',body:JSON.stringify({id:'main:group',quantity:0})});
+ assert.equal(response.ok,true);await tick();
+ assert.deepEqual(h.cart.items,[]);
+ assert.equal(h.calls.filter(c=>c.url==='/cart/update').length,2);
+ assert.deepEqual(copy(events.map(e=>[e.type,e.detail])),[['cart:open',{refresh:true}]]);
+ assert.equal(h.reloaded,0);
 });

@@ -51,6 +51,7 @@
       const path = url.pathname.replace(/\/$/, '');
       const method = (init?.method || input?.method || 'GET').toUpperCase();
       return (/^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?cart\/(?:add|change|update|clear)(?:\.js)?$/i.test(path) && (method !== 'GET' || /\/change(?:\.js)?$/.test(path))) ||
+        (/^\/ajax\/openapi\/cart\/change$/.test(path) && method === 'POST') ||
         (/^\/api\/carts\/ajax-cart(?:\/(?:add|change|update|clear)(?:\.js)?)?$/.test(path) && method !== 'GET');
     } catch (_) { return false; }
   }
