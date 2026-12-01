@@ -45,6 +45,7 @@
   let snapshot = null, snapshotAt = 0;
   const requested = new Map();
   let badgeCart = null, badgeTimer = null;
+  const quantityControls = new Map();
   const api = { plan, reconcile, schedule };
   host.QuantityBreaksCart = api;
   function isCartWrite(input, init) {
@@ -67,16 +68,65 @@
     snapshotAt = Date.now();
     if (snapshot) { badgeCart = cart; renderGiftBadges(); }
   }
+  function giftQuantities() {
+    const keys = new Map();
+    for (const line of badgeCart?.items || []) {
+      if (!text(line.variant_id ?? line.id) || !text(String(line.group_id ?? ''))) continue;
+      const key = `${line.variant_id ?? line.id}:${line.group_id}`;
+      keys.set(key, keys.has(key) ? 0 : association(line)?.role === 'gift' ? line.quantity : 0);
+    }
+    return keys;
+  }
+  function renderGiftQuantityLimits(keys) {
+    const live = new Set();
+    for (const row of host.document.querySelectorAll('.cart-item[data-key]')) {
+      const quantity = keys.get(row.getAttribute('data-key'));
+      if (!(quantity > 0)) continue;
+      for (const control of row.querySelectorAll('button[name="plus"], input[name="quantity"][type="number"]')) {
+        live.add(control);
+        const attr = control.tagName === 'BUTTON' ? 'disabled' : 'max';
+        let state = quantityControls.get(control);
+        if (!state) {
+          state = {attr, original:control.getAttribute(attr), applied:null};
+          quantityControls.set(control, state);
+        } else if (control.getAttribute(attr) !== state.applied) {
+          // Respect new limits imposed by the theme while our restriction is active.
+          state.original = control.getAttribute(attr);
+        }
+        const nativeMax = Number(state.original);
+        const value = attr === 'disabled' ? '' : String(state.original != null && state.original !== '' && Number.isFinite(nativeMax) ? Math.min(quantity, nativeMax) : quantity);
+        state.applied = value;
+        if (control.getAttribute(attr) !== value) control.setAttribute(attr, value);
+      }
+    }
+    for (const [control, state] of quantityControls) {
+      if (live.has(control)) continue;
+      if (control.getAttribute(state.attr) === state.applied) {
+        if (state.original == null) control.removeAttribute(state.attr);
+        else control.setAttribute(state.attr, state.original);
+      }
+      quantityControls.delete(control);
+    }
+  }
+  function guardGiftQuantity(event) {
+    const control = event.target?.closest?.('button[name="plus"], input[name="quantity"][type="number"]');
+    const row = control?.closest('.cart-item[data-key]');
+    if (!row) return;
+    const quantity = giftQuantities().get(row.getAttribute('data-key'));
+    if (!(quantity > 0)) return;
+    if (control.tagName === 'BUTTON' && event.type !== 'click') return;
+    if (control.tagName !== 'BUTTON') {
+      if (event.type === 'click' || !(Number(control.value) > quantity)) return;
+      control.value = String(quantity);
+    }
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }
   function renderGiftBadges() {
     if (!badgeCart || !host.document) return;
     try {
-      const keys = new Map();
-      for (const line of badgeCart.items) {
-        if (!text(line.variant_id ?? line.id) || !text(String(line.group_id ?? ''))) continue;
-        const key = `${line.variant_id ?? line.id}:${line.group_id}`;
-        const gift = association(line)?.role === 'gift' && line.quantity > 0;
-        keys.set(key, keys.has(key) ? false : gift);
-      }
+      const keys = giftQuantities();
+      renderGiftQuantityLimits(keys);
       for (const row of host.document.querySelectorAll('.cart-item[data-key]')) {
         const options = row.querySelector('.cart-item__options');
         const owned = [...row.querySelectorAll('[data-qb-gift-badge]')];
@@ -218,6 +268,7 @@
     } catch (_) { /* A theme UI failure must not turn confirmed deletion into a retry. */ }
   }
   if (!host.document || !rawFetch) return;
+  for (const name of ['click', 'input', 'change']) host.document.addEventListener(name, guardGiftQuantity, true);
   if (typeof host.MutationObserver === 'function') {
     const observer = new host.MutationObserver(records => {
       if (!badgeCart || badgeTimer || !records.some(record =>
@@ -225,7 +276,7 @@
           node.matches?.('.cart-item') || node.querySelector?.('.cart-item')))) return;
       badgeTimer = setTimeout(() => { badgeTimer = null; renderGiftBadges(); }, 0);
     });
-    observer.observe(host.document.documentElement || host.document, {childList:true, subtree:true, attributes:true, attributeFilter:['data-key']});
+    observer.observe(host.document.documentElement || host.document, {childList:true, subtree:true, attributes:true, attributeFilter:['data-key', 'disabled', 'max']});
   }
   host.fetch = function (input, init) {
     if (!isCartWrite(input, init)) return rawFetch(input, init);

@@ -285,3 +285,38 @@ test('no matching options or ambiguous gift identity does not inject a misplaced
  h.host.document.body.innerHTML=cartRow('gift:gift')+cartRow('gift:other',false)+cartRow('unknown:unknown');
  await h.api.reconcile();assert.equal(h.host.document.querySelectorAll('.sales-gift-custom-tag').length,0);
 });
+
+const quantityRow=(key)=>cartRow(key).replace('</div></div>', '</div><button name="minus">−</button><input type="number" name="quantity" value="2" max="99"><button name="plus">+</button><button name="remove">Remove</button></div>');
+test('only verified gift controls block increasing, preserving decrease and removal',async()=>{
+ const h=harness({items:[line('main'),line('gift','one','gift','gift',{quantity:2}),line('bundle')]});
+ h.host.document.body.innerHTML=quantityRow('gift:gift')+quantityRow('main:main')+quantityRow('bundle:bundle');
+ await h.api.reconcile();const rows=h.host.document.querySelectorAll('.cart-item');
+ assert.equal(rows[0].querySelector('[name=plus]').hasAttribute('disabled'),true);
+ assert.equal(rows[0].querySelector('input').getAttribute('max'),'2');
+ assert.equal(rows[0].querySelector('[name=minus]').hasAttribute('disabled'),false);
+ assert.equal(rows[0].querySelector('[name=remove]').hasAttribute('disabled'),false);
+ for(const row of [...rows].slice(1))assert.equal(row.querySelector('[name=plus]').hasAttribute('disabled'),false);
+ const input=rows[0].querySelector('input');let changes=0;h.host.document.addEventListener('change',()=>changes++);
+ input.value='9';input.dispatchEvent(new h.host.Event('change',{bubbles:true}));
+ assert.equal(input.value,'2');assert.equal(changes,0);
+ input.value='1';input.dispatchEvent(new h.host.Event('change',{bubbles:true}));assert.equal(changes,1);
+ rows[0].setAttribute('data-key','bundle:bundle');await h.api.reconcile();
+ assert.equal(rows[0].querySelector('[name=plus]').hasAttribute('disabled'),false);
+ assert.equal(input.getAttribute('max'),'99');
+});
+test('gift quantity limits survive theme rerenders and retain stricter native limits',async()=>{
+ const {document,window}=parseHTML('<html><body></body></html>');let reads=0;
+ const host={document,MutationObserver:window.MutationObserver,location:{href:'https://shop.test/cart',origin:'https://shop.test',reload(){}},fetch:async()=>{reads++;return {ok:true,json:async()=>({items:[line('main'),line('gift','one','gift','gift',{quantity:2})]})};}};
+ const api=load(host);document.body.innerHTML=quantityRow('gift:gift');await api.reconcile();await tick();const before=reads;
+ document.body.innerHTML=quantityRow('gift:gift');await tick();
+ assert.equal(document.querySelector('[name=plus]').hasAttribute('disabled'),true);assert.equal(document.querySelector('input').getAttribute('max'),'2');assert.equal(reads,before);
+ document.querySelector('input').setAttribute('max','1');await tick();assert.equal(document.querySelector('input').getAttribute('max'),'1');
+});
+
+test('ambiguous gifts remain editable and native disabled buttons stay disabled after row reuse',async()=>{
+ const h=harness({items:[line('main'),line(),line('gift','other')]});h.host.document.body.innerHTML=quantityRow('gift:gift');
+ await h.api.reconcile();assert.equal(h.host.document.querySelector('[name=plus]').hasAttribute('disabled'),false);
+ h.cart={items:[line('main'),line()]};const plus=h.host.document.querySelector('[name=plus]');plus.setAttribute('disabled','');
+ await h.api.reconcile();h.host.document.querySelector('.cart-item').setAttribute('data-key','ordinary:ordinary');await h.api.reconcile();
+ assert.equal(plus.hasAttribute('disabled'),true);
+});
