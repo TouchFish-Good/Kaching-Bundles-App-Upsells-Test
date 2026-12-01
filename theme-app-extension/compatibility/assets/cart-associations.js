@@ -143,8 +143,8 @@
   }
   function applyGiftBadgeConfig(slot, config) {
     const properties = {
-      top:config.position.startsWith('top') ? '6px' : 'auto', bottom:config.position.startsWith('bottom') ? '6px' : 'auto',
-      left:config.position.endsWith('left') ? '6px' : 'auto', right:config.position.endsWith('right') ? '6px' : 'auto',
+      top:config.position.startsWith('top') ? '0' : 'auto', bottom:config.position.startsWith('bottom') ? '0' : 'auto',
+      left:config.position.endsWith('left') ? '0' : 'auto', right:config.position.endsWith('right') ? '0' : 'auto',
       '--qb-cart-gift-badge-font-size':`${config.fontSize}px`, '--qb-cart-gift-badge-icon-size':`${config.iconSize}px`,
       '--qb-cart-gift-badge-background':config.background, '--qb-cart-gift-badge-color':config.color,
     };
@@ -199,7 +199,7 @@
         style.setAttribute('data-qb-cart-gift-badge-styles', '');
         style.textContent = `
 :where(.qb-cart-gift-badge-anchor) { position: relative; }
-.qb-cart-gift-badge { position: absolute; top: 6px; left: 6px; z-index: 1; display: inline-flex; max-width: calc(100% - 12px); box-sizing: border-box; pointer-events: none; }
+.qb-cart-gift-badge { position: absolute; top: 0; left: 0; z-index: 1; display: inline-flex; max-width: 100%; box-sizing: border-box; pointer-events: none; }
 .qb-cart-gift-badge__text { display: inline-flex; align-items: center; justify-content: center; flex-wrap: wrap; max-width: 100%; box-sizing: border-box; gap: 3px; padding: 3px 6px; border-radius: 4px; background: var(--qb-cart-gift-badge-background, linear-gradient(134deg, #E91E63 0%, #FF6584 100%)); color: var(--qb-cart-gift-badge-color, #fff); font-family: inherit; font-size: var(--qb-cart-gift-badge-font-size, 11px); font-weight: 600; line-height: 1.2; white-space: nowrap; text-align: left; }
 .qb-cart-gift-badge__icon { flex: none; color: inherit; font-size: var(--qb-cart-gift-badge-icon-size, 14px); }
 `;

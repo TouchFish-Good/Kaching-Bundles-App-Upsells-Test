@@ -1473,3 +1473,5 @@ Admin REST 服务请求统一改为 `v20260901`，保留原有 SDK OAuth、offli
 Implemented switch, four positions, color_background direct CSS gradient, shared white text/SVG color, separate font/icon ranges in OS3 and compatibility templates. Preserved pink gradient default. Local browser verification and screenshots: docs/local/gift-badge-embed-settings/. Cart tests 69/69 passed; theme check and SLine validation passed. Full theme suite retains existing radius mismatch (216/217 pass). Actual theme editor save/published verification pending.
 
 2026-12-01 follow-up: OS3 default gradient changed to `linear-gradient(134deg, #E91E63 0%, #FF6584 100%)`. OS2.1 compatibility schema uses `color` with default `#E91E63` because current official search did not establish color_background support for 2.1. Actual 2.1 editor verification pending. Earlier screenshot predates this default change.
+
+2026-12-01: Gift badge corner offsets changed from 6px to 0 in both runtimes; maximum width now 100%. Internal text padding retained. Updated four-corner regression assertions; live storefront visual verification pending.
