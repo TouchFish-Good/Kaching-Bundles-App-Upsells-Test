@@ -5,7 +5,7 @@ import vm from 'node:vm';
 import {parseHTML} from 'linkedom';
 const source=()=>fs.readFileSync(new URL('../../theme-app-extension/public/cart-associations.js',import.meta.url),'utf8');
 function load(host={}) { vm.runInNewContext(source(),{globalThis:host,URL,setTimeout,clearTimeout,AbortController,console}); return host.QuantityBreaksCart; }
-function line(role='gift',context='one',id=role,groupId=id,extra={}) {return {id,variant_id:id,group_id:groupId,product_id:role==='main'?'source':id,quantity:1,properties:Object.entries({_qb_protocol:'gift-bundles-v1',_qb_campaign:'campaign',_qb_context:context,_qb_source_product:'source',_qb_role:role,...(role==='main'?{}:{_qb_rule:role})}).map(([name,value])=>({name,value,type:'text',roleVisibility:'none'})),...extra};}
+function line(role='gift',context='one',id=role,groupId=id,extra={}) {return {id,key:`${id}:${groupId}`,variant_id:id,group_id:groupId,product_id:role==='main'?'source':id,quantity:1,properties:Object.entries({_qb_protocol:'gift-bundles-v1',_qb_campaign:'campaign',_qb_context:context,_qb_source_product:'source',_qb_role:role,...(role==='main'?{}:{_qb_rule:role})}).map(([name,value])=>({name,value,type:'text',roleVisibility:'none'})),...extra};}
 const copy=v=>JSON.parse(JSON.stringify(v));
 test('only orphan gifts and bundles in the same campaign/source/add context are removed',()=>{
  const api=load(); const items=[line('gift'),line('bundle'),line('main','other'),line('gift','other','gift','other-gift'),{id:'gift',variant_id:'gift',group_id:'ordinary',quantity:1,properties:[]}];
@@ -319,4 +319,22 @@ test('ambiguous gifts remain editable and native disabled buttons stay disabled 
  h.cart={items:[line('main'),line()]};const plus=h.host.document.querySelector('[name=plus]');plus.setAttribute('disabled','');
  await h.api.reconcile();h.host.document.querySelector('.cart-item').setAttribute('data-key','ordinary:ordinary');await h.api.reconcile();
  assert.equal(plus.hasAttribute('disabled'),true);
+});
+
+test('real SHOPLINE item.key matches drawer rows independently of numeric group_id',async()=>{
+ const h=harness({items:[line('main','one','main','0',{key:'main:main-hash'}),line('gift','one','gift','38',{key:'gift:gift-hash'}),line('bundle','one','gift','39',{key:'gift:bundle-hash'}),{id:'gift',variant_id:'gift',group_id:'25',key:'gift:ordinary-hash',quantity:1,properties:[]}]});
+ h.host.document.body.innerHTML=quantityRow('gift:gift-hash')+quantityRow('gift:bundle-hash')+quantityRow('gift:ordinary-hash');
+ await h.api.reconcile();const rows=h.host.document.querySelectorAll('.cart-item');
+ assert.equal(rows[0].querySelector('[data-qb-gift-badge]')?.textContent,'Free Gift');
+ assert.equal(rows[0].querySelector('[name=plus]').hasAttribute('disabled'),true);assert.equal(rows[0].querySelector('input').getAttribute('max'),'1');
+ for(const row of [...rows].slice(1)){assert.equal(row.querySelector('[data-qb-gift-badge]'),null);assert.equal(row.querySelector('[name=plus]').hasAttribute('disabled'),false);}
+ const before=h.calls.length;const pending=h.host.fetch('/ajax/openapi/cart/change',{method:'POST',body:JSON.stringify({id:'main:main-hash',quantity:0})});
+ assert.equal(h.calls.slice(before).filter(c=>c.url==='/cart/update').length,2);await pending;await tick();
+});
+
+test('missing or invalid real key never guesses a gift row from group_id',async()=>{
+ for(const key of [undefined,'different:hash','gift:']){
+  const h=harness({items:[line('main'),line('gift','one','gift','gift',{key})]});h.host.document.body.innerHTML=quantityRow('gift:gift');await h.api.reconcile();
+  assert.equal(h.host.document.querySelector('[data-qb-gift-badge]'),null);assert.equal(h.host.document.querySelector('[name=plus]').hasAttribute('disabled'),false);
+ }
 });

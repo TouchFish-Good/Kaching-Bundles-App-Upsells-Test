@@ -68,11 +68,16 @@
     snapshotAt = Date.now();
     if (snapshot) { badgeCart = cart; renderGiftBadges(); }
   }
+  function drawerKey(line) {
+    const id = line.variant_id ?? line.id;
+    // SHOPLINE key contains a hash; group_id is a separate numeric API identifier.
+    return text(id) && text(line.key) && line.key.startsWith(`${id}:`) && line.key.length > id.length + 1 ? line.key : null;
+  }
   function giftQuantities() {
     const keys = new Map();
     for (const line of badgeCart?.items || []) {
-      if (!text(line.variant_id ?? line.id) || !text(String(line.group_id ?? ''))) continue;
-      const key = `${line.variant_id ?? line.id}:${line.group_id}`;
+      const key = drawerKey(line);
+      if (!key) continue;
       keys.set(key, keys.has(key) ? 0 : association(line)?.role === 'gift' ? line.quantity : 0);
     }
     return keys;
@@ -162,7 +167,7 @@
       const body = JSON.parse(init.body);
       if (body.quantity !== 0 || !text(body.id)) return [];
       const targets = snapshot.items.filter(line => text(String(line.group_id ?? '')) &&
-        `${line.variant_id ?? line.id}:${line.group_id}` === body.id);
+        drawerKey(line) === body.id);
       if (targets.length !== 1 || targets[0].quantity <= 0) return [];
       const main = association(targets[0]);
       if (!main || main.role !== 'main') return [];
