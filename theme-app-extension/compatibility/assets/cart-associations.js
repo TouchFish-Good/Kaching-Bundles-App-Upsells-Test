@@ -44,6 +44,7 @@
   const failed = new Set();
   let snapshot = null, snapshotAt = 0;
   const requested = new Map();
+  let badgeCart = null, badgeTimer = null;
   const api = { plan, reconcile, schedule };
   host.QuantityBreaksCart = api;
   function isCartWrite(input, init) {
@@ -64,6 +65,41 @@
   function remember(cart) {
     snapshot = completeCart(cart) ? cart : null;
     snapshotAt = Date.now();
+    if (snapshot) { badgeCart = cart; renderGiftBadges(); }
+  }
+  function renderGiftBadges() {
+    if (!badgeCart || !host.document) return;
+    try {
+      const keys = new Map();
+      for (const line of badgeCart.items) {
+        if (!text(line.variant_id ?? line.id) || !text(String(line.group_id ?? ''))) continue;
+        const key = `${line.variant_id ?? line.id}:${line.group_id}`;
+        const gift = association(line)?.role === 'gift' && line.quantity > 0;
+        keys.set(key, keys.has(key) ? false : gift);
+      }
+      for (const row of host.document.querySelectorAll('.cart-item[data-key]')) {
+        const options = row.querySelector('.cart-item__options');
+        const owned = [...row.querySelectorAll('[data-qb-gift-badge]')];
+        const native = [...row.querySelectorAll('.sales-gift-custom-tag')].some(tag => !tag.closest('[data-qb-gift-badge]'));
+        if (!keys.get(row.getAttribute('data-key')) || !options || native) {
+          owned.forEach(node => node.remove());
+          continue;
+        }
+        let slot = owned.shift();
+        owned.forEach(node => node.remove());
+        if (!slot) {
+          slot = host.document.createElement('div');
+          slot.className = 'slot-cart-item-info';
+          slot.setAttribute('data-qb-gift-badge', '');
+          const tag = host.document.createElement('span');
+          tag.className = 'sales-gift-custom-tag notranslate';
+          tag.setAttribute('style', 'background-color: var(--plugin-gift-color_discount_5); color: var(--plugin-gift-color_discount);');
+          tag.textContent = 'Free Gift';
+          slot.appendChild(tag);
+        }
+        if (options.nextElementSibling !== slot) options.after(slot);
+      }
+    } catch (_) { /* Badge rendering must not interfere with cart operations. */ }
   }
   function requestedRemoval(input, init) {
     // Only the observed drawer change contract is interpreted optimistically.
@@ -182,6 +218,15 @@
     } catch (_) { /* A theme UI failure must not turn confirmed deletion into a retry. */ }
   }
   if (!host.document || !rawFetch) return;
+  if (typeof host.MutationObserver === 'function') {
+    const observer = new host.MutationObserver(records => {
+      if (!badgeCart || badgeTimer || !records.some(record =>
+        record.target.closest?.('.cart-item') || [...record.addedNodes].some(node =>
+          node.matches?.('.cart-item') || node.querySelector?.('.cart-item')))) return;
+      badgeTimer = setTimeout(() => { badgeTimer = null; renderGiftBadges(); }, 0);
+    });
+    observer.observe(host.document.documentElement || host.document, {childList:true, subtree:true, attributes:true, attributeFilter:['data-key']});
+  }
   host.fetch = function (input, init) {
     if (!isCartWrite(input, init)) return rawFetch(input, init);
     const candidates = requestedRemoval(input, init);

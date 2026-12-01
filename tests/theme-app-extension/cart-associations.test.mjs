@@ -251,3 +251,37 @@ test('an in-flight add invalidates the cached cart and blocks speculative access
  const del=h.host.fetch('/ajax/openapi/cart/change',{method:'POST',body:JSON.stringify({id:'main:main',quantity:0})});
  assert.equal(count,0);adding.resolve();main.resolve();await Promise.all([add,del]);await tick();assert.equal(count,0);
 });
+
+const cartRow=(key,options=true)=>`<div class="cart-item" data-key="${key}"><div class="cart-item__product-infos-text"><div class="cart-item__title">Product</div>${options?'<div class="cart-item__options">Color: Red</div>':''}<div class="cart-item__properties">Source</div></div></div>`;
+test('Free Gift is inserted immediately after options only for the exact gift cart row',async()=>{
+ const h=harness({items:[line('main'),line(),line('bundle'),{id:'gift',variant_id:'gift',group_id:'ordinary',quantity:1,properties:[]}]});
+ h.host.document.body.innerHTML=cartRow('main:main')+cartRow('gift:gift')+cartRow('bundle:bundle')+cartRow('gift:ordinary');
+ await h.api.reconcile();const rows=h.host.document.querySelectorAll('.cart-item');
+ const options=rows[1].querySelector('.cart-item__options');const slot=options.nextElementSibling;
+ assert.equal(slot.className,'slot-cart-item-info');assert.equal(slot.textContent,'Free Gift');
+ const tag=slot.querySelector('.sales-gift-custom-tag.notranslate');assert.ok(tag);
+ assert.match(tag.getAttribute('style'),/background-color: var\(--plugin-gift-color_discount_5\)/);
+ assert.match(tag.getAttribute('style'),/color: var\(--plugin-gift-color_discount\)/);
+ assert.equal(h.host.document.querySelectorAll('.sales-gift-custom-tag').length,1);
+ await h.api.reconcile();assert.equal(h.host.document.querySelectorAll('.sales-gift-custom-tag').length,1);
+});
+test('cart rerender restores the gift badge without additional cart reads',async()=>{
+ const {document,window}=parseHTML('<html><body></body></html>');let reads=0;
+ const host={document,MutationObserver:window.MutationObserver,location:{href:'https://shop.test/cart',origin:'https://shop.test',reload(){}},fetch:async()=>{reads++;return {ok:true,json:async()=>({items:[line('main'),line()]})};}};
+ const api=load(host);document.body.innerHTML=cartRow('gift:gift');await api.reconcile();await tick();const before=reads;
+ document.body.innerHTML=cartRow('gift:gift');await tick();
+ assert.equal(document.querySelectorAll('.sales-gift-custom-tag').length,1);assert.equal(reads,before);
+});
+test('reused cart row drops only our stale gift badge and preserves native plugin content',async()=>{
+ const h=harness({items:[line('main'),line()]});h.host.document.body.innerHTML=cartRow('gift:gift');
+ await h.api.reconcile();const row=h.host.document.querySelector('.cart-item');
+ row.insertAdjacentHTML('beforeend','<div class="slot-cart-item-info"><span class="sales-gift-custom-tag">Native badge</span></div>');
+ row.setAttribute('data-key','gift:ordinary');h.cart={items:[{id:'gift',variant_id:'gift',group_id:'ordinary',quantity:1,properties:[]}]};
+ await h.api.reconcile();assert.equal(row.querySelectorAll('.sales-gift-custom-tag').length,1);
+ assert.equal(row.querySelector('.sales-gift-custom-tag').textContent,'Native badge');
+});
+test('no matching options or ambiguous gift identity does not inject a misplaced badge',async()=>{
+ const h=harness({items:[line('main'),line(),line('gift','other')]});
+ h.host.document.body.innerHTML=cartRow('gift:gift')+cartRow('gift:other',false)+cartRow('unknown:unknown');
+ await h.api.reconcile();assert.equal(h.host.document.querySelectorAll('.sales-gift-custom-tag').length,0);
+});
