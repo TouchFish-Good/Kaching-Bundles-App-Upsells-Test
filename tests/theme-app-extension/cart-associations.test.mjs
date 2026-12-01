@@ -144,3 +144,26 @@ test('observed openapi change removes linked accessories and refreshes the open 
  assert.deepEqual(copy(events.map(e=>[e.type,e.detail])),[['cart:open',{refresh:true}]]);
  assert.equal(h.reloaded,0);
 });
+
+test('successful cleanup reuses complete write responses instead of extra verification reads',async()=>{
+ const h=harness({items:[line(),line('bundle')]});await h.api.reconcile();
+ assert.equal(h.calls.filter(c=>c.url==='/api/carts/ajax-cart').length,3);
+ assert.equal(h.calls.filter(c=>c.url==='/cart/update').length,2);
+ assert.equal(h.cart.items.length,0);assert.equal(h.reloaded,1);
+});
+test('incomplete write response falls back to a fresh read before confirming removal',async()=>{
+ const h=harness({items:[line()]},{fetcher:async(url,init,get,set)=>{
+  if(url==='/cart/update'){set({items:[]});return {ok:true,json:async()=>({ok:true})};}
+  return {ok:true,json:async()=>copy(get())};
+ }});await h.api.reconcile();
+ assert.equal(h.calls.filter(c=>c.url==='/api/carts/ajax-cart').length,3);
+ assert.equal(h.reloaded,1);
+});
+test('a main reintroduced during cleanup prevents deleting remaining accessories',async()=>{
+ const h=harness({items:[line(),line('bundle')]},{fetcher:async(url,init,get,set)=>{
+  if(url==='/cart/update')set({items:[line('main'),line('bundle')]});
+  return {ok:true,json:async()=>copy(get())};
+ }});await h.api.reconcile();
+ assert.equal(h.calls.filter(c=>c.url==='/cart/update').length,1);
+ assert.deepEqual(h.cart.items.map(l=>l.id),['main','bundle']);
+});

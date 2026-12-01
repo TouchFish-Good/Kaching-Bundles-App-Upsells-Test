@@ -99,11 +99,16 @@
       if (!plan(cart).some(row => row.signature === candidate.signature)) continue;
       // No blind retry after a possibly committed write; fresh reads confirm it.
       failed.add(candidate.signature);
+      let updated;
       try {
-        await request('/cart/update', {method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/json', Accept:'application/json'},
+        updated = await request('/cart/update', {method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/json', Accept:'application/json'},
           body:JSON.stringify({id:candidate.id, groupId:candidate.groupId, quantity:0})});
       } catch (_) { /* The write may have committed. Verify with a complete read. */ }
-      try { cart = await read(); } catch (_) { break; }
+      // The documented update response includes the complete cart. Reuse it
+      // when well formed; uncertain or incomplete responses still need a read.
+      const complete = Array.isArray(updated?.items) && updated.items.every(line =>
+        line && text(line.variant_id ?? line.id) && Number.isSafeInteger(line.quantity) && line.quantity >= 0 && association(line) !== false);
+      try { cart = complete ? updated : await read(); } catch (_) { break; }
       if (!Array.isArray(cart?.items)) break;
       if (!cart.items.some(line => String(line.variant_id ?? line.id) === candidate.id && String(line.group_id) === candidate.groupId)) removed.push(candidate);
     }
