@@ -1,0 +1,123 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import {parseHTML} from 'linkedom';
+const source=()=>fs.readFileSync(new URL('../../theme-app-extension/public/cart-associations.js',import.meta.url),'utf8');
+function load(host={}) { vm.runInNewContext(source(),{globalThis:host,URL,setTimeout,clearTimeout,AbortController,console}); return host.QuantityBreaksCart; }
+function line(role='gift',context='one',id=role,groupId=id,extra={}) {return {id,variant_id:id,group_id:groupId,product_id:role==='main'?'source':id,quantity:1,properties:Object.entries({_qb_protocol:'gift-bundles-v1',_qb_campaign:'campaign',_qb_context:context,_qb_source_product:'source',_qb_role:role,...(role==='main'?{}:{_qb_rule:role})}).map(([name,value])=>({name,value,type:'text',roleVisibility:'none'})),...extra};}
+const copy=v=>JSON.parse(JSON.stringify(v));
+test('only orphan gifts and bundles in the same campaign/source/add context are removed',()=>{
+ const api=load(); const items=[line('gift'),line('bundle'),line('main','other'),line('gift','other','gift','other-gift'),{id:'gift',variant_id:'gift',group_id:'ordinary',quantity:1,properties:[]}];
+ const plan=api.plan({items});assert.deepEqual(copy(plan).map(x=>x.id),['gift','bundle']);
+ assert.equal(api.plan({items:[line('main'),...items]}).length,0);
+ assert.equal(api.plan({items:[line('main','one','m2'),line('gift')]}).length,0);
+});
+test('partial main removal and independent combinations with the same variant remain intact',()=>{
+ const api=load();assert.equal(api.plan({items:[line('main','one','m2'),line('gift')]}).length,0);
+ const p=api.plan({items:[line('gift','one','same','group-a'),line('gift','two','same','group-b'),line('main','two')]});
+ assert.deepEqual(copy(p).map(x=>[x.id,x.groupId]),[['same','group-a']]);
+});
+test('unknown carts, malformed protocol and ambiguous SKU/group identities never produce deletes',()=>{
+ const api=load();for(const cart of [null,{}, {items:null},{items:[line('gift'),line('main','one','main','main',{quantity:-1})]}])assert.equal(api.plan(cart).length,0);
+ for(const extra of [{group_id:undefined},{quantity:NaN},{properties:[]},{properties:[...line().properties,{name:'_qb_role',value:'main'}]}])assert.equal(api.plan({items:[line('gift','one','gift','gift',extra)]}).length,0);
+ assert.equal(api.plan({items:[line(),line('gift','two')]}).length,0);
+ assert.equal(api.plan({items:[line(),{id:'gift',variant_id:'gift',group_id:'gift',quantity:1,properties:[]}]}).length,0);
+});
+function harness(initial,options={}) {
+ const {document,window}=parseHTML('<html><body><div id="cart"></div></body></html>');let cart=copy(initial);const calls=[];let reloaded=0;
+ const host={document,Event:window.Event,CustomEvent:window.CustomEvent,location:{href:'https://shop.test/cart',origin:'https://shop.test',reload(){reloaded++;}},AbortController,
+ fetch:async(url,init={})=>{calls.push({url,init});if(options.fetcher)return options.fetcher(url,init,()=>cart,v=>{cart=v;});if(url==='/cart/update'){const p=JSON.parse(init.body);cart.items=cart.items.filter(l=>!(l.variant_id===p.id&&String(l.group_id)===p.groupId));}return {ok:true,status:200,json:async()=>copy(cart)};}};
+ const api=load(host);return {api,host,calls,get cart(){return cart;},set cart(v){cart=v;},get reloaded(){return reloaded;}};
+}
+test('reconciles on a cart page with no product block and uses exact group deletion',async()=>{
+ const h=harness({items:[line(),line('bundle'),line('gift','other','gift','other'),line('main','other')]});await h.api.reconcile();
+ assert.deepEqual(h.calls.filter(x=>x.url==='/cart/update').map(x=>JSON.parse(x.init.body)),[{id:'gift',quantity:0,groupId:'gift'},{id:'bundle',quantity:0,groupId:'bundle'}]);
+ assert.deepEqual(h.cart.items.map(l=>l.group_id),['other','main']);assert.equal(h.reloaded,1);
+});
+test('fresh recheck preserves a main reintroduced during a read',async()=>{
+ let reads=0;const h=harness({items:[line()]},{fetcher:async(url,init,get,set)=>{reads++;if(reads===2)set({items:[line(),line('main')]});return {ok:true,json:async()=>copy(get())};}});
+ await h.api.reconcile();assert.equal(h.calls.some(x=>x.url==='/cart/update'),false);
+});
+test('failed and uncertain writes are verified and not blindly retried',async()=>{
+ const h=harness({items:[line()]},{fetcher:async(url,init,get)=>{if(url==='/cart/update')throw Error('offline');return {ok:true,json:async()=>copy(get())};}});
+ await h.api.reconcile();await h.api.reconcile();assert.equal(h.calls.filter(x=>x.url==='/cart/update').length,1);assert.equal(h.reloaded,0);
+});
+test('failed reads and invalid cart responses do not write',async()=>{
+ for(const fetcher of [async()=>{throw Error('offline');},async()=>({ok:true,json:async()=>({items:null})}),async()=>({ok:false,status:500})]){
+ const h=harness({items:[line()]},{fetcher});await h.api.reconcile();assert.equal(h.calls.some(x=>x.url==='/cart/update'),false);}
+});
+test('repeated script load installs only one fetch wrapper and event controller',async()=>{
+ const h=harness({items:[]});const fetch=h.host.fetch;load(h.host);assert.equal(h.host.fetch,fetch);assert.equal(h.host.QuantityBreaksCart,h.api);
+ await h.api.reconcile();
+});
+const tick=()=>new Promise(resolve=>setTimeout(resolve,130));
+test('fetch removal triggers cleanup automatically and preserves the native response',async()=>{
+ const h=harness({items:[line('main'),line()]});await h.api.reconcile();
+ const response=await h.host.fetch('/cart/update',{method:'POST',body:JSON.stringify({id:'main',groupId:'main',quantity:0})});assert.equal(response.ok,true);
+ await tick();assert.equal(h.cart.items.length,0);assert.equal(h.calls.filter(x=>x.url==='/cart/update').length,2);
+});
+test('in-flight composite add defers cleanup until its main has arrived',async()=>{
+ let finish;const barrier=new Promise(resolve=>{finish=resolve;});
+ const h=harness({items:[line()]},{fetcher:async(url,init,get,set)=>{
+  if(url==='/cart/add'){await barrier;set({items:[line(),line('main')]});}
+  return {ok:true,json:async()=>copy(get())};
+ }});
+ const adding=h.host.fetch('/cart/add',{method:'POST'});await h.api.reconcile();assert.equal(h.calls.length,1);
+ finish();await adding;await tick();assert.equal(h.calls.some(x=>x.url==='/cart/update'),false);
+});
+test('same-origin filter never observes or changes unrelated and cross-origin fetches',async()=>{
+ const h=harness({items:[]});await h.api.reconcile();await tick();const count=h.calls.length;
+ await h.host.fetch('https://other.test/cart/update',{method:'POST'});
+ await h.host.fetch('/api/preferences',{method:'POST'});await tick();assert.equal(h.calls.length,count+2);
+});
+test('an uncertain write which committed is confirmed by read before refreshing',async()=>{
+ const h=harness({items:[line()]},{fetcher:async(url,init,get,set)=>{
+  if(url==='/cart/update'){set({items:[]});throw Error('response lost');}
+  return {ok:true,json:async()=>copy(get())};
+ }});await h.api.reconcile();assert.equal(h.reloaded,1);assert.equal(h.calls.filter(x=>x.url==='/cart/update').length,1);
+});
+test('modern open drawer refreshes in place without add notifications or page reload',async()=>{
+ const h=harness({items:[line()]});const listeners={},events=[];
+ h.host.themeEventCenter={addListener(name,fn){listeners[name]=fn;},dispatch(e){events.push(e);}};
+ h.host.ThemeEvent=class{constructor(type,init){this.type=type;this.detail=init.detail;}};
+ h.api.schedule();listeners['cart:opened']();await h.api.reconcile();
+ assert.deepEqual(copy(events.map(e=>[e.type,e.detail])),[['cart:open',{refresh:true}]]);assert.equal(h.reloaded,0);
+});
+test('cart refresh event triggers cleanup without intercepting the deletion control',async()=>{
+ const h=harness({items:[line('main'),line()]});await h.api.reconcile();h.cart={items:[line()]};
+ h.host.document.dispatchEvent(new h.host.Event('cart:updated'));await tick();assert.equal(h.cart.items.length,0);
+});
+test('XHR cart writes are observed, including updates from legacy drawers',async()=>{
+ const {document,window}=parseHTML('<html><body></body></html>');let cart={items:[line('main'),line()]};const writes=[];
+ class XHR {open(){} addEventListener(name,fn){this[name]=fn;}send(){cart={items:[line()]};this.loadend();}}
+ const host={document,XMLHttpRequest:XHR,CustomEvent:window.CustomEvent,location:{href:'https://shop.test/cart',origin:'https://shop.test',reload(){}},fetch:async(url,init)=>{
+  if(url==='/cart/update'){writes.push(JSON.parse(init.body));cart={items:[]};}return {ok:true,json:async()=>copy(cart)};
+ }};
+ const api=load(host);await api.reconcile();const xhr=new host.XMLHttpRequest();xhr.open('POST','/cart/update');xhr.send();await tick();
+ assert.deepEqual(writes,[{id:'gift',groupId:'gift',quantity:0}]);
+});
+test('OS3 and OS2.1 load an invisible global embed and the product fallback',()=>{
+ for(const [folder,filter] of [['blocks','asset_url()'],['compatibility/blocks',"asset_url 'cart-associations.js'"]]){
+ const embed=fs.readFileSync(new URL(`../../theme-app-extension/${folder}/cart-associations-embed.html`,import.meta.url),'utf8');
+ assert.match(embed,/cart-associations\.js/);assert.ok(embed.includes(filter));assert.equal(JSON.parse(embed.match(/{{#schema}}([\s\S]*?){{\/schema}}/)[1]).target,'body');
+ const block=fs.readFileSync(new URL(`../../theme-app-extension/${folder}/app-block.html`,import.meta.url),'utf8');assert.ok(block.indexOf('cart-associations.js')<block.indexOf('app-block.js'));
+ }
+});
+test('same context string in another campaign or source cannot keep orphan accessories alive',()=>{
+ const api=load();for(const key of ['_qb_campaign','_qb_source_product']){
+ const main=line('main');main.properties.find(p=>p.name===key).value='another';if(key==='_qb_source_product')main.product_id='another';
+ assert.equal(api.plan({items:[main,line()]}).length,1);
+ }
+});
+test('zero quantity main and accessory lines do not count as live cart contents',()=>{
+ const api=load();assert.equal(api.plan({items:[line('main','one','main','main',{quantity:0}),line()]}).length,1);
+ assert.equal(api.plan({items:[line('gift','one','gift','gift',{quantity:0})]}).length,0);
+});
+test('simultaneous reconciliation requests serialize and do not duplicate removal writes',async()=>{
+ const h=harness({items:[line(),line('bundle')]});await Promise.all([h.api.reconcile(),h.api.reconcile(),h.api.reconcile()]);await tick();
+ assert.equal(h.calls.filter(x=>x.url==='/cart/update').length,2);
+});
+test('non-string variant IDs in a snapshot cannot bypass duplicate identity protection',()=>{
+ const api=load();assert.equal(api.plan({items:[line('gift','one','123','0'),{id:123,variant_id:123,group_id:'0',quantity:1,properties:[]}]}).length,0);
+});

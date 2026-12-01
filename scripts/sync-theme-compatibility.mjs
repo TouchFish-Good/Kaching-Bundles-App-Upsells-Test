@@ -45,7 +45,7 @@ for (const block of await list('compatibility/blocks/')) {
 }
 if (blockBytes > 102400) throw new Error(`OS2.1 blocks exceed 100 KiB (102400 bytes): ${blockBytes}`);
 outputs.set(templatePath, Buffer.from(generatedTemplate));
-for (const asset of ['app-block.js', 'app-block.css']) outputs.set(`compatibility/assets/${asset}`, await read(`public/${asset}`));
+for (const asset of ['app-block.js', 'app-block.css', 'cart-associations.js']) outputs.set(`compatibility/assets/${asset}`, await read(`public/${asset}`));
 
 // Only remove the exact OS3 editor copies produced by the previous sync
 // implementation. Custom or orphan files need manual review and stay intact.

@@ -1,0 +1,156 @@
+(function (host) {
+  'use strict';
+  if (host.QuantityBreaksCart) return;
+  const protocol = 'gift-bundles-v1';
+  const text = value => typeof value === 'string' && value.length > 0 && value.length <= 256;
+  function association(line) {
+    if (!Array.isArray(line.properties)) return line.properties == null ? null : false;
+    const fields = Object.create(null);
+    for (const p of line.properties) {
+      if (typeof p?.name !== 'string' || !p.name.startsWith('_qb_')) continue;
+      if (Object.hasOwn(fields, p.name) || typeof p.value !== 'string') return false;
+      fields[p.name] = p.value;
+    }
+    if (!Object.keys(fields).length) return null;
+    if (fields._qb_protocol !== protocol || !['_qb_campaign', '_qb_context', '_qb_source_product'].every(k => text(fields[k]))) return false;
+    const role = fields._qb_role;
+    if (!['main', 'gift', 'bundle'].includes(role) || (role !== 'main' && !text(fields._qb_rule)) || (role === 'main' && fields._qb_rule)) return false;
+    if (role === 'main' && String(line.product_id ?? '') !== fields._qb_source_product) return false;
+    return { role, group: JSON.stringify([fields._qb_campaign, fields._qb_source_product, fields._qb_context]) };
+  }
+  function plan(cart) {
+    if (!Array.isArray(cart?.items)) return [];
+    const mains = new Set(), rows = [], identities = new Map();
+    for (const line of cart.items) {
+      if (!line || !Number.isSafeInteger(line.quantity) || line.quantity < 0) return [];
+      const id = line.variant_id ?? line.id;
+      if (!text(id)) return [];
+      const groupId = line.group_id == null ? null : String(line.group_id);
+      const identity = JSON.stringify([id, groupId]);
+      identities.set(identity, (identities.get(identity) || 0) + 1);
+      const linked = association(line);
+      // Incomplete protocol data could hide a qualifying main. Fail closed.
+      if (linked === false) return [];
+      if (!linked || line.quantity === 0) continue;
+      if (linked.role === 'main') mains.add(linked.group);
+      else if (text(id) && text(groupId)) rows.push({id, groupId, group:linked.group, identity});
+    }
+    return rows.filter(row => !mains.has(row.group) && identities.get(row.identity) === 1)
+      .map(row => ({...row, signature:JSON.stringify([row.identity, row.group])}));
+  }
+
+  const rawFetch = typeof host.fetch === 'function' ? host.fetch.bind(host) : null;
+  let activeWrites = 0, generation = 0, running = null, timer = null, dirty = false, drawerOpen = false, themeBound = false;
+  const failed = new Set();
+  const api = { plan, reconcile, schedule };
+  host.QuantityBreaksCart = api;
+  function isCartWrite(input, init) {
+    try {
+      const url = new URL(typeof input === 'string' ? input : input.url, host.location.href);
+      if (url.origin !== host.location.origin) return false;
+      const path = url.pathname.replace(/\/$/, '');
+      const method = (init?.method || input?.method || 'GET').toUpperCase();
+      return (/^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?cart\/(?:add|change|update|clear)(?:\.js)?$/i.test(path) && (method !== 'GET' || /\/change(?:\.js)?$/.test(path))) ||
+        (/^\/api\/carts\/ajax-cart(?:\/(?:add|change|update|clear)(?:\.js)?)?$/.test(path) && method !== 'GET');
+    } catch (_) { return false; }
+  }
+  function changed() { generation++; failed.clear(); dirty = true; }
+  function schedule() {
+    dirty = true;
+    bindTheme();
+    if (!rawFetch || !host.document || timer || activeWrites) return;
+    timer = setTimeout(() => { timer = null; reconcile().catch(() => {}); }, 80);
+  }
+  async function request(url, init) {
+    const controller = new AbortController();
+    let deadline;
+    try {
+      return await Promise.race([
+        rawFetch(url, {...init, signal:controller.signal}).then(async response => {
+          if (!response.ok) throw Error('Cart request failed');
+          return response.json();
+        }),
+        new Promise((_, reject) => { deadline = setTimeout(() => { controller.abort(); reject(Error('Cart request deadline')); }, 8000); }),
+      ]);
+    } finally { clearTimeout(deadline); }
+  }
+  const read = () => request('/api/carts/ajax-cart', {credentials:'same-origin', cache:'no-store', headers:{Accept:'application/json'}});
+  function reconcile() {
+    if (!rawFetch || !host.document || activeWrites) return Promise.resolve();
+    if (running) { dirty = true; return running; }
+    dirty = false;
+    running = clean().catch(() => {}).finally(() => {
+      running = null;
+      if (dirty && !activeWrites) schedule();
+    });
+    return running;
+  }
+  async function clean() {
+    const version = generation;
+    const initial = await read();
+    if (version !== generation || activeWrites) { dirty = true; return; }
+    const candidates = plan(initial).filter(row => !failed.has(row.signature));
+    const removed = [];
+    let cart = initial;
+    for (const candidate of candidates) {
+      cart = await read();
+      if (version !== generation || activeWrites) { dirty = true; break; }
+      if (!plan(cart).some(row => row.signature === candidate.signature)) continue;
+      // No blind retry after a possibly committed write; fresh reads confirm it.
+      failed.add(candidate.signature);
+      try {
+        await request('/cart/update', {method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/json', Accept:'application/json'},
+          body:JSON.stringify({id:candidate.id, groupId:candidate.groupId, quantity:0})});
+      } catch (_) { /* The write may have committed. Verify with a complete read. */ }
+      try { cart = await read(); } catch (_) { break; }
+      if (!Array.isArray(cart?.items)) break;
+      if (!cart.items.some(line => String(line.variant_id ?? line.id) === candidate.id && String(line.group_id) === candidate.groupId)) removed.push(candidate);
+    }
+    if (removed.length) refresh(cart, removed);
+  }
+  function bindTheme() {
+    if (themeBound || typeof host.themeEventCenter?.addListener !== 'function') return;
+    themeBound = true;
+    host.themeEventCenter.addListener('cart:opened', () => { drawerOpen = true; schedule(); });
+    host.themeEventCenter.addListener('cart:closed', () => { drawerOpen = false; });
+    host.themeEventCenter.addListener('variant:added', schedule);
+  }
+  function refresh(cart, removed) {
+    try {
+      const event = new host.CustomEvent('quantity-breaks:cart-cleaned', {cancelable:true, detail:{cart, removed}});
+      if (!host.document.dispatchEvent(event)) return;
+      // Refresh an already-open OS3 drawer without manufacturing add events.
+      if (drawerOpen && host.themeEventCenter?.dispatch && typeof host.ThemeEvent === 'function') {
+        host.themeEventCenter.dispatch(new host.ThemeEvent('cart:open', {detail:{refresh:true}}));
+        return;
+      }
+      // Full navigation also refreshes OS2.1 drawers, totals and cart-page sections.
+      // A theme integration can handle the cancelable event to render in place.
+      host.location.reload();
+    } catch (_) { /* A theme UI failure must not turn confirmed deletion into a retry. */ }
+  }
+  if (!host.document || !rawFetch) return;
+  host.fetch = function (input, init) {
+    if (!isCartWrite(input, init)) return rawFetch(input, init);
+    activeWrites++; changed();
+    return rawFetch(input, init).finally(() => { activeWrites--; changed(); schedule(); });
+  };
+  const xhr = host.XMLHttpRequest?.prototype;
+  if (xhr) {
+    const open = xhr.open, send = xhr.send;
+    const writes = new WeakMap();
+    xhr.open = function (method, url, ...args) { writes.set(this, isCartWrite(String(url), {method})); return open.call(this, method, url, ...args); };
+    xhr.send = function (...args) {
+      if (!writes.get(this)) return send.apply(this, args);
+      activeWrites++; changed(); let ended = false;
+      const finish = () => { if (ended) return; ended = true; activeWrites--; changed(); schedule(); };
+      this.addEventListener('loadend', finish, {once:true});
+      try { return send.apply(this, args); } catch (error) { finish(); throw error; }
+    };
+  }
+  for (const name of ['cart:updated', 'cart:refresh', 'quantity-breaks:cart-updated']) host.document.addEventListener(name, schedule);
+  host.addEventListener?.('pageshow', schedule);
+  host.addEventListener?.('focus', schedule);
+  if (host.document.readyState === 'loading') host.document.addEventListener('DOMContentLoaded', schedule, {once:true});
+  else schedule();
+})(globalThis);

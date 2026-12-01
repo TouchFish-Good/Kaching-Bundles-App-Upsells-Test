@@ -19,6 +19,7 @@ function fixture(t) {
   writeFileSync(file('i18n/zh-hans-cn.json'), JSON.stringify({ app_block: { widget: { title: '多件折扣', add: '添加 {quantity} 件' } } }));
   writeFileSync(file('i18n/en.schema.json'), JSON.stringify({ appBlock: { block: { name: 'Multi-item Discounts' } } }));
   writeFileSync(file('public/app-block.js'), '// shared js');
+  writeFileSync(file('public/cart-associations.js'), '// cart associations');
   writeFileSync(file('public/app-block.css'), '/* shared css */');
   writeFileSync(file('compatibility/blocks/app-block.html'), "<h2>{{t 'app_block.widget.title'}}</h2>\n{{#schema}}\n" + JSON.stringify({ name: 't:appBlock.block.name', target: 'section', templates: ['products/detail'] }) + '\n{{/schema}}\n');
   const run = (...args) => spawnSync(process.execPath, [join(root, 'scripts/sync-theme-compatibility.mjs'), ...args], { encoding: 'utf8' });
@@ -39,6 +40,7 @@ test('generates OS2.1 inline locales from edited storefront copy and leaves OS3 
   assert.deepEqual(readdirSync(file('compatibility/locales')).sort(), ['en.json', 'zh-hans-cn.json']);
   assert.equal(readFileSync(file('i18n/en.json'), 'utf8'), original);
   assert.ok(existsSync(file('i18n/en.schema.json')));
+  assert.equal(readFileSync(file('compatibility/assets/cart-associations.js'), 'utf8'), '// cart associations');
   assert.equal(run('--check').status, 0);
 });
 
