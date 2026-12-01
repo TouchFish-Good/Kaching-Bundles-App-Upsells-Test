@@ -42,6 +42,8 @@
   const rawFetch = typeof host.fetch === 'function' ? host.fetch.bind(host) : null;
   let activeWrites = 0, generation = 0, running = null, timer = null, dirty = false, drawerOpen = false, themeBound = false;
   const failed = new Set();
+  let snapshot = null, snapshotAt = 0;
+  const requested = new Map();
   const api = { plan, reconcile, schedule };
   host.QuantityBreaksCart = api;
   function isCartWrite(input, init) {
@@ -55,7 +57,44 @@
         (/^\/api\/carts\/ajax-cart(?:\/(?:add|change|update|clear)(?:\.js)?)?$/.test(path) && method !== 'GET');
     } catch (_) { return false; }
   }
-  function changed() { generation++; failed.clear(); dirty = true; }
+  function completeCart(cart) {
+    return Array.isArray(cart?.items) && cart.items.every(line =>
+      line && text(line.variant_id ?? line.id) && Number.isSafeInteger(line.quantity) && line.quantity >= 0 && association(line) !== false);
+  }
+  function remember(cart) {
+    snapshot = completeCart(cart) ? cart : null;
+    snapshotAt = Date.now();
+  }
+  function requestedRemoval(input, init) {
+    // Only the observed drawer change contract is interpreted optimistically.
+    // Unknown bodies/identities retain confirmed, read-before-delete cleanup.
+    if (!snapshot || activeWrites || running || Date.now() - snapshotAt > 30000) return [];
+    try {
+      const url = new URL(typeof input === 'string' ? input : input.url, host.location.href);
+      if (url.origin !== host.location.origin || url.pathname !== '/ajax/openapi/cart/change' ||
+          (init?.method || input?.method || 'GET').toUpperCase() !== 'POST' || typeof init?.body !== 'string') return [];
+      const body = JSON.parse(init.body);
+      if (body.quantity !== 0 || !text(body.id)) return [];
+      const targets = snapshot.items.filter(line => text(String(line.group_id ?? '')) &&
+        `${line.variant_id ?? line.id}:${line.group_id}` === body.id);
+      if (targets.length !== 1 || targets[0].quantity <= 0) return [];
+      const main = association(targets[0]);
+      if (!main || main.role !== 'main') return [];
+      return plan({items:snapshot.items.filter(line => line !== targets[0])})
+        .filter(row => row.group === main.group);
+    } catch (_) { return []; }
+  }
+  function removeRequested(candidates) {
+    if (!candidates.length) return;
+    activeWrites++; changed();
+    for (const row of candidates) requested.set(row.signature, row);
+    // Start all accessory writes now, without awaiting the main or each other.
+    Promise.allSettled(candidates.map(row => request('/cart/update', {
+      method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/json', Accept:'application/json'},
+      body:JSON.stringify({id:row.id, groupId:row.groupId, quantity:0}),
+    }))).finally(() => { activeWrites--; changed(); schedule(); });
+  }
+  function changed() { generation++; snapshot = null; failed.clear(); dirty = true; }
   function schedule() {
     dirty = true;
     bindTheme();
@@ -90,8 +129,15 @@
     const version = generation;
     const initial = await read();
     if (version !== generation || activeWrites) { dirty = true; return; }
+    remember(initial);
+    if (requested.size && !completeCart(initial)) return;
+    // All observed main/accessory writes have settled before this final read.
+    const attempted = [...requested.values()];
+    requested.clear();
+    for (const row of attempted) failed.add(row.signature);
     const candidates = plan(initial).filter(row => !failed.has(row.signature));
-    const removed = [];
+    const removed = attempted.filter(row => !initial.items?.some(line =>
+      String(line.variant_id ?? line.id) === row.id && String(line.group_id) === row.groupId));
     let cart = initial;
     for (const candidate of candidates) {
       cart = await read();
@@ -106,12 +152,12 @@
       } catch (_) { /* The write may have committed. Verify with a complete read. */ }
       // The documented update response includes the complete cart. Reuse it
       // when well formed; uncertain or incomplete responses still need a read.
-      const complete = Array.isArray(updated?.items) && updated.items.every(line =>
-        line && text(line.variant_id ?? line.id) && Number.isSafeInteger(line.quantity) && line.quantity >= 0 && association(line) !== false);
+      const complete = completeCart(updated);
       try { cart = complete ? updated : await read(); } catch (_) { break; }
       if (!Array.isArray(cart?.items)) break;
       if (!cart.items.some(line => String(line.variant_id ?? line.id) === candidate.id && String(line.group_id) === candidate.groupId)) removed.push(candidate);
     }
+    if (version === generation && !activeWrites) remember(cart);
     if (removed.length) refresh(cart, removed);
   }
   function bindTheme() {
@@ -138,20 +184,31 @@
   if (!host.document || !rawFetch) return;
   host.fetch = function (input, init) {
     if (!isCartWrite(input, init)) return rawFetch(input, init);
+    const candidates = requestedRemoval(input, init);
     activeWrites++; changed();
-    return rawFetch(input, init).finally(() => { activeWrites--; changed(); schedule(); });
+    const finish = () => { activeWrites--; changed(); schedule(); };
+    let response;
+    try { response = rawFetch(input, init); } catch (error) { finish(); throw error; }
+    removeRequested(candidates);
+    return response.finally(finish);
   };
   const xhr = host.XMLHttpRequest?.prototype;
   if (xhr) {
     const open = xhr.open, send = xhr.send;
     const writes = new WeakMap();
-    xhr.open = function (method, url, ...args) { writes.set(this, isCartWrite(String(url), {method})); return open.call(this, method, url, ...args); };
+    xhr.open = function (method, url, ...args) {
+      writes.set(this, {url:String(url), method, write:isCartWrite(String(url), {method})});
+      return open.call(this, method, url, ...args);
+    };
     xhr.send = function (...args) {
-      if (!writes.get(this)) return send.apply(this, args);
+      const info = writes.get(this);
+      if (!info?.write) return send.apply(this, args);
+      const candidates = requestedRemoval(info.url, {method:info.method, body:args[0]});
       activeWrites++; changed(); let ended = false;
       const finish = () => { if (ended) return; ended = true; activeWrites--; changed(); schedule(); };
       this.addEventListener('loadend', finish, {once:true});
-      try { return send.apply(this, args); } catch (error) { finish(); throw error; }
+      try { const result = send.apply(this, args); removeRequested(candidates); return result; }
+      catch (error) { finish(); throw error; }
     };
   }
   for (const name of ['cart:updated', 'cart:refresh', 'quantity-breaks:cart-updated']) host.document.addEventListener(name, schedule);

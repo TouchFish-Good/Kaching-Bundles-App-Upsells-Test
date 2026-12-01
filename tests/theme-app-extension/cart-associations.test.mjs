@@ -167,3 +167,87 @@ test('a main reintroduced during cleanup prevents deleting remaining accessories
  assert.equal(h.calls.filter(c=>c.url==='/cart/update').length,1);
  assert.deepEqual(h.cart.items.map(l=>l.id),['main','bundle']);
 });
+
+const gate=()=>{let resolve;const promise=new Promise(r=>{resolve=r;});return {promise,resolve};};
+function immediateHarness(items,{mainFails=false,accessoryFails=false}={}) {
+ const main=gate(),accessories=gate();
+ const h=harness({items},{fetcher:async(url,init,get,set)=>{
+  if(url==='/ajax/openapi/cart/change'){
+   await main.promise;if(mainFails)throw Error('main rejected');
+   const p=JSON.parse(init.body);set({items:get().items.filter(l=>`${l.variant_id}:${l.group_id}`!==p.id)});
+  }
+  if(url==='/cart/update'){
+   await accessories.promise;if(accessoryFails)throw Error('accessory rejected');
+   const p=JSON.parse(init.body);set({items:get().items.filter(l=>!(l.variant_id===p.id&&l.group_id===p.groupId))});
+  }
+  return {ok:true,json:async()=>copy(get())};
+ }});return {h,main,accessories};
+}
+test('last-main deletion starts both accessory writes before the main response and refreshes once after all settle',async()=>{
+ const {h,main,accessories}=immediateHarness([line('main'),line(),line('bundle'),line('main','other','other'),line('gift','other','other-gift')]);
+ await h.api.reconcile();await tick();const before=h.calls.length;
+ const deletion=h.host.fetch('/ajax/openapi/cart/change',{method:'POST',body:JSON.stringify({id:'main:main',quantity:0})});
+ assert.deepEqual(h.calls.slice(before).map(c=>c.url),['/ajax/openapi/cart/change','/cart/update','/cart/update']);
+ assert.equal(h.reloaded,0);accessories.resolve();await tick();assert.equal(h.reloaded,0);
+ main.resolve();await deletion;await tick();
+ assert.deepEqual(h.cart.items.map(l=>l.id),['other','other-gift']);assert.equal(h.reloaded,1);
+});
+test('requested removal deliberately deletes accessories even if the main request fails',async()=>{
+ const {h,main,accessories}=immediateHarness([line('main'),line(),line('bundle')],{mainFails:true});
+ await h.api.reconcile();await tick();
+ const deletion=h.host.fetch('/ajax/openapi/cart/change',{method:'POST',body:JSON.stringify({id:'main:main',quantity:0})});
+ const rejection=assert.rejects(deletion,/main rejected/);accessories.resolve();main.resolve();await rejection;await tick();
+ assert.deepEqual(h.cart.items.map(l=>l.id),['main']);assert.equal(h.reloaded,1);
+});
+test('remaining main variants, unrelated rows, and ambiguous SKU-only deletion never start early accessory writes',async()=>{
+ for(const [items,id,quantity] of [
+  [[line('main'),line('main','one','second'),line()],'main:main',0],
+  [[line('main'),line()],'main',0],
+  [[line('main'),line()],'gift:gift',0],
+  [[line('main'),line()],'main:main',1],
+ ]){
+  const {h,main,accessories}=immediateHarness(items);await h.api.reconcile();await tick();
+  const before=h.calls.length;const deletion=h.host.fetch('/ajax/openapi/cart/change',{method:'POST',body:JSON.stringify({id,quantity})});
+  assert.equal(h.calls.slice(before).filter(c=>c.url==='/cart/update').length,0);
+  accessories.resolve();main.resolve();await deletion;await tick();
+ }
+});
+test('uncertain parallel accessory writes are confirmed by reading and not blindly retried',async()=>{
+ const {h,main,accessories}=immediateHarness([line('main'),line()],{accessoryFails:true});
+ await h.api.reconcile();await tick();
+ const deletion=h.host.fetch('/ajax/openapi/cart/change',{method:'POST',body:JSON.stringify({id:'main:main',quantity:0})});
+ accessories.resolve();main.resolve();await deletion;await tick();await h.api.reconcile();
+ assert.equal(h.calls.filter(c=>c.url==='/cart/update').length,1);assert.deepEqual(h.cart.items.map(l=>l.id),['gift']);
+});
+
+test('XHR drawer deletion starts accessory writes while the main XHR is still pending',async()=>{
+ const {document,window}=parseHTML('<html><body></body></html>');
+ let cart={items:[line('main'),line(),line('bundle')]};const writes=[];let xhr;
+ class XHR {open(){} addEventListener(name,fn){this[name]=fn;}send(){xhr=this;} }
+ const host={document,XMLHttpRequest:XHR,CustomEvent:window.CustomEvent,location:{href:'https://shop.test/cart',origin:'https://shop.test',reload(){}},fetch:async(url,init)=>{
+  if(url==='/cart/update'){const p=JSON.parse(init.body);writes.push(p);cart={items:cart.items.filter(l=>!(l.variant_id===p.id&&l.group_id===p.groupId))};}
+  return {ok:true,json:async()=>copy(cart)};
+ }};
+ const api=load(host);await api.reconcile();await tick();
+ const request=new host.XMLHttpRequest();request.open('POST','/ajax/openapi/cart/change');request.send(JSON.stringify({id:'main:main',quantity:0}));
+ assert.deepEqual(writes.map(p=>p.id),['gift','bundle']);
+ cart={items:[]};xhr.loadend();await tick();assert.equal(cart.items.length,0);
+});
+test('without a current cart snapshot the main request proceeds and confirmed cleanup remains available',async()=>{
+ const {h,main,accessories}=immediateHarness([line('main'),line()]);
+ const deletion=h.host.fetch('/ajax/openapi/cart/change',{method:'POST',body:JSON.stringify({id:'main:main',quantity:0})});
+ assert.equal(h.calls.filter(c=>c.url==='/cart/update').length,0);
+ accessories.resolve();main.resolve();await deletion;await tick();assert.equal(h.cart.items.length,0);
+});
+test('an in-flight add invalidates the cached cart and blocks speculative accessory deletion',async()=>{
+ const adding=gate(),main=gate();let count=0;
+ const h=harness({items:[line('main'),line()]},{fetcher:async(url,init,get)=>{
+  if(url==='/cart/add')await adding.promise;
+  if(url==='/ajax/openapi/cart/change')await main.promise;
+  if(url==='/cart/update')count++;
+  return {ok:true,json:async()=>copy(get())};
+ }});await h.api.reconcile();await tick();
+ const add=h.host.fetch('/cart/add',{method:'POST'});
+ const del=h.host.fetch('/ajax/openapi/cart/change',{method:'POST',body:JSON.stringify({id:'main:main',quantity:0})});
+ assert.equal(count,0);adding.resolve();main.resolve();await Promise.all([add,del]);await tick();assert.equal(count,0);
+});
