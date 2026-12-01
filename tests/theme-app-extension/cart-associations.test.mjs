@@ -348,3 +348,32 @@ test('third party gift tags coexist and our picture anchor is cleaned on row reu
  const picture=row.querySelector('.cart-item__picture');assert.equal(picture.classList.contains('qb-cart-gift-badge-anchor'),true);
  row.setAttribute('data-key','ordinary:ordinary');await h.api.reconcile();assert.equal(row.querySelector('[data-qb-gift-badge]'),null);assert.equal(picture.classList.contains('qb-cart-gift-badge-anchor'),false);assert.equal(row.querySelector('.sales-gift-custom-tag').textContent,'Other plugin');
 });
+
+test('both app embed schemas expose gift badge switch, corners, gradient, color and size ranges',()=>{
+ for(const folder of ['blocks','compatibility/blocks']){
+  const template=fs.readFileSync(new URL(`../../theme-app-extension/${folder}/app-embed-block.html`,import.meta.url),'utf8');const schema=JSON.parse(template.match(/{{#schema}}([\s\S]*?){{\/schema}}/)[1]);
+  const settings=Object.fromEntries(schema.settings.map(s=>[s.id,s]));
+  assert.equal(settings.gift_badge_enabled?.type,'switch');assert.equal(settings.gift_badge_enabled.default,true);
+  assert.deepEqual(settings.gift_badge_position.options.map(o=>o.value),['top-left','top-right','bottom-left','bottom-right']);
+  assert.equal(settings.gift_badge_background.type,folder==='blocks'?'color_background':'color');assert.equal(settings.gift_badge_background.default,folder==='blocks'?'linear-gradient(134deg, #E91E63 0%, #FF6584 100%)':'#E91E63');assert.equal(settings.gift_badge_color.type,'color');assert.equal(settings.gift_badge_color.default,'#ffffff');
+  for(const id of ['gift_badge_font_size','gift_badge_icon_size'])assert.equal(settings[id].type,'range');
+  assert.match(template,/data-qb-gift-badge-config/);
+ }
+});
+test('embed controls update corners, colors, sizes and hide badges without unlocking gift quantities',async()=>{
+ const {document,window}=parseHTML('<html><body></body></html>');let reads=0;
+ const host={document,MutationObserver:window.MutationObserver,Event:window.Event,location:{href:'https://shop.test/cart',origin:'https://shop.test',reload(){}},fetch:async()=>{reads++;return {ok:true,json:async()=>({items:[line('main'),line()]})};}};
+ const api=load(host);document.body.innerHTML='<div hidden data-qb-gift-badge-config data-enabled="true" data-position="bottom-right" data-font-size="16" data-icon-size="20" style="--qb-cart-gift-badge-background:linear-gradient(90deg, red, blue);--qb-cart-gift-badge-color:#ffffff"></div>'+quantityRow('gift:gift');await api.reconcile();await tick();const before=reads;
+ let badge=document.querySelector('[data-qb-gift-badge]');assert.equal(badge.style.bottom,'6px');assert.equal(badge.style.right,'6px');assert.equal(badge.style.top,'auto');assert.equal(badge.style.getPropertyValue('--qb-cart-gift-badge-font-size'),'16px');assert.equal(badge.style.getPropertyValue('--qb-cart-gift-badge-icon-size'),'20px');assert.equal(badge.style.getPropertyValue('--qb-cart-gift-badge-color'),'#ffffff');assert.match(badge.style.getPropertyValue('--qb-cart-gift-badge-background'),/linear-gradient/);
+ const config=document.querySelector('[data-qb-gift-badge-config]');
+ for(const position of ['top-left','top-right','bottom-left','bottom-right']){config.setAttribute('data-position',position);await tick();badge=document.querySelector('[data-qb-gift-badge]');assert.equal(badge.style[position.startsWith('top')?'top':'bottom'],'6px');assert.equal(badge.style[position.endsWith('left')?'left':'right'],'6px');}
+ config.setAttribute('data-enabled','false');await tick();assert.equal(document.querySelector('[data-qb-gift-badge]'),null);assert.equal(document.querySelector('[name=plus]').hasAttribute('disabled'),true);
+ config.setAttribute('data-enabled','true');await tick();assert.equal(document.querySelectorAll('[data-qb-gift-badge]').length,1);assert.equal(reads,before);
+ config.remove();await tick();badge=document.querySelector('[data-qb-gift-badge]');assert.equal(badge.style.top,'6px');assert.equal(badge.style.left,'6px');assert.equal(badge.style.getPropertyValue('--qb-cart-gift-badge-color') || '','');
+});
+
+test('badge controls clamp size inputs and use safe corner defaults',async()=>{
+ const h=harness({items:[line('main'),line()]});h.host.document.body.innerHTML='<div hidden data-qb-gift-badge-config data-position="invalid" data-font-size="1000" data-icon-size="NaN"></div>'+quantityRow('gift:gift');await h.api.reconcile();
+ const badge=h.host.document.querySelector('[data-qb-gift-badge]');assert.equal(badge.style.top,'6px');assert.equal(badge.style.left,'6px');assert.equal(badge.style.getPropertyValue('--qb-cart-gift-badge-font-size'),'20px');assert.equal(badge.style.getPropertyValue('--qb-cart-gift-badge-icon-size'),'14px');
+ assert.equal(badge.style.getPropertyValue('--qb-cart-gift-badge-background'),'transparent');
+});

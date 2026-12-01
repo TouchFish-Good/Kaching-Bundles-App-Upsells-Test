@@ -1467,3 +1467,9 @@ Admin REST 服务请求统一改为 `v20260901`，保留原有 SDK OAuth、offli
 - 精确匹配款式／分组，排除main、bundle与普通同款；重复身份和缺少规格节点不插入。观察购物车DOM重绘补回标签、移除本应用过期标签，不覆盖第三方原标签；复用既有读取，无额外标签查询请求。OS2.1同步，不改焦点CSS。
 - 新增4项标签回归，基础挂载／重绘用例先失败后通过；联动与刷新60/60通过。浏览器验证赠品插入、其他角色无标签和重绘不丢失，参考及截图见local/gift-cart-badge。真实平台发布后标签尚未验收，未推送、部署或发布主题扩展。
 - 完整主题208项207通过，唯一既有默认圆角10px／期望8px失败；JS语法、主题同步与diff检查通过。
+
+## 2026-12-01 Gift badge App Embed configuration
+
+Implemented switch, four positions, color_background direct CSS gradient, shared white text/SVG color, separate font/icon ranges in OS3 and compatibility templates. Preserved pink gradient default. Local browser verification and screenshots: docs/local/gift-badge-embed-settings/. Cart tests 69/69 passed; theme check and SLine validation passed. Full theme suite retains existing radius mismatch (216/217 pass). Actual theme editor save/published verification pending.
+
+2026-12-01 follow-up: OS3 default gradient changed to `linear-gradient(134deg, #E91E63 0%, #FF6584 100%)`. OS2.1 compatibility schema uses `color` with default `#E91E63` because current official search did not establish color_background support for 2.1. Actual 2.1 editor verification pending. Earlier screenshot predates this default change.

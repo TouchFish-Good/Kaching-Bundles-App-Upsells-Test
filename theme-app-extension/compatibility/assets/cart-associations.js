@@ -128,16 +128,42 @@
     event.preventDefault();
     event.stopImmediatePropagation();
   }
+  function giftBadgeConfig() {
+    const node = host.document.querySelector('[data-qb-gift-badge-config]');
+    const position = node?.getAttribute('data-position');
+    const size = (name, min, max, fallback) => {
+      const raw = node?.getAttribute(name), value = Number(raw);
+      return raw && Number.isFinite(value) ? Math.max(min, Math.min(max, Math.round(value))) : fallback;
+    };
+    return { enabled:node?.getAttribute('data-enabled') !== 'false',
+      position:['top-left','top-right','bottom-left','bottom-right'].includes(position) ? position : 'top-left',
+      fontSize:size('data-font-size', 8, 20, 11), iconSize:size('data-icon-size', 8, 24, 14),
+      background:node ? node.style.getPropertyValue('--qb-cart-gift-badge-background') || 'transparent' : '',
+      color:node?.style.getPropertyValue('--qb-cart-gift-badge-color') || '' };
+  }
+  function applyGiftBadgeConfig(slot, config) {
+    const properties = {
+      top:config.position.startsWith('top') ? '6px' : 'auto', bottom:config.position.startsWith('bottom') ? '6px' : 'auto',
+      left:config.position.endsWith('left') ? '6px' : 'auto', right:config.position.endsWith('right') ? '6px' : 'auto',
+      '--qb-cart-gift-badge-font-size':`${config.fontSize}px`, '--qb-cart-gift-badge-icon-size':`${config.iconSize}px`,
+      '--qb-cart-gift-badge-background':config.background, '--qb-cart-gift-badge-color':config.color,
+    };
+    for (const [name, value] of Object.entries(properties)) {
+      if (slot.style.getPropertyValue(name) === value) continue;
+      if (value) slot.style.setProperty(name, value); else slot.style.removeProperty(name);
+    }
+  }
   function renderGiftBadges() {
     if (!badgeCart || !host.document) return;
     try {
       const keys = giftQuantities();
       renderGiftQuantityLimits(keys);
       const liveAnchors = new Set();
+      const config = giftBadgeConfig();
       for (const row of host.document.querySelectorAll('.cart-item[data-key]')) {
         const picture = row.querySelector('.cart-item__picture');
         const owned = [...row.querySelectorAll('[data-qb-gift-badge]')];
-        if (!keys.get(row.getAttribute('data-key')) || !picture) {
+        if (!config.enabled || !keys.get(row.getAttribute('data-key')) || !picture) {
           owned.forEach(node => node.remove());
           continue;
         }
@@ -158,6 +184,7 @@
           tag.appendChild(host.document.createTextNode('Gift'));
           slot.appendChild(tag);
         }
+        applyGiftBadgeConfig(slot, config);
         picture.classList.add('qb-cart-gift-badge-anchor');
         badgeAnchors.add(picture); liveAnchors.add(picture);
         if (slot.parentElement !== picture) picture.appendChild(slot);
@@ -173,8 +200,8 @@
         style.textContent = `
 :where(.qb-cart-gift-badge-anchor) { position: relative; }
 .qb-cart-gift-badge { position: absolute; top: 6px; left: 6px; z-index: 1; display: inline-flex; max-width: calc(100% - 12px); box-sizing: border-box; pointer-events: none; }
-.qb-cart-gift-badge__text { display: inline-flex; align-items: center; gap: 3px; padding: 3px 6px; border-radius: 4px; background-color: var(--qb-cart-gift-badge-background, #fff1e8); color: var(--qb-cart-gift-badge-color, #b83b00); font-family: inherit; font-size: 11px; font-weight: 600; line-height: 1.2; white-space: nowrap; text-align: left; }
-.qb-cart-gift-badge__icon { flex: none; color: rgb(151, 100, 21); font-size: 14px; }
+.qb-cart-gift-badge__text { display: inline-flex; align-items: center; justify-content: center; flex-wrap: wrap; max-width: 100%; box-sizing: border-box; gap: 3px; padding: 3px 6px; border-radius: 4px; background: var(--qb-cart-gift-badge-background, linear-gradient(134deg, #E91E63 0%, #FF6584 100%)); color: var(--qb-cart-gift-badge-color, #fff); font-family: inherit; font-size: var(--qb-cart-gift-badge-font-size, 11px); font-weight: 600; line-height: 1.2; white-space: nowrap; text-align: left; }
+.qb-cart-gift-badge__icon { flex: none; color: inherit; font-size: var(--qb-cart-gift-badge-icon-size, 14px); }
 `;
         (host.document.head || host.document.documentElement).appendChild(style);
       }
@@ -300,12 +327,13 @@
   for (const name of ['click', 'input', 'change']) host.document.addEventListener(name, guardGiftQuantity, true);
   if (typeof host.MutationObserver === 'function') {
     const observer = new host.MutationObserver(records => {
+      const configSelector = '[data-qb-gift-badge-config]';
       if (!badgeCart || badgeTimer || !records.some(record =>
-        record.target.closest?.('.cart-item') || [...record.addedNodes].some(node =>
-          node.matches?.('.cart-item') || node.querySelector?.('.cart-item')))) return;
+        record.target.matches?.(configSelector) || record.target.closest?.('.cart-item') || [...record.addedNodes, ...record.removedNodes].some(node =>
+          node.matches?.('.cart-item, ' + configSelector) || node.querySelector?.('.cart-item, ' + configSelector)))) return;
       badgeTimer = setTimeout(() => { badgeTimer = null; renderGiftBadges(); }, 0);
     });
-    observer.observe(host.document.documentElement || host.document, {childList:true, subtree:true, attributes:true, attributeFilter:['data-key', 'disabled', 'max']});
+    observer.observe(host.document.documentElement || host.document, {childList:true, subtree:true, attributes:true, attributeFilter:['data-key', 'disabled', 'max', 'style', 'data-enabled', 'data-position', 'data-font-size', 'data-icon-size']});
   }
   host.fetch = function (input, init) {
     if (!isCartWrite(input, init)) return rawFetch(input, init);

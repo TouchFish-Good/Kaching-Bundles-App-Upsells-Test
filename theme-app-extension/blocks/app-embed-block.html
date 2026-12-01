@@ -1,8 +1,75 @@
+<div hidden data-qb-gift-badge-config
+  data-enabled="{{ block.settings.gift_badge_enabled }}"
+  data-position="{{ block.settings.gift_badge_position }}"
+  data-font-size="{{ block.settings.gift_badge_font_size }}"
+  data-icon-size="{{ block.settings.gift_badge_icon_size }}"
+  style="--qb-cart-gift-badge-background: {{ block.settings.gift_badge_background }}; --qb-cart-gift-badge-color: {{ block.settings.gift_badge_color }};"></div>
 <script src="{{ "cart-associations.js" | asset_url() }}" defer></script>
 {{#schema}}
 {
   "name": "Cart offer linking",
   "target": "body",
-  "settings": []
+  "settings": [
+    {
+      "type": "switch",
+      "id": "gift_badge_enabled",
+      "label": "显示赠品标签",
+      "default": true
+    },
+    {
+      "type": "select",
+      "id": "gift_badge_position",
+      "label": "标签位置",
+      "options": [
+        {
+          "value": "top-left",
+          "label": "左上"
+        },
+        {
+          "value": "top-right",
+          "label": "右上"
+        },
+        {
+          "value": "bottom-left",
+          "label": "左下"
+        },
+        {
+          "value": "bottom-right",
+          "label": "右下"
+        }
+      ],
+      "default": "top-left"
+    },
+    {
+      "type": "color_background",
+      "id": "gift_badge_background",
+      "label": "背景颜色",
+      "default": "linear-gradient(134deg, #E91E63 0%, #FF6584 100%)"
+    },
+    {
+      "type": "color",
+      "id": "gift_badge_color",
+      "label": "字体及图标颜色",
+      "default": "#ffffff"
+    },
+    {
+      "type": "range",
+      "id": "gift_badge_font_size",
+      "label": "字体大小（px）",
+      "min": 8,
+      "max": 20,
+      "step": 1,
+      "default": 11
+    },
+    {
+      "type": "range",
+      "id": "gift_badge_icon_size",
+      "label": "图标大小（px）",
+      "min": 8,
+      "max": 24,
+      "step": 1,
+      "default": 14
+    }
+  ]
 }
 {{/schema}}
