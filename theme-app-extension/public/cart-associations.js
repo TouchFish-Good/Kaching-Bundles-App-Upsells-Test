@@ -210,7 +210,8 @@
       }
       if (!valid) continue;
       const value = source.name + '｜' + cart.currency + ' ' + (minor / scale).toFixed(decimals);
-      if (property.value === value && property.type === 'text' && !property.urls?.length) continue;
+      const sourceLinks = row.properties.some(p => ['Gift Source','Bundle Source'].includes(p?.name) && p.roleVisibility === 'merchant' && p.type === 'link');
+      if (property.value === value && property.type === 'text' && !property.urls?.length && !sourceLinks) continue;
       const output = [];
       for (const p of row.properties) {
         if (!p || typeof p.name !== 'string' || typeof p.value !== 'string' || !['text','link','picture'].includes(p.type) || p.export != null) {valid=false;break;}
@@ -219,10 +220,12 @@
         if (['none','merchant','customer','all'].includes(p.roleVisibility)) copy.roleVisibility=p.roleVisibility;
         else if (p.roleVisibility == null || p.roleVisibility === '') { if(p.show != null)copy.show=p.show; } else {valid=false;break;}
         if (p === property) { delete copy.urls; output.push({...copy,value,type:'text'}); }
+        else if (['Gift Source','Bundle Source'].includes(p.name) && p.roleVisibility === 'merchant' && p.type === 'link') { delete copy.urls; output.push({...copy,type:'text'}); }
         else output.push(copy);
       }
-      // Properties only: never send quantity, so a concurrent deletion cannot be undone.
-      if (valid) updates.push({id,groupId,properties:output});
+      // Legacy storefront validation may require quantity even for properties.
+      // Reconcile recomputes this payload from a fresh cart and cancels on observed writes.
+      if (valid) updates.push({id,groupId,quantity:row.quantity,properties:output});
     }
     return updates;
   }

@@ -39,10 +39,6 @@
     }
     return result;
   }
-  function sourceShop(context) {
-    const shop = typeof context?.shopHandle === 'string' ? context.shopHandle.replace(/\.myshopline\.com$/i, '') : '';
-    return /^[a-z0-9][a-z0-9-]{0,127}$/i.test(shop) ? shop : null;
-  }
   function discountSourceProperty(context) {
     if (!offerId(context?.campaignId) || typeof context.campaignName !== 'string' || !context.campaignName.trim()) return null;
     return {name:'Discount Source',value:context.campaignName,type:'text',roleVisibility:'merchant'};
@@ -58,9 +54,7 @@
       if (item.role === 'gift' || item.role === 'bundle') {
         const value = context.productTitle || context.productHandle || context.productId;
         if (typeof value !== 'string' || !value.trim()) throw Error('Invalid source title');
-        const shop = sourceShop(context), handle = context.productHandle;
-        const url = shop && typeof handle === 'string' && handle.trim() ? 'https://' + shop + '.myshopline.com/products/' + encodeURIComponent(handle) : null;
-        properties.push({name:item.role === 'gift' ? 'Gift Source' : 'Bundle Source',value,...(item.role === 'gift' && url ? {type:'link',urls:[url]} : {type:'text'}),roleVisibility:'merchant'});
+        properties.push({name:item.role === 'gift' ? 'Gift Source' : 'Bundle Source',value,type:'text',roleVisibility:'merchant'});
       }
       const discountSource = discountSourceProperty(context);
       if (discountSource) properties.push(discountSource);

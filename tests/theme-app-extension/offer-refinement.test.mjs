@@ -39,7 +39,7 @@ test('actual source properties ignore legacy visible translation and are merchan
   for(let i=0;i<15&&!posted;i++)await new Promise(resolve=>setTimeout(resolve,0));
   assert.ok(posted);const gift=posted.items.find(i=>i.properties?.some(p=>p.name==='_qb_role'&&p.value==='gift'));
   assert.ok(gift.properties.some(p=>p.name==='Gift Source'&&p.value==='商品A'&&p.roleVisibility==='merchant'));
-  assert.ok(gift.properties.some(p=>p.name==='Gift Source'&&p.type==='link'&&p.urls[0]==='https://test.myshopline.com/products/main-handle'));
+  assert.ok(gift.properties.some(p=>p.name==='Gift Source'&&p.type==='text'&&p.urls===undefined));
   for(const item of posted.items)assert.ok(item.properties.some(p=>p.name==='Discount Source'&&p.value==='活动 A'&&p.roleVisibility==='merchant'&&p.type==='text'));
 });
 test('gift source default on actual add is merchant-only and uses the source title',async()=>{
@@ -90,9 +90,10 @@ test('omitted presentation fields render the defaults advertised by the editor',
 
 test('discount and bundle sources are merchant-only text without requiring a shop handle',()=>{
  const {theme}=setupOffers();const context={campaignId:'offers',campaignName:'活动 A',productId:'main',productTitle:'商品 A',context:'ctx'};
- const items=theme.buildCompositeItems([{id:'main-v',quantity:2}],[{id:'bundle-v',quantity:1,role:'bundle',ruleId:'bundle',productId:'bundle'}],context);
+ const items=theme.buildCompositeItems([{id:'main-v',quantity:2}],[{id:'bundle-v',quantity:1,role:'bundle',ruleId:'bundle',productId:'bundle'},{id:'gift-v',quantity:1,role:'gift',ruleId:'gift',productId:'gift'}],context);
  for(const item of items){const p=item.properties.find(p=>p.name==='Discount Source');assert.equal(p.type,'text');assert.equal(p.roleVisibility,'merchant');assert.equal(p.value,'活动 A');assert.equal(p.urls,undefined);}
  const bundle=items[1].properties.find(p=>p.name==='Bundle Source');assert.equal(bundle.type,'text');assert.equal(bundle.value,'商品 A');assert.equal(bundle.roleVisibility,'merchant');assert.equal(bundle.urls,undefined);
+ const gift=items[2].properties.find(p=>p.name==='Gift Source');assert.equal(gift.type,'text');assert.equal(gift.value,'商品 A');assert.equal(gift.roleVisibility,'merchant');assert.equal(gift.urls,undefined);
  const pure=theme.buildCartItems(['v'],[{id:'v',available:true}],context);assert.ok(pure[0].properties.some(p=>p.name==='Discount Source'&&p.type==='text'));
 });
 

@@ -1571,3 +1571,15 @@ Included user-edited CSS for collection conflict action, setup notice gradient/s
 Discount Source and Bundle Source now use merchant-only text with no URLs. Gift Source behavior retained. Discount Source creation no longer requires a shop handle (OS2.1 initializes with shop ID); actual per-line amount updates resolve text properties using existing hidden campaign/composite or badge identity. Old same-shop editor links remain validated and are converted to text on metadata update. Actual amount, currency precision, no-quantity writes, ambiguous identity rejection and settled-update idempotence retained. Tests cover missing shop handle, pure/composite text identities and legacy migration.
 
 Targeted78/78 pass; full theme245/246 with only the existing10px-versus8px default radius failure. Theme sync/check, JS syntax and diff checks pass. No new UI rendering changes. Actual OS2.1 cart-to-order persistence and root cause of reported missing Bundle Source remain unverified pending an example order/add request. Existing orders are not rewritten. Not pushed/deployed.
+
+## 2026-12-02 Gift Source plain text (local)
+
+Gift Source now uses merchant-only text, with no URL, matching Bundle Source. Removed the unused source-link builder. New/cart payload assertions cover gift text and unchanged source title. Targeted offer/refinement45/45 and theme sync/check pass; diff check passes. Existing orders not rewritten; no push/deploy.
+
+Discount Source amount diagnosis: add payload initially writes campaign name; cart association metadata update appends verified actual allocation amount. Live public registry for shop1726037928557 returns the expected campaign and discount ID. Sparrow connected product preview but network HAR currently contains no entries, so no evidence yet of actual cart response/update request/order persistence. Exact cause of missing amount remains unresolved pending reproduction/cart payload; no fabricated amount fallback added.
+
+## 2026-12-02 Legacy source metadata HTTP400 compatibility adjustment (local)
+
+User-supplied failed request has valid-looking id/groupId0, merchant/hidden properties and already-computed Discount Source amount USD99790.00 on a gift line, but no quantity. Did not execute the pasted curl or reuse credentials. Official search snippet marks quantity required, while full current document marks it optional; exact server rejection remains unconfirmed. Metadata payload now includes the freshly re-read row quantity for legacy compatibility, retaining generation/active-write checks, exact group targeting and no blind write retry. New test requires quantity and verifies reread changes, legacy Gift Source text conversion and idempotence. Existing deletion-before-reread test passes. Native concurrent in-flight mutations cannot be made atomic by client checks; no atomicity claim is made.
+
+Gift/Bundle Source legacy merchant links convert to text during a valid source metadata update; new Gift Source add properties are text. Targeted114/114 pass, theme sync/check, JS syntax and diff checks pass. Actual storefront POST success remains to be verified after approved publication. No push/deploy.

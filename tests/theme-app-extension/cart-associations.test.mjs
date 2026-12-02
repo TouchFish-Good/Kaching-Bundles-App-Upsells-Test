@@ -495,9 +495,9 @@ test('unavailable, malformed or revoked discount identity responses cannot prese
 
 function sourceLine(extra={}) {return {...line('main','ctx','sku','group'),properties:[...line('main','ctx','sku','group').properties,{name:'Discount Source',value:'Sale',type:'link',urls:['https://shop.myshopline.com/admin/apps/duojianzhekou-ceshihuanjing?path=%2Fquantity-breaks%2Fcampaigns%2Fcampaign%2Fedit'],roleVisibility:'merchant'},{name:'Size',value:'XL',type:'text',roleVisibility:'all'}],line_level_discount_allocations:[allocation('owned',13.2),allocation('unrelated',100)],...extra};}
 const sourceRegistry=[{id:'owned',campaignId:'campaign',name:'Sale'}];
-test('Discount Source uses the actual matching line allocation and market currency, preserves properties and omits quantity',()=>{
+test('Discount Source uses the actual matching line allocation and market currency, preserves properties and includes current quantity',()=>{
  const h=harness({items:[]});h.host.Shopline={handle:'shop'};const item=sourceLine();const [update]=h.api.sourceUpdates({currency:'USD',items:[item]},sourceRegistry);
- assert.equal(update.id,'sku');assert.equal(update.groupId,'group');assert.equal(Object.hasOwn(update,'quantity'),false);assert.equal(update.properties.find(p=>p.name==='Discount Source').value,'Sale｜USD 13.20');assert.equal(update.properties.find(p=>p.name==='Size').value,'XL');assert.equal(update.properties.find(p=>p.name==='Discount Source').roleVisibility,'merchant');assert.equal(update.properties.find(p=>p.name==='Discount Source').type,'text');assert.equal(update.properties.find(p=>p.name==='Discount Source').urls,undefined);
+ assert.equal(update.id,'sku');assert.equal(update.groupId,'group');assert.equal(update.quantity,item.quantity);assert.equal(update.properties.find(p=>p.name==='Discount Source').value,'Sale｜USD 13.20');assert.equal(update.properties.find(p=>p.name==='Size').value,'XL');assert.equal(update.properties.find(p=>p.name==='Discount Source').roleVisibility,'merchant');assert.equal(update.properties.find(p=>p.name==='Discount Source').type,'text');assert.equal(update.properties.find(p=>p.name==='Discount Source').urls,undefined);
  assert.equal(h.api.sourceUpdates({currency:'USD',items:[{...item,properties:update.properties}]},sourceRegistry).length,0);
  for(const [currency,amount,value] of [['JPY',120,'Sale｜JPY 120'],['KWD','1.234','Sale｜KWD 1.234']]){assert.equal(h.api.sourceUpdates({currency,items:[sourceLine({line_level_discount_allocations:[allocation('owned',amount)]})]},sourceRegistry)[0].properties.find(p=>p.name==='Discount Source').value,value);}
  assert.equal(h.api.sourceUpdates({currency:'USD',items:[sourceLine({line_level_discount_allocations:[]})]},sourceRegistry)[0].properties.find(p=>p.name==='Discount Source').value,'Sale｜USD 0.00');
@@ -510,8 +510,8 @@ test('source amount updates reject ambiguous rows, malformed amounts, unavailabl
  const wrong=sourceLine();wrong.properties.find(p=>p.name==='Discount Source').urls=['https://other.myshopline.com/admin/apps/duojianzhekou-ceshihuanjing?path=%2Fquantity-breaks%2Fcampaigns%2Fcampaign%2Fedit'];assert.equal(h.api.sourceUpdates({currency:'USD',items:[wrong]},sourceRegistry).length,0);
 });
 
-test('actual source synchronization updates properties once without resending quantity or repeating a settled update',async()=>{
- let writes=0;const h=harness({currency:'USD',items:[sourceLine()]},{badgePayload:{version:1,discountIds:['owned'],sources:sourceRegistry},fetcher:async(url,init,get,set)=>{if(url==='/cart/update'){writes++;const body=JSON.parse(init.body);assert.equal(Object.hasOwn(body,'quantity'),false);assert.equal(body.id,'sku');assert.equal(body.groupId,'group');const cart=copy(get());cart.items[0].properties=body.properties;set(cart);}return {ok:true,json:async()=>copy(get())};}});h.host.Shopline={handle:'shop'};
+test('actual source synchronization updates properties once with current quantity without repeating a settled update',async()=>{
+ let writes=0;const h=harness({currency:'USD',items:[sourceLine()]},{badgePayload:{version:1,discountIds:['owned'],sources:sourceRegistry},fetcher:async(url,init,get,set)=>{if(url==='/cart/update'){writes++;const body=JSON.parse(init.body);assert.equal(body.quantity,get().items[0].quantity);assert.equal(body.id,'sku');assert.equal(body.groupId,'group');const cart=copy(get());cart.items[0].properties=body.properties;set(cart);}return {ok:true,json:async()=>copy(get())};}});h.host.Shopline={handle:'shop'};
  await h.api.reconcile();assert.equal(writes,1);assert.equal(h.cart.items[0].properties.find(p=>p.name==='Discount Source').value,'Sale｜USD 13.20');await h.api.reconcile();assert.equal(writes,1);
  h.cart={...h.cart,items:[{...h.cart.items[0],quantity:1,line_level_discount_allocations:[allocation('owned',5)]}]};await h.api.reconcile();assert.equal(writes,2);assert.equal(h.cart.items[0].properties.find(p=>p.name==='Discount Source').value,'Sale｜USD 5.00');
 });
@@ -599,4 +599,18 @@ test('text discount sources update through hidden campaign identity for composit
  }
  const unmarked=sourceLine();unmarked.properties=[{name:'Discount Source',value:'Sale',type:'text',roleVisibility:'merchant'}];
  assert.equal(h.api.sourceUpdates({currency:'USD',items:[unmarked]},sourceRegistry).length,0);
+});
+
+test('legacy metadata update includes the latest quantity and converts merchant source links to text',async()=>{
+ let reads=0,writes=0;
+ const item=sourceLine();item.properties.push({name:'Gift Source',value:'Main title',type:'link',urls:['https://shop.myshopline.com/products/main'],roleVisibility:'merchant'});
+ const h=harness({currency:'USD',items:[item]},{badgePayload:{version:1,discountIds:['owned'],sources:sourceRegistry},fetcher:async(url,init,get,set)=>{
+  if(url==='/api/carts/ajax-cart'&&++reads===2){const cart=copy(get());cart.items[0].quantity=3;set(cart);}
+  if(url==='/cart/update'){
+   writes++;const body=JSON.parse(init.body);assert.equal(body.quantity,3);assert.equal(body.groupId,'group');
+   const gift=body.properties.find(p=>p.name==='Gift Source');assert.equal(gift.type,'text');assert.equal(gift.urls,undefined);assert.equal(gift.value,'Main title');assert.equal(gift.roleVisibility,'merchant');
+   const cart=copy(get());cart.items[0].properties=body.properties;set(cart);
+  }
+  return {ok:true,json:async()=>copy(get())};
+ }});h.host.Shopline={handle:'shop'};await h.api.reconcile();assert.equal(writes,1);await h.api.reconcile();assert.equal(writes,1);
 });
