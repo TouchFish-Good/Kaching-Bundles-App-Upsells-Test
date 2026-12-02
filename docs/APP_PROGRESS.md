@@ -1561,3 +1561,7 @@ Tests cover all3 roles/all5 positions, last-child invariant, missing target and 
 Added a native group_header with localized title and info before the gift badge group in both embeds. Root extension names and existing setting IDs/defaults unchanged. All36 editor locales contain the help title/contact notice; OS2.1 inline locales consume those same editor sources. Native group boundaries provide separation; no undocumented divider type added. Editor-only copy stays out of storefront/product locales. Compact OS2.1 embed locale JSON keeps total blocks at98153 bytes, below102400. Synchronization covers schema t: references and preserves literal substitution characters.
 
 Verification: compatibility sync6/6 pass, theme:check, OS3 SLine validator and git diff --check pass. Actual platform editor rendering/screenshots/save are not verified in this batch. No push or deployment performed.
+
+## 2026-12-02 Setup guide shared button appearance
+
+Included user-edited CSS for collection conflict action, setup notice gradient/shadow, guide button gradient/hover/active and dismiss styling. Header Setup guide now uses the same native button and themeSetupGuideButton class as the notice. Mobile30px indentation is scoped to the notice only. No focus rules changed. Vite build and targeted guide rendering/open/close tests2/2 pass. Actual browser visual comparison was not performed. User explicitly requested pushing and deploying this CSS batch.
