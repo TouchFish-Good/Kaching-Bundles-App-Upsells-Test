@@ -29,7 +29,7 @@ test('gift and bundle source properties use the main title and are merchant-only
   assert.ok(items[0].properties.every(p=>p.roleVisibility==='none'));assert.ok(items[2].properties.every(p=>p.roleVisibility===(p.name==='Bundle Source'?'merchant':'none')));
 });
 test('actual source properties ignore legacy visible translation and are merchant-only',async()=>{
-  const campaign=offerCampaign();campaign.copy={'widget.gift_property_label':'赠品','widget.gift_property_value':'参与「{product_title}」活动获得'};
+  const campaign=offerCampaign();campaign.name='活动 A';campaign.copy={'widget.gift_property_label':'赠品','widget.gift_property_value':'参与「{product_title}」活动获得'};
   let posted;const h=setupOffers({campaign,markup:offerMarkup(campaign).replace('data-product-handle="main-handle"','data-product-handle="main-handle" data-product-title="商品A"'),fetcher:async(url,init)=>{
     if(url.includes('/campaign'))return {ok:true,json:async()=>({version:2,clientFeatures:'gift-bundles-v1',campaign})};
     if(url==='/cart/add'){posted=JSON.parse(init.body);return {ok:true,json:async()=>({items:posted.items})};}
@@ -39,6 +39,8 @@ test('actual source properties ignore legacy visible translation and are merchan
   for(let i=0;i<15&&!posted;i++)await new Promise(resolve=>setTimeout(resolve,0));
   assert.ok(posted);const gift=posted.items.find(i=>i.properties?.some(p=>p.name==='_qb_role'&&p.value==='gift'));
   assert.ok(gift.properties.some(p=>p.name==='Gift Source'&&p.value==='商品A'&&p.roleVisibility==='merchant'));
+  assert.ok(gift.properties.some(p=>p.name==='Gift Source'&&p.type==='link'&&p.urls[0]==='https://test.myshopline.com/products/main-handle'));
+  for(const item of posted.items)assert.ok(item.properties.some(p=>p.name==='Discount Source'&&p.value==='活动 A'&&p.roleVisibility==='merchant'&&p.type==='link'));
 });
 test('gift source default on actual add is merchant-only and uses the source title',async()=>{
   const campaign=offerCampaign();campaign.copy={};
@@ -84,4 +86,19 @@ test('omitted presentation fields render the defaults advertised by the editor',
  const h=setupOffers();await h.theme.mountBlock(h.block);
  const style=h.block.querySelector('[data-offer-module="bundles"]').style;
  for(const [key,value] of Object.entries({'card-radius':'8px','price-size':'14px','comparePrice-size':'12px','comparePrice-color':'#777777','comparePrice-weight':'400','variant-weight':'400','savings-weight':'400'}))assert.equal(style.getPropertyValue('--qb-offer-'+key),value,key);
+});
+
+test('merchant source links target the main product and exact embedded campaign editor',()=>{
+ const {theme}=setupOffers();const context={campaignId:'offers',campaignName:'活动 A',shopHandle:'example-shop',productId:'main',productHandle:'商品/abc',productTitle:'商品 A',context:'ctx'};
+ const items=theme.buildCompositeItems([{id:'main-v',quantity:2}],[{id:'gift-v',quantity:1,role:'gift',ruleId:'gift',productId:'gift'},{id:'bundle-v',quantity:1,role:'bundle',ruleId:'bundle',productId:'bundle'}],context);
+ for(const [index,name] of [[1,'Gift Source'],[2,'Bundle Source']]){const p=items[index].properties.find(p=>p.name===name);assert.equal(p.type,'link');assert.equal(p.roleVisibility,'merchant');assert.equal(p.value,'商品 A');assert.equal(p.urls[0],'https://example-shop.myshopline.com/products/%E5%95%86%E5%93%81%2Fabc');}
+ for(const item of items){const p=item.properties.find(p=>p.name==='Discount Source');assert.equal(p.type,'link');assert.equal(p.roleVisibility,'merchant');assert.equal(p.value,'活动 A');const url=new URL(p.urls[0]);assert.equal(url.origin,'https://example-shop.myshopline.com');assert.equal(url.pathname,'/admin/apps/duojianzhekou-ceshihuanjing');assert.equal(url.searchParams.get('path'),'/quantity-breaks/campaigns/offers/edit');}
+ const pure=theme.buildCartItems(['v'],[{id:'v',available:true}],context);assert.ok(pure[0].properties.some(p=>p.name==='Discount Source'&&p.type==='link'));
+});
+
+test('add confirmation distinguishes source links with different URLs',async()=>{
+ const {theme}=setupOffers();const items=theme.buildCompositeItems([{id:'main-v',quantity:2}],[],{campaignId:'offers',campaignName:'活动 A',shopHandle:'shop',productId:'main',context:'ctx'});
+ const altered=JSON.parse(JSON.stringify(items));altered[0].properties.find(p=>p.name==='Discount Source').urls=['https://shop.myshopline.com/other'];
+ const response=await theme.addComposite(items,async()=>({ok:true,json:async()=>({items:altered})}),async()=>({items:[]}));assert.equal(response.status,'uncertain');
+ const confirmed=await theme.addComposite(items,async()=>({ok:true,json:async()=>({items:JSON.parse(JSON.stringify(items))})}),async()=>({items:[]}));assert.equal(confirmed.status,'added');
 });

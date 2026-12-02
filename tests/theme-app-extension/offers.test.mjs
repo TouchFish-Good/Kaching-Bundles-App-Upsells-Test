@@ -57,7 +57,7 @@ test('composite cart submits one flat hidden-property batch and confirms by exac
   const items=h.theme.buildCompositeItems([{id:'v-main',quantity:4}], [{id:'v-a',quantity:1,role:'gift',ruleId:'a',productId:'p-a',handle:'p-a'}], {campaignId:'offers',productId:'main',productHandle:'main-handle',context:'ctx'});
   assert.equal(items.length,2);
   for (const item of items) for (const p of item.properties) {
-    assert.equal(p.type,'text');assert.equal(p.roleVisibility,'none');
+    assert.equal(p.type,'text');assert.equal(p.roleVisibility,p.name==='Gift Source'?'merchant':'none');
     assert.equal(Object.hasOwn(p,'show'),false,'mutually exclusive visibility inputs must not be sent together');
   }
   let posts=0,reads=0;

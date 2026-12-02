@@ -14,7 +14,7 @@ const markup = `<div class="quantity-breaks-app-block" data-shop="shop-a" data-p
   <span data-variant-id="white-l" data-option1="White" data-option2="L" data-price="11600" data-available="true" data-inventory-policy="continue" data-inventory-quantity="3"></span>
   <span data-variant-id="black-m" data-option1="Black" data-option2="M" data-price="9800" data-available="false" data-inventory-tracker="true" data-inventory-quantity="0"></span>
 </div>`;
-const badgeProperties = [{name:'_quantity_breaks_badge',value:'{"version":1,"campaignId":"offer-a","productId":"product-1"}',type:'text',roleVisibility:'none'}];
+const badgeProperties = [{name:'_quantity_breaks_badge',value:'{"version":1,"campaignId":"offer-a","productId":"product-1"}',type:'text',roleVisibility:'none'},{name:'Discount Source',value:'Bundle & save',type:'link',urls:['https://shop-a.myshopline.com/admin/apps/duojianzhekou-ceshihuanjing?path=%2Fquantity-breaks%2Fcampaigns%2Foffer-a%2Fedit'],roleVisibility:'merchant'}];
 const campaign = { id: 'offer-a', name: 'Bundle & save', tiers: [
   { tierId: 'single', quantity: 1, discountType: 'none', label: 'Single' },
   { tierId: 'trio', quantity: 3, discountType: 'percentage', discountValue: 2000, label: 'Trio', recommended: true },

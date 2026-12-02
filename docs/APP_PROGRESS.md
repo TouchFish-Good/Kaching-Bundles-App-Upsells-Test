@@ -1512,3 +1512,10 @@ Both App Embed schemas now group existing controls with native group_header head
 ## 2026-12-02 Source property names in English (local)
 
 Renamed merchant-only source properties to Gift Source and Bundle Source. Values continue to use the main product title; internal _qb_* protocol fields remain hidden. Translation editor fields remain removed. Canonical runtime and both generated assets synchronized; targeted tests8/8, theme:check and diff check pass. Existing cart properties are not renamed automatically. Platform merchant display not retested. Not pushed or deployed.
+
+## 2026-12-02 Merchant source links and Discount Source (local)
+
+- New component additions use merchant-only link properties: Gift Source / Bundle Source show the source product title and link to https://{shop}.myshopline.com/products/{encoded-main-handle}. Missing legacy shop/product context falls back to the existing merchant text property.
+- Added Discount Source to component-added main and accessory lines, including pure multi-buy component adds: activity name at add time links to the test app embedded editor URL /admin/apps/duojianzhekou-ceshihuanjing?path=/quantity-breaks/campaigns/{id}/edit (encoded query). The route was checked against existing entry-route/navigation code and user-provided installed app path. Opening requires normal merchant login/access.
+- Public campaign responses include the resolved shopHandle for OS2.1 as well as OS3. No credentials added. Link URLs participate in composite identity confirmation to prevent confirming a row with different source URLs. Internal _qb_* fields remain hidden. Translation page source fields remain removed.
+- Targeted source-link tests10/10 pass (included in full suite); full theme230/231 with sole pre-existing desktop/mobile radius10px/8px failure. Worker typecheck, theme:sync/check and diff checks pass. Real platform order-admin link rendering/click-through has not been verified; no mock screenshot is used as proof of that. Existing cart lines and ordinary theme adds are not retroactively annotated. Not pushed or deployed.

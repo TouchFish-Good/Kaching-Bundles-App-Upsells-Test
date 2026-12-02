@@ -16,7 +16,9 @@
       let visibility=p.roleVisibility;
       if(visibility==null || visibility==='')visibility=p.show===true?'all':p.show===false || p.show==null?'none':null;
       if(!['customer','merchant','all','none'].includes(visibility))return null;
-      values.set(p.name, [p.value,p.type,visibility]);
+      const urls = p.type === 'link' || p.type === 'picture' ? p.urls : null;
+      if (urls !== null && (!Array.isArray(urls) || urls.some(url => typeof url !== 'string'))) return null;
+      values.set(p.name, [p.value,p.type,visibility,...(urls === null ? [] : [urls])]);
     }
     return JSON.stringify([...values].sort(([a],[b]) => a.localeCompare(b)));
   }
@@ -37,6 +39,16 @@
     }
     return result;
   }
+  function sourceShop(context) {
+    const shop = typeof context?.shopHandle === 'string' ? context.shopHandle.replace(/\.myshopline\.com$/i, '') : '';
+    return /^[a-z0-9][a-z0-9-]{0,127}$/i.test(shop) ? shop : null;
+  }
+  function discountSourceProperty(context) {
+    const shop = sourceShop(context);
+    if (!shop || !offerId(context.campaignId) || typeof context.campaignName !== 'string' || !context.campaignName.trim()) return null;
+    const path = '/quantity-breaks/campaigns/' + encodeURIComponent(context.campaignId) + '/edit';
+    return {name:'Discount Source',value:context.campaignName,type:'link',urls:['https://' + shop + '.myshopline.com/admin/apps/duojianzhekou-ceshihuanjing?path=' + encodeURIComponent(path)],roleVisibility:'merchant'};
+  }
   function buildCompositeItems(main, accessories, context) {
     if (!offerId(context.campaignId) || !offerId(context.productId) || !offerId(context.context)) throw Error('Invalid composite context');
     const all = [...main.map(item => ({...item,role:'main',productId:context.productId,handle:context.productHandle})), ...accessories];
@@ -48,8 +60,12 @@
       if (item.role === 'gift' || item.role === 'bundle') {
         const value = context.productTitle || context.productHandle || context.productId;
         if (typeof value !== 'string' || !value.trim()) throw Error('Invalid source title');
-        properties.push({name:item.role === 'gift' ? 'Gift Source' : 'Bundle Source',value,type:'text',roleVisibility:'merchant'});
+        const shop = sourceShop(context), handle = context.productHandle;
+        const url = shop && typeof handle === 'string' && handle.trim() ? 'https://' + shop + '.myshopline.com/products/' + encodeURIComponent(handle) : null;
+        properties.push({name:item.role === 'gift' ? 'Gift Source' : 'Bundle Source',value,...(url ? {type:'link',urls:[url]} : {type:'text'}),roleVisibility:'merchant'});
       }
+      const discountSource = discountSourceProperty(context);
+      if (discountSource) properties.push(discountSource);
       const line = { id:item.id,quantity:item.quantity,properties,productId:item.productId,productHandle:item.handle || '' };
       const key = cartIdentity(line), prior = grouped.get(key);
       if (prior) { prior.quantity += item.quantity; if (!Number.isSafeInteger(prior.quantity)) throw Error('Unsafe quantity'); }
