@@ -783,7 +783,7 @@ return exports; })();
       if (item.role === 'gift' || item.role === 'bundle') {
         const value = context.productTitle || context.productHandle || context.productId;
         if (typeof value !== 'string' || !value.trim()) throw Error('Invalid source title');
-        properties.push({name:item.role === 'gift' ? '赠品来源' : '捆绑來源',value,type:'text',roleVisibility:'merchant'});
+        properties.push({name:item.role === 'gift' ? 'Gift Source' : 'Bundle Source',value,type:'text',roleVisibility:'merchant'});
       }
       const line = { id:item.id,quantity:item.quantity,properties,productId:item.productId,productHandle:item.handle || '' };
       const key = cartIdentity(line), prior = grouped.get(key);

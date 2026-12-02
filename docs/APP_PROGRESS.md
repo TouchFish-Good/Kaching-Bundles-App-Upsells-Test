@@ -1508,3 +1508,7 @@ Both App Embed schemas now group existing controls with native group_header head
 ## 2026-12-02 来源属性仅商家可见（本地）
 
 用户明确要求捆绑來源和赠品来源对商家可见：将两种来源属性的roleVisibility从none改为merchant；内部_qb_*仍为none。沿用现有propertyIdentity对merchant枚举的支持；官方文档搜索未返回该字段的有效说明，尚未在真实订单后台验证显示效果。定向测试先失败3项、修改后8/8通过；theme:sync/check和diff检查通过。修改范围为规范运行时、两份生成脚本、测试及本记录。翻译页仍不提供来源属性配置；旧购物车行不会自动迁移。未推送部署。
+
+## 2026-12-02 Source property names in English (local)
+
+Renamed merchant-only source properties to Gift Source and Bundle Source. Values continue to use the main product title; internal _qb_* protocol fields remain hidden. Translation editor fields remain removed. Canonical runtime and both generated assets synchronized; targeted tests8/8, theme:check and diff check pass. Existing cart properties are not renamed automatically. Platform merchant display not retested. Not pushed or deployed.
