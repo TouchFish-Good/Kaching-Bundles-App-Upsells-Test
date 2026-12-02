@@ -316,7 +316,7 @@
           return `
 :where(${cls}-anchor) { position: relative; }
 ${cls} { position: absolute; top: 0; left: 0; z-index: 1; display: inline-flex; max-width: 100%; box-sizing: border-box; pointer-events: none; }
-${cls}--details { position: static; width: fit-content; margin-top: 6px; z-index: auto; }
+${cls}--details { position: static; width: fit-content; ${kind === 'gift' ? '' : 'margin-top: 6px; '}z-index: auto; }
 ${cls}__text { display: inline-flex; align-items: center; justify-content: center; flex-wrap: wrap; max-width: 100%; box-sizing: border-box; gap: 3px; padding: 3px 6px; border-radius: var(${token}radius, 4px); background: var(${token}background, ${badgeDefaults[kind].background}); color: var(${token}color, #fff); font-family: inherit; font-size: var(${token}font-size, 11px); font-weight: 600; line-height: 1.2; white-space: nowrap; text-align: left; }
 ${cls}__label { white-space: normal; overflow-wrap: anywhere; min-width: 0; }
 ${cls}__label[hidden], ${cls}__icon[hidden] { display: none; }

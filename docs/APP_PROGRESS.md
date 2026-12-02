@@ -1547,3 +1547,5 @@ User requested only OS2.1 placement change: all3 badges now append as the last c
 Canonical/runtime compatibility assets synchronized; template shrinks to93906 total block bytes. Cart suite65/65, theme:check, JS syntax and diff check pass. Local Chrome checks all3 labels, computed static position, last-child/no-image invariants and association deletion section refresh; reference and result screenshots in local/os21-cart-details. Actual published storefront/editor behavior remains unverified. Not pushed/deployed.
 
 Full theme verification for this batch:241/242 passed; sole existing default desktop/mobile radius10px/8px mismatch remains unchanged.
+
+2026-12-02 follow-up (local): removed margin-top from .qb-cart-gift-badge--details only. Bundle/multi6px spacing retained. Local browser computed marginTop0px, screenshot local/os21-cart-details/gift-no-margin.png (prior reference:gift.png). Theme sync/check, JS syntax and diff check pass; not pushed/deployed.
