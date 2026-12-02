@@ -18,15 +18,17 @@ test('gift savings can be hidden without removing the qualifying free gift',asyn
   assert.equal(card.dataset.included,'true');assert.ok(!card.querySelector('.qb-offer-savings'));
   assert.ok(!h.block.querySelector('.qb-offer-receipt[data-offer-role="gift"]').querySelector('b'));
 });
-test('composite gift property is visible and localized while protocol fields stay hidden',()=>{
+test('gift and bundle source properties use the main title and remain hidden',()=>{
   const {theme}=setupOffers();
-  const items=theme.buildCompositeItems([{id:'main-v',quantity:4}],[{id:'gift-v',quantity:1,role:'gift',ruleId:'a',productId:'gift-p'},{id:'bundle-v',quantity:1,role:'bundle',ruleId:'b',productId:'bundle-p'}],{campaignId:'offers',productId:'main',context:'ctx',giftProperty:{name:'赠品',value:'参与「商品A」活动获得'}});
+  const items=theme.buildCompositeItems([{id:'main-v',quantity:4}],[{id:'gift-v',quantity:1,role:'gift',ruleId:'a',productId:'gift-p'},{id:'bundle-v',quantity:1,role:'bundle',ruleId:'b',productId:'bundle-p'}],{campaignId:'offers',productId:'main',context:'ctx',productTitle:'商品A',giftProperty:{name:'赠品',value:'参与「商品A」活动获得'}});
   const gift=items[1], visible=gift.properties.filter(p=>p.roleVisibility==='all');
-  assert.deepEqual(JSON.parse(JSON.stringify(visible)),[{name:'赠品',value:'参与「商品A」活动获得',type:'text',roleVisibility:'all'}]);
+  assert.deepEqual(JSON.parse(JSON.stringify(visible)),[]);
+  assert.ok(gift.properties.some(p=>p.name==='赠品来源'&&p.value==='商品A'&&p.roleVisibility==='none'));
+  assert.ok(items[2].properties.some(p=>p.name==='捆绑來源'&&p.value==='商品A'&&p.roleVisibility==='none'));
   for(const item of items)for(const p of item.properties){assert.equal(Object.hasOwn(p,'show'),false);if(p.name.startsWith('_qb_'))assert.equal(p.roleVisibility,'none');}
   assert.ok(items[0].properties.every(p=>p.roleVisibility==='none'));assert.ok(items[2].properties.every(p=>p.roleVisibility==='none'));
 });
-test('gift property on actual add uses the main title and store translated copy',async()=>{
+test('actual source properties ignore legacy visible translation and stay hidden',async()=>{
   const campaign=offerCampaign();campaign.copy={'widget.gift_property_label':'赠品','widget.gift_property_value':'参与「{product_title}」活动获得'};
   let posted;const h=setupOffers({campaign,markup:offerMarkup(campaign).replace('data-product-handle="main-handle"','data-product-handle="main-handle" data-product-title="商品A"'),fetcher:async(url,init)=>{
     if(url.includes('/campaign'))return {ok:true,json:async()=>({version:2,clientFeatures:'gift-bundles-v1',campaign})};
@@ -36,9 +38,9 @@ test('gift property on actual add uses the main title and store translated copy'
   await h.theme.mountBlock(h.block);h.block.querySelector('[data-add-bundle]').click();
   for(let i=0;i<15&&!posted;i++)await new Promise(resolve=>setTimeout(resolve,0));
   assert.ok(posted);const gift=posted.items.find(i=>i.properties?.some(p=>p.name==='_qb_role'&&p.value==='gift'));
-  assert.ok(gift.properties.some(p=>p.name==='赠品'&&p.value==='参与「商品A」活动获得'&&p.roleVisibility==='all'));
+  assert.ok(gift.properties.some(p=>p.name==='赠品来源'&&p.value==='商品A'&&p.roleVisibility==='none'));
 });
-test('gift property default on actual add uses Gift Source and the source title',async()=>{
+test('gift source default on actual add is hidden and uses the source title',async()=>{
   const campaign=offerCampaign();campaign.copy={};
   let posted;const h=setupOffers({campaign,markup:offerMarkup(campaign).replace('data-product-handle="main-handle"','data-product-handle="main-handle" data-product-title="商品A"'),fetcher:async(url,init)=>{
     if(url.includes('/campaign'))return {ok:true,json:async()=>({version:2,clientFeatures:'gift-bundles-v1',campaign})};
@@ -48,7 +50,7 @@ test('gift property default on actual add uses Gift Source and the source title'
   await h.theme.mountBlock(h.block);h.block.querySelector('[data-add-bundle]').click();
   for(let i=0;i<15&&!posted;i++)await new Promise(resolve=>setTimeout(resolve,0));
   assert.ok(posted);const gift=posted.items.find(i=>i.properties?.some(p=>p.name==='_qb_role'&&p.value==='gift'));
-  assert.ok(gift.properties.some(p=>p.name==='Gift Source'&&p.value==='商品A'&&p.roleVisibility==='all'));
+  assert.ok(gift.properties.some(p=>p.name==='赠品来源'&&p.value==='商品A'&&p.roleVisibility==='none'));
 });
 test('carousel hides the corresponding arrow at each boundary and keeps both in the list wrapper',async()=>{
  const pending=[];const campaign=offerCampaign();campaign.bundles.style.desktop.layout.mode='carousel';

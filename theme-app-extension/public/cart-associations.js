@@ -136,13 +136,33 @@
     bundle:{label:'Bundle', iconSize:18, background:'linear-gradient(134deg, #7C3AED 0%, #C084FC 100%)'},
     multi:{label:'Multi-buy', iconSize:18, background:'linear-gradient(135deg, #6d57ff 0%, #280c91 100%)'},
   };
-  function multiBadge(line) {
-    const properties = line.properties?.filter(p => p?.name === '_quantity_breaks_badge');
-    if (properties?.length !== 1 || typeof properties[0].value !== 'string' || properties[0].value.length > 2048) return false;
+  let badgeDiscountIds = new Set();
+  function discountedByApp(line) {
+    return Array.isArray(line.line_level_discount_allocations) && line.line_level_discount_allocations.some(allocation => {
+      const amount = allocation?.amount, application = allocation?.discount_application;
+      if ((typeof amount !== 'number' && typeof amount !== 'string') || !Number.isFinite(Number(amount)) || Number(amount) <= 0 || !application) return false;
+      const activity = application.activity_seq, promotion = application.promotion_seq;
+      // IDs are long decimal strings; never coerce through Number or match editable titles.
+      return text(activity) && text(promotion) && activity === promotion && badgeDiscountIds.has(activity);
+    });
+  }
+  async function readBadgeDiscountIds(cart) {
+    if (!cart?.items?.some(line => Array.isArray(line.line_level_discount_allocations) && line.line_level_discount_allocations.some(a => Number(a?.amount) > 0))) return new Set();
+    const config = host.document.querySelector('[data-qb-cart-shop], [data-qb-cart-shop-id]');
+    const shop = config?.getAttribute('data-qb-cart-shop') || host.Shopline?.handle;
+    const shopId = config?.getAttribute('data-qb-cart-shop-id');
+    const query = new URLSearchParams();
+    if (shopId) query.set('shopId', shopId);
+    else if (typeof shop === 'string') query.set('shop', shop.replace(/\.myshopline\.com$/i, ''));
+    else return new Set();
+    const controller = new AbortController(), timeout = setTimeout(() => controller.abort(), 5000);
     try {
-      const marker = JSON.parse(properties[0].value);
-      return marker?.version === 1 && text(marker.campaignId) && text(marker.productId) && marker.productId === String(line.product_id ?? '');
-    } catch (_) { return false; }
+      const response = await rawFetch('https://app-test.vswwy.cn/public/quantity-breaks/cart-badges?' + query, {credentials:'omit', signal:controller.signal});
+      if (!response.ok) return new Set();
+      const payload = await response.json();
+      return payload?.version === 1 && Array.isArray(payload.discountIds) && payload.discountIds.every(text) ? new Set(payload.discountIds) : new Set();
+    } catch (_) { return new Set(); }
+    finally { clearTimeout(timeout); }
   }
   function cartBadgeRoles() {
     const roles = new Map();
@@ -150,7 +170,7 @@
       const key = drawerKey(line);
       if (!key) continue;
       const linked = association(line);
-      const kind = linked?.role === 'main' ? 'multi' : linked?.role || (multiBadge(line) ? 'multi' : null);
+      const kind = linked?.role === 'gift' || linked?.role === 'bundle' ? linked.role : discountedByApp(line) ? 'multi' : null;
       roles.set(key, roles.has(key) || !(line.quantity > 0) ? null : kind);
     }
     return roles;
@@ -346,6 +366,8 @@ ${cls}__icon { flex: none; color: inherit; font-size: var(${token}icon-size, ${b
     }
     if (version === generation && !activeWrites) remember(cart);
     if (removed.length) refresh(cart, removed);
+    const discountIds = await readBadgeDiscountIds(cart);
+    if (version === generation && !activeWrites) { badgeDiscountIds = discountIds; remember(cart); }
   }
   function bindTheme() {
     if (themeBound || typeof host.themeEventCenter?.addListener !== 'function') return;

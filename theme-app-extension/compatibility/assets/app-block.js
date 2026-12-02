@@ -780,10 +780,10 @@ return exports; })();
       if (!offerId(item.id) || !offerId(item.productId) || !['main','gift','bundle'].includes(item.role) || !Number.isSafeInteger(item.quantity) || item.quantity <= 0 || (item.role !== 'main' && (!offerId(item.ruleId) || item.productId === context.productId))) throw Error('Invalid composite item');
       const data = { _qb_protocol:'gift-bundles-v1', _qb_campaign:context.campaignId, _qb_role:item.role, ...(item.role !== 'main' ? {_qb_rule:item.ruleId} : {}), _qb_source_product:context.productId, _qb_context:context.context };
       const properties = propertyNames.filter(name => name in data).map(name => ({name,value:data[name],type:'text',roleVisibility:'none'}));
-      if (item.role === 'gift' && context.giftProperty?.name?.trim() && context.giftProperty?.value?.trim()) {
-        const {name,value}=context.giftProperty;
-        if(typeof name!=='string' || !name.trim() || name.startsWith('_qb_') || typeof value!=='string' || !value.trim())throw Error('Invalid gift property');
-        properties.push({name,value,type:'text',roleVisibility:'all'});
+      if (item.role === 'gift' || item.role === 'bundle') {
+        const value = context.productTitle || context.productHandle || context.productId;
+        if (typeof value !== 'string' || !value.trim()) throw Error('Invalid source title');
+        properties.push({name:item.role === 'gift' ? '赠品来源' : '捆绑來源',value,type:'text',roleVisibility:'none'});
       }
       const line = { id:item.id,quantity:item.quantity,properties,productId:item.productId,productHandle:item.handle || '' };
       const key = cartIdentity(line), prior = grouped.get(key);
@@ -1479,7 +1479,7 @@ return exports; })();
       const safeComposite=summaryPricing && [summaryPricing.original+accessory.original,summaryPricing.discounted+accessory.discounted,quantity+accessory.quantity].every(safeAmount);
       const useComposite=offers.enabled;
       const context = scope.crypto?.randomUUID?.() || `qb-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-      const items=useComposite?buildCompositeItems(mainItems,accessory.safe && safeComposite?accessory.lines:[],{campaignId:campaign.id,productId,productHandle:block.dataset.productHandle || '',context,giftProperty:{name:copy('widget.gift_property_label','Gift Source'),value:copy('widget.gift_property_value','{product_title}',{product_title:block.dataset.productTitle || block.dataset.productHandle || productId})}}):buildCartItems(selectedItems,catalog.variants,{campaignId:campaign.id,productId});
+      const items=useComposite?buildCompositeItems(mainItems,accessory.safe && safeComposite?accessory.lines:[],{campaignId:campaign.id,productId,productHandle:block.dataset.productHandle || '',context,productTitle:block.dataset.productTitle || block.dataset.productHandle || productId}):buildCartItems(selectedItems,catalog.variants,{campaignId:campaign.id,productId});
       const transaction=useComposite?{status:'pending',items,productId,productHandle:block.dataset.productHandle || '',themeVersion:block.dataset.themeVersion,fetcher}:null;
       if(transaction)saved.transaction=transaction;
       const result = useComposite?await addComposite(items,fetcher):await addBundle(selectedItems,catalog.variants,fetcher,undefined,{campaignId:campaign.id,productId});

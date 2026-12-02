@@ -1,3 +1,4 @@
+<div hidden data-qb-cart-shop-id="{{ shop.id }}"></div>
 <script src="{{ asset_url 'cart-associations.js' }}" defer></script>
 {{#if product.available}}
 <link rel="stylesheet" href="{{ asset_url 'app-block.css' }}">
@@ -68,8 +69,6 @@
   <span data-qb-copy="widget.cart_bundle_badge" hidden>{{ t 'app_block.widget.cart_bundle_badge' }}</span>
   <span data-qb-copy="widget.cart_multi_badge" hidden>{{ t 'app_block.widget.cart_multi_badge' }}</span>
   <span data-qb-copy="widget.cart_gift_badge" hidden>{{ t 'app_block.widget.cart_gift_badge' }}</span>
-  <span data-qb-copy="widget.gift_property_label" hidden>{{ t 'app_block.widget.gift_property_label' }}</span>
-  <span data-qb-copy="widget.gift_property_value" hidden>{{ t 'app_block.widget.gift_property_value' }}</span>
   <span data-qb-copy="widget.offer_unavailable" hidden>{{ t 'app_block.widget.offer_unavailable' }}</span>
   <span data-qb-copy="widget.offer_included" hidden>{{ t 'app_block.widget.offer_included' }}</span>
   <span data-qb-copy="widget.offer_quantity" hidden>{{ t 'app_block.widget.offer_quantity' }}</span>

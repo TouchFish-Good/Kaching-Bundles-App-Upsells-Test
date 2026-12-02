@@ -5,7 +5,7 @@ import vm from 'node:vm';
 import Handlebars from 'handlebars';
 import {parseHTML} from 'linkedom';
 const source=()=>fs.readFileSync(new URL('../../theme-app-extension/public/cart-associations.js',import.meta.url),'utf8');
-function load(host={}) { vm.runInNewContext(source(),{globalThis:host,URL,setTimeout,clearTimeout,AbortController,console}); return host.QuantityBreaksCart; }
+function load(host={}) { vm.runInNewContext(source(),{globalThis:host,URL,URLSearchParams,setTimeout,clearTimeout,AbortController,console}); return host.QuantityBreaksCart; }
 function line(role='gift',context='one',id=role,groupId=id,extra={}) {return {id,key:`${id}:${groupId}`,variant_id:id,group_id:groupId,product_id:role==='main'?'source':id,quantity:1,properties:Object.entries({_qb_protocol:'gift-bundles-v1',_qb_campaign:'campaign',_qb_context:context,_qb_source_product:'source',_qb_role:role,...(role==='main'?{}:{_qb_rule:role})}).map(([name,value])=>({name,value,type:'text',roleVisibility:'none'})),...extra};}
 const copy=v=>JSON.parse(JSON.stringify(v));
 test('only orphan gifts and bundles in the same campaign/source/add context are removed',()=>{
@@ -28,7 +28,7 @@ test('unknown carts, malformed protocol and ambiguous SKU/group identities never
 function harness(initial,options={}) {
  const {document,window}=parseHTML('<html><body><div id="cart"></div></body></html>');let cart=copy(initial);const calls=[];let reloaded=0;
  const host={document,Event:window.Event,CustomEvent:window.CustomEvent,location:{href:'https://shop.test/cart',origin:'https://shop.test',reload(){reloaded++;}},AbortController,
- fetch:async(url,init={})=>{calls.push({url,init});if(options.fetcher)return options.fetcher(url,init,()=>cart,v=>{cart=v;});if(url==='/cart/update'){const p=JSON.parse(init.body);cart.items=cart.items.filter(l=>!(l.variant_id===p.id&&String(l.group_id)===p.groupId));}return {ok:true,status:200,json:async()=>copy(cart)};}};
+ fetch:async(url,init={})=>{if(String(url).includes('/public/quantity-breaks/cart-badges')){if(options.badgeFailure)throw Error('unavailable');return {ok:true,json:async()=>options.badgePayload??({version:1,discountIds:['owned']})};}calls.push({url,init});if(options.fetcher)return options.fetcher(url,init,()=>cart,v=>{cart=v;});if(url==='/cart/update'){const p=JSON.parse(init.body);cart.items=cart.items.filter(l=>!(l.variant_id===p.id&&String(l.group_id)===p.groupId));}return {ok:true,status:200,json:async()=>copy(cart)};}};
  const api=load(host);return {api,host,calls,get cart(){return cart;},set cart(v){cart=v;},get reloaded(){return reloaded;}};
 }
 test('reconciles on a cart page with no product block and uses exact group deletion',async()=>{
@@ -426,7 +426,7 @@ test('product-only runtime uses localized product copy when global embed is abse
 });
 
 test('bundle and main badges use separate icons, translations, controls and zero corner offsets',async()=>{
- const h=harness({items:[line('main'),line(),line('bundle'),{...line('main','one','plain','plain'),properties:[]}]});
+ const h=harness({items:[line('main','one','main','main',{line_level_discount_allocations:[allocation()]}),line(),line('bundle'),{...line('main','one','plain','plain'),properties:[]}]});h.host.Shopline={handle:'shop'};
  h.host.document.body.innerHTML='<div hidden data-qb-gift-badge-config data-radius="12"></div><div hidden data-qb-bundle-badge-config data-label="捆绑商品" data-radius="8" data-position="bottom-right"></div><div hidden data-qb-multi-badge-config data-label="多件商品" data-radius="0"></div>'+quantityRow('main:main')+quantityRow('gift:gift')+quantityRow('bundle:bundle')+quantityRow('plain:plain');
  await h.api.reconcile();
  const bundle=h.host.document.querySelector('[data-qb-bundle-badge]'),main=h.host.document.querySelector('[data-qb-multi-badge]');assert.ok(bundle);assert.ok(main);
@@ -455,7 +455,7 @@ test('all badge types have independent radius controls and complete localized em
 
 test('pure multi badge marker never becomes an accessory and does not block orphan cleanup',async()=>{
  const marked={id:'multi',variant_id:'multi',key:'multi:hash',product_id:'source',group_id:'0',quantity:2,properties:[{name:'_quantity_breaks_badge',value:JSON.stringify({version:1,campaignId:'campaign',productId:'source'}),type:'text',roleVisibility:'none'}]};
- const h=harness({items:[marked,line('gift')]});h.host.document.body.innerHTML=cartRow('multi:hash');await h.api.reconcile();assert.equal(h.host.document.querySelector('[data-qb-multi-badge]')?.textContent,'Multi-buy');assert.equal(h.calls.filter(c=>c.url==='/cart/update').length,1);
+ const h=harness({items:[marked,line('gift')]});h.host.document.body.innerHTML=cartRow('multi:hash');await h.api.reconcile();assert.equal(h.host.document.querySelector('[data-qb-multi-badge]')??null,null);assert.equal(h.calls.filter(c=>c.url==='/cart/update').length,1);
  for(const extra of [{product_id:'other'},{properties:[...marked.properties,...marked.properties]},{properties:[{name:'_quantity_breaks_badge',value:'invalid'}]}]){
   const b=harness({items:[{...marked,...extra}]});b.host.document.body.innerHTML=cartRow('multi:hash');await b.api.reconcile();assert.equal(b.host.document.querySelector('[data-qb-multi-badge]'),null);
  }
@@ -463,7 +463,7 @@ test('pure multi badge marker never becomes an accessory and does not block orph
 
 test('bundle and multi controls update independently on redraw without duplicate badges or cart reads',async()=>{
  const {document,window}=parseHTML('<html><body></body></html>');let reads=0;
- const host={document,MutationObserver:window.MutationObserver,location:{href:'https://shop.test/cart',origin:'https://shop.test',reload(){}},fetch:async()=>{reads++;return {ok:true,json:async()=>({items:[line('main'),line('bundle')]})};}};
+ const host={document,Shopline:{handle:'shop'},MutationObserver:window.MutationObserver,location:{href:'https://shop.test/cart',origin:'https://shop.test',reload(){}},fetch:async(url)=>{reads++;return {ok:true,json:async()=>String(url).includes('/cart-badges')?{version:1,discountIds:['owned']}:{items:[line('main','one','main','main',{line_level_discount_allocations:[allocation()]}),line('bundle')]}};}};
  const api=load(host);document.body.innerHTML='<div hidden data-qb-bundle-badge-config></div><div hidden data-qb-multi-badge-config></div>'+quantityRow('main:main')+quantityRow('bundle:bundle');await api.reconcile();await tick();const before=reads;
  for(const kind of ['bundle','multi']){
   const config=document.querySelector(`[data-qb-${kind}-badge-config]`);
@@ -475,4 +475,20 @@ test('bundle and multi controls update independently on redraw without duplicate
  }
  document.querySelector('[data-key="bundle:bundle"]').outerHTML=quantityRow('bundle:bundle');await tick();
  assert.equal(document.querySelectorAll('[data-qb-bundle-badge]').length,1);assert.equal(document.querySelectorAll('[data-qb-multi-badge]').length,1);assert.equal(reads,before);
+});
+
+const allocation=(id='owned',amount=1)=>({amount,discount_application:{activity_seq:id,promotion_seq:id,title:'Same editable title',status:'enable'}});
+test('actual owned discount badges ordinary and component adds, but never unrelated discounts or marker-only rows',async()=>{
+ const ordinary={id:'ordinary',variant_id:'ordinary',key:'ordinary:hash',product_id:'source',quantity:2,properties:[],line_level_discount_allocations:[allocation()]};
+ const h=harness({items:[ordinary,line('main','one','main','main',{line_level_discount_allocations:[allocation()]}),line('bundle','one','bundle','bundle',{line_level_discount_allocations:[allocation()]}),line('gift','one','gift','gift',{line_level_discount_allocations:[allocation()]})]});
+ h.host.Shopline={handle:'shop'};
+ h.host.document.body.innerHTML=quantityRow('ordinary:hash')+quantityRow('main:main')+quantityRow('bundle:bundle')+quantityRow('gift:gift');
+ await h.api.reconcile();assert.equal(h.host.document.querySelectorAll('[data-qb-multi-badge]').length,2);assert.ok(h.host.document.querySelector('[data-qb-bundle-badge]'));assert.ok(h.host.document.querySelector('[data-qb-gift-badge]'));
+ for(const allocations of [null,[],[allocation('other')],[allocation('owned',0)],[allocation('owned',-1)]]){h.cart={items:[{...ordinary,line_level_discount_allocations:allocations}]};await h.api.reconcile();assert.equal(h.host.document.querySelectorAll('[data-qb-multi-badge]').length,0);}
+ h.cart={items:[ordinary]};await h.api.reconcile();assert.equal(h.host.document.querySelectorAll('[data-qb-multi-badge]').length,1);
+});
+
+test('unavailable, malformed or revoked discount identity responses cannot preserve a stale multi badge',async()=>{
+ const item={id:'ordinary',variant_id:'ordinary',key:'ordinary:hash',quantity:2,properties:[],line_level_discount_allocations:[allocation()]};
+ for(const options of [{badgeFailure:true},{badgePayload:{version:1,discountIds:[]}},{badgePayload:{discountIds:['owned']}},{badgePayload:{version:1,discountIds:[123]}}]){const h=harness({items:[item]},options);h.host.Shopline={handle:'shop'};h.host.document.body.innerHTML=quantityRow('ordinary:hash');await h.api.reconcile();assert.equal(h.host.document.querySelector('[data-qb-multi-badge]'),null);}
 });

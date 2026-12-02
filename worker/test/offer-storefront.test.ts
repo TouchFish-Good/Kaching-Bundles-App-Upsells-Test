@@ -113,3 +113,14 @@ it.each(['','gift-bundles-v1'])('excludes enabled accessory Products globally fo
  expect((await request('campaign',{clientFeatures})).status,field).toBe(200);
  }
 });
+
+it('exposes only active owned discount identities for cart badges, without campaign or secret data',async()=>{
+ const response=await request('cart-badges');expect(response.status).toBe(200);expect(response.headers.get('Cache-Control')).toBe('no-store');expect(response.headers.get('Access-Control-Allow-Origin')).toBe('*');expect(await response.json()).toEqual({version:1,discountIds:['discount']});
+ const byId=await request('cart-badges',{shopId:`90000${index}`});expect(await byId.json()).toEqual({version:1,discountIds:['discount']});
+ await bindings.DB.prepare("UPDATE quantity_breaks_publications SET state='paused' WHERE shop_handle=?").bind(shop).run();expect(await (await request('cart-badges')).json()).toEqual({version:1,discountIds:[]});
+});
+it('does not expose badge identities for expired campaigns or revoked entitlements',async()=>{
+ await bindings.DB.prepare("UPDATE quantity_breaks_campaigns SET campaign_json=json_set(campaign_json,'$.endsAt','2000-01-01T00:00:00Z') WHERE shop_handle=?").bind(shop).run();expect(await (await request('cart-badges')).json()).toEqual({version:1,discountIds:[]});
+ await new D1SubscriptionRepository(bindings.DB).writeEntitlement({appKey:bindings.SHOPLINE_APP_KEY,handle:shop,state:'inactive',featureKeys:[],activeSubscriptionId:null,activeSpuKey:null,validFrom:null,validUntil:null,graceUntil:null,autoRecurring:false,absenceConfirmations:0});expect(await (await request('cart-badges')).json()).toEqual({version:1,discountIds:[]});
+ expect((await request('cart-badges',{shop:'../bad'})).status).toBe(400);
+});

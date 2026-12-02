@@ -1496,3 +1496,11 @@ Local Chrome checks cover gradients, independent settings, redraw, traditional C
 ## 2026-12-02 Cart badge editor groups (local)
 
 Both App Embed schemas now group existing controls with native group_header headings: 赠品标签 / 捆绑标签 / 多件商品标签. Inner labels use 显示标签、显示文字、显示图标 and shared short field labels. All existing setting IDs, defaults and storefront rendering are preserved. Official OS3 editor-controls documentation confirms group_header; local OS2.1 theme settings also use it. Independent divider setting type was not established in official documentation; native group boundaries control separator rendering. Theme sync/check, SLine syntax command and diff check passed. Actual platform sidebar appearance and settings saving have not been visually verified; no screenshot is presented as platform evidence. Not pushed or deployed.
+
+## 2026-12-02 实际优惠驱动多件标签及隐藏来源属性（本地待发布）
+
+- Sparrow只读查询证实：普通加购与组件主商品行均有line_level_discount_allocations，activity_seq/promotion_seq与测试库已发布discount_id一致。未修改真实购物车。
+- 多件标签改为实际正数优惠金额+本应用有效发布编号匹配，不再以加购标记判定；赠品/捆绑身份优先，普通优惠不误标。新增匿名cart-badges身份接口，仅返回有效编号，校验安装、订阅、活动日期和发布状态；无凭据或草稿数据。查身份失败不显示多件标签；不阻塞关联商品删除后的购物车刷新。
+- 赠品来源、捆绑來源属性值固定为主商品标题，均使用roleVisibility:none；旧翻译不再影响新加购属性。翻译页移除来源名称和值两行，保留已有存储数据。已在购物车中的旧可见属性不自动迁移，重新加入后生效。
+- 验证：主题定向62/62、翻译5/5、Worker Node路由单测3/3、Worker类型检查、dry-run、Web构建、主题同步检查及diff检查通过。完整主题227/228，唯一既有默认圆角10/8px用例失败（后追加一项错误身份回归已包含在62项定向通过中）。Cloudflare集成池因既有node:vm无法启动，新增D1集成断言未执行，未标记通过。
+- 本地Chrome验证两种加购均有标签，取消优惠和其他插件优惠后无标签；参考与结果截图见local/cart-actual-discounts。实际更新脚本的店铺发布效果、平台新隐藏属性持久化及翻译页视觉回归尚待验收。未推送、未部署。

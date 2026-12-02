@@ -65,11 +65,11 @@ test('every non-English theme language localizes the tier savings badge', () => 
   }
 });
 
-test('gift source defaults describe cart-visible properties and preserve saved custom copy', async () => {
+test('hidden source property fields are absent from translation UI while stored legacy copy is preserved', async () => {
   const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
   try {
     const { initialTranslationDraft } = await vite.ssrLoadModule('/src/prototype/storefront-translation-defaults.ts');
-    const { translationUsageKeys } = await vite.ssrLoadModule('/src/prototype/translation-preview.ts');
+    const { translationUsageKeys, translationCopy } = await vite.ssrLoadModule('/src/prototype/translation-preview.ts');
     for (const [locale, name] of [['en','Gift Source'],['zh-Hans','赠品来源'],['zh-Hant','贈品來源']]) {
       const draft = initialTranslationDraft(locale, {});
       assert.equal(draft['widget.gift_property_label'], name);
@@ -79,7 +79,8 @@ test('gift source defaults describe cart-visible properties and preserve saved c
         for (const key of Object.keys(saved)) assert.equal(retained[key], saved[key]);
       }
     }
-    assert.equal(translationUsageKeys['widget.gift_property_label'], 'translationUsageGiftPropertyName');
-    assert.equal(translationUsageKeys['widget.gift_property_value'], 'translationUsageGiftPropertyValue');
+    assert.equal(translationUsageKeys['widget.gift_property_label'], undefined);
+    assert.ok(!translationCopy.some(entry=>entry.key.startsWith('widget.gift_property_')));
+    assert.equal(translationUsageKeys['widget.gift_property_value'], undefined);
   } finally { await vite.close(); }
 });

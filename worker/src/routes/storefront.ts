@@ -52,6 +52,30 @@ function publicCampaign(campaign: Campaign) {
 }
 
 export function registerStorefrontRoutes(app: App): void {
+  // Anonymous display identity only. Never returns tokens, drafts or discount pricing.
+  app.get('/public/quantity-breaks/cart-badges', async c => {
+    c.header('Cache-Control', 'no-store');
+    c.header('Access-Control-Allow-Origin', '*');
+    const limited = await requirePublicRateLimit(c.req.raw, c.env); if (limited) return limited;
+    try {
+      const sessions = new D1SessionStore(c.env.DB, c.env.TOKEN_ENCRYPTION_KEY);
+      const shopId = c.req.query('shopId');
+      if (shopId !== undefined && !/^\d{1,64}$/.test(shopId)) return c.json({error:'Invalid shop identity.'}, 400);
+      const shop = shopId ? await sessions.getInstalledHandleByStoreId(shopId) : c.req.query('shop');
+      if (!shop || !/^[a-z0-9][a-z0-9-]{0,127}$/i.test(shop)) return c.json({error:'Invalid shop identity.'}, 400);
+      const empty = {version:1, discountIds:[] as string[]};
+      if (!(await sessions.getInstalledStoreId(shop)) || !hasSubscriptionAccess(await new D1SubscriptionRepository(c.env.DB).readEntitlement(c.env.SHOPLINE_APP_KEY, shop))) return c.json(empty);
+      const repository = new D1CampaignRepository(c.env.DB), now = c.env.now?.() ?? Date.now();
+      const discountIds: string[] = [];
+      for (const campaign of await repository.list(shop)) {
+        if (campaign.status !== 'active' || (campaign.startsAt && Date.parse(campaign.startsAt) > now) || (campaign.endsAt && Date.parse(campaign.endsAt) <= now)) continue;
+        const publication = await repository.getPublication(shop, campaign.id);
+        if (publication.state === 'active' && publication.discountId) discountIds.push(publication.discountId);
+      }
+      return c.json({version:1, discountIds:[...new Set(discountIds)]});
+    } catch { return c.json({error:'Badge identity unavailable.'}, 503); }
+  });
+
   app.use('/public/quantity-breaks/campaign', async (c, next) => {
     c.header('Cache-Control', 'no-store');
     c.header('Access-Control-Allow-Origin', '*');
