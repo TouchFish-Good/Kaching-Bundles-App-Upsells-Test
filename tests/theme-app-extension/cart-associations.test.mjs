@@ -497,7 +497,7 @@ function sourceLine(extra={}) {return {...line('main','ctx','sku','group'),prope
 const sourceRegistry=[{id:'owned',campaignId:'campaign',name:'Sale'}];
 test('Discount Source uses the actual matching line allocation and market currency, preserves properties and omits quantity',()=>{
  const h=harness({items:[]});h.host.Shopline={handle:'shop'};const item=sourceLine();const [update]=h.api.sourceUpdates({currency:'USD',items:[item]},sourceRegistry);
- assert.equal(update.id,'sku');assert.equal(update.groupId,'group');assert.equal(Object.hasOwn(update,'quantity'),false);assert.equal(update.properties.find(p=>p.name==='Discount Source').value,'Sale｜USD 13.20');assert.equal(update.properties.find(p=>p.name==='Size').value,'XL');assert.equal(update.properties.find(p=>p.name==='Discount Source').roleVisibility,'merchant');assert.deepEqual(copy(update.properties.find(p=>p.name==='Discount Source').urls),item.properties.find(p=>p.name==='Discount Source').urls);
+ assert.equal(update.id,'sku');assert.equal(update.groupId,'group');assert.equal(Object.hasOwn(update,'quantity'),false);assert.equal(update.properties.find(p=>p.name==='Discount Source').value,'Sale｜USD 13.20');assert.equal(update.properties.find(p=>p.name==='Size').value,'XL');assert.equal(update.properties.find(p=>p.name==='Discount Source').roleVisibility,'merchant');assert.equal(update.properties.find(p=>p.name==='Discount Source').type,'text');assert.equal(update.properties.find(p=>p.name==='Discount Source').urls,undefined);
  assert.equal(h.api.sourceUpdates({currency:'USD',items:[{...item,properties:update.properties}]},sourceRegistry).length,0);
  for(const [currency,amount,value] of [['JPY',120,'Sale｜JPY 120'],['KWD','1.234','Sale｜KWD 1.234']]){assert.equal(h.api.sourceUpdates({currency,items:[sourceLine({line_level_discount_allocations:[allocation('owned',amount)]})]},sourceRegistry)[0].properties.find(p=>p.name==='Discount Source').value,value);}
  assert.equal(h.api.sourceUpdates({currency:'USD',items:[sourceLine({line_level_discount_allocations:[]})]},sourceRegistry)[0].properties.find(p=>p.name==='Discount Source').value,'Sale｜USD 0.00');
@@ -583,4 +583,20 @@ test('OS3 position controls use precise image labels and include product info, O
   const source=fs.readFileSync(new URL('../../theme-app-extension/'+folder+'/app-embed-block.html',import.meta.url),'utf8'),schema=JSON.parse(source.match(/{{#schema}}([\s\S]*?){{\/schema}}/)[1]);
   for(const kind of ['gift','bundle','multi']){const setting=schema.settings.find(s=>s.id===kind+'_badge_position');if(folder==='compatibility/blocks')assert.equal(setting,undefined);else assert.deepEqual(setting.options,[{value:'top-left',label:'商品图左上'},{value:'bottom-left',label:'商品图左下'},{value:'top-right',label:'商品图右上'},{value:'bottom-right',label:'商品图右下'},{value:'product-info',label:'商品信息中'}]);}
  }
+});
+
+test('text discount sources update through hidden campaign identity for composite and ordinary app lines',()=>{
+ const h=harness({items:[]});
+ for(const ordinary of [false,true]){
+   const item=sourceLine();
+   item.properties=item.properties.filter(p=>!ordinary || !p.name.startsWith('_qb_'));
+   const property=item.properties.find(p=>p.name==='Discount Source');property.type='text';delete property.urls;
+   if(ordinary)item.properties.push({name:'_quantity_breaks_badge',value:JSON.stringify({version:1,campaignId:'campaign',productId:'main'}),type:'text',roleVisibility:'none'});
+   const [update]=h.api.sourceUpdates({currency:'USD',items:[item]},sourceRegistry);
+   const result=update.properties.find(p=>p.name==='Discount Source');
+   assert.equal(result.value,'Sale｜USD 13.20');assert.equal(result.type,'text');assert.equal(result.urls,undefined);
+   assert.equal(h.api.sourceUpdates({currency:'USD',items:[{...item,properties:update.properties}]},sourceRegistry).length,0);
+ }
+ const unmarked=sourceLine();unmarked.properties=[{name:'Discount Source',value:'Sale',type:'text',roleVisibility:'merchant'}];
+ assert.equal(h.api.sourceUpdates({currency:'USD',items:[unmarked]},sourceRegistry).length,0);
 });

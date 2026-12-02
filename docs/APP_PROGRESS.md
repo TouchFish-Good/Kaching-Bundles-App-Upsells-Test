@@ -1565,3 +1565,9 @@ Verification: compatibility sync6/6 pass, theme:check, OS3 SLine validator and g
 ## 2026-12-02 Setup guide shared button appearance
 
 Included user-edited CSS for collection conflict action, setup notice gradient/shadow, guide button gradient/hover/active and dismiss styling. Header Setup guide now uses the same native button and themeSetupGuideButton class as the notice. Mobile30px indentation is scoped to the notice only. No focus rules changed. Vite build and targeted guide rendering/open/close tests2/2 pass. Actual browser visual comparison was not performed. User explicitly requested pushing and deploying this CSS batch.
+
+## 2026-12-02 Merchant source text properties (local)
+
+Discount Source and Bundle Source now use merchant-only text with no URLs. Gift Source behavior retained. Discount Source creation no longer requires a shop handle (OS2.1 initializes with shop ID); actual per-line amount updates resolve text properties using existing hidden campaign/composite or badge identity. Old same-shop editor links remain validated and are converted to text on metadata update. Actual amount, currency precision, no-quantity writes, ambiguous identity rejection and settled-update idempotence retained. Tests cover missing shop handle, pure/composite text identities and legacy migration.
+
+Targeted78/78 pass; full theme245/246 with only the existing10px-versus8px default radius failure. Theme sync/check, JS syntax and diff checks pass. No new UI rendering changes. Actual OS2.1 cart-to-order persistence and root cause of reported missing Bundle Source remain unverified pending an example order/add request. Existing orders are not rewritten. Not pushed/deployed.

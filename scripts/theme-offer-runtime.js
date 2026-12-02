@@ -44,10 +44,8 @@
     return /^[a-z0-9][a-z0-9-]{0,127}$/i.test(shop) ? shop : null;
   }
   function discountSourceProperty(context) {
-    const shop = sourceShop(context);
-    if (!shop || !offerId(context.campaignId) || typeof context.campaignName !== 'string' || !context.campaignName.trim()) return null;
-    const path = '/quantity-breaks/campaigns/' + encodeURIComponent(context.campaignId) + '/edit';
-    return {name:'Discount Source',value:context.campaignName,type:'link',urls:['https://' + shop + '.myshopline.com/admin/apps/duojianzhekou-ceshihuanjing?path=' + encodeURIComponent(path)],roleVisibility:'merchant'};
+    if (!offerId(context?.campaignId) || typeof context.campaignName !== 'string' || !context.campaignName.trim()) return null;
+    return {name:'Discount Source',value:context.campaignName,type:'text',roleVisibility:'merchant'};
   }
   function buildCompositeItems(main, accessories, context) {
     if (!offerId(context.campaignId) || !offerId(context.productId) || !offerId(context.context)) throw Error('Invalid composite context');
@@ -62,7 +60,7 @@
         if (typeof value !== 'string' || !value.trim()) throw Error('Invalid source title');
         const shop = sourceShop(context), handle = context.productHandle;
         const url = shop && typeof handle === 'string' && handle.trim() ? 'https://' + shop + '.myshopline.com/products/' + encodeURIComponent(handle) : null;
-        properties.push({name:item.role === 'gift' ? 'Gift Source' : 'Bundle Source',value,...(url ? {type:'link',urls:[url]} : {type:'text'}),roleVisibility:'merchant'});
+        properties.push({name:item.role === 'gift' ? 'Gift Source' : 'Bundle Source',value,...(item.role === 'gift' && url ? {type:'link',urls:[url]} : {type:'text'}),roleVisibility:'merchant'});
       }
       const discountSource = discountSourceProperty(context);
       if (discountSource) properties.push(discountSource);

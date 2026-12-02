@@ -181,9 +181,18 @@
       const properties = row.properties.filter(p => p?.name === 'Discount Source');
       if (properties.length !== 1) continue;
       const property = properties[0];
-      if (property.type !== 'link' || property.roleVisibility !== 'merchant' || !Array.isArray(property.urls) || property.urls.length !== 1) continue;
+      if (!['text','link'].includes(property.type) || property.roleVisibility !== 'merchant') continue;
       let campaignId;
-      try {
+      if (property.type === 'text') {
+        const markers = row.properties.filter(p => p?.name === '_qb_campaign');
+        if (markers.length === 1 && text(markers[0].value)) campaignId = markers[0].value;
+        else {
+          const badges = row.properties.filter(p => p?.name === '_quantity_breaks_badge');
+          if (badges.length !== 1) continue;
+          try { const badge = JSON.parse(badges[0].value); if (badge.version !== 1 || !text(badge.campaignId)) continue; campaignId = badge.campaignId; } catch (_) { continue; }
+        }
+      } else try {
+        if (!Array.isArray(property.urls) || property.urls.length !== 1) continue;
         const url = new URL(property.urls[0]), shop = host.document.querySelector('[data-qb-cart-shop]')?.getAttribute('data-qb-cart-shop')?.replace(/\.myshopline\.com$/i,'') || host.Shopline?.handle;
         if (url.protocol !== 'https:' || url.hostname !== shop + '.myshopline.com' || url.pathname !== '/admin/apps/duojianzhekou-ceshihuanjing') continue;
         const match = url.searchParams.get('path')?.match(/^\/quantity-breaks\/campaigns\/([^/]+)\/edit$/); if (!match) continue;
@@ -201,7 +210,7 @@
       }
       if (!valid) continue;
       const value = source.name + '｜' + cart.currency + ' ' + (minor / scale).toFixed(decimals);
-      if (property.value === value) continue;
+      if (property.value === value && property.type === 'text' && !property.urls?.length) continue;
       const output = [];
       for (const p of row.properties) {
         if (!p || typeof p.name !== 'string' || typeof p.value !== 'string' || !['text','link','picture'].includes(p.type) || p.export != null) {valid=false;break;}
@@ -209,7 +218,8 @@
         for (const key of ['name','value','type','urls','extInfo','additional']) if (p[key] != null) copy[key] = p[key];
         if (['none','merchant','customer','all'].includes(p.roleVisibility)) copy.roleVisibility=p.roleVisibility;
         else if (p.roleVisibility == null || p.roleVisibility === '') { if(p.show != null)copy.show=p.show; } else {valid=false;break;}
-        output.push(p === property ? {...copy,value} : copy);
+        if (p === property) { delete copy.urls; output.push({...copy,value,type:'text'}); }
+        else output.push(copy);
       }
       // Properties only: never send quantity, so a concurrent deletion cannot be undone.
       if (valid) updates.push({id,groupId,properties:output});
