@@ -31,7 +31,9 @@
       "check_cart": "Controlla il carrello",
       "gift_property_label": "Omaggio",
       "gift_property_value": "Ricevuto con {product_title}",
-      "cart_gift_badge": "Omaggio"
+      "cart_gift_badge": "Omaggio",
+      "cart_bundle_badge": "Pacchetto",
+      "cart_multi_badge": "Acquisto multiplo"
     }
   }
 }

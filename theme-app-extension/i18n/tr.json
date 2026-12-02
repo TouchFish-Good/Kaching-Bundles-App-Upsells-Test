@@ -31,7 +31,9 @@
       "check_cart": "Sepeti kontrol et",
       "gift_property_label": "Hediye",
       "gift_property_value": "{product_title} ile alındı",
-      "cart_gift_badge": "Hediye"
+      "cart_gift_badge": "Hediye",
+      "cart_bundle_badge": "Paket",
+      "cart_multi_badge": "Çoklu alım"
     }
   }
 }

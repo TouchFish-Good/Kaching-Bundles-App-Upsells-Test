@@ -31,7 +31,9 @@
       "check_cart": "Vérifier le panier",
       "gift_property_label": "Cadeau",
       "gift_property_value": "Offert avec {product_title}",
-      "cart_gift_badge": "Cadeau"
+      "cart_gift_badge": "Cadeau",
+      "cart_bundle_badge": "Lot",
+      "cart_multi_badge": "Achat multiple"
     }
   }
 }

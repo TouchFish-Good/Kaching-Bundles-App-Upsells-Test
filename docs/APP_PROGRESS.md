@@ -1482,3 +1482,13 @@ Implemented switch, four positions, color_background direct CSS gradient, shared
 - 两套App Embed新增默认开启的“显示文字”“显示图标”switch，支持文字+图标、仅文字、仅图标；两者关闭时隐藏整个标签，赠品数量保护仍保持。配置改变和购物车重绘无需额外API读取。缺少翻译时回退Gift；译文以textContent写入。
 - 红绿测试验证：相关购物车与同步测试53/53通过。完整主题测试222项221通过，唯一既有失败为 `unchanged default desktop and mobile configuration renders a usable widget` 的圆角10px/8px差异。主题同步、JS语法、OS3嵌入模板SLine语法与diff检查通过；OS2.1 blocks总计82413字节，低于102400字节限制。
 - 本地Chrome验证简体/繁体/德语，独立开关、重绘、隐藏后数量仍受限；390px移动端最大字号长译文未超出80px图片。参考和验证截图及模拟服务见local/gift-badge-i18n-switches。实际SHOPLINE编辑器控件保存、平台语言回退、实店发布效果尚待验证。未推送或部署本批改动。
+
+## 2026-12-02 Three cart badge types (local, unpublished)
+
+Gift, bundle and multi badges now have independent visibility, text/icon switches, corner placement, colors, sizes and radius (0–24px, default4). OS3 uses direct gradient values; OS2.1 uses solid color.hex. Corner offsets remain0. Supplied bundle/multi SVGs added; all36 languages synchronized. Chinese labels: 捆绑/多件; traditional: 捆綁/多件; English: Bundle/Multi-buy.
+
+All future application multi-buy additions receive badge identity, including pure campaigns via hidden _quantity_breaks_badge metadata. Existing unmarked rows cannot be retroactively recognized. Ordinary rows are not inferred from quantity. New Go test confirms metadata does not alter discount results.
+
+Targeted tests69/69, theme synchronization/check, JS syntax and diff check pass. Full theme suite226/227 passes with existing10px/8px radius failure. Go full suite has existing overlapping-discount conflict failure, also reproduced with baseline overlay. No unrelated fixes included.
+
+Local Chrome checks cover gradients, independent settings, redraw, traditional Chinese and390px layout. Screenshot fixtures: local/cart-badge-types. OS2.1 background extraction issue found and corrected. Real SHOPLINE editor saving, live add-to-cart metadata persistence and published storefront compatibility remain unverified. Not pushed or deployed.

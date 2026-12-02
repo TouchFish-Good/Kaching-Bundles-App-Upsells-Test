@@ -31,7 +31,9 @@
       "check_cart": "Warenkorb prüfen",
       "gift_property_label": "Geschenk",
       "gift_property_value": "Erhalten mit {product_title}",
-      "cart_gift_badge": "Geschenk"
+      "cart_gift_badge": "Geschenk",
+      "cart_bundle_badge": "Set",
+      "cart_multi_badge": "Mehrfachkauf"
     }
   }
 }

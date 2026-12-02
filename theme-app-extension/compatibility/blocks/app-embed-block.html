@@ -6,7 +6,28 @@
   data-position="{{ block.settings.gift_badge_position }}"
   data-font-size="{{ block.settings.gift_badge_font_size }}"
   data-icon-size="{{ block.settings.gift_badge_icon_size }}"
-  style="--qb-cart-gift-badge-background: {{ block.settings.gift_badge_background }}; --qb-cart-gift-badge-color: {{ block.settings.gift_badge_color.hex }};"></div>
+  data-radius="{{ block.settings.gift_badge_radius }}"
+  style="--qb-cart-gift-badge-background: {{ block.settings.gift_badge_background.hex }}; --qb-cart-gift-badge-color: {{ block.settings.gift_badge_color.hex }};"></div>
+<div hidden data-qb-bundle-badge-config
+  data-enabled="{{ block.settings.bundle_badge_enabled }}"
+  data-show-text="{{ block.settings.bundle_badge_show_text }}"
+  data-show-icon="{{ block.settings.bundle_badge_show_icon }}"
+  data-label="{{t 'app_block.widget.cart_bundle_badge'}}"
+  data-position="{{ block.settings.bundle_badge_position }}"
+  data-font-size="{{ block.settings.bundle_badge_font_size }}"
+  data-icon-size="{{ block.settings.bundle_badge_icon_size }}"
+  data-radius="{{ block.settings.bundle_badge_radius }}"
+  style="--qb-cart-bundle-badge-background: {{ block.settings.bundle_badge_background.hex }}; --qb-cart-bundle-badge-color: {{ block.settings.bundle_badge_color.hex }};"></div>
+<div hidden data-qb-multi-badge-config
+  data-enabled="{{ block.settings.multi_badge_enabled }}"
+  data-show-text="{{ block.settings.multi_badge_show_text }}"
+  data-show-icon="{{ block.settings.multi_badge_show_icon }}"
+  data-label="{{t 'app_block.widget.cart_multi_badge'}}"
+  data-position="{{ block.settings.multi_badge_position }}"
+  data-font-size="{{ block.settings.multi_badge_font_size }}"
+  data-icon-size="{{ block.settings.multi_badge_icon_size }}"
+  data-radius="{{ block.settings.multi_badge_radius }}"
+  style="--qb-cart-multi-badge-background: {{ block.settings.multi_badge_background.hex }}; --qb-cart-multi-badge-color: {{ block.settings.multi_badge_color.hex }};"></div>
 <script src="{{ asset_url 'cart-associations.js' }}" defer></script>
 {{#schema}}
 {
@@ -84,48 +105,231 @@
       "max": 24,
       "step": 1,
       "default": 14
+    },
+    {
+      "type": "range",
+      "id": "gift_badge_radius",
+      "label": "赠品标签圆角（px）",
+      "min": 0,
+      "max": 24,
+      "step": 1,
+      "default": 4
+    },
+    {
+      "type": "switch",
+      "id": "bundle_badge_enabled",
+      "label": "捆绑商品标签：显示标签",
+      "default": true
+    },
+    {
+      "type": "switch",
+      "id": "bundle_badge_show_text",
+      "label": "捆绑商品标签：显示文字",
+      "default": true
+    },
+    {
+      "type": "switch",
+      "id": "bundle_badge_show_icon",
+      "label": "捆绑商品标签：显示图标",
+      "default": true
+    },
+    {
+      "type": "select",
+      "id": "bundle_badge_position",
+      "label": "捆绑商品标签：标签位置",
+      "options": [
+        {
+          "value": "top-left",
+          "label": "左上"
+        },
+        {
+          "value": "top-right",
+          "label": "右上"
+        },
+        {
+          "value": "bottom-left",
+          "label": "左下"
+        },
+        {
+          "value": "bottom-right",
+          "label": "右下"
+        }
+      ],
+      "default": "top-left"
+    },
+    {
+      "type": "color",
+      "id": "bundle_badge_background",
+      "label": "捆绑商品标签：背景颜色",
+      "default": "#7C3AED"
+    },
+    {
+      "type": "color",
+      "id": "bundle_badge_color",
+      "label": "捆绑商品标签：字体及图标颜色",
+      "default": "#ffffff"
+    },
+    {
+      "type": "range",
+      "id": "bundle_badge_font_size",
+      "label": "捆绑商品标签：字体大小（px）",
+      "min": 8,
+      "max": 20,
+      "step": 1,
+      "default": 11
+    },
+    {
+      "type": "range",
+      "id": "bundle_badge_icon_size",
+      "label": "捆绑商品标签：图标大小（px）",
+      "min": 8,
+      "max": 24,
+      "step": 1,
+      "default": 18
+    },
+    {
+      "type": "range",
+      "id": "bundle_badge_radius",
+      "label": "捆绑商品标签：圆角（px）",
+      "min": 0,
+      "max": 24,
+      "step": 1,
+      "default": 4
+    },
+    {
+      "type": "switch",
+      "id": "multi_badge_enabled",
+      "label": "多件商品标签：显示标签",
+      "default": true
+    },
+    {
+      "type": "switch",
+      "id": "multi_badge_show_text",
+      "label": "多件商品标签：显示文字",
+      "default": true
+    },
+    {
+      "type": "switch",
+      "id": "multi_badge_show_icon",
+      "label": "多件商品标签：显示图标",
+      "default": true
+    },
+    {
+      "type": "select",
+      "id": "multi_badge_position",
+      "label": "多件商品标签：标签位置",
+      "options": [
+        {
+          "value": "top-left",
+          "label": "左上"
+        },
+        {
+          "value": "top-right",
+          "label": "右上"
+        },
+        {
+          "value": "bottom-left",
+          "label": "左下"
+        },
+        {
+          "value": "bottom-right",
+          "label": "右下"
+        }
+      ],
+      "default": "top-left"
+    },
+    {
+      "type": "color",
+      "id": "multi_badge_background",
+      "label": "多件商品标签：背景颜色",
+      "default": "#6d57ff"
+    },
+    {
+      "type": "color",
+      "id": "multi_badge_color",
+      "label": "多件商品标签：字体及图标颜色",
+      "default": "#ffffff"
+    },
+    {
+      "type": "range",
+      "id": "multi_badge_font_size",
+      "label": "多件商品标签：字体大小（px）",
+      "min": 8,
+      "max": 20,
+      "step": 1,
+      "default": 11
+    },
+    {
+      "type": "range",
+      "id": "multi_badge_icon_size",
+      "label": "多件商品标签：图标大小（px）",
+      "min": 8,
+      "max": 24,
+      "step": 1,
+      "default": 18
+    },
+    {
+      "type": "range",
+      "id": "multi_badge_radius",
+      "label": "多件商品标签：圆角（px）",
+      "min": 0,
+      "max": 24,
+      "step": 1,
+      "default": 4
     }
   ],
   "locales": {
     "ar": {
       "app_block": {
         "widget": {
-          "cart_gift_badge": "هدية"
+          "cart_gift_badge": "هدية",
+          "cart_bundle_badge": "حزمة",
+          "cart_multi_badge": "شراء متعدد"
         }
       }
     },
     "bg": {
       "app_block": {
         "widget": {
-          "cart_gift_badge": "Подарък"
+          "cart_gift_badge": "Подарък",
+          "cart_bundle_badge": "Комплект",
+          "cart_multi_badge": "Множество артикули"
         }
       }
     },
     "cs": {
       "app_block": {
         "widget": {
-          "cart_gift_badge": "Dárek"
+          "cart_gift_badge": "Dárek",
+          "cart_bundle_badge": "Balíček",
+          "cart_multi_badge": "Více kusů"
         }
       }
     },
     "da": {
       "app_block": {
         "widget": {
-          "cart_gift_badge": "Gave"
+          "cart_gift_badge": "Gave",
+          "cart_bundle_badge": "Pakke",
+          "cart_multi_badge": "Flerkøb"
         }
       }
     },
     "de": {
       "app_block": {
         "widget": {
-          "cart_gift_badge": "Geschenk"
+          "cart_gift_badge": "Geschenk",
+          "cart_bundle_badge": "Set",
+          "cart_multi_badge": "Mehrfachkauf"
         }
       }
     },
     "el": {
       "app_block": {
         "widget": {
-          "cart_gift_badge": "Δώρο"
+          "cart_gift_badge": "Δώρο",
+          "cart_bundle_badge": "Πακέτο",
+          "cart_multi_badge": "Πολλαπλή αγορά"
         }
       }
     },
@@ -133,196 +337,252 @@
       "name": "Cart offer linking",
       "app_block": {
         "widget": {
-          "cart_gift_badge": "Gift"
+          "cart_gift_badge": "Gift",
+          "cart_bundle_badge": "Bundle",
+          "cart_multi_badge": "Multi-buy"
         }
       }
     },
     "es": {
       "app_block": {
         "widget": {
-          "cart_gift_badge": "Regalo"
+          "cart_gift_badge": "Regalo",
+          "cart_bundle_badge": "Paquete",
+          "cart_multi_badge": "Compra múltiple"
         }
       }
     },
     "et": {
       "app_block": {
         "widget": {
-          "cart_gift_badge": "Kingitus"
+          "cart_gift_badge": "Kingitus",
+          "cart_bundle_badge": "Komplekt",
+          "cart_multi_badge": "Mitme toote ost"
         }
       }
     },
     "fi": {
       "app_block": {
         "widget": {
-          "cart_gift_badge": "Lahja"
+          "cart_gift_badge": "Lahja",
+          "cart_bundle_badge": "Paketti",
+          "cart_multi_badge": "Usean tuotteen osto"
         }
       }
     },
     "fr": {
       "app_block": {
         "widget": {
-          "cart_gift_badge": "Cadeau"
+          "cart_gift_badge": "Cadeau",
+          "cart_bundle_badge": "Lot",
+          "cart_multi_badge": "Achat multiple"
         }
       }
     },
     "hi": {
       "app_block": {
         "widget": {
-          "cart_gift_badge": "उपहार"
+          "cart_gift_badge": "उपहार",
+          "cart_bundle_badge": "बंडल",
+          "cart_multi_badge": "एकाधिक खरीद"
         }
       }
     },
     "hr": {
       "app_block": {
         "widget": {
-          "cart_gift_badge": "Poklon"
+          "cart_gift_badge": "Poklon",
+          "cart_bundle_badge": "Paket",
+          "cart_multi_badge": "Višestruka kupnja"
         }
       }
     },
     "hu": {
       "app_block": {
         "widget": {
-          "cart_gift_badge": "Ajándék"
+          "cart_gift_badge": "Ajándék",
+          "cart_bundle_badge": "Csomag",
+          "cart_multi_badge": "Többdarabos vásárlás"
         }
       }
     },
     "id": {
       "app_block": {
         "widget": {
-          "cart_gift_badge": "Hadiah"
+          "cart_gift_badge": "Hadiah",
+          "cart_bundle_badge": "Paket",
+          "cart_multi_badge": "Pembelian banyak"
         }
       }
     },
     "it": {
       "app_block": {
         "widget": {
-          "cart_gift_badge": "Omaggio"
+          "cart_gift_badge": "Omaggio",
+          "cart_bundle_badge": "Pacchetto",
+          "cart_multi_badge": "Acquisto multiplo"
         }
       }
     },
     "ja": {
       "app_block": {
         "widget": {
-          "cart_gift_badge": "プレゼント"
+          "cart_gift_badge": "プレゼント",
+          "cart_bundle_badge": "セット商品",
+          "cart_multi_badge": "まとめ買い"
         }
       }
     },
     "ko": {
       "app_block": {
         "widget": {
-          "cart_gift_badge": "사은품"
+          "cart_gift_badge": "사은품",
+          "cart_bundle_badge": "묶음 상품",
+          "cart_multi_badge": "다량 구매"
         }
       }
     },
     "lt": {
       "app_block": {
         "widget": {
-          "cart_gift_badge": "Dovana"
+          "cart_gift_badge": "Dovana",
+          "cart_bundle_badge": "Rinkinys",
+          "cart_multi_badge": "Kelių prekių pirkimas"
         }
       }
     },
     "lv": {
       "app_block": {
         "widget": {
-          "cart_gift_badge": "Dāvana"
+          "cart_gift_badge": "Dāvana",
+          "cart_bundle_badge": "Komplekts",
+          "cart_multi_badge": "Vairāku preču pirkums"
         }
       }
     },
     "ms": {
       "app_block": {
         "widget": {
-          "cart_gift_badge": "Hadiah"
+          "cart_gift_badge": "Hadiah",
+          "cart_bundle_badge": "Pakej",
+          "cart_multi_badge": "Pembelian berbilang"
         }
       }
     },
     "nb": {
       "app_block": {
         "widget": {
-          "cart_gift_badge": "Gave"
+          "cart_gift_badge": "Gave",
+          "cart_bundle_badge": "Pakke",
+          "cart_multi_badge": "Flerkjøp"
         }
       }
     },
     "nl": {
       "app_block": {
         "widget": {
-          "cart_gift_badge": "Cadeau"
+          "cart_gift_badge": "Cadeau",
+          "cart_bundle_badge": "Bundel",
+          "cart_multi_badge": "Meervoudige aankoop"
         }
       }
     },
     "pl": {
       "app_block": {
         "widget": {
-          "cart_gift_badge": "Prezent"
+          "cart_gift_badge": "Prezent",
+          "cart_bundle_badge": "Zestaw",
+          "cart_multi_badge": "Zakup wielu sztuk"
         }
       }
     },
     "pt-br": {
       "app_block": {
         "widget": {
-          "cart_gift_badge": "Brinde"
+          "cart_gift_badge": "Brinde",
+          "cart_bundle_badge": "Kit",
+          "cart_multi_badge": "Compra múltipla"
         }
       }
     },
     "pt-pt": {
       "app_block": {
         "widget": {
-          "cart_gift_badge": "Oferta"
+          "cart_gift_badge": "Oferta",
+          "cart_bundle_badge": "Conjunto",
+          "cart_multi_badge": "Compra múltipla"
         }
       }
     },
     "ro": {
       "app_block": {
         "widget": {
-          "cart_gift_badge": "Cadou"
+          "cart_gift_badge": "Cadou",
+          "cart_bundle_badge": "Pachet",
+          "cart_multi_badge": "Achiziție multiplă"
         }
       }
     },
     "ru": {
       "app_block": {
         "widget": {
-          "cart_gift_badge": "Подарок"
+          "cart_gift_badge": "Подарок",
+          "cart_bundle_badge": "Комплект",
+          "cart_multi_badge": "Покупка нескольких товаров"
         }
       }
     },
     "sk": {
       "app_block": {
         "widget": {
-          "cart_gift_badge": "Darček"
+          "cart_gift_badge": "Darček",
+          "cart_bundle_badge": "Balík",
+          "cart_multi_badge": "Viac kusov"
         }
       }
     },
     "sl": {
       "app_block": {
         "widget": {
-          "cart_gift_badge": "Darilo"
+          "cart_gift_badge": "Darilo",
+          "cart_bundle_badge": "Komplet",
+          "cart_multi_badge": "Nakup več kosov"
         }
       }
     },
     "sv": {
       "app_block": {
         "widget": {
-          "cart_gift_badge": "Gåva"
+          "cart_gift_badge": "Gåva",
+          "cart_bundle_badge": "Paket",
+          "cart_multi_badge": "Flerköp"
         }
       }
     },
     "th": {
       "app_block": {
         "widget": {
-          "cart_gift_badge": "ของแถม"
+          "cart_gift_badge": "ของแถม",
+          "cart_bundle_badge": "สินค้าชุด",
+          "cart_multi_badge": "ซื้อหลายชิ้น"
         }
       }
     },
     "tr": {
       "app_block": {
         "widget": {
-          "cart_gift_badge": "Hediye"
+          "cart_gift_badge": "Hediye",
+          "cart_bundle_badge": "Paket",
+          "cart_multi_badge": "Çoklu alım"
         }
       }
     },
     "vi": {
       "app_block": {
         "widget": {
-          "cart_gift_badge": "Quà tặng"
+          "cart_gift_badge": "Quà tặng",
+          "cart_bundle_badge": "Bộ sản phẩm",
+          "cart_multi_badge": "Mua nhiều"
         }
       }
     },
@@ -330,7 +590,9 @@
       "name": "购物车赠品与捆绑联动",
       "app_block": {
         "widget": {
-          "cart_gift_badge": "赠品"
+          "cart_gift_badge": "赠品",
+          "cart_bundle_badge": "捆绑",
+          "cart_multi_badge": "多件"
         }
       }
     },
@@ -338,7 +600,9 @@
       "name": "購物車贈品與捆綁連動",
       "app_block": {
         "widget": {
-          "cart_gift_badge": "贈品"
+          "cart_gift_badge": "贈品",
+          "cart_bundle_badge": "捆綁",
+          "cart_multi_badge": "多件"
         }
       }
     }

@@ -418,3 +418,17 @@ func TestV2LegacyBundleQuantityFixedOne(t *testing.T) {
 	assertTargets(t, serializedTargets(t, []string{r}, testLine("m1", "p1", "20.00", "18.00", 2), accessory("b", "gb", "bundle", "b", "p1", 3)), map[string]v2Target{"b": {1, "5.00", "shop", false}})
 	assertTargets(t, serializedTargets(t, []string{r}, testLine("m1", "p1", "20.00", "18.00", 2), testLine("m2", "p2", "20.00", "18.00", 2), accessory("b", "gb", "bundle", "b", "p1", 3)), map[string]v2Target{"b": {2, "10.00", "shop", false}})
 }
+
+func TestCartBadgeMetadataDoesNotChangeDiscountEligibility(t *testing.T) {
+	rule := strings.Replace(v2Rule("", ""), `"discountType":"none"`, `"discountType":"bundle_fixed_amount","discountValue":500`, 1)
+	line := testLine("main", "p1", "10.00", "9.00", 2)
+	before := serializedTargets(t, []string{rule}, line)
+	if len(before) == 0 {
+		t.Fatal("fixture must receive an actual discount")
+	}
+	line.Properties = []*module.CartLineProperties{{Name: pointer("_quantity_breaks_badge"), Value: pointer(`{"version":1,"campaignId":"offer-1","productId":"p1"}`), Type: pointer("text"), RoleVisibility: pointer("none")}}
+	after := serializedTargets(t, []string{rule}, line)
+	if !reflect.DeepEqual(before, after) {
+		t.Fatalf("badge metadata changed discount: before=%v after=%v", before, after)
+	}
+}

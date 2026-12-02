@@ -31,7 +31,9 @@
       "check_cart": "检查购物车",
       "gift_property_label": "赠品来源",
       "gift_property_value": "{product_title}",
-      "cart_gift_badge": "赠品"
+      "cart_gift_badge": "赠品",
+      "cart_bundle_badge": "捆绑",
+      "cart_multi_badge": "多件"
     }
   }
 }

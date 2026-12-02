@@ -31,7 +31,9 @@
       "check_cart": "Kosár ellenőrzése",
       "gift_property_label": "Ajándék",
       "gift_property_value": "A(z) {product_title} termékhez kapott ajándék",
-      "cart_gift_badge": "Ajándék"
+      "cart_gift_badge": "Ajándék",
+      "cart_bundle_badge": "Csomag",
+      "cart_multi_badge": "Többdarabos vásárlás"
     }
   }
 }

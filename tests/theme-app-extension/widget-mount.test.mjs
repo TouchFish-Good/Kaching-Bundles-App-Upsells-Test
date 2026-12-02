@@ -14,6 +14,7 @@ const markup = `<div class="quantity-breaks-app-block" data-shop="shop-a" data-p
   <span data-variant-id="white-l" data-option1="White" data-option2="L" data-price="11600" data-available="true" data-inventory-policy="continue" data-inventory-quantity="3"></span>
   <span data-variant-id="black-m" data-option1="Black" data-option2="M" data-price="9800" data-available="false" data-inventory-tracker="true" data-inventory-quantity="0"></span>
 </div>`;
+const badgeProperties = [{name:'_quantity_breaks_badge',value:'{"version":1,"campaignId":"offer-a","productId":"product-1"}',type:'text',roleVisibility:'none'}];
 const campaign = { id: 'offer-a', name: 'Bundle & save', tiers: [
   { tierId: 'single', quantity: 1, discountType: 'none', label: 'Single' },
   { tierId: 'trio', quantity: 3, discountType: 'percentage', discountValue: 2000, label: 'Trio', recommended: true },
@@ -474,7 +475,7 @@ test('mounts a published tier with one independent selector per option and item'
   block.querySelector('[data-add-bundle]').click();
   await new Promise((resolve) => setTimeout(resolve, 0));
   const post = calls.find((call) => call.options.method === 'POST');
-  assert.deepEqual(JSON.parse(post.options.body), { items: [{ id: 'black-s', quantity: 2 }, { id: 'white-l', quantity: 1 }] });
+  assert.deepEqual(JSON.parse(post.options.body), { items: [{ id: 'black-s', quantity: 2, properties:badgeProperties }, { id: 'white-l', quantity: 1, properties:badgeProperties }] });
 });
 
 test('renders a tier price and one discounted variant price below each item number', async () => {
@@ -725,7 +726,7 @@ test('can add the first available variant when selectors are hidden', async () =
   assert.equal(block.querySelector('[data-add-bundle]').disabled, false);
   block.querySelector('[data-add-bundle]').click();
   await new Promise((resolve) => setTimeout(resolve, 0));
-  assert.deepEqual(JSON.parse(calls.find((call) => call.options.method === 'POST').options.body), { items: [{ id: 'black-s', quantity: 1 }] });
+  assert.deepEqual(JSON.parse(calls.find((call) => call.options.method === 'POST').options.body), { items: [{ id: 'black-s', quantity: 1, properties:badgeProperties }] });
 });
 
 test('keeps every item on one variant when mixed variants are disabled', async () => {

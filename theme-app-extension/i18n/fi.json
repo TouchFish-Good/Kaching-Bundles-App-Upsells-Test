@@ -31,7 +31,9 @@
       "check_cart": "Tarkista ostoskori",
       "gift_property_label": "Lahja",
       "gift_property_value": "Saatu tuotteen {product_title} mukana",
-      "cart_gift_badge": "Lahja"
+      "cart_gift_badge": "Lahja",
+      "cart_bundle_badge": "Paketti",
+      "cart_multi_badge": "Usean tuotteen osto"
     }
   }
 }

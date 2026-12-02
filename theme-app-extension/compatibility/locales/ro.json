@@ -31,7 +31,9 @@
       "check_cart": "Verifică coșul",
       "gift_property_label": "Cadou",
       "gift_property_value": "Primit cu {product_title}",
-      "cart_gift_badge": "Cadou"
+      "cart_gift_badge": "Cadou",
+      "cart_bundle_badge": "Pachet",
+      "cart_multi_badge": "Achiziție multiplă"
     }
   }
 }

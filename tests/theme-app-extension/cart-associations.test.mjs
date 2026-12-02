@@ -424,3 +424,55 @@ test('product-only runtime uses localized product copy when global embed is abse
  const h=harness({items:[line('main'),line()]});h.host.document.body.innerHTML='<span hidden data-qb-copy="widget.cart_gift_badge">赠品</span>'+quantityRow('gift:gift');await h.api.reconcile();
  assert.equal(h.host.document.querySelector('.qb-cart-gift-badge__label')?.textContent,'赠品');
 });
+
+test('bundle and main badges use separate icons, translations, controls and zero corner offsets',async()=>{
+ const h=harness({items:[line('main'),line(),line('bundle'),{...line('main','one','plain','plain'),properties:[]}]});
+ h.host.document.body.innerHTML='<div hidden data-qb-gift-badge-config data-radius="12"></div><div hidden data-qb-bundle-badge-config data-label="捆绑商品" data-radius="8" data-position="bottom-right"></div><div hidden data-qb-multi-badge-config data-label="多件商品" data-radius="0"></div>'+quantityRow('main:main')+quantityRow('gift:gift')+quantityRow('bundle:bundle')+quantityRow('plain:plain');
+ await h.api.reconcile();
+ const bundle=h.host.document.querySelector('[data-qb-bundle-badge]'),main=h.host.document.querySelector('[data-qb-multi-badge]');assert.ok(bundle);assert.ok(main);
+ assert.equal(bundle.textContent,'捆绑商品');assert.equal(main.textContent,'多件商品');assert.equal(bundle.style.bottom,'0');assert.equal(bundle.style.right,'0');
+ assert.equal(bundle.style.getPropertyValue('--qb-cart-bundle-badge-radius'),'8px');assert.equal(main.style.getPropertyValue('--qb-cart-multi-badge-radius'),'0px');assert.equal(h.host.document.querySelector('[data-qb-gift-badge]').style.getPropertyValue('--qb-cart-gift-badge-radius'),'12px');
+ assert.equal(bundle.querySelector('svg').getAttribute('viewBox'),'0 0 32 32');assert.equal(bundle.querySelector('svg').getAttribute('fill'),'none');assert.equal(bundle.querySelector('svg').getAttribute('stroke-width'),'1.8');assert.equal(bundle.querySelectorAll('path').length,2);
+ assert.equal(main.querySelector('svg').getAttribute('viewBox'),'0 0 24 24');assert.equal(main.querySelector('svg').getAttribute('stroke-width'),'1.6');assert.equal(main.querySelectorAll('path').length,3);
+ assert.equal(h.host.document.querySelector('[data-key="plain:plain"] [data-qb-multi-badge]'),null);
+ assert.equal(h.host.document.querySelector('[data-key="main:main"] [name=plus]').hasAttribute('disabled'),false);assert.equal(h.host.document.querySelector('[data-key="bundle:bundle"] [name=plus]').hasAttribute('disabled'),false);
+ h.host.document.querySelector('[data-qb-bundle-badge-config]').setAttribute('data-enabled','false');await h.api.reconcile();assert.equal(h.host.document.querySelector('[data-qb-bundle-badge]'),null);assert.ok(h.host.document.querySelector('[data-qb-multi-badge]'));assert.ok(h.host.document.querySelector('[data-qb-gift-badge]'));
+});
+
+test('all badge types have independent radius controls and complete localized embed labels',()=>{
+ const root=new URL('../../theme-app-extension/',import.meta.url);
+ for(const folder of ['blocks','compatibility/blocks']){
+  const template=fs.readFileSync(new URL(folder+'/app-embed-block.html',root),'utf8'),schema=JSON.parse(template.match(/{{#schema}}([\s\S]*?){{\/schema}}/)[1]);const settings=Object.fromEntries(schema.settings.map(s=>[s.id,s]));
+  for(const kind of ['gift','bundle','multi']){
+   assert.equal(settings[kind+'_badge_radius']?.type,'range');assert.equal(settings[kind+'_badge_radius'].default,4);
+   if(kind!=='gift'){for(const field of ['enabled','show_text','show_icon'])assert.equal(settings[kind+'_badge_'+field]?.default,true);assert.equal(settings[kind+'_badge_color'].default,'#ffffff');assert.equal(settings[kind+'_badge_icon_size'].default,18);}
+  }
+ }
+ const embed=JSON.parse(fs.readFileSync(new URL('compatibility/blocks/app-embed-block.html',root),'utf8').match(/{{#schema}}([\s\S]*?){{\/schema}}/)[1]);
+ for(const locale of Object.values(embed.locales))for(const key of ['cart_gift_badge','cart_bundle_badge','cart_multi_badge'])assert.ok(locale.app_block?.widget?.[key]?.trim());
+ assert.equal(embed.locales['zh-hans-cn'].app_block.widget.cart_bundle_badge,'捆绑');assert.equal(embed.locales['zh-hans-cn'].app_block.widget.cart_multi_badge,'多件');
+});
+
+test('pure multi badge marker never becomes an accessory and does not block orphan cleanup',async()=>{
+ const marked={id:'multi',variant_id:'multi',key:'multi:hash',product_id:'source',group_id:'0',quantity:2,properties:[{name:'_quantity_breaks_badge',value:JSON.stringify({version:1,campaignId:'campaign',productId:'source'}),type:'text',roleVisibility:'none'}]};
+ const h=harness({items:[marked,line('gift')]});h.host.document.body.innerHTML=cartRow('multi:hash');await h.api.reconcile();assert.equal(h.host.document.querySelector('[data-qb-multi-badge]')?.textContent,'Multi-buy');assert.equal(h.calls.filter(c=>c.url==='/cart/update').length,1);
+ for(const extra of [{product_id:'other'},{properties:[...marked.properties,...marked.properties]},{properties:[{name:'_quantity_breaks_badge',value:'invalid'}]}]){
+  const b=harness({items:[{...marked,...extra}]});b.host.document.body.innerHTML=cartRow('multi:hash');await b.api.reconcile();assert.equal(b.host.document.querySelector('[data-qb-multi-badge]'),null);
+ }
+});
+
+test('bundle and multi controls update independently on redraw without duplicate badges or cart reads',async()=>{
+ const {document,window}=parseHTML('<html><body></body></html>');let reads=0;
+ const host={document,MutationObserver:window.MutationObserver,location:{href:'https://shop.test/cart',origin:'https://shop.test',reload(){}},fetch:async()=>{reads++;return {ok:true,json:async()=>({items:[line('main'),line('bundle')]})};}};
+ const api=load(host);document.body.innerHTML='<div hidden data-qb-bundle-badge-config></div><div hidden data-qb-multi-badge-config></div>'+quantityRow('main:main')+quantityRow('bundle:bundle');await api.reconcile();await tick();const before=reads;
+ for(const kind of ['bundle','multi']){
+  const config=document.querySelector(`[data-qb-${kind}-badge-config]`);
+  for(const [showText,showIcon] of [[false,true],[true,false],[false,false],[true,true]]){
+   config.setAttribute('data-show-text',String(showText));config.setAttribute('data-show-icon',String(showIcon));config.setAttribute('data-radius',kind==='bundle'?'999':'-1');await tick();
+   const badge=document.querySelector(`[data-qb-${kind}-badge]`);assert.equal(!!badge,showText||showIcon);
+   if(badge){assert.equal(badge.querySelector(`.qb-cart-${kind}-badge__label`).hidden,!showText);assert.equal(badge.querySelector('svg').hasAttribute('hidden'),!showIcon);assert.equal(badge.style.getPropertyValue(`--qb-cart-${kind}-badge-radius`),kind==='bundle'?'24px':'0px');}
+  }
+ }
+ document.querySelector('[data-key="bundle:bundle"]').outerHTML=quantityRow('bundle:bundle');await tick();
+ assert.equal(document.querySelectorAll('[data-qb-bundle-badge]').length,1);assert.equal(document.querySelectorAll('[data-qb-multi-badge]').length,1);assert.equal(reads,before);
+});

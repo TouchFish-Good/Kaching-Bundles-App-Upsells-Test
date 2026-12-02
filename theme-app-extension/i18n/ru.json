@@ -31,7 +31,9 @@
       "check_cart": "Проверить корзину",
       "gift_property_label": "Подарок",
       "gift_property_value": "Получен с {product_title}",
-      "cart_gift_badge": "Подарок"
+      "cart_gift_badge": "Подарок",
+      "cart_bundle_badge": "Комплект",
+      "cart_multi_badge": "Покупка нескольких товаров"
     }
   }
 }

@@ -34,12 +34,14 @@
     return { reason: null };
   }
 
-  function buildCartItems(selections, variants) {
+  function buildCartItems(selections, variants, badgeContext) {
     const validation = validateSelections(selections, variants);
     if (validation.reason) throw new Error(validation.reason);
     const quantities = new Map();
     for (const id of selections) quantities.set(String(id), (quantities.get(String(id)) || 0) + 1);
-    return Array.from(quantities, ([id, quantity]) => ({ id, quantity }));
+    const badge = badgeContext && offerId(badgeContext.campaignId) && offerId(badgeContext.productId)
+      ? [{name:'_quantity_breaks_badge', value:JSON.stringify({version:1, campaignId:badgeContext.campaignId, productId:badgeContext.productId}), type:'text', roleVisibility:'none'}] : null;
+    return Array.from(quantities, ([id, quantity]) => ({ id, quantity, ...(badge ? {properties:badge} : {}) }));
   }
 
   function cartQuantities(cart) {
@@ -53,10 +55,10 @@
     return quantities;
   }
 
-  async function addBundle(selections, variants, fetcher, cartReader) {
+  async function addBundle(selections, variants, fetcher, cartReader, badgeContext) {
     const validation = validateSelections(selections, variants);
     if (validation.reason) return { status: 'invalid', reason: validation.reason, id: validation.id };
-    const items = buildCartItems(selections, variants);
+    const items = buildCartItems(selections, variants, badgeContext);
     const readCart = cartReader || (async () => {
       const response = await fetcher('/api/carts/ajax-cart', {
         method: 'GET',
@@ -1477,10 +1479,10 @@ return exports; })();
       const safeComposite=summaryPricing && [summaryPricing.original+accessory.original,summaryPricing.discounted+accessory.discounted,quantity+accessory.quantity].every(safeAmount);
       const useComposite=offers.enabled;
       const context = scope.crypto?.randomUUID?.() || `qb-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-      const items=useComposite?buildCompositeItems(mainItems,accessory.safe && safeComposite?accessory.lines:[],{campaignId:campaign.id,productId,productHandle:block.dataset.productHandle || '',context,giftProperty:{name:copy('widget.gift_property_label','Gift Source'),value:copy('widget.gift_property_value','{product_title}',{product_title:block.dataset.productTitle || block.dataset.productHandle || productId})}}):mainItems;
+      const items=useComposite?buildCompositeItems(mainItems,accessory.safe && safeComposite?accessory.lines:[],{campaignId:campaign.id,productId,productHandle:block.dataset.productHandle || '',context,giftProperty:{name:copy('widget.gift_property_label','Gift Source'),value:copy('widget.gift_property_value','{product_title}',{product_title:block.dataset.productTitle || block.dataset.productHandle || productId})}}):buildCartItems(selectedItems,catalog.variants,{campaignId:campaign.id,productId});
       const transaction=useComposite?{status:'pending',items,productId,productHandle:block.dataset.productHandle || '',themeVersion:block.dataset.themeVersion,fetcher}:null;
       if(transaction)saved.transaction=transaction;
-      const result = useComposite?await addComposite(items,fetcher):await addBundle(selectedItems,catalog.variants,fetcher);
+      const result = useComposite?await addComposite(items,fetcher):await addBundle(selectedItems,catalog.variants,fetcher,undefined,{campaignId:campaign.id,productId});
       adding = false;
       await settleCart(result,items,transaction);
       if(!transaction && result.status==='uncertain')button.disabled=true;

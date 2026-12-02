@@ -6,7 +6,28 @@
   data-position="{{ block.settings.gift_badge_position }}"
   data-font-size="{{ block.settings.gift_badge_font_size }}"
   data-icon-size="{{ block.settings.gift_badge_icon_size }}"
+  data-radius="{{ block.settings.gift_badge_radius }}"
   style="--qb-cart-gift-badge-background: {{ block.settings.gift_badge_background }}; --qb-cart-gift-badge-color: {{ block.settings.gift_badge_color.hex }};"></div>
+<div hidden data-qb-bundle-badge-config
+  data-enabled="{{ block.settings.bundle_badge_enabled }}"
+  data-show-text="{{ block.settings.bundle_badge_show_text }}"
+  data-show-icon="{{ block.settings.bundle_badge_show_icon }}"
+  data-label="{{ "app_block.widget.cart_bundle_badge" | t() }}"
+  data-position="{{ block.settings.bundle_badge_position }}"
+  data-font-size="{{ block.settings.bundle_badge_font_size }}"
+  data-icon-size="{{ block.settings.bundle_badge_icon_size }}"
+  data-radius="{{ block.settings.bundle_badge_radius }}"
+  style="--qb-cart-bundle-badge-background: {{ block.settings.bundle_badge_background }}; --qb-cart-bundle-badge-color: {{ block.settings.bundle_badge_color.hex }};"></div>
+<div hidden data-qb-multi-badge-config
+  data-enabled="{{ block.settings.multi_badge_enabled }}"
+  data-show-text="{{ block.settings.multi_badge_show_text }}"
+  data-show-icon="{{ block.settings.multi_badge_show_icon }}"
+  data-label="{{ "app_block.widget.cart_multi_badge" | t() }}"
+  data-position="{{ block.settings.multi_badge_position }}"
+  data-font-size="{{ block.settings.multi_badge_font_size }}"
+  data-icon-size="{{ block.settings.multi_badge_icon_size }}"
+  data-radius="{{ block.settings.multi_badge_radius }}"
+  style="--qb-cart-multi-badge-background: {{ block.settings.multi_badge_background }}; --qb-cart-multi-badge-color: {{ block.settings.multi_badge_color.hex }};"></div>
 <script src="{{ "cart-associations.js" | asset_url() }}" defer></script>
 {{#schema}}
 {
@@ -84,6 +105,177 @@
       "max": 24,
       "step": 1,
       "default": 14
+    },
+    {
+      "type": "range",
+      "id": "gift_badge_radius",
+      "label": "赠品标签圆角（px）",
+      "min": 0,
+      "max": 24,
+      "step": 1,
+      "default": 4
+    },
+    {
+      "type": "switch",
+      "id": "bundle_badge_enabled",
+      "label": "捆绑商品标签：显示标签",
+      "default": true
+    },
+    {
+      "type": "switch",
+      "id": "bundle_badge_show_text",
+      "label": "捆绑商品标签：显示文字",
+      "default": true
+    },
+    {
+      "type": "switch",
+      "id": "bundle_badge_show_icon",
+      "label": "捆绑商品标签：显示图标",
+      "default": true
+    },
+    {
+      "type": "select",
+      "id": "bundle_badge_position",
+      "label": "捆绑商品标签：标签位置",
+      "options": [
+        {
+          "value": "top-left",
+          "label": "左上"
+        },
+        {
+          "value": "top-right",
+          "label": "右上"
+        },
+        {
+          "value": "bottom-left",
+          "label": "左下"
+        },
+        {
+          "value": "bottom-right",
+          "label": "右下"
+        }
+      ],
+      "default": "top-left"
+    },
+    {
+      "type": "color_background",
+      "id": "bundle_badge_background",
+      "label": "捆绑商品标签：背景颜色",
+      "default": "linear-gradient(134deg, #7C3AED 0%, #C084FC 100%)"
+    },
+    {
+      "type": "color",
+      "id": "bundle_badge_color",
+      "label": "捆绑商品标签：字体及图标颜色",
+      "default": "#ffffff"
+    },
+    {
+      "type": "range",
+      "id": "bundle_badge_font_size",
+      "label": "捆绑商品标签：字体大小（px）",
+      "min": 8,
+      "max": 20,
+      "step": 1,
+      "default": 11
+    },
+    {
+      "type": "range",
+      "id": "bundle_badge_icon_size",
+      "label": "捆绑商品标签：图标大小（px）",
+      "min": 8,
+      "max": 24,
+      "step": 1,
+      "default": 18
+    },
+    {
+      "type": "range",
+      "id": "bundle_badge_radius",
+      "label": "捆绑商品标签：圆角（px）",
+      "min": 0,
+      "max": 24,
+      "step": 1,
+      "default": 4
+    },
+    {
+      "type": "switch",
+      "id": "multi_badge_enabled",
+      "label": "多件商品标签：显示标签",
+      "default": true
+    },
+    {
+      "type": "switch",
+      "id": "multi_badge_show_text",
+      "label": "多件商品标签：显示文字",
+      "default": true
+    },
+    {
+      "type": "switch",
+      "id": "multi_badge_show_icon",
+      "label": "多件商品标签：显示图标",
+      "default": true
+    },
+    {
+      "type": "select",
+      "id": "multi_badge_position",
+      "label": "多件商品标签：标签位置",
+      "options": [
+        {
+          "value": "top-left",
+          "label": "左上"
+        },
+        {
+          "value": "top-right",
+          "label": "右上"
+        },
+        {
+          "value": "bottom-left",
+          "label": "左下"
+        },
+        {
+          "value": "bottom-right",
+          "label": "右下"
+        }
+      ],
+      "default": "top-left"
+    },
+    {
+      "type": "color_background",
+      "id": "multi_badge_background",
+      "label": "多件商品标签：背景颜色",
+      "default": "linear-gradient(135deg, #6d57ff 0%, #280c91 100%)"
+    },
+    {
+      "type": "color",
+      "id": "multi_badge_color",
+      "label": "多件商品标签：字体及图标颜色",
+      "default": "#ffffff"
+    },
+    {
+      "type": "range",
+      "id": "multi_badge_font_size",
+      "label": "多件商品标签：字体大小（px）",
+      "min": 8,
+      "max": 20,
+      "step": 1,
+      "default": 11
+    },
+    {
+      "type": "range",
+      "id": "multi_badge_icon_size",
+      "label": "多件商品标签：图标大小（px）",
+      "min": 8,
+      "max": 24,
+      "step": 1,
+      "default": 18
+    },
+    {
+      "type": "range",
+      "id": "multi_badge_radius",
+      "label": "多件商品标签：圆角（px）",
+      "min": 0,
+      "max": 24,
+      "step": 1,
+      "default": 4
     }
   ]
 }

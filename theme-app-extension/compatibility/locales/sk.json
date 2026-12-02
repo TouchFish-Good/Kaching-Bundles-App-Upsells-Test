@@ -31,7 +31,9 @@
       "check_cart": "Skontrolovať košík",
       "gift_property_label": "Darček",
       "gift_property_value": "Získané s {product_title}",
-      "cart_gift_badge": "Darček"
+      "cart_gift_badge": "Darček",
+      "cart_bundle_badge": "Balík",
+      "cart_multi_badge": "Viac kusov"
     }
   }
 }

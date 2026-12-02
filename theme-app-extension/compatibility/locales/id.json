@@ -31,7 +31,9 @@
       "check_cart": "Periksa keranjang",
       "gift_property_label": "Hadiah",
       "gift_property_value": "Diterima bersama {product_title}",
-      "cart_gift_badge": "Hadiah"
+      "cart_gift_badge": "Hadiah",
+      "cart_bundle_badge": "Paket",
+      "cart_multi_badge": "Pembelian banyak"
     }
   }
 }

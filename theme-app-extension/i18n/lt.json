@@ -31,7 +31,9 @@
       "check_cart": "Patikrinti krepšelį",
       "gift_property_label": "Dovana",
       "gift_property_value": "Gauta su {product_title}",
-      "cart_gift_badge": "Dovana"
+      "cart_gift_badge": "Dovana",
+      "cart_bundle_badge": "Rinkinys",
+      "cart_multi_badge": "Kelių prekių pirkimas"
     }
   }
 }

@@ -31,7 +31,9 @@
       "check_cart": "تحقق من السلة",
       "gift_property_label": "هدية",
       "gift_property_value": "تم الحصول عليها مع {product_title}",
-      "cart_gift_badge": "هدية"
+      "cart_gift_badge": "هدية",
+      "cart_bundle_badge": "حزمة",
+      "cart_multi_badge": "شراء متعدد"
     }
   }
 }

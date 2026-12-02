@@ -31,7 +31,9 @@
       "check_cart": "ตรวจสอบตะกร้า",
       "gift_property_label": "ของขวัญ",
       "gift_property_value": "ได้รับพร้อม {product_title}",
-      "cart_gift_badge": "ของแถม"
+      "cart_gift_badge": "ของแถม",
+      "cart_bundle_badge": "สินค้าชุด",
+      "cart_multi_badge": "ซื้อหลายชิ้น"
     }
   }
 }

@@ -128,96 +128,126 @@
     event.preventDefault();
     event.stopImmediatePropagation();
   }
-  function giftBadgeConfig() {
-    const node = host.document.querySelector('[data-qb-gift-badge-config]');
+  const badgeKinds = ['gift', 'bundle', 'multi'];
+  const badgeSelector = badgeKinds.map(kind => `[data-qb-${kind}-badge]`).join(', ');
+  const badgeConfigSelector = badgeKinds.map(kind => `[data-qb-${kind}-badge-config]`).join(', ');
+  const badgeDefaults = {
+    gift:{label:'Gift', iconSize:14, background:'linear-gradient(134deg, #E91E63 0%, #FF6584 100%)'},
+    bundle:{label:'Bundle', iconSize:18, background:'linear-gradient(134deg, #7C3AED 0%, #C084FC 100%)'},
+    multi:{label:'Multi-buy', iconSize:18, background:'linear-gradient(135deg, #6d57ff 0%, #280c91 100%)'},
+  };
+  function multiBadge(line) {
+    const properties = line.properties?.filter(p => p?.name === '_quantity_breaks_badge');
+    if (properties?.length !== 1 || typeof properties[0].value !== 'string' || properties[0].value.length > 2048) return false;
+    try {
+      const marker = JSON.parse(properties[0].value);
+      return marker?.version === 1 && text(marker.campaignId) && text(marker.productId) && marker.productId === String(line.product_id ?? '');
+    } catch (_) { return false; }
+  }
+  function cartBadgeRoles() {
+    const roles = new Map();
+    for (const line of badgeCart?.items || []) {
+      const key = drawerKey(line);
+      if (!key) continue;
+      const linked = association(line);
+      const kind = linked?.role === 'main' ? 'multi' : linked?.role || (multiBadge(line) ? 'multi' : null);
+      roles.set(key, roles.has(key) || !(line.quantity > 0) ? null : kind);
+    }
+    return roles;
+  }
+  function badgeConfig(kind) {
+    const node = host.document.querySelector(`[data-qb-${kind}-badge-config]`);
     const position = node?.getAttribute('data-position');
-    const label = (node?.getAttribute('data-label') || host.document.querySelector('[data-qb-copy="widget.cart_gift_badge"]')?.textContent)?.trim();
+    const key = `app_block.widget.cart_${kind}_badge`;
+    const label = (node?.getAttribute('data-label') || host.document.querySelector(`[data-qb-copy="widget.cart_${kind}_badge"]`)?.textContent)?.trim();
     const size = (name, min, max, fallback) => {
       const raw = node?.getAttribute(name), value = Number(raw);
       return raw && Number.isFinite(value) ? Math.max(min, Math.min(max, Math.round(value))) : fallback;
     };
     return { enabled:node?.getAttribute('data-enabled') !== 'false',
       showText:node?.getAttribute('data-show-text') !== 'false', showIcon:node?.getAttribute('data-show-icon') !== 'false',
-      label:label && label !== 'app_block.widget.cart_gift_badge' && !/^translation missing/i.test(label) ? label : 'Gift',
+      label:label && label !== key && !/^translation missing/i.test(label) ? label : badgeDefaults[kind].label,
       position:['top-left','top-right','bottom-left','bottom-right'].includes(position) ? position : 'top-left',
-      fontSize:size('data-font-size', 8, 20, 11), iconSize:size('data-icon-size', 8, 24, 14),
-      background:node ? node.style.getPropertyValue('--qb-cart-gift-badge-background') || 'transparent' : '',
-      color:node?.style.getPropertyValue('--qb-cart-gift-badge-color') || '' };
+      fontSize:size('data-font-size', 8, 20, 11), iconSize:size('data-icon-size', 8, 24, badgeDefaults[kind].iconSize), radius:size('data-radius', 0, 24, 4),
+      background:node ? node.style.getPropertyValue(`--qb-cart-${kind}-badge-background`) || 'transparent' : '',
+      color:node?.style.getPropertyValue(`--qb-cart-${kind}-badge-color`) || '' };
   }
-  function applyGiftBadgeConfig(slot, config) {
+  function applyBadgeConfig(slot, kind, config) {
+    const prefix = `--qb-cart-${kind}-badge-`;
     const properties = {
       top:config.position.startsWith('top') ? '0' : 'auto', bottom:config.position.startsWith('bottom') ? '0' : 'auto',
       left:config.position.endsWith('left') ? '0' : 'auto', right:config.position.endsWith('right') ? '0' : 'auto',
-      '--qb-cart-gift-badge-font-size':`${config.fontSize}px`, '--qb-cart-gift-badge-icon-size':`${config.iconSize}px`,
-      '--qb-cart-gift-badge-background':config.background, '--qb-cart-gift-badge-color':config.color,
+      [prefix+'font-size']:`${config.fontSize}px`, [prefix+'icon-size']:`${config.iconSize}px`, [prefix+'radius']:`${config.radius}px`,
+      [prefix+'background']:config.background, [prefix+'color']:config.color,
     };
     for (const [name, value] of Object.entries(properties)) {
       if (slot.style.getPropertyValue(name) === value) continue;
       if (value) slot.style.setProperty(name, value); else slot.style.removeProperty(name);
     }
   }
+  function createBadge(kind) {
+    const doc = host.document, prefix = `qb-cart-${kind}-badge`;
+    const slot = doc.createElement('div'); slot.className = prefix; slot.setAttribute(`data-qb-${kind}-badge`, '');
+    const tag = doc.createElement('span'); tag.className = `${prefix}__text notranslate`;
+    const icon = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    const attrs = {class:`${prefix}__icon`, width:'1em', height:'1em', viewBox:kind === 'bundle' ? '0 0 32 32' : '0 0 24 24', fill:kind === 'gift' ? 'currentColor' : 'none', 'aria-hidden':'true', focusable:'false'};
+    if (kind !== 'gift') Object.assign(attrs, {stroke:'currentColor', 'stroke-width':kind === 'bundle' ? '1.8' : '1.6', 'stroke-linecap':'round', 'stroke-linejoin':'round'});
+    for (const [name, value] of Object.entries(attrs)) icon.setAttribute(name, value);
+    const paths = kind === 'gift' ? ['M14.5 2C16.433 2 18 3.567 18 5.5C18 6.03681 17.8791 6.54536 17.6631 7H19C20.6569 7 22 8.34315 22 10V11C22 11.7398 21.5971 12.3835 21 12.7295V18C21 20.2091 19.2091 22 17 22H7C4.79086 22 3 20.2091 3 18V12.7295C2.4029 12.3835 2 11.7398 2 11V10C2 8.34315 3.34315 7 5 7H6.33691C6.12093 6.54536 6 6.03681 6 5.5C6 3.567 7.567 2 9.5 2C10.4797 2 11.3647 2.40311 12 3.05176C12.6353 2.40311 13.5203 2 14.5 2ZM5 18C5 19.1046 5.89543 20 7 20H11V13H5V18ZM13 20H17C18.1046 20 19 19.1046 19 18V13H13V20ZM13 11H20V10C20 9.44771 19.5523 9 19 9H13V11ZM5 9C4.44772 9 4 9.44772 4 10V11H11V9H5ZM9.5 4C8.67157 4 8 4.67157 8 5.5C8 6.32843 8.67157 7 9.5 7H11V5.5C11 4.67157 10.3284 4 9.5 4ZM14.5 4C13.6716 4 13 4.67157 13 5.5V7H14.5C15.3284 7 16 6.32843 16 5.5C16 4.67157 15.3284 4 14.5 4Z'] : kind === 'bundle' ? ['M15 3 27 9V18 M15 3 3 9V22L15 28 18 26.5 M3 9 15 15 27 9 M15 15V28 M9 6 21 12', 'M20.5 25H29.5 M25 20.5V29.5'] : ['M12 2 22 7 12 12 2 7Z', 'M2 12 12 17 22 12', 'M2 17 12 22 22 17'];
+    for (const d of paths) {
+      const path = doc.createElementNS('http://www.w3.org/2000/svg', 'path'); path.setAttribute('d', d);
+      if (kind === 'gift') { path.setAttribute('fill-rule', 'evenodd'); path.setAttribute('clip-rule', 'evenodd'); path.setAttribute('fill', 'currentColor'); }
+      icon.appendChild(path);
+    }
+    const label = doc.createElement('span'); label.className = `${prefix}__label`;
+    tag.append(icon, label); slot.appendChild(tag); return slot;
+  }
   function renderGiftBadges() {
     if (!badgeCart || !host.document) return;
     try {
-      const keys = giftQuantities();
-      renderGiftQuantityLimits(keys);
-      const liveAnchors = new Set();
-      const config = giftBadgeConfig();
+      renderGiftQuantityLimits(giftQuantities());
+      const roles = cartBadgeRoles(), liveAnchors = new Set();
+      const configs = Object.fromEntries(badgeKinds.map(kind => [kind, badgeConfig(kind)]));
       for (const row of host.document.querySelectorAll('.cart-item[data-key]')) {
         const picture = row.querySelector('.cart-item__picture');
-        const owned = [...row.querySelectorAll('[data-qb-gift-badge]')];
-        if (!config.enabled || (!config.showText && !config.showIcon) || !keys.get(row.getAttribute('data-key')) || !picture) {
-          owned.forEach(node => node.remove());
-          continue;
-        }
-        let slot = owned.shift();
-        owned.forEach(node => node.remove());
-        if (!slot) {
-          slot = host.document.createElement('div');
-          slot.className = 'qb-cart-gift-badge';
-          slot.setAttribute('data-qb-gift-badge', '');
-          const tag = host.document.createElement('span');
-          tag.className = 'qb-cart-gift-badge__text notranslate';
-          const icon = host.document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-          for (const [name, value] of Object.entries({class:'qb-cart-gift-badge__icon', width:'1em', height:'1em', viewBox:'0 0 24 24', fill:'currentColor', 'aria-hidden':'true', focusable:'false'})) icon.setAttribute(name, value);
-          const path = host.document.createElementNS('http://www.w3.org/2000/svg', 'path');
-          path.setAttribute('fill-rule', 'evenodd'); path.setAttribute('clip-rule', 'evenodd'); path.setAttribute('fill', 'currentColor');
-          path.setAttribute('d', 'M14.5 2C16.433 2 18 3.567 18 5.5C18 6.03681 17.8791 6.54536 17.6631 7H19C20.6569 7 22 8.34315 22 10V11C22 11.7398 21.5971 12.3835 21 12.7295V18C21 20.2091 19.2091 22 17 22H7C4.79086 22 3 20.2091 3 18V12.7295C2.4029 12.3835 2 11.7398 2 11V10C2 8.34315 3.34315 7 5 7H6.33691C6.12093 6.54536 6 6.03681 6 5.5C6 3.567 7.567 2 9.5 2C10.4797 2 11.3647 2.40311 12 3.05176C12.6353 2.40311 13.5203 2 14.5 2ZM5 18C5 19.1046 5.89543 20 7 20H11V13H5V18ZM13 20H17C18.1046 20 19 19.1046 19 18V13H13V20ZM13 11H20V10C20 9.44771 19.5523 9 19 9H13V11ZM5 9C4.44772 9 4 9.44772 4 10V11H11V9H5ZM9.5 4C8.67157 4 8 4.67157 8 5.5C8 6.32843 8.67157 7 9.5 7H11V5.5C11 4.67157 10.3284 4 9.5 4ZM14.5 4C13.6716 4 13 4.67157 13 5.5V7H14.5C15.3284 7 16 6.32843 16 5.5C16 4.67157 15.3284 4 14.5 4Z');
-          icon.appendChild(path); tag.appendChild(icon);
-          const label = host.document.createElement('span');
-          label.className = 'qb-cart-gift-badge__label';
-          tag.appendChild(label);
-          slot.appendChild(tag);
-        }
-        const label = slot.querySelector('.qb-cart-gift-badge__label');
+        const kind = roles.get(row.getAttribute('data-key')), config = configs[kind];
+        const owned = [...row.querySelectorAll(badgeSelector)];
+        const visible = config?.enabled && (config.showText || config.showIcon) && picture;
+        const slot = visible && owned.find(node => node.hasAttribute(`data-qb-${kind}-badge`)) || null;
+        owned.filter(node => node !== slot).forEach(node => node.remove());
+        if (!visible) continue;
+        const badge = slot || createBadge(kind), prefix = `qb-cart-${kind}-badge`;
+        const label = badge.querySelector(`.${prefix}__label`);
         if (label.textContent !== config.label) label.textContent = config.label;
-        for (const [node, visible] of [[label, config.showText], [slot.querySelector('svg'), config.showIcon]]) {
-          if (node.hasAttribute('hidden') === visible) {
-            if (visible) node.removeAttribute('hidden'); else node.setAttribute('hidden', '');
+        for (const [node, shown] of [[label, config.showText], [badge.querySelector('svg'), config.showIcon]]) {
+          if (node.hasAttribute('hidden') === shown) {
+            if (shown) node.removeAttribute('hidden'); else node.setAttribute('hidden', '');
           }
         }
-        if (slot.getAttribute('aria-label') !== config.label) slot.setAttribute('aria-label', config.label);
-        applyGiftBadgeConfig(slot, config);
-        picture.classList.add('qb-cart-gift-badge-anchor');
+        if (badge.getAttribute('aria-label') !== config.label) badge.setAttribute('aria-label', config.label);
+        applyBadgeConfig(badge, kind, config);
+        for (const other of badgeKinds) picture.classList.toggle(`qb-cart-${other}-badge-anchor`, other === kind);
         badgeAnchors.add(picture); liveAnchors.add(picture);
-        if (slot.parentElement !== picture) picture.appendChild(slot);
+        if (badge.parentElement !== picture) picture.appendChild(badge);
       }
       for (const picture of badgeAnchors) {
         if (liveAnchors.has(picture)) continue;
-        picture.classList.remove('qb-cart-gift-badge-anchor');
+        for (const kind of badgeKinds) picture.classList.remove(`qb-cart-${kind}-badge-anchor`);
         badgeAnchors.delete(picture);
       }
       if (liveAnchors.size && !host.document.querySelector('[data-qb-cart-gift-badge-styles]')) {
-        const style = host.document.createElement('style');
-        style.setAttribute('data-qb-cart-gift-badge-styles', '');
-        style.textContent = `
-:where(.qb-cart-gift-badge-anchor) { position: relative; }
-.qb-cart-gift-badge { position: absolute; top: 0; left: 0; z-index: 1; display: inline-flex; max-width: 100%; box-sizing: border-box; pointer-events: none; }
-.qb-cart-gift-badge__text { display: inline-flex; align-items: center; justify-content: center; flex-wrap: wrap; max-width: 100%; box-sizing: border-box; gap: 3px; padding: 3px 6px; border-radius: 4px; background: var(--qb-cart-gift-badge-background, linear-gradient(134deg, #E91E63 0%, #FF6584 100%)); color: var(--qb-cart-gift-badge-color, #fff); font-family: inherit; font-size: var(--qb-cart-gift-badge-font-size, 11px); font-weight: 600; line-height: 1.2; white-space: nowrap; text-align: left; }
-.qb-cart-gift-badge__label { white-space: normal; overflow-wrap: anywhere; min-width: 0; }
-.qb-cart-gift-badge__label[hidden], .qb-cart-gift-badge__icon[hidden] { display: none; }
-.qb-cart-gift-badge__icon { flex: none; color: inherit; font-size: var(--qb-cart-gift-badge-icon-size, 14px); }
+        const style = host.document.createElement('style'); style.setAttribute('data-qb-cart-gift-badge-styles', '');
+        style.textContent = badgeKinds.map(kind => {
+          const cls = `.qb-cart-${kind}-badge`, token = `--qb-cart-${kind}-badge-`;
+          return `
+:where(${cls}-anchor) { position: relative; }
+${cls} { position: absolute; top: 0; left: 0; z-index: 1; display: inline-flex; max-width: 100%; box-sizing: border-box; pointer-events: none; }
+${cls}__text { display: inline-flex; align-items: center; justify-content: center; flex-wrap: wrap; max-width: 100%; box-sizing: border-box; gap: 3px; padding: 3px 6px; border-radius: var(${token}radius, 4px); background: var(${token}background, ${badgeDefaults[kind].background}); color: var(${token}color, #fff); font-family: inherit; font-size: var(${token}font-size, 11px); font-weight: 600; line-height: 1.2; white-space: nowrap; text-align: left; }
+${cls}__label { white-space: normal; overflow-wrap: anywhere; min-width: 0; }
+${cls}__label[hidden], ${cls}__icon[hidden] { display: none; }
+${cls}__icon { flex: none; color: inherit; font-size: var(${token}icon-size, ${badgeDefaults[kind].iconSize}px); }
 `;
+        }).join('');
         (host.document.head || host.document.documentElement).appendChild(style);
       }
     } catch (_) { /* Badge rendering must not interfere with cart operations. */ }
@@ -342,13 +372,13 @@
   for (const name of ['click', 'input', 'change']) host.document.addEventListener(name, guardGiftQuantity, true);
   if (typeof host.MutationObserver === 'function') {
     const observer = new host.MutationObserver(records => {
-      const configSelector = '[data-qb-gift-badge-config]';
+      const configSelector = badgeConfigSelector;
       if (!badgeCart || badgeTimer || !records.some(record =>
         record.target.matches?.(configSelector) || record.target.closest?.('.cart-item') || [...record.addedNodes, ...record.removedNodes].some(node =>
           node.matches?.('.cart-item, ' + configSelector) || node.querySelector?.('.cart-item, ' + configSelector)))) return;
       badgeTimer = setTimeout(() => { badgeTimer = null; renderGiftBadges(); }, 0);
     });
-    observer.observe(host.document.documentElement || host.document, {childList:true, subtree:true, attributes:true, attributeFilter:['data-key', 'disabled', 'max', 'style', 'data-enabled', 'data-show-text', 'data-show-icon', 'data-label', 'data-position', 'data-font-size', 'data-icon-size']});
+    observer.observe(host.document.documentElement || host.document, {childList:true, subtree:true, attributes:true, attributeFilter:['data-key', 'disabled', 'max', 'style', 'data-enabled', 'data-show-text', 'data-show-icon', 'data-label', 'data-position', 'data-font-size', 'data-icon-size', 'data-radius']});
   }
   host.fetch = function (input, init) {
     if (!isCartWrite(input, init)) return rawFetch(input, init);

@@ -31,7 +31,9 @@
       "check_cart": "Kontrollera varukorgen",
       "gift_property_label": "Gåva",
       "gift_property_value": "Erhållen med {product_title}",
-      "cart_gift_badge": "Gåva"
+      "cart_gift_badge": "Gåva",
+      "cart_bundle_badge": "Paket",
+      "cart_multi_badge": "Flerköp"
     }
   }
 }

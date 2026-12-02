@@ -31,7 +31,9 @@
       "check_cart": "Pārbaudīt grozu",
       "gift_property_label": "Dāvana",
       "gift_property_value": "Saņemta ar {product_title}",
-      "cart_gift_badge": "Dāvana"
+      "cart_gift_badge": "Dāvana",
+      "cart_bundle_badge": "Komplekts",
+      "cart_multi_badge": "Vairāku preču pirkums"
     }
   }
 }

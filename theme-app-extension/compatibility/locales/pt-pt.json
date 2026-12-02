@@ -31,7 +31,9 @@
       "check_cart": "Verificar carrinho",
       "gift_property_label": "Oferta",
       "gift_property_value": "Recebida com {product_title}",
-      "cart_gift_badge": "Oferta"
+      "cart_gift_badge": "Oferta",
+      "cart_bundle_badge": "Conjunto",
+      "cart_multi_badge": "Compra múltipla"
     }
   }
 }
