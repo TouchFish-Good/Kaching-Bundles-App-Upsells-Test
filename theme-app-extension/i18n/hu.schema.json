@@ -3,6 +3,10 @@
     "block": {
       "name": "Vásároljon többet és takarítson meg",
       "settings": {}
+    },
+    "cartBadgeHelp": {
+      "title": "Emlékeztető",
+      "message": "Ha a megfelelő kosártételeken nem jelennek meg helyesen a címkék, lépjen kapcsolatba velünk: appideasbox@gmail.com"
     }
   }
 }

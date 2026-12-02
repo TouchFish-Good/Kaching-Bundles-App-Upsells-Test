@@ -3,6 +3,10 @@
     "block": {
       "name": "Köp fler och spara",
       "settings": {}
+    },
+    "cartBadgeHelp": {
+      "title": "Påminnelse",
+      "message": "Om etiketter inte visas korrekt på kvalificerade varor i varukorgen, kontakta: appideasbox@gmail.com"
     }
   }
 }

@@ -18,6 +18,9 @@ const schema = JSON.parse(schemaMatch[1]);
 const embedPath = 'compatibility/blocks/app-embed-block.html';
 const embed = (await optionalRead(embedPath))?.toString('utf8');
 const embedKeys = [...(embed || '').matchAll(/{{\s*t\s+'([^']+)'\s*}}/g)].map(([, key]) => key);
+const embedSchemaSettings = embed ? JSON.parse(schemaPattern.exec(embed)[1]).settings : [];
+const editorKeys = [...JSON.stringify(embedSchemaSettings).matchAll(/"t:([^"]+)"/g)].map(([, key]) => key);
+const editorLocales = {};
 const keys = [...template.matchAll(/{{\s*t\s+'([^']+)'\s*}}/g)].map(([, key]) => key);
 const sources = (await list('i18n/')).filter(name => name.endsWith('.json') && !name.endsWith('.schema.json')).sort();
 for (const name of sources) {
@@ -29,6 +32,11 @@ for (const name of sources) {
       throw new Error(`${locale}: missing storefront translation ${key}`);
     }
   }
+  const editorCopy = editorKeys.length ? JSON.parse((await read(`i18n/${locale}.schema.json`)).toString('utf8')) : {};
+  for (const key of editorKeys) {
+    if (typeof key.split('.').reduce((value, part) => value?.[part], editorCopy) !== 'string') throw new Error(`${locale}: missing editor translation ${key}`);
+  }
+  editorLocales[locale] = editorCopy;
   locales[locale] = copy;
   outputs.set(`compatibility/locales/${name}`, content);
 }
@@ -42,19 +50,19 @@ const generatedSchema = { ...schema, name, settings: schema.settings ?? [], loca
 // Use a callback so merchant copy containing $& or $1 is never interpreted as
 // a String.replace substitution. Preserve placeholder strings verbatim.
 const generatedTemplate = template.replace(schemaPattern, () => `{{#schema}}\n${JSON.stringify(generatedSchema, null, 2)}\n{{/schema}}`);
-if (embed && embedKeys.length) {
+if (embed && (embedKeys.length || editorKeys.length)) {
   const embedSchema = JSON.parse(schemaPattern.exec(embed)[1]);
   const embedLocales = {};
   for (const [locale, copy] of Object.entries(locales)) {
     const translated = embedSchema.locales?.[locale]?.name ? { name:embedSchema.locales[locale].name } : {};
-    for (const key of embedKeys) {
+    for (const key of [...new Set([...embedKeys, ...editorKeys])]) {
       const parts = key.split('.'); let target = translated;
       for (const part of parts.slice(0, -1)) target = target[part] ||= {};
-      target[parts.at(-1)] = parts.reduce((value, part) => value[part], copy);
+      target[parts.at(-1)] = parts.reduce((value, part) => value[part], editorKeys.includes(key) ? editorLocales[locale] : copy);
     }
     embedLocales[locale] = translated;
   }
-  outputs.set(embedPath, Buffer.from(embed.replace(schemaPattern, () => `{{#schema}}\n${JSON.stringify({...embedSchema, locales:embedLocales}, null, 2)}\n{{/schema}}`)));
+  outputs.set(embedPath, Buffer.from(embed.replace(schemaPattern, () => `{{#schema}}\n${JSON.stringify({...embedSchema, locales:embedLocales}, null, 2).replace(JSON.stringify(embedLocales, null, 2).split("\n").join("\n  "), () => JSON.stringify(embedLocales))}\n{{/schema}}`)));
 }
 let blockBytes = Buffer.byteLength(generatedTemplate);
 for (const block of await list('compatibility/blocks/')) {

@@ -3,6 +3,10 @@
     "block": {
       "name": "Acquista di più e risparmia",
       "settings": {}
+    },
+    "cartBadgeHelp": {
+      "title": "Promemoria",
+      "message": "Se le etichette non vengono visualizzate correttamente sugli articoli idonei nel carrello, contatta: appideasbox@gmail.com"
     }
   }
 }

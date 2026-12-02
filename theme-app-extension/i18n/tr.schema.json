@@ -3,6 +3,10 @@
     "block": {
       "name": "Daha fazla al, tasarruf et",
       "settings": {}
+    },
+    "cartBadgeHelp": {
+      "title": "Hatırlatma",
+      "message": "Uygun sepet ürünlerinde etiketler doğru görünmüyorsa lütfen iletişime geçin: appideasbox@gmail.com"
     }
   }
 }

@@ -3,6 +3,10 @@
     "block": {
       "name": "多件折扣",
       "settings": {}
+    },
+    "cartBadgeHelp": {
+      "title": "温馨提示",
+      "message": "若符合条件的购物车商品行未能正常显示标签，请联系：appideasbox@gmail.com"
     }
   }
 }

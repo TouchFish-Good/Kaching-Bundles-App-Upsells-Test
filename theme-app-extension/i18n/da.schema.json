@@ -3,6 +3,10 @@
     "block": {
       "name": "Køb mere og spar",
       "settings": {}
+    },
+    "cartBadgeHelp": {
+      "title": "Påmindelse",
+      "message": "Hvis mærkater ikke vises korrekt på kvalificerede varer i kurven, kontakt: appideasbox@gmail.com"
     }
   }
 }

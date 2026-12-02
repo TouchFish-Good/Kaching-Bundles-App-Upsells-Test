@@ -3,6 +3,10 @@
     "block": {
       "name": "Koop meer en bespaar",
       "settings": {}
+    },
+    "cartBadgeHelp": {
+      "title": "Herinnering",
+      "message": "Als labels niet correct worden weergegeven bij in aanmerking komende winkelwagenartikelen, neem contact op met: appideasbox@gmail.com"
     }
   }
 }

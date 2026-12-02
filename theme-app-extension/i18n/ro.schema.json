@@ -3,6 +3,10 @@
     "block": {
       "name": "Cumpără mai mult și economisește",
       "settings": {}
+    },
+    "cartBadgeHelp": {
+      "title": "Memento",
+      "message": "Dacă etichetele nu apar corect pentru produsele eligibile din coș, contactați: appideasbox@gmail.com"
     }
   }
 }

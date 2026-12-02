@@ -3,6 +3,10 @@
     "block": {
       "name": "Kup więcej i oszczędzaj",
       "settings": {}
+    },
+    "cartBadgeHelp": {
+      "title": "Przypomnienie",
+      "message": "Jeśli etykiety nie wyświetlają się poprawnie przy kwalifikujących się produktach w koszyku, skontaktuj się: appideasbox@gmail.com"
     }
   }
 }

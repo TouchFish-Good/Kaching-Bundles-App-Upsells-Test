@@ -98,3 +98,22 @@ test('sync generates embed-local translations for all locales and detects drift 
  const path=file('compatibility/blocks/app-embed-block.html');writeFileSync(path,readFileSync(path,'utf8').replace('多件折扣','过期文案'));assert.notEqual(run('--check').status,0);
  assert.equal(run().status,0);writeFileSync(file('i18n/zh-hans-cn.json'),'{"app_block":{"widget":{"add":"添加"}}}');assert.notEqual(run().status,0);
 });
+
+test('embed editor label and info translations resolve from schema sources only', t => {
+  const { file, run } = fixture(t);
+  for (const locale of ['en', 'zh-hans-cn']) {
+    writeFileSync(file(`i18n/${locale}.schema.json`), JSON.stringify({ appBlock: { block: { name: 'Multi-item Discounts' }, cartBadgeHelp: { title: `${locale} reminder`, message: 'Contact appideasbox@gmail.com $&' } } }));
+  }
+  writeFileSync(file('compatibility/blocks/app-embed-block.html'), '{{#schema}}' + JSON.stringify({ name: 'Cart offer linking', settings: [{ type: 'group_header', label: 't:appBlock.cartBadgeHelp.title', info: 't:appBlock.cartBadgeHelp.message' }, { type: 'group_header', label: '赠品标签' }] }) + '{{/schema}}');
+  const result = run();
+  assert.equal(result.status, 0, result.stderr);
+  const schema = JSON.parse(/{{#schema}}([\s\S]*?){{\/schema}}/.exec(readFileSync(file('compatibility/blocks/app-embed-block.html'), 'utf8'))[1]);
+  assert.equal(schema.name, 'Cart offer linking');
+  assert.equal(schema.settings[1].label, '赠品标签');
+  for (const locale of ['en', 'zh-hans-cn']) {
+    assert.equal(schema.locales[locale].appBlock.cartBadgeHelp.title, `${locale} reminder`);
+    assert.equal(schema.locales[locale].appBlock.cartBadgeHelp.message, 'Contact appideasbox@gmail.com $&');
+  }
+  assert.equal(schema.locales.en.app_block, undefined);
+  assert.equal(run('--check').status, 0);
+});

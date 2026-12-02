@@ -3,6 +3,10 @@
     "block": {
       "name": "複数購入割引",
       "settings": {}
+    },
+    "cartBadgeHelp": {
+      "title": "ご案内",
+      "message": "対象のカート商品にラベルが正しく表示されない場合は、こちらまでお問い合わせください：appideasbox@gmail.com"
     }
   }
 }

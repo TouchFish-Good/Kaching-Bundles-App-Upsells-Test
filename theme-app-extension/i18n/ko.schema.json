@@ -3,6 +3,10 @@
     "block": {
       "name": "더 많이 구매하고 절약하세요",
       "settings": {}
+    },
+    "cartBadgeHelp": {
+      "title": "안내",
+      "message": "조건을 충족하는 장바구니 상품에 라벨이 올바르게 표시되지 않으면 다음 주소로 문의해 주세요: appideasbox@gmail.com"
     }
   }
 }

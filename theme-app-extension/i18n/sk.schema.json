@@ -3,6 +3,10 @@
     "block": {
       "name": "Kúpte viac a ušetrite",
       "settings": {}
+    },
+    "cartBadgeHelp": {
+      "title": "Upozornenie",
+      "message": "Ak sa štítky pri oprávnených položkách v košíku nezobrazujú správne, kontaktujte: appideasbox@gmail.com"
     }
   }
 }

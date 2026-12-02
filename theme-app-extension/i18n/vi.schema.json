@@ -3,6 +3,10 @@
     "block": {
       "name": "Giảm giá khi mua nhiều sản phẩm",
       "settings": {}
+    },
+    "cartBadgeHelp": {
+      "title": "Lưu ý",
+      "message": "Nếu nhãn không hiển thị đúng trên các sản phẩm đủ điều kiện trong giỏ hàng, vui lòng liên hệ: appideasbox@gmail.com"
     }
   }
 }

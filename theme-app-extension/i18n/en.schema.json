@@ -3,6 +3,10 @@
     "block": {
       "name": "Multi-item Discounts",
       "settings": {}
+    },
+    "cartBadgeHelp": {
+      "title": "Friendly reminder",
+      "message": "If labels do not appear correctly on eligible cart items, please contact: appideasbox@gmail.com"
     }
   }
 }

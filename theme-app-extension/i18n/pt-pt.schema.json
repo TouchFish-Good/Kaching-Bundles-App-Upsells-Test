@@ -3,6 +3,10 @@
     "block": {
       "name": "Compre mais e poupe",
       "settings": {}
+    },
+    "cartBadgeHelp": {
+      "title": "Lembrete",
+      "message": "Se as etiquetas não aparecerem corretamente nos artigos elegíveis do carrinho, contacte: appideasbox@gmail.com"
     }
   }
 }

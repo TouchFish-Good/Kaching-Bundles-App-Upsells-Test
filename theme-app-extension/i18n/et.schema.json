@@ -3,6 +3,10 @@
     "block": {
       "name": "Osta rohkem ja säästa",
       "settings": {}
+    },
+    "cartBadgeHelp": {
+      "title": "Meeldetuletus",
+      "message": "Kui sobivate ostukorvitoodete sildid ei ilmu õigesti, võtke ühendust: appideasbox@gmail.com"
     }
   }
 }

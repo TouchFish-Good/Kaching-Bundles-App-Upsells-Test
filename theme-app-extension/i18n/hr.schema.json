@@ -3,6 +3,10 @@
     "block": {
       "name": "Kupite više i uštedite",
       "settings": {}
+    },
+    "cartBadgeHelp": {
+      "title": "Podsjetnik",
+      "message": "Ako se oznake ne prikazuju ispravno na prihvatljivim artiklima u košarici, obratite se na: appideasbox@gmail.com"
     }
   }
 }

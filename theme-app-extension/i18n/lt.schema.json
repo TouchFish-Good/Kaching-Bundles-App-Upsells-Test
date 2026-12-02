@@ -3,6 +3,10 @@
     "block": {
       "name": "Pirkite daugiau ir sutaupykite",
       "settings": {}
+    },
+    "cartBadgeHelp": {
+      "title": "Priminimas",
+      "message": "Jei tinkamų krepšelio prekių žymos rodomos netinkamai, susisiekite: appideasbox@gmail.com"
     }
   }
 }

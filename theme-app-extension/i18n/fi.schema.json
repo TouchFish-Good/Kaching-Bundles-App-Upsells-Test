@@ -3,6 +3,10 @@
     "block": {
       "name": "Osta enemmän ja säästä",
       "settings": {}
+    },
+    "cartBadgeHelp": {
+      "title": "Muistutus",
+      "message": "Jos tunnisteet eivät näy oikein ehdot täyttävillä ostoskorin tuotteilla, ota yhteyttä: appideasbox@gmail.com"
     }
   }
 }

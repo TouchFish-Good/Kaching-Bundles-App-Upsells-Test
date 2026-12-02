@@ -3,6 +3,10 @@
     "block": {
       "name": "Diskaun Pembelian Berbilang Item",
       "settings": {}
+    },
+    "cartBadgeHelp": {
+      "title": "Peringatan",
+      "message": "Jika label tidak dipaparkan dengan betul pada item troli yang layak, sila hubungi: appideasbox@gmail.com"
     }
   }
 }

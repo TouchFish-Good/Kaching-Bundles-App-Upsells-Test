@@ -3,6 +3,10 @@
     "block": {
       "name": "Achetez plus et économisez",
       "settings": {}
+    },
+    "cartBadgeHelp": {
+      "title": "Petit rappel",
+      "message": "Si les étiquettes ne s’affichent pas correctement sur les articles admissibles du panier, contactez : appideasbox@gmail.com"
     }
   }
 }

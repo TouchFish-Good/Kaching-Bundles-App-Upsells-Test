@@ -3,6 +3,10 @@
     "block": {
       "name": "Pērciet vairāk un ietaupiet",
       "settings": {}
+    },
+    "cartBadgeHelp": {
+      "title": "Atgādinājums",
+      "message": "Ja atbilstošajām groza precēm etiķetes netiek rādītas pareizi, sazinieties: appideasbox@gmail.com"
     }
   }
 }

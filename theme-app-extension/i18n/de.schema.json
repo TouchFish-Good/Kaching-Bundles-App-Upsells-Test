@@ -3,6 +3,10 @@
     "block": {
       "name": "Mehr kaufen und sparen",
       "settings": {}
+    },
+    "cartBadgeHelp": {
+      "title": "Hinweis",
+      "message": "Wenn bei berechtigten Warenkorbartikeln keine korrekten Labels angezeigt werden, kontaktieren Sie bitte: appideasbox@gmail.com"
     }
   }
 }

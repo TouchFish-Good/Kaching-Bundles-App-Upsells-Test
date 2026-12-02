@@ -3,6 +3,10 @@
     "block": {
       "name": "Diskon Pembelian Banyak Produk",
       "settings": {}
+    },
+    "cartBadgeHelp": {
+      "title": "Pengingat",
+      "message": "Jika label tidak tampil dengan benar pada produk keranjang yang memenuhi syarat, hubungi: appideasbox@gmail.com"
     }
   }
 }
