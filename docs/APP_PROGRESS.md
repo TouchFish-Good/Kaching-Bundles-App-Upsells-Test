@@ -1549,3 +1549,9 @@ Canonical/runtime compatibility assets synchronized; template shrinks to93906 to
 Full theme verification for this batch:241/242 passed; sole existing default desktop/mobile radius10px/8px mismatch remains unchanged.
 
 2026-12-02 follow-up (local): removed margin-top from .qb-cart-gift-badge--details only. Bundle/multi6px spacing retained. Local browser computed marginTop0px, screenshot local/os21-cart-details/gift-no-margin.png (prior reference:gift.png). Theme sync/check, JS syntax and diff check pass; not pushed/deployed.
+
+## 2026-12-02 OS3 badge product-information position (local)
+
+All3 OS3 badge position selects now contain 商品图左上、商品图左下、商品图右上、商品图右下、商品信息中, in user-requested order. Existing image position values/default remain compatible. New product-info value appends a normal-flow badge to .cart-item__product-infos-text as its last child; handles native appended content, redraw and switching back without duplicates/stale image anchor classes. Missing info container does not fall back to a different position. OS2.1 continues to use .cart-item__details and exposes no position control. Shared appearance and gift zero top margin are retained. No focus CSS changed.
+
+Tests cover all3 roles/all5 positions, last-child invariant, missing target and schema labels. Full theme243/244 pass, sole existing default desktop/mobile radius mismatch. Theme sync/check, JS syntax, OS3 SLine validation and diff checks pass. Local Chrome verified all3 info badges, computed static position, redraw and image-right-bottom switch; screenshots/reference in local/os3-cart-info. Real platform editing/save and live storefront remain pending. Not pushed/deployed.

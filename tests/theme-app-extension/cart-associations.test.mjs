@@ -355,7 +355,7 @@ test('both app embed schemas expose gift badge switch, corners, gradient, color 
   const template=fs.readFileSync(new URL(`../../theme-app-extension/${folder}/app-embed-block.html`,import.meta.url),'utf8');const schema=JSON.parse(template.match(/{{#schema}}([\s\S]*?){{\/schema}}/)[1]);
   const settings=Object.fromEntries(schema.settings.map(s=>[s.id,s]));
   assert.equal(settings.gift_badge_enabled?.type,'switch');assert.equal(settings.gift_badge_enabled.default,true);
-  if(folder==='blocks')assert.deepEqual(settings.gift_badge_position.options.map(o=>o.value),['top-left','top-right','bottom-left','bottom-right']);else for(const kind of ['gift','bundle','multi']){assert.equal(settings[kind+'_badge_position'],undefined);assert.ok(!template.includes('data-position='));}
+  if(folder==='blocks')assert.deepEqual(settings.gift_badge_position.options.map(o=>o.value),['top-left','bottom-left','top-right','bottom-right','product-info']);else for(const kind of ['gift','bundle','multi']){assert.equal(settings[kind+'_badge_position'],undefined);assert.ok(!template.includes('data-position='));}
   assert.equal(settings.gift_badge_background.type,folder==='blocks'?'color_background':'color');assert.equal(settings.gift_badge_background.default,folder==='blocks'?'linear-gradient(134deg, #E91E63 0%, #FF6584 100%)':'#E91E63');assert.equal(settings.gift_badge_color.type,'color');assert.equal(settings.gift_badge_color.default,'#ffffff');
   for(const id of ['gift_badge_font_size','gift_badge_icon_size'])assert.equal(settings[id].type,'range');
   assert.match(template,/data-qb-gift-badge-config/);
@@ -563,4 +563,24 @@ test('source metadata changes in an open OS2.1 product-page drawer also refresh 
 
 test('OS2.1 never falls back to an image badge if details are absent',async()=>{
  const h=harness({items:[line('main'),line('gift')]});h.host.document.body.innerHTML='<div hidden data-qb-cart-shop-id="123"></div>'+quantityRow('gift:gift');await h.api.reconcile();assert.equal(h.host.document.querySelector('[data-qb-gift-badge]'),null);assert.ok(h.host.document.querySelector('button[name=plus]').hasAttribute('disabled'));
+});
+
+test('OS3 badges switch between all image corners and the last product-info child without duplicates',async()=>{
+ for(const role of ['gift','bundle','main']){
+  const kind=role==='main'?'multi':role,item=line(role,'one',role,role,role==='main'?{line_level_discount_allocations:[allocation()]}:{});
+  const h=harness({items:role==='main'?[item]:[line('main'),item]});h.host.Shopline={handle:'shop',themeTypeVersion:3};h.host.document.body.innerHTML='<div hidden data-qb-'+kind+'-badge-config data-position="product-info"></div>'+quantityRow(role+':'+role);
+  const config=h.host.document.querySelector('[data-qb-'+kind+'-badge-config]');
+  await h.api.reconcile();let badge=h.host.document.querySelector('[data-qb-'+kind+'-badge]'),info=h.host.document.querySelector('.cart-item__product-infos-text'),image=h.host.document.querySelector('.cart-item__picture');
+  assert.ok(badge);assert.ok(badge.parentElement===info);assert.ok(info.lastElementChild===badge);assert.ok(!image.querySelector('[data-qb-'+kind+'-badge]'));assert.ok(!badge.style.top);assert.equal(image.classList.contains('qb-cart-'+kind+'-badge-anchor'),false);
+  info.insertAdjacentHTML('beforeend','<span>Native update</span>');await h.api.reconcile();assert.ok(info.lastElementChild===badge);
+  for(const position of ['top-left','bottom-left','top-right','bottom-right']){config.setAttribute('data-position',position);await h.api.reconcile();assert.ok(badge.parentElement===image);assert.equal(badge.classList.contains('qb-cart-'+kind+'-badge--details'),false);assert.equal(image.classList.contains('qb-cart-'+kind+'-badge-anchor'),true);}
+  config.setAttribute('data-position','product-info');await h.api.reconcile();assert.ok(badge.parentElement===info);assert.equal(image.classList.contains('qb-cart-'+kind+'-badge-anchor'),false);assert.equal(h.host.document.querySelectorAll('[data-qb-'+kind+'-badge]').length,1);
+  info.remove();await h.api.reconcile();assert.ok(!h.host.document.querySelector('[data-qb-'+kind+'-badge]'));
+ }
+});
+test('OS3 position controls use precise image labels and include product info, OS2.1 has no position controls',()=>{
+ for(const folder of ['blocks','compatibility/blocks']){
+  const source=fs.readFileSync(new URL('../../theme-app-extension/'+folder+'/app-embed-block.html',import.meta.url),'utf8'),schema=JSON.parse(source.match(/{{#schema}}([\s\S]*?){{\/schema}}/)[1]);
+  for(const kind of ['gift','bundle','multi']){const setting=schema.settings.find(s=>s.id===kind+'_badge_position');if(folder==='compatibility/blocks')assert.equal(setting,undefined);else assert.deepEqual(setting.options,[{value:'top-left',label:'商品图左上'},{value:'bottom-left',label:'商品图左下'},{value:'top-right',label:'商品图右上'},{value:'bottom-right',label:'商品图右下'},{value:'product-info',label:'商品信息中'}]);}
+ }
 });

@@ -239,7 +239,7 @@
     return { enabled:node?.getAttribute('data-enabled') !== 'false',
       showText:node?.getAttribute('data-show-text') !== 'false', showIcon:node?.getAttribute('data-show-icon') !== 'false',
       label:label && label !== key && !/^translation missing/i.test(label) ? label : badgeDefaults[kind].label,
-      position:['top-left','top-right','bottom-left','bottom-right'].includes(position) ? position : 'top-left',
+      position:['top-left','top-right','bottom-left','bottom-right','product-info'].includes(position) ? position : 'top-left',
       fontSize:size('data-font-size', 8, 20, 11), iconSize:size('data-icon-size', 8, 24, badgeDefaults[kind].iconSize), radius:size('data-radius', 0, 24, 4),
       background:node ? node.style.getPropertyValue(`--qb-cart-${kind}-badge-background`) || 'transparent' : '',
       color:node?.style.getPropertyValue(`--qb-cart-${kind}-badge-color`) || '' };
@@ -282,8 +282,9 @@
       const configs = Object.fromEntries(badgeKinds.map(kind => [kind, badgeConfig(kind)]));
       const legacy = !!host.document.querySelector('[data-qb-cart-shop-id]') || String(host.Shopline?.themeTypeVersion) === '2.1';
       for (const row of host.document.querySelectorAll('.cart-item[data-key]')) {
-        const picture = legacy ? row.querySelector('.cart-item__details') : row.querySelector('.cart-item__picture');
         const kind = roles.get(row.getAttribute('data-key')), config = configs[kind];
+        const inline = legacy || config?.position === 'product-info';
+        const picture = legacy ? row.querySelector('.cart-item__details') : inline ? row.querySelector('.cart-item__product-infos-text') : row.querySelector('.cart-item__picture');
         const owned = [...row.querySelectorAll(badgeSelector)];
         const visible = config?.enabled && (config.showText || config.showIcon) && picture;
         const slot = visible && owned.find(node => node.hasAttribute(`data-qb-${kind}-badge`)) || null;
@@ -298,11 +299,11 @@
           }
         }
         if (badge.getAttribute('aria-label') !== config.label) badge.setAttribute('aria-label', config.label);
-        applyBadgeConfig(badge, kind, config, legacy);
-        badge.classList.toggle(prefix+'--details', legacy);
-        for (const other of badgeKinds) picture.classList.toggle(`qb-cart-${other}-badge-anchor`, !legacy && other === kind);
+        applyBadgeConfig(badge, kind, config, inline);
+        badge.classList.toggle(prefix+'--details', inline);
+        for (const other of badgeKinds) picture.classList.toggle(`qb-cart-${other}-badge-anchor`, !inline && other === kind);
         badgeAnchors.add(picture); liveAnchors.add(picture);
-        if (badge.parentElement !== picture || (legacy && picture.lastElementChild !== badge)) picture.appendChild(badge);
+        if (badge.parentElement !== picture || (inline && picture.lastElementChild !== badge)) picture.appendChild(badge);
       }
       for (const picture of badgeAnchors) {
         if (liveAnchors.has(picture)) continue;
