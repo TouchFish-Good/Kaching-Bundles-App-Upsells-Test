@@ -1504,3 +1504,7 @@ Both App Embed schemas now group existing controls with native group_header head
 - 赠品来源、捆绑來源属性值固定为主商品标题，均使用roleVisibility:none；旧翻译不再影响新加购属性。翻译页移除来源名称和值两行，保留已有存储数据。已在购物车中的旧可见属性不自动迁移，重新加入后生效。
 - 验证：主题定向62/62、翻译5/5、Worker Node路由单测3/3、Worker类型检查、dry-run、Web构建、主题同步检查及diff检查通过。完整主题227/228，唯一既有默认圆角10/8px用例失败（后追加一项错误身份回归已包含在62项定向通过中）。Cloudflare集成池因既有node:vm无法启动，新增D1集成断言未执行，未标记通过。
 - 本地Chrome验证两种加购均有标签，取消优惠和其他插件优惠后无标签；参考与结果截图见local/cart-actual-discounts。实际更新脚本的店铺发布效果、平台新隐藏属性持久化及翻译页视觉回归尚待验收。未推送、未部署。
+
+## 2026-12-02 来源属性仅商家可见（本地）
+
+用户明确要求捆绑來源和赠品来源对商家可见：将两种来源属性的roleVisibility从none改为merchant；内部_qb_*仍为none。沿用现有propertyIdentity对merchant枚举的支持；官方文档搜索未返回该字段的有效说明，尚未在真实订单后台验证显示效果。定向测试先失败3项、修改后8/8通过；theme:sync/check和diff检查通过。修改范围为规范运行时、两份生成脚本、测试及本记录。翻译页仍不提供来源属性配置；旧购物车行不会自动迁移。未推送部署。
