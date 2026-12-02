@@ -1492,3 +1492,7 @@ All future application multi-buy additions receive badge identity, including pur
 Targeted tests69/69, theme synchronization/check, JS syntax and diff check pass. Full theme suite226/227 passes with existing10px/8px radius failure. Go full suite has existing overlapping-discount conflict failure, also reproduced with baseline overlay. No unrelated fixes included.
 
 Local Chrome checks cover gradients, independent settings, redraw, traditional Chinese and390px layout. Screenshot fixtures: local/cart-badge-types. OS2.1 background extraction issue found and corrected. Real SHOPLINE editor saving, live add-to-cart metadata persistence and published storefront compatibility remain unverified. Not pushed or deployed.
+
+## 2026-12-02 Cart badge editor groups (local)
+
+Both App Embed schemas now group existing controls with native group_header headings: 赠品标签 / 捆绑标签 / 多件商品标签. Inner labels use 显示标签、显示文字、显示图标 and shared short field labels. All existing setting IDs, defaults and storefront rendering are preserved. Official OS3 editor-controls documentation confirms group_header; local OS2.1 theme settings also use it. Independent divider setting type was not established in official documentation; native group boundaries control separator rendering. Theme sync/check, SLine syntax command and diff check passed. Actual platform sidebar appearance and settings saving have not been visually verified; no screenshot is presented as platform evidence. Not pushed or deployed.
