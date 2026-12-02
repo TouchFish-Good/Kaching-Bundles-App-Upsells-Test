@@ -201,15 +201,17 @@
       const source = sources.find(source => source.campaignId === campaignId); if (!source) continue;
       if (row.line_level_discount_allocations != null && !Array.isArray(row.line_level_discount_allocations)) continue;
       let minor = 0, valid = true;
+      const discountNames = new Set();
       for (const allocation of row.line_level_discount_allocations || []) {
         const app = allocation?.discount_application;
         if (app?.activity_seq !== source.id || app?.promotion_seq !== source.id) continue;
         const raw = allocation.amount, value = Number(raw), scaled = value * scale, rounded = Math.round(scaled);
         if (!['string','number'].includes(typeof raw) || String(raw).trim() === '' || !Number.isFinite(value) || value < 0 || !Number.isSafeInteger(rounded) || Math.abs(scaled-rounded) > 0.00001 || !Number.isSafeInteger(minor+rounded)) {valid=false;break;}
         minor += rounded;
+        if (typeof app.title === 'string' && app.title.trim()) discountNames.add(app.title.trim());
       }
       if (!valid) continue;
-      const value = source.name + '｜' + cart.currency + ' ' + (minor / scale).toFixed(decimals);
+      const value = source.name + '｜' + (discountNames.size ? [...discountNames].join(' / ') + ' | ' : '') + cart.currency + ' ' + (minor / scale).toFixed(decimals);
       const sourceLinks = row.properties.some(p => ['Gift Source','Bundle Source'].includes(p?.name) && p.roleVisibility === 'merchant' && p.type === 'link');
       if (property.value === value && property.type === 'text' && !property.urls?.length && !sourceLinks) continue;
       const output = [];
@@ -438,7 +440,6 @@ ${cls}__icon { flex: none; color: inherit; font-size: var(${token}icon-size, ${b
     const registry = await readBadgeDiscountIds(cart);
     if (version !== generation || activeWrites) return;
     badgeDiscountIds = registry.ids; remember(cart);
-    let metadataChanged = false;
     for (const candidate of sourceUpdates(cart, registry.sources)) {
       if (version !== generation || activeWrites) break;
       const fresh = await read();
@@ -447,12 +448,11 @@ ${cls}__icon { flex: none; color: inherit; font-size: var(${token}icon-size, ${b
       try {
         const updated = await request('/cart/update', {method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(update)});
         if (version === generation && !activeWrites && completeCart(updated)) {
-          const confirmed = updated.items.some(row => (row.variant_id ?? row.id) === update.id && Array.isArray(row.properties) && row.properties.length === update.properties.length && update.properties.every(wanted => row.properties.some(actual => actual.name === wanted.name && actual.value === wanted.value && actual.type === wanted.type && (actual.roleVisibility || (actual.show ? 'all' : 'none')) === (wanted.roleVisibility || (wanted.show ? 'all' : 'none')) && JSON.stringify(actual.urls || []) === JSON.stringify(wanted.urls || []))));
-          metadataChanged = metadataChanged || confirmed;cart=updated;remember(cart);
+          // Merchant-only source metadata does not require a theme cart refresh.
+          cart=updated;remember(cart);
         }
       } catch (_) { /* No blind retry of uncertain metadata writes. */ }
     }
-    if (metadataChanged && version === generation && !activeWrites && (drawerOpen || !!host.document.querySelector('cart-drawer.active') || /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?cart\/?(?:[?#]|$)/i.test(new URL(host.location.href).pathname))) await refresh(cart, []);
   }
   function bindTheme() {
     if (themeBound || typeof host.themeEventCenter?.addListener !== 'function') return;

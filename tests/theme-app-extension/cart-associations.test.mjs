@@ -497,9 +497,9 @@ function sourceLine(extra={}) {return {...line('main','ctx','sku','group'),prope
 const sourceRegistry=[{id:'owned',campaignId:'campaign',name:'Sale'}];
 test('Discount Source uses the actual matching line allocation and market currency, preserves properties and includes current quantity',()=>{
  const h=harness({items:[]});h.host.Shopline={handle:'shop'};const item=sourceLine();const [update]=h.api.sourceUpdates({currency:'USD',items:[item]},sourceRegistry);
- assert.equal(update.id,'sku');assert.equal(update.groupId,'group');assert.equal(update.quantity,item.quantity);assert.equal(update.properties.find(p=>p.name==='Discount Source').value,'Sale｜USD 13.20');assert.equal(update.properties.find(p=>p.name==='Size').value,'XL');assert.equal(update.properties.find(p=>p.name==='Discount Source').roleVisibility,'merchant');assert.equal(update.properties.find(p=>p.name==='Discount Source').type,'text');assert.equal(update.properties.find(p=>p.name==='Discount Source').urls,undefined);
+ assert.equal(update.id,'sku');assert.equal(update.groupId,'group');assert.equal(update.quantity,item.quantity);assert.equal(update.properties.find(p=>p.name==='Discount Source').value,'Sale｜Same editable title | USD 13.20');assert.equal(update.properties.find(p=>p.name==='Size').value,'XL');assert.equal(update.properties.find(p=>p.name==='Discount Source').roleVisibility,'merchant');assert.equal(update.properties.find(p=>p.name==='Discount Source').type,'text');assert.equal(update.properties.find(p=>p.name==='Discount Source').urls,undefined);
  assert.equal(h.api.sourceUpdates({currency:'USD',items:[{...item,properties:update.properties}]},sourceRegistry).length,0);
- for(const [currency,amount,value] of [['JPY',120,'Sale｜JPY 120'],['KWD','1.234','Sale｜KWD 1.234']]){assert.equal(h.api.sourceUpdates({currency,items:[sourceLine({line_level_discount_allocations:[allocation('owned',amount)]})]},sourceRegistry)[0].properties.find(p=>p.name==='Discount Source').value,value);}
+ for(const [currency,amount,value] of [['JPY',120,'Sale｜Same editable title | JPY 120'],['KWD','1.234','Sale｜Same editable title | KWD 1.234']]){assert.equal(h.api.sourceUpdates({currency,items:[sourceLine({line_level_discount_allocations:[allocation('owned',amount)]})]},sourceRegistry)[0].properties.find(p=>p.name==='Discount Source').value,value);}
  assert.equal(h.api.sourceUpdates({currency:'USD',items:[sourceLine({line_level_discount_allocations:[]})]},sourceRegistry)[0].properties.find(p=>p.name==='Discount Source').value,'Sale｜USD 0.00');
 });
 test('source amount updates reject ambiguous rows, malformed amounts, unavailable identity, and foreign links',()=>{
@@ -512,8 +512,8 @@ test('source amount updates reject ambiguous rows, malformed amounts, unavailabl
 
 test('actual source synchronization updates properties once with current quantity without repeating a settled update',async()=>{
  let writes=0;const h=harness({currency:'USD',items:[sourceLine()]},{badgePayload:{version:1,discountIds:['owned'],sources:sourceRegistry},fetcher:async(url,init,get,set)=>{if(url==='/cart/update'){writes++;const body=JSON.parse(init.body);assert.equal(body.quantity,get().items[0].quantity);assert.equal(body.id,'sku');assert.equal(body.groupId,'group');const cart=copy(get());cart.items[0].properties=body.properties;set(cart);}return {ok:true,json:async()=>copy(get())};}});h.host.Shopline={handle:'shop'};
- await h.api.reconcile();assert.equal(writes,1);assert.equal(h.cart.items[0].properties.find(p=>p.name==='Discount Source').value,'Sale｜USD 13.20');await h.api.reconcile();assert.equal(writes,1);
- h.cart={...h.cart,items:[{...h.cart.items[0],quantity:1,line_level_discount_allocations:[allocation('owned',5)]}]};await h.api.reconcile();assert.equal(writes,2);assert.equal(h.cart.items[0].properties.find(p=>p.name==='Discount Source').value,'Sale｜USD 5.00');
+ await h.api.reconcile();assert.equal(writes,1);assert.equal(h.cart.items[0].properties.find(p=>p.name==='Discount Source').value,'Sale｜Same editable title | USD 13.20');await h.api.reconcile();assert.equal(writes,1);
+ h.cart={...h.cart,items:[{...h.cart.items[0],quantity:1,line_level_discount_allocations:[allocation('owned',5)]}]};await h.api.reconcile();assert.equal(writes,2);assert.equal(h.cart.items[0].properties.find(p=>p.name==='Discount Source').value,'Sale｜Same editable title | USD 5.00');
 });
 test('a deleted source line during final reread cannot be recreated by metadata synchronization',async()=>{
  let reads=0;const h=harness({currency:'USD',items:[sourceLine()]},{badgePayload:{version:1,discountIds:['owned'],sources:sourceRegistry},fetcher:async(url,init,get,set)=>{if(url==='/api/carts/ajax-cart'&&++reads===2)set({currency:'USD',items:[]});assert.notEqual(url,'/cart/update');return {ok:true,json:async()=>copy(get())};}});h.host.Shopline={handle:'shop'};await h.api.reconcile();assert.equal(h.cart.items.length,0);
@@ -557,8 +557,8 @@ test('OS2.1 badge colors accept real string settings as well as hex objects and 
  }
 });
 
-test('source metadata changes in an open OS2.1 product-page drawer also refresh locally',async()=>{
- const h=harness({currency:'USD',items:[sourceLine()]},{badgePayload:{version:1,discountIds:['owned'],sources:sourceRegistry},fetcher:async(url,init,get,set)=>{if(url==='/cart/update'){const cart=copy(get());cart.items[0].properties=JSON.parse(init.body).properties;set(cart);}if(String(url).includes('sections='))return {ok:true,json:async()=>({'cart-drawer':'<div class="cart-drawer__body">updated metadata</div>','cart-icon-bubble':'<div id="cart-icon-bubble-wrapper">1</div>'})};return {ok:true,json:async()=>copy(get())};}});h.host.Shopline={handle:'shop'};h.host.location.href='https://shop.test/products/main';os21Drawer(h);await h.api.reconcile();assert.equal(h.reloaded,0);assert.equal(h.host.document.querySelector('.cart-drawer__body').textContent,'updated metadata');
+test('source metadata updates in an open OS2.1 drawer keep DOM and avoid section refresh',async()=>{
+ const h=harness({currency:'USD',items:[sourceLine()]},{badgePayload:{version:1,discountIds:['owned'],sources:sourceRegistry},fetcher:async(url,init,get,set)=>{if(url==='/cart/update'){const cart=copy(get());cart.items[0].properties=JSON.parse(init.body).properties;set(cart);}if(String(url).includes('sections='))return {ok:true,json:async()=>({'cart-drawer':'<div class="cart-drawer__body">updated metadata</div>','cart-icon-bubble':'<div id="cart-icon-bubble-wrapper">1</div>'})};return {ok:true,json:async()=>copy(get())};}});h.host.Shopline={handle:'shop'};h.host.location.href='https://shop.test/products/main';os21Drawer(h);await h.api.reconcile();assert.equal(h.reloaded,0);assert.equal(h.host.document.querySelector('.cart-drawer__body').textContent,'stale gift');assert.equal(h.calls.some(c=>String(c.url).includes('sections=')),false);assert.match(h.cart.items[0].properties.find(p=>p.name==='Discount Source').value,/USD 13\.20$/);
 });
 
 test('OS2.1 never falls back to an image badge if details are absent',async()=>{
@@ -594,7 +594,7 @@ test('text discount sources update through hidden campaign identity for composit
    if(ordinary)item.properties.push({name:'_quantity_breaks_badge',value:JSON.stringify({version:1,campaignId:'campaign',productId:'main'}),type:'text',roleVisibility:'none'});
    const [update]=h.api.sourceUpdates({currency:'USD',items:[item]},sourceRegistry);
    const result=update.properties.find(p=>p.name==='Discount Source');
-   assert.equal(result.value,'Sale｜USD 13.20');assert.equal(result.type,'text');assert.equal(result.urls,undefined);
+   assert.equal(result.value,'Sale｜Same editable title | USD 13.20');assert.equal(result.type,'text');assert.equal(result.urls,undefined);
    assert.equal(h.api.sourceUpdates({currency:'USD',items:[{...item,properties:update.properties}]},sourceRegistry).length,0);
  }
  const unmarked=sourceLine();unmarked.properties=[{name:'Discount Source',value:'Sale',type:'text',roleVisibility:'merchant'}];
@@ -613,4 +613,27 @@ test('legacy metadata update includes the latest quantity and converts merchant 
   }
   return {ok:true,json:async()=>copy(get())};
  }});h.host.Shopline={handle:'shop'};await h.api.reconcile();assert.equal(writes,1);await h.api.reconcile();assert.equal(writes,1);
+});
+
+test('Discount Source includes campaign title, actual matching discount title and allocated amount',()=>{
+ const h=harness({items:[]});h.host.Shopline={handle:'shop'};
+ const titled=(id,amount,title)=>{const a=allocation(id,amount);a.discount_application.title=title;return a;};
+ const row=sourceLine({line_level_discount_allocations:[titled('owned',10,' Buy 2 save 10% '),titled('owned',3.2,'Buy 2 save 10%'),titled('unrelated',100,'Other discount')]});
+ const [update]=h.api.sourceUpdates({currency:'USD',items:[row]},sourceRegistry);
+ const result=update.properties.find(p=>p.name==='Discount Source');assert.equal(result.value,'Sale｜Buy 2 save 10% | USD 13.20');assert.equal(result.type,'text');assert.equal(result.roleVisibility,'merchant');
+ assert.equal(h.api.sourceUpdates({currency:'USD',items:[{...row,properties:update.properties}]},sourceRegistry).length,0);
+ row.line_level_discount_allocations=[titled('owned',1,'First'),titled('owned',2,'Second')];
+ assert.equal(h.api.sourceUpdates({currency:'USD',items:[row]},sourceRegistry)[0].properties.find(p=>p.name==='Discount Source').value,'Sale｜First / Second | USD 3.00');
+ row.line_level_discount_allocations=[titled('owned',3,'   ')];
+ assert.equal(h.api.sourceUpdates({currency:'USD',items:[row]},sourceRegistry)[0].properties.find(p=>p.name==='Discount Source').value,'Sale｜USD 3.00');
+});
+
+test('source-only synchronization never dispatches OS3 cart refresh events or reloads a cart page',async()=>{
+ const events=[];
+ const h=harness({currency:'USD',items:[sourceLine()]},{badgePayload:{version:1,discountIds:['owned'],sources:sourceRegistry},fetcher:async(url,init,get,set)=>{
+  if(url==='/cart/update'){const cart=copy(get());cart.items[0].properties=JSON.parse(init.body).properties;set(cart);}
+  assert.equal(String(url).includes('sections='),false);return {ok:true,json:async()=>copy(get())};
+ }});h.host.Shopline={handle:'shop'};h.host.ThemeEvent=class {constructor(name){this.type=name;}};h.host.themeEventCenter={addListener(){},dispatch(e){events.push(e);}};
+ await h.api.reconcile();assert.equal(events.length,0);assert.equal(h.reloaded,0);assert.match(h.cart.items[0].properties.find(p=>p.name==='Discount Source').value,/USD 13\.20$/);
+ await h.api.reconcile();assert.equal(h.calls.filter(c=>c.url==='/cart/update').length,1);
 });
