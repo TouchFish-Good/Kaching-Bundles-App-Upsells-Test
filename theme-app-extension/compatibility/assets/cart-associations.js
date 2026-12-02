@@ -281,7 +281,7 @@
       const roles = cartBadgeRoles(), liveAnchors = new Set();
       const configs = Object.fromEntries(badgeKinds.map(kind => [kind, badgeConfig(kind)]));
       for (const row of host.document.querySelectorAll('.cart-item[data-key]')) {
-        const picture = row.querySelector('.cart-item__picture');
+        const picture = row.querySelector('.cart-item__picture') || row.querySelector('.cart-item__media');
         const kind = roles.get(row.getAttribute('data-key')), config = configs[kind];
         const owned = [...row.querySelectorAll(badgeSelector)];
         const visible = config?.enabled && (config.showText || config.showIcon) && picture;
@@ -417,7 +417,7 @@ ${cls}__icon { flex: none; color: inherit; font-size: var(${token}icon-size, ${b
       if (!cart.items.some(line => String(line.variant_id ?? line.id) === candidate.id && String(line.group_id) === candidate.groupId)) removed.push(candidate);
     }
     if (version === generation && !activeWrites) remember(cart);
-    if (removed.length) refresh(cart, removed);
+    if (removed.length) await refresh(cart, removed);
     const registry = await readBadgeDiscountIds(cart);
     if (version !== generation || activeWrites) return;
     badgeDiscountIds = registry.ids; remember(cart);
@@ -435,7 +435,7 @@ ${cls}__icon { flex: none; color: inherit; font-size: var(${token}icon-size, ${b
         }
       } catch (_) { /* No blind retry of uncertain metadata writes. */ }
     }
-    if (metadataChanged && version === generation && !activeWrites && (drawerOpen || /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?cart\/?(?:[?#]|$)/i.test(new URL(host.location.href).pathname))) refresh(cart, []);
+    if (metadataChanged && version === generation && !activeWrites && (drawerOpen || !!host.document.querySelector('cart-drawer.active') || /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?cart\/?(?:[?#]|$)/i.test(new URL(host.location.href).pathname))) await refresh(cart, []);
   }
   function bindTheme() {
     if (themeBound || typeof host.themeEventCenter?.addListener !== 'function') return;
@@ -444,7 +444,60 @@ ${cls}__icon { flex: none; color: inherit; font-size: var(${token}icon-size, ${b
     host.themeEventCenter.addListener('cart:closed', () => { drawerOpen = false; });
     host.themeEventCenter.addListener('variant:added', schedule);
   }
-  function refresh(cart, removed) {
+  async function refreshLegacySections(cart) {
+    const doc = host.document, targets = [], seen = new Set();
+    let recognized = false;
+    for (const component of doc.querySelectorAll('cart-drawer-items, cart-items, cart-drawer-entry, cart-drawer')) {
+      if (typeof component.getSectionsToRender !== 'function') continue;
+      recognized = true;
+      let sections;
+      try { sections = component.getSectionsToRender(); } catch (_) { continue; }
+      if (!Array.isArray(sections)) continue;
+      for (const section of sections) {
+        const id = section?.section || section?.id;
+        if (!text(id)) continue;
+        const selectors = section.selectors || [section.selector];
+        if (!Array.isArray(selectors)) continue;
+        for (const option of selectors.filter(Boolean)) {
+          const selector = typeof option === 'string' ? option : option.selector;
+          if (!text(selector)) continue;
+          const root = doc.getElementById(section.id), target = root?.querySelector(selector) || (root?.matches(selector) ? root : doc.querySelector(selector));
+          if (!target || seen.has(target)) continue;
+          seen.add(target); targets.push({id,selector,target,outer:option.outer === true});
+        }
+      }
+    }
+    // Known OS2.1 themes must never navigate just because an adapter is not ready.
+    if (!targets.length) return recognized || !!doc.querySelector('[data-qb-cart-shop-id]');
+    const version = generation;
+    if (activeWrites || typeof host.DOMParser !== 'function') return true;
+    try {
+      const url = new URL(host.location.href); url.searchParams.delete('section_id');
+      url.searchParams.set('sections', [...new Set(targets.map(t => t.id))].join(','));
+      const rendered = await request(url.pathname + url.search, {credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json'}});
+      if (version !== generation || activeWrites) return true;
+      const replacements = [];
+      for (const entry of targets) {
+        if (!entry.target.isConnected || typeof rendered?.[entry.id] !== 'string') return true;
+        const parsed = new host.DOMParser().parseFromString(rendered[entry.id], 'text/html').querySelector(entry.selector);
+        if (!parsed) return true;
+        replacements.push({...entry,html:entry.outer ? parsed.outerHTML : parsed.innerHTML});
+      }
+      // Validate every requested fragment before replacing any of the live cart.
+      for (const entry of replacements) {
+        if (entry.outer) entry.target.outerHTML = entry.html;
+        else entry.target.innerHTML = entry.html;
+      }
+      const count = Number.isInteger(cart.item_count) ? cart.item_count : cart.items.reduce((sum, line) => sum + line.quantity, 0);
+      const empty = count === 0;
+      for (const component of doc.querySelectorAll('cart-items, cart-drawer-items')) if (typeof component.currentItemCount === 'number') component.currentItemCount = count;
+      for (const node of doc.querySelectorAll('cart-items, #main-cart-footer, .cart-drawer__inner-wrapper, .cart-fixed-checkout')) node.classList.toggle('cart-empty',empty);
+      host.Shopline?.AdditionalButton?.init?.();
+      renderGiftBadges();
+    } catch (_) { /* Keep the current drawer if section rendering fails; never force navigation. */ }
+    return true;
+  }
+  async function refresh(cart, removed) {
     try {
       const event = new host.CustomEvent('quantity-breaks:cart-cleaned', {cancelable:true, detail:{cart, removed}});
       if (!host.document.dispatchEvent(event)) return;
@@ -453,7 +506,8 @@ ${cls}__icon { flex: none; color: inherit; font-size: var(${token}icon-size, ${b
         host.themeEventCenter.dispatch(new host.ThemeEvent('cart:open', {detail:{refresh:true}}));
         return;
       }
-      // Full navigation also refreshes OS2.1 drawers, totals and cart-page sections.
+      if (await refreshLegacySections(cart)) return;
+      // Older unknown integrations can still use full navigation as a fallback.
       // A theme integration can handle the cancelable event to render in place.
       host.location.reload();
     } catch (_) { /* A theme UI failure must not turn confirmed deletion into a retry. */ }

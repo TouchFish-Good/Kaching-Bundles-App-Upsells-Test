@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import Handlebars from 'handlebars';
-import {parseHTML} from 'linkedom';
+import {parseHTML,DOMParser} from 'linkedom';
 const source=()=>fs.readFileSync(new URL('../../theme-app-extension/public/cart-associations.js',import.meta.url),'utf8');
 function load(host={}) { vm.runInNewContext(source(),{globalThis:host,URL,URLSearchParams,setTimeout,clearTimeout,AbortController,console}); return host.QuantityBreaksCart; }
 function line(role='gift',context='one',id=role,groupId=id,extra={}) {return {id,key:`${id}:${groupId}`,variant_id:id,group_id:groupId,product_id:role==='main'?'source':id,quantity:1,properties:Object.entries({_qb_protocol:'gift-bundles-v1',_qb_campaign:'campaign',_qb_context:context,_qb_source_product:'source',_qb_role:role,...(role==='main'?{}:{_qb_rule:role})}).map(([name,value])=>({name,value,type:'text',roleVisibility:'none'})),...extra};}
@@ -517,4 +517,45 @@ test('actual source synchronization updates properties once without resending qu
 });
 test('a deleted source line during final reread cannot be recreated by metadata synchronization',async()=>{
  let reads=0;const h=harness({currency:'USD',items:[sourceLine()]},{badgePayload:{version:1,discountIds:['owned'],sources:sourceRegistry},fetcher:async(url,init,get,set)=>{if(url==='/api/carts/ajax-cart'&&++reads===2)set({currency:'USD',items:[]});assert.notEqual(url,'/cart/update');return {ok:true,json:async()=>copy(get())};}});h.host.Shopline={handle:'shop'};await h.api.reconcile();assert.equal(h.cart.items.length,0);
+});
+
+test('real OS2.1 cart media structure anchors gift bundle and multi badges on the product image',async()=>{
+ const html=fs.readFileSync(new URL('./fixtures/os21-cart-item.html',import.meta.url),'utf8');
+ const id='18077565423296336395943770',key=id+':1d7080272ba7439eb08e459813904fba';
+ for(const role of ['gift','bundle','main']){
+  const item=line(role,'one',id,'numeric-group',{key,...(role==='main'?{line_level_discount_allocations:[allocation()]}:{})});
+  const h=harness({items:role==='main'?[item]:[line('main'),item]});h.host.Shopline={handle:'shop'};h.host.document.body.innerHTML=html;
+  await h.api.reconcile();const kind=role==='main'?'multi':role,badge=h.host.document.querySelector(`[data-qb-${kind}-badge]`);
+  assert.ok(badge,role+' should render on the supplied OS2.1 row');assert.equal(badge.parentElement.classList.contains('cart-item__media'),true);assert.equal(h.host.document.querySelectorAll('[data-qb-'+kind+'-badge]').length,1);assert.equal(badge.style.top,'0');assert.equal(badge.style.left,'0');
+  assert.equal(h.host.document.querySelector('button[name=plus]').hasAttribute('disabled'),role==='gift');
+  h.host.document.body.innerHTML=html;await h.api.reconcile();assert.equal(h.host.document.querySelectorAll('[data-qb-'+kind+'-badge]').length,1);
+ }
+});
+
+function os21Drawer(h){h.host.DOMParser=DOMParser;h.host.document.body.innerHTML='<div hidden data-qb-cart-shop-id="123"></div><cart-drawer class="active"><div id="CartDrawer"><div class="cart-drawer__body"><span>stale gift</span></div></div><div id="overlay">keep overlay</div></cart-drawer><cart-drawer-items></cart-drawer-items><div id="cart-icon-bubble"><span id="cart-icon-bubble-wrapper">1</span></div>';h.host.document.querySelector('cart-drawer-items').currentItemCount=9;h.host.document.querySelector('cart-drawer-items').getSectionsToRender=()=>[{id:'CartDrawer',section:'cart-drawer',selector:'.cart-drawer__body'},{id:'cart-icon-bubble',section:'cart-icon-bubble',selector:'#cart-icon-bubble-wrapper'}];}
+test('OS2.1 cleanup refreshes native drawer sections and cart count without page navigation or reopening',async()=>{
+ const h=harness({items:[line()]},{fetcher:async(url,init,get,set)=>{if(url==='/cart/update')set({items:[]});if(String(url).includes('sections='))return {ok:true,json:async()=>({'cart-drawer':'<div class="cart-drawer__body">empty cart</div>','cart-icon-bubble':'<div id="cart-icon-bubble-wrapper">0</div>'})};return {ok:true,json:async()=>copy(get())};}});os21Drawer(h);await h.api.reconcile();
+ assert.equal(h.reloaded,0);assert.equal(h.host.document.querySelector('cart-drawer-items').currentItemCount,0);assert.equal(h.host.document.querySelector('.cart-drawer__body').textContent,'empty cart');assert.equal(h.host.document.querySelector('#cart-icon-bubble-wrapper').textContent,'0');assert.equal(h.host.document.querySelector('cart-drawer').classList.contains('active'),true);assert.equal(h.host.document.querySelector('#overlay').textContent,'keep overlay');assert.equal(h.calls.filter(c=>String(c.url).includes('sections=')).length,1);
+});
+test('OS2.1 partial section failure keeps current DOM and never falls back to a page reload',async()=>{
+ const h=harness({items:[line()]},{fetcher:async(url,init,get,set)=>{if(url==='/cart/update')set({items:[]});if(String(url).includes('sections='))return {ok:true,json:async()=>({'cart-drawer':null,'cart-icon-bubble':'<div id="cart-icon-bubble-wrapper">0</div>'})};return {ok:true,json:async()=>copy(get())};}});os21Drawer(h);await h.api.reconcile();assert.equal(h.reloaded,0);assert.equal(h.host.document.querySelector('.cart-drawer__body').textContent,'stale gift');assert.equal(h.host.document.querySelector('#cart-icon-bubble-wrapper').textContent,'1');
+});
+
+test('OS2.1 stale section responses cannot overwrite a newer cart mutation',async()=>{
+ let release,entered;const wait=new Promise(resolve=>{release=resolve;}),started=new Promise(resolve=>{entered=resolve;});
+ const h=harness({items:[line()]},{fetcher:async(url,init,get,set)=>{if(url==='/cart/update')set({items:[]});if(String(url).includes('sections=')){entered();await wait;return {ok:true,json:async()=>({'cart-drawer':'<div class="cart-drawer__body">stale rendered cart</div>','cart-icon-bubble':'<div id="cart-icon-bubble-wrapper">0</div>'})};}return {ok:true,json:async()=>copy(get())};}});os21Drawer(h);
+ const running=h.api.reconcile();await started;await h.host.fetch('/cart/add',{method:'POST',body:'{}'});release();await running;assert.equal(h.reloaded,0);assert.equal(h.host.document.querySelector('.cart-drawer__body').textContent,'stale gift');
+});
+
+test('OS2.1 badge colors accept real string settings as well as hex objects and missing defaults',()=>{
+ const source=fs.readFileSync(new URL('../../theme-app-extension/compatibility/blocks/app-embed-block.html',import.meta.url),'utf8').split('<script')[0],hb=Handlebars.create();hb.registerHelper('t',()=> 'Label');
+ for(const form of ['string','object','missing']){
+  const settings={};for(const kind of ['gift','bundle','multi']){settings[kind+'_badge_background']=form==='string'?'#123456':form==='object'?{hex:'#123456'}:undefined;settings[kind+'_badge_color']=form==='string'?'#abcdef':form==='object'?{hex:'#abcdef'}:undefined;}
+  const {document}=parseHTML(hb.compile(source)({block:{settings},shop:{id:'123'}}));
+  for(const kind of ['gift','bundle','multi']){const node=document.querySelector('[data-qb-'+kind+'-badge-config]');assert.equal(node.style.getPropertyValue('--qb-cart-'+kind+'-badge-color').trim(),form==='missing'?'#ffffff':'#abcdef');assert.equal(node.style.getPropertyValue('--qb-cart-'+kind+'-badge-background').trim(),form==='missing'?{gift:'#E91E63',bundle:'#7C3AED',multi:'#6d57ff'}[kind]:'#123456');}
+ }
+});
+
+test('source metadata changes in an open OS2.1 product-page drawer also refresh locally',async()=>{
+ const h=harness({currency:'USD',items:[sourceLine()]},{badgePayload:{version:1,discountIds:['owned'],sources:sourceRegistry},fetcher:async(url,init,get,set)=>{if(url==='/cart/update'){const cart=copy(get());cart.items[0].properties=JSON.parse(init.body).properties;set(cart);}if(String(url).includes('sections='))return {ok:true,json:async()=>({'cart-drawer':'<div class="cart-drawer__body">updated metadata</div>','cart-icon-bubble':'<div id="cart-icon-bubble-wrapper">1</div>'})};return {ok:true,json:async()=>copy(get())};}});h.host.Shopline={handle:'shop'};h.host.location.href='https://shop.test/products/main';os21Drawer(h);await h.api.reconcile();assert.equal(h.reloaded,0);assert.equal(h.host.document.querySelector('.cart-drawer__body').textContent,'updated metadata');
 });

@@ -8,7 +8,7 @@
   data-font-size="{{ block.settings.gift_badge_font_size }}"
   data-icon-size="{{ block.settings.gift_badge_icon_size }}"
   data-radius="{{ block.settings.gift_badge_radius }}"
-  style="--qb-cart-gift-badge-background: {{ block.settings.gift_badge_background.hex }}; --qb-cart-gift-badge-color: {{ block.settings.gift_badge_color.hex }};"></div>
+  style="--qb-cart-gift-badge-background: {{#if block.settings.gift_badge_background.hex}}{{ block.settings.gift_badge_background.hex }}{{else}}{{#if block.settings.gift_badge_background}}{{ block.settings.gift_badge_background }}{{else}}#E91E63{{/if}}{{/if}}; --qb-cart-gift-badge-color: {{#if block.settings.gift_badge_color.hex}}{{ block.settings.gift_badge_color.hex }}{{else}}{{#if block.settings.gift_badge_color}}{{ block.settings.gift_badge_color }}{{else}}#ffffff{{/if}}{{/if}};"></div>
 <div hidden data-qb-bundle-badge-config
   data-enabled="{{ block.settings.bundle_badge_enabled }}"
   data-show-text="{{ block.settings.bundle_badge_show_text }}"
@@ -18,7 +18,7 @@
   data-font-size="{{ block.settings.bundle_badge_font_size }}"
   data-icon-size="{{ block.settings.bundle_badge_icon_size }}"
   data-radius="{{ block.settings.bundle_badge_radius }}"
-  style="--qb-cart-bundle-badge-background: {{ block.settings.bundle_badge_background.hex }}; --qb-cart-bundle-badge-color: {{ block.settings.bundle_badge_color.hex }};"></div>
+  style="--qb-cart-bundle-badge-background: {{#if block.settings.bundle_badge_background.hex}}{{ block.settings.bundle_badge_background.hex }}{{else}}{{#if block.settings.bundle_badge_background}}{{ block.settings.bundle_badge_background }}{{else}}#7C3AED{{/if}}{{/if}}; --qb-cart-bundle-badge-color: {{#if block.settings.bundle_badge_color.hex}}{{ block.settings.bundle_badge_color.hex }}{{else}}{{#if block.settings.bundle_badge_color}}{{ block.settings.bundle_badge_color }}{{else}}#ffffff{{/if}}{{/if}};"></div>
 <div hidden data-qb-multi-badge-config
   data-enabled="{{ block.settings.multi_badge_enabled }}"
   data-show-text="{{ block.settings.multi_badge_show_text }}"
@@ -28,7 +28,7 @@
   data-font-size="{{ block.settings.multi_badge_font_size }}"
   data-icon-size="{{ block.settings.multi_badge_icon_size }}"
   data-radius="{{ block.settings.multi_badge_radius }}"
-  style="--qb-cart-multi-badge-background: {{ block.settings.multi_badge_background.hex }}; --qb-cart-multi-badge-color: {{ block.settings.multi_badge_color.hex }};"></div>
+  style="--qb-cart-multi-badge-background: {{#if block.settings.multi_badge_background.hex}}{{ block.settings.multi_badge_background.hex }}{{else}}{{#if block.settings.multi_badge_background}}{{ block.settings.multi_badge_background }}{{else}}#6d57ff{{/if}}{{/if}}; --qb-cart-multi-badge-color: {{#if block.settings.multi_badge_color.hex}}{{ block.settings.multi_badge_color.hex }}{{else}}{{#if block.settings.multi_badge_color}}{{ block.settings.multi_badge_color }}{{else}}#ffffff{{/if}}{{/if}};"></div>
 <script src="{{ asset_url 'cart-associations.js' }}" defer></script>
 {{#schema}}
 {
