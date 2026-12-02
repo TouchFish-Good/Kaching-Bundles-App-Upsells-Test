@@ -244,11 +244,11 @@
       background:node ? node.style.getPropertyValue(`--qb-cart-${kind}-badge-background`) || 'transparent' : '',
       color:node?.style.getPropertyValue(`--qb-cart-${kind}-badge-color`) || '' };
   }
-  function applyBadgeConfig(slot, kind, config) {
+  function applyBadgeConfig(slot, kind, config, inline = false) {
     const prefix = `--qb-cart-${kind}-badge-`;
     const properties = {
-      top:config.position.startsWith('top') ? '0' : 'auto', bottom:config.position.startsWith('bottom') ? '0' : 'auto',
-      left:config.position.endsWith('left') ? '0' : 'auto', right:config.position.endsWith('right') ? '0' : 'auto',
+      top:inline ? '' : config.position.startsWith('top') ? '0' : 'auto', bottom:inline ? '' : config.position.startsWith('bottom') ? '0' : 'auto',
+      left:inline ? '' : config.position.endsWith('left') ? '0' : 'auto', right:inline ? '' : config.position.endsWith('right') ? '0' : 'auto',
       [prefix+'font-size']:`${config.fontSize}px`, [prefix+'icon-size']:`${config.iconSize}px`, [prefix+'radius']:`${config.radius}px`,
       [prefix+'background']:config.background, [prefix+'color']:config.color,
     };
@@ -280,8 +280,9 @@
       renderGiftQuantityLimits(giftQuantities());
       const roles = cartBadgeRoles(), liveAnchors = new Set();
       const configs = Object.fromEntries(badgeKinds.map(kind => [kind, badgeConfig(kind)]));
+      const legacy = !!host.document.querySelector('[data-qb-cart-shop-id]') || String(host.Shopline?.themeTypeVersion) === '2.1';
       for (const row of host.document.querySelectorAll('.cart-item[data-key]')) {
-        const picture = row.querySelector('.cart-item__picture') || row.querySelector('.cart-item__media');
+        const picture = legacy ? row.querySelector('.cart-item__details') : row.querySelector('.cart-item__picture');
         const kind = roles.get(row.getAttribute('data-key')), config = configs[kind];
         const owned = [...row.querySelectorAll(badgeSelector)];
         const visible = config?.enabled && (config.showText || config.showIcon) && picture;
@@ -297,10 +298,11 @@
           }
         }
         if (badge.getAttribute('aria-label') !== config.label) badge.setAttribute('aria-label', config.label);
-        applyBadgeConfig(badge, kind, config);
-        for (const other of badgeKinds) picture.classList.toggle(`qb-cart-${other}-badge-anchor`, other === kind);
+        applyBadgeConfig(badge, kind, config, legacy);
+        badge.classList.toggle(prefix+'--details', legacy);
+        for (const other of badgeKinds) picture.classList.toggle(`qb-cart-${other}-badge-anchor`, !legacy && other === kind);
         badgeAnchors.add(picture); liveAnchors.add(picture);
-        if (badge.parentElement !== picture) picture.appendChild(badge);
+        if (badge.parentElement !== picture || (legacy && picture.lastElementChild !== badge)) picture.appendChild(badge);
       }
       for (const picture of badgeAnchors) {
         if (liveAnchors.has(picture)) continue;
@@ -314,6 +316,7 @@
           return `
 :where(${cls}-anchor) { position: relative; }
 ${cls} { position: absolute; top: 0; left: 0; z-index: 1; display: inline-flex; max-width: 100%; box-sizing: border-box; pointer-events: none; }
+${cls}--details { position: static; width: fit-content; margin-top: 6px; z-index: auto; }
 ${cls}__text { display: inline-flex; align-items: center; justify-content: center; flex-wrap: wrap; max-width: 100%; box-sizing: border-box; gap: 3px; padding: 3px 6px; border-radius: var(${token}radius, 4px); background: var(${token}background, ${badgeDefaults[kind].background}); color: var(${token}color, #fff); font-family: inherit; font-size: var(${token}font-size, 11px); font-weight: 600; line-height: 1.2; white-space: nowrap; text-align: left; }
 ${cls}__label { white-space: normal; overflow-wrap: anywhere; min-width: 0; }
 ${cls}__label[hidden], ${cls}__icon[hidden] { display: none; }

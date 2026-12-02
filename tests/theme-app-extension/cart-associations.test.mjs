@@ -355,7 +355,7 @@ test('both app embed schemas expose gift badge switch, corners, gradient, color 
   const template=fs.readFileSync(new URL(`../../theme-app-extension/${folder}/app-embed-block.html`,import.meta.url),'utf8');const schema=JSON.parse(template.match(/{{#schema}}([\s\S]*?){{\/schema}}/)[1]);
   const settings=Object.fromEntries(schema.settings.map(s=>[s.id,s]));
   assert.equal(settings.gift_badge_enabled?.type,'switch');assert.equal(settings.gift_badge_enabled.default,true);
-  assert.deepEqual(settings.gift_badge_position.options.map(o=>o.value),['top-left','top-right','bottom-left','bottom-right']);
+  if(folder==='blocks')assert.deepEqual(settings.gift_badge_position.options.map(o=>o.value),['top-left','top-right','bottom-left','bottom-right']);else for(const kind of ['gift','bundle','multi']){assert.equal(settings[kind+'_badge_position'],undefined);assert.ok(!template.includes('data-position='));}
   assert.equal(settings.gift_badge_background.type,folder==='blocks'?'color_background':'color');assert.equal(settings.gift_badge_background.default,folder==='blocks'?'linear-gradient(134deg, #E91E63 0%, #FF6584 100%)':'#E91E63');assert.equal(settings.gift_badge_color.type,'color');assert.equal(settings.gift_badge_color.default,'#ffffff');
   for(const id of ['gift_badge_font_size','gift_badge_icon_size'])assert.equal(settings[id].type,'range');
   assert.match(template,/data-qb-gift-badge-config/);
@@ -407,7 +407,7 @@ test('every existing storefront locale renders a gift badge through the OS2.1 em
   hb.registerHelper('t',key=>key.split('.').reduce((v,k)=>v?.[k],schema.locales[locale])||key);
   const settings=Object.fromEntries(schema.settings.map(s=>[s.id,s.default]));
   assert.equal(settings.gift_badge_show_text,true);assert.equal(settings.gift_badge_show_icon,true);
-  const h=harness({items:[line('main'),line()]});h.host.document.body.innerHTML=hb.compile(template.split('<script')[0])({block:{settings}})+quantityRow('gift:gift');await h.api.reconcile();
+  const h=harness({items:[line('main'),line()]});h.host.document.body.innerHTML=hb.compile(template.split('<script')[0])({block:{settings}})+'<div class="cart-item" data-key="gift:gift"><div class="cart-item__details"></div></div>';await h.api.reconcile();
   assert.equal(h.host.document.querySelector('.qb-cart-gift-badge__label').textContent,label,locale);
   if(locale==='zh-hans-cn')assert.equal(label,'赠品');if(locale==='zh-hant-tw')assert.equal(label,'贈品');if(locale==='en')assert.equal(label,'Gift');
  }
@@ -519,16 +519,17 @@ test('a deleted source line during final reread cannot be recreated by metadata 
  let reads=0;const h=harness({currency:'USD',items:[sourceLine()]},{badgePayload:{version:1,discountIds:['owned'],sources:sourceRegistry},fetcher:async(url,init,get,set)=>{if(url==='/api/carts/ajax-cart'&&++reads===2)set({currency:'USD',items:[]});assert.notEqual(url,'/cart/update');return {ok:true,json:async()=>copy(get())};}});h.host.Shopline={handle:'shop'};await h.api.reconcile();assert.equal(h.cart.items.length,0);
 });
 
-test('real OS2.1 cart media structure anchors gift bundle and multi badges on the product image',async()=>{
+test('real OS2.1 cart details append gift bundle and multi badges as the last child',async()=>{
  const html=fs.readFileSync(new URL('./fixtures/os21-cart-item.html',import.meta.url),'utf8');
  const id='18077565423296336395943770',key=id+':1d7080272ba7439eb08e459813904fba';
  for(const role of ['gift','bundle','main']){
   const item=line(role,'one',id,'numeric-group',{key,...(role==='main'?{line_level_discount_allocations:[allocation()]}:{})});
-  const h=harness({items:role==='main'?[item]:[line('main'),item]});h.host.Shopline={handle:'shop'};h.host.document.body.innerHTML=html;
+  const h=harness({items:role==='main'?[item]:[line('main'),item]});h.host.Shopline={handle:'shop'};h.host.document.body.innerHTML='<div hidden data-qb-cart-shop-id="123"></div>'+html;
   await h.api.reconcile();const kind=role==='main'?'multi':role,badge=h.host.document.querySelector(`[data-qb-${kind}-badge]`);
-  assert.ok(badge,role+' should render on the supplied OS2.1 row');assert.equal(badge.parentElement.classList.contains('cart-item__media'),true);assert.equal(h.host.document.querySelectorAll('[data-qb-'+kind+'-badge]').length,1);assert.equal(badge.style.top,'0');assert.equal(badge.style.left,'0');
+  assert.ok(badge,role+' should render on the supplied OS2.1 row');assert.equal(badge.parentElement.classList.contains('cart-item__details'),true);assert.equal(badge.parentElement.lastElementChild,badge);assert.equal(h.host.document.querySelector('.cart-item__media [data-qb-'+kind+'-badge]'),null);assert.equal(badge.classList.contains('qb-cart-'+kind+'-badge--details'),true);assert.equal(h.host.document.querySelectorAll('[data-qb-'+kind+'-badge]').length,1);assert.ok(!badge.style.top);assert.ok(!badge.style.left);
+  badge.parentElement.insertAdjacentHTML('beforeend','<span class="native-note">Native note</span>');await h.api.reconcile();assert.equal(badge.parentElement.lastElementChild,badge);
   assert.equal(h.host.document.querySelector('button[name=plus]').hasAttribute('disabled'),role==='gift');
-  h.host.document.body.innerHTML=html;await h.api.reconcile();assert.equal(h.host.document.querySelectorAll('[data-qb-'+kind+'-badge]').length,1);
+  h.host.document.body.innerHTML='<div hidden data-qb-cart-shop-id="123"></div>'+html;await h.api.reconcile();assert.equal(h.host.document.querySelectorAll('[data-qb-'+kind+'-badge]').length,1);
  }
 });
 
@@ -558,4 +559,8 @@ test('OS2.1 badge colors accept real string settings as well as hex objects and 
 
 test('source metadata changes in an open OS2.1 product-page drawer also refresh locally',async()=>{
  const h=harness({currency:'USD',items:[sourceLine()]},{badgePayload:{version:1,discountIds:['owned'],sources:sourceRegistry},fetcher:async(url,init,get,set)=>{if(url==='/cart/update'){const cart=copy(get());cart.items[0].properties=JSON.parse(init.body).properties;set(cart);}if(String(url).includes('sections='))return {ok:true,json:async()=>({'cart-drawer':'<div class="cart-drawer__body">updated metadata</div>','cart-icon-bubble':'<div id="cart-icon-bubble-wrapper">1</div>'})};return {ok:true,json:async()=>copy(get())};}});h.host.Shopline={handle:'shop'};h.host.location.href='https://shop.test/products/main';os21Drawer(h);await h.api.reconcile();assert.equal(h.reloaded,0);assert.equal(h.host.document.querySelector('.cart-drawer__body').textContent,'updated metadata');
+});
+
+test('OS2.1 never falls back to an image badge if details are absent',async()=>{
+ const h=harness({items:[line('main'),line('gift')]});h.host.document.body.innerHTML='<div hidden data-qb-cart-shop-id="123"></div>'+quantityRow('gift:gift');await h.api.reconcile();assert.equal(h.host.document.querySelector('[data-qb-gift-badge]'),null);assert.ok(h.host.document.querySelector('button[name=plus]').hasAttribute('disabled'));
 });

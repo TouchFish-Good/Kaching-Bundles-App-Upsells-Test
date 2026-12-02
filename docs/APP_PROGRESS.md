@@ -1539,3 +1539,11 @@ Verification: cart tests58/58; Worker source registry Node unit3/3 and typecheck
 - Local Chrome screenshots and simulated deletion proof are in local/os21-cart-compatibility. Tests cover all3 badges on the exact user HTML, retained quantity guards, no-navigation native section refresh, atomic partial failures, stale response suppression and all3 color value forms. JS syntax, theme synchronization/check and diff checks pass. Real extension publication/end-to-end store mutation remain pending; not pushed/deployed.
 
 Final follow-up: open legacy cart-drawer.active is recognized for metadata refresh on product pages, and native currentItemCount is synchronized after fragment replacement. OS2.1 targeted8/8 pass; final cart suite64/64 pass. Full theme run before this final follow-up was239/240, sole existing default radius mismatch. Actual live fragment GET succeeded; destructive store operations remain untested.
+
+## 2026-12-02 OS2.1 badges inside cart details (local)
+
+User requested only OS2.1 placement change: all3 badges now append as the last child of .cart-item__details in normal document flow (position:static). Existing labels move to the end after native content is appended, without duplication; missing details do not fall back to image placement. Gift quantity protection remains independent. Removed OS2.1 gift/bundle/multi *_badge_position schema settings and data-position bindings; saved legacy position values are ignored. OS3 retains image anchors and all corner settings. No focus CSS changes.
+
+Canonical/runtime compatibility assets synchronized; template shrinks to93906 total block bytes. Cart suite65/65, theme:check, JS syntax and diff check pass. Local Chrome checks all3 labels, computed static position, last-child/no-image invariants and association deletion section refresh; reference and result screenshots in local/os21-cart-details. Actual published storefront/editor behavior remains unverified. Not pushed/deployed.
+
+Full theme verification for this batch:241/242 passed; sole existing default desktop/mobile radius10px/8px mismatch remains unchanged.

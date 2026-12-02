@@ -4,7 +4,6 @@
   data-show-text="{{ block.settings.gift_badge_show_text }}"
   data-show-icon="{{ block.settings.gift_badge_show_icon }}"
   data-label="{{t 'app_block.widget.cart_gift_badge'}}"
-  data-position="{{ block.settings.gift_badge_position }}"
   data-font-size="{{ block.settings.gift_badge_font_size }}"
   data-icon-size="{{ block.settings.gift_badge_icon_size }}"
   data-radius="{{ block.settings.gift_badge_radius }}"
@@ -14,7 +13,6 @@
   data-show-text="{{ block.settings.bundle_badge_show_text }}"
   data-show-icon="{{ block.settings.bundle_badge_show_icon }}"
   data-label="{{t 'app_block.widget.cart_bundle_badge'}}"
-  data-position="{{ block.settings.bundle_badge_position }}"
   data-font-size="{{ block.settings.bundle_badge_font_size }}"
   data-icon-size="{{ block.settings.bundle_badge_icon_size }}"
   data-radius="{{ block.settings.bundle_badge_radius }}"
@@ -24,7 +22,6 @@
   data-show-text="{{ block.settings.multi_badge_show_text }}"
   data-show-icon="{{ block.settings.multi_badge_show_icon }}"
   data-label="{{t 'app_block.widget.cart_multi_badge'}}"
-  data-position="{{ block.settings.multi_badge_position }}"
   data-font-size="{{ block.settings.multi_badge_font_size }}"
   data-icon-size="{{ block.settings.multi_badge_icon_size }}"
   data-radius="{{ block.settings.multi_badge_radius }}"
@@ -56,30 +53,6 @@
       "id": "gift_badge_show_icon",
       "label": "显示图标",
       "default": true
-    },
-    {
-      "type": "select",
-      "id": "gift_badge_position",
-      "label": "标签位置",
-      "options": [
-        {
-          "value": "top-left",
-          "label": "左上"
-        },
-        {
-          "value": "top-right",
-          "label": "右上"
-        },
-        {
-          "value": "bottom-left",
-          "label": "左下"
-        },
-        {
-          "value": "bottom-right",
-          "label": "右下"
-        }
-      ],
-      "default": "top-left"
     },
     {
       "type": "color",
@@ -143,30 +116,6 @@
       "default": true
     },
     {
-      "type": "select",
-      "id": "bundle_badge_position",
-      "label": "标签位置",
-      "options": [
-        {
-          "value": "top-left",
-          "label": "左上"
-        },
-        {
-          "value": "top-right",
-          "label": "右上"
-        },
-        {
-          "value": "bottom-left",
-          "label": "左下"
-        },
-        {
-          "value": "bottom-right",
-          "label": "右下"
-        }
-      ],
-      "default": "top-left"
-    },
-    {
       "type": "color",
       "id": "bundle_badge_background",
       "label": "背景颜色",
@@ -226,30 +175,6 @@
       "id": "multi_badge_show_icon",
       "label": "显示图标",
       "default": true
-    },
-    {
-      "type": "select",
-      "id": "multi_badge_position",
-      "label": "标签位置",
-      "options": [
-        {
-          "value": "top-left",
-          "label": "左上"
-        },
-        {
-          "value": "top-right",
-          "label": "右上"
-        },
-        {
-          "value": "bottom-left",
-          "label": "左下"
-        },
-        {
-          "value": "bottom-right",
-          "label": "右下"
-        }
-      ],
-      "default": "top-left"
     },
     {
       "type": "color",
