@@ -63,16 +63,16 @@ export function registerStorefrontRoutes(app: App): void {
       if (shopId !== undefined && !/^\d{1,64}$/.test(shopId)) return c.json({error:'Invalid shop identity.'}, 400);
       const shop = shopId ? await sessions.getInstalledHandleByStoreId(shopId) : c.req.query('shop');
       if (!shop || !/^[a-z0-9][a-z0-9-]{0,127}$/i.test(shop)) return c.json({error:'Invalid shop identity.'}, 400);
-      const empty = {version:1, discountIds:[] as string[]};
+      const empty = {version:1, discountIds:[] as string[], sources:[] as Array<{id:string;campaignId:string;name:string}>};
       if (!(await sessions.getInstalledStoreId(shop)) || !hasSubscriptionAccess(await new D1SubscriptionRepository(c.env.DB).readEntitlement(c.env.SHOPLINE_APP_KEY, shop))) return c.json(empty);
       const repository = new D1CampaignRepository(c.env.DB), now = c.env.now?.() ?? Date.now();
-      const discountIds: string[] = [];
+      const discountIds: string[] = [], sources: Array<{id:string;campaignId:string;name:string}> = [];
       for (const campaign of await repository.list(shop)) {
         if (campaign.status !== 'active' || (campaign.startsAt && Date.parse(campaign.startsAt) > now) || (campaign.endsAt && Date.parse(campaign.endsAt) <= now)) continue;
         const publication = await repository.getPublication(shop, campaign.id);
-        if (publication.state === 'active' && publication.discountId) discountIds.push(publication.discountId);
+        if (publication.state === 'active' && publication.discountId) { discountIds.push(publication.discountId); sources.push({id:publication.discountId,campaignId:campaign.id,name:campaign.name}); }
       }
-      return c.json({version:1, discountIds:[...new Set(discountIds)]});
+      return c.json({version:1, discountIds:[...new Set(discountIds)], sources});
     } catch { return c.json({error:'Badge identity unavailable.'}, 503); }
   });
 

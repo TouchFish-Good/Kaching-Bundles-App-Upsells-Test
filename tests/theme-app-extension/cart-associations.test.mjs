@@ -492,3 +492,29 @@ test('unavailable, malformed or revoked discount identity responses cannot prese
  const item={id:'ordinary',variant_id:'ordinary',key:'ordinary:hash',quantity:2,properties:[],line_level_discount_allocations:[allocation()]};
  for(const options of [{badgeFailure:true},{badgePayload:{version:1,discountIds:[]}},{badgePayload:{discountIds:['owned']}},{badgePayload:{version:1,discountIds:[123]}}]){const h=harness({items:[item]},options);h.host.Shopline={handle:'shop'};h.host.document.body.innerHTML=quantityRow('ordinary:hash');await h.api.reconcile();assert.equal(h.host.document.querySelector('[data-qb-multi-badge]'),null);}
 });
+
+function sourceLine(extra={}) {return {...line('main','ctx','sku','group'),properties:[...line('main','ctx','sku','group').properties,{name:'Discount Source',value:'Sale',type:'link',urls:['https://shop.myshopline.com/admin/apps/duojianzhekou-ceshihuanjing?path=%2Fquantity-breaks%2Fcampaigns%2Fcampaign%2Fedit'],roleVisibility:'merchant'},{name:'Size',value:'XL',type:'text',roleVisibility:'all'}],line_level_discount_allocations:[allocation('owned',13.2),allocation('unrelated',100)],...extra};}
+const sourceRegistry=[{id:'owned',campaignId:'campaign',name:'Sale'}];
+test('Discount Source uses the actual matching line allocation and market currency, preserves properties and omits quantity',()=>{
+ const h=harness({items:[]});h.host.Shopline={handle:'shop'};const item=sourceLine();const [update]=h.api.sourceUpdates({currency:'USD',items:[item]},sourceRegistry);
+ assert.equal(update.id,'sku');assert.equal(update.groupId,'group');assert.equal(Object.hasOwn(update,'quantity'),false);assert.equal(update.properties.find(p=>p.name==='Discount Source').value,'Sale｜USD 13.20');assert.equal(update.properties.find(p=>p.name==='Size').value,'XL');assert.equal(update.properties.find(p=>p.name==='Discount Source').roleVisibility,'merchant');assert.deepEqual(copy(update.properties.find(p=>p.name==='Discount Source').urls),item.properties.find(p=>p.name==='Discount Source').urls);
+ assert.equal(h.api.sourceUpdates({currency:'USD',items:[{...item,properties:update.properties}]},sourceRegistry).length,0);
+ for(const [currency,amount,value] of [['JPY',120,'Sale｜JPY 120'],['KWD','1.234','Sale｜KWD 1.234']]){assert.equal(h.api.sourceUpdates({currency,items:[sourceLine({line_level_discount_allocations:[allocation('owned',amount)]})]},sourceRegistry)[0].properties.find(p=>p.name==='Discount Source').value,value);}
+ assert.equal(h.api.sourceUpdates({currency:'USD',items:[sourceLine({line_level_discount_allocations:[]})]},sourceRegistry)[0].properties.find(p=>p.name==='Discount Source').value,'Sale｜USD 0.00');
+});
+test('source amount updates reject ambiguous rows, malformed amounts, unavailable identity, and foreign links',()=>{
+ const h=harness({items:[]});h.host.Shopline={handle:'shop'};
+ assert.equal(h.api.sourceUpdates({currency:'USD',items:[sourceLine(),sourceLine()]},sourceRegistry).length,0);
+ assert.equal(h.api.sourceUpdates({currency:'USD',items:[sourceLine()]},[]).length,0);
+ for(const amount of ['bad',-1,0.001,Infinity])assert.equal(h.api.sourceUpdates({currency:'USD',items:[sourceLine({line_level_discount_allocations:[allocation('owned',amount)]})]},sourceRegistry).length,0);
+ const wrong=sourceLine();wrong.properties.find(p=>p.name==='Discount Source').urls=['https://other.myshopline.com/admin/apps/duojianzhekou-ceshihuanjing?path=%2Fquantity-breaks%2Fcampaigns%2Fcampaign%2Fedit'];assert.equal(h.api.sourceUpdates({currency:'USD',items:[wrong]},sourceRegistry).length,0);
+});
+
+test('actual source synchronization updates properties once without resending quantity or repeating a settled update',async()=>{
+ let writes=0;const h=harness({currency:'USD',items:[sourceLine()]},{badgePayload:{version:1,discountIds:['owned'],sources:sourceRegistry},fetcher:async(url,init,get,set)=>{if(url==='/cart/update'){writes++;const body=JSON.parse(init.body);assert.equal(Object.hasOwn(body,'quantity'),false);assert.equal(body.id,'sku');assert.equal(body.groupId,'group');const cart=copy(get());cart.items[0].properties=body.properties;set(cart);}return {ok:true,json:async()=>copy(get())};}});h.host.Shopline={handle:'shop'};
+ await h.api.reconcile();assert.equal(writes,1);assert.equal(h.cart.items[0].properties.find(p=>p.name==='Discount Source').value,'Sale｜USD 13.20');await h.api.reconcile();assert.equal(writes,1);
+ h.cart={...h.cart,items:[{...h.cart.items[0],quantity:1,line_level_discount_allocations:[allocation('owned',5)]}]};await h.api.reconcile();assert.equal(writes,2);assert.equal(h.cart.items[0].properties.find(p=>p.name==='Discount Source').value,'Sale｜USD 5.00');
+});
+test('a deleted source line during final reread cannot be recreated by metadata synchronization',async()=>{
+ let reads=0;const h=harness({currency:'USD',items:[sourceLine()]},{badgePayload:{version:1,discountIds:['owned'],sources:sourceRegistry},fetcher:async(url,init,get,set)=>{if(url==='/api/carts/ajax-cart'&&++reads===2)set({currency:'USD',items:[]});assert.notEqual(url,'/cart/update');return {ok:true,json:async()=>copy(get())};}});h.host.Shopline={handle:'shop'};await h.api.reconcile();assert.equal(h.cart.items.length,0);
+});

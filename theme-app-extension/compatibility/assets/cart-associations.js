@@ -47,7 +47,7 @@
   let badgeCart = null, badgeTimer = null;
   const quantityControls = new Map();
   const badgeAnchors = new Set();
-  const api = { plan, reconcile, schedule };
+  const api = { plan, reconcile, schedule, sourceUpdates };
   host.QuantityBreaksCart = api;
   function isCartWrite(input, init) {
     try {
@@ -147,22 +147,74 @@
     });
   }
   async function readBadgeDiscountIds(cart) {
-    if (!cart?.items?.some(line => Array.isArray(line.line_level_discount_allocations) && line.line_level_discount_allocations.some(a => Number(a?.amount) > 0))) return new Set();
+    if (!cart?.items?.some(line => line.properties?.some(p => p.name === 'Discount Source') || (Array.isArray(line.line_level_discount_allocations) && line.line_level_discount_allocations.some(a => Number(a?.amount) > 0)))) return {ids:new Set(),sources:[]};
     const config = host.document.querySelector('[data-qb-cart-shop], [data-qb-cart-shop-id]');
     const shop = config?.getAttribute('data-qb-cart-shop') || host.Shopline?.handle;
     const shopId = config?.getAttribute('data-qb-cart-shop-id');
     const query = new URLSearchParams();
     if (shopId) query.set('shopId', shopId);
     else if (typeof shop === 'string') query.set('shop', shop.replace(/\.myshopline\.com$/i, ''));
-    else return new Set();
+    else return {ids:new Set(),sources:[]};
     const controller = new AbortController(), timeout = setTimeout(() => controller.abort(), 5000);
     try {
       const response = await rawFetch('https://app-test.vswwy.cn/public/quantity-breaks/cart-badges?' + query, {credentials:'omit', signal:controller.signal});
-      if (!response.ok) return new Set();
+      if (!response.ok) return {ids:new Set(),sources:[]};
       const payload = await response.json();
-      return payload?.version === 1 && Array.isArray(payload.discountIds) && payload.discountIds.every(text) ? new Set(payload.discountIds) : new Set();
-    } catch (_) { return new Set(); }
+      if (payload?.version !== 1 || !Array.isArray(payload.discountIds) || !payload.discountIds.every(text)) return {ids:new Set(),sources:[]};
+      return {ids:new Set(payload.discountIds),sources:Array.isArray(payload.sources) ? payload.sources.filter(p => text(p?.id) && text(p?.campaignId) && typeof p?.name === 'string') : []};
+    } catch (_) { return {ids:new Set(),sources:[]}; }
     finally { clearTimeout(timeout); }
+  }
+  function sourceUpdates(cart, sources) {
+    if (!completeCart(cart) || !/^[A-Z]{3}$/.test(cart.currency || '')) return [];
+    let decimals;
+    try { decimals = new Intl.NumberFormat('en', {style:'currency',currency:cart.currency}).resolvedOptions().maximumFractionDigits; } catch (_) { return []; }
+    const scale = 10 ** decimals, updates = [], identities = new Map();
+    for (const row of cart.items) {
+      const key = JSON.stringify([row.variant_id ?? row.id, String(row.group_id ?? '')]);
+      identities.set(key, (identities.get(key) || 0) + 1);
+    }
+    for (const row of cart.items) {
+      if (!Array.isArray(row.properties) || !(row.quantity > 0) || !text(String(row.group_id ?? ''))) continue;
+      const id = row.variant_id ?? row.id, groupId = String(row.group_id);
+      if (identities.get(JSON.stringify([id,groupId])) !== 1) continue;
+      const properties = row.properties.filter(p => p?.name === 'Discount Source');
+      if (properties.length !== 1) continue;
+      const property = properties[0];
+      if (property.type !== 'link' || property.roleVisibility !== 'merchant' || !Array.isArray(property.urls) || property.urls.length !== 1) continue;
+      let campaignId;
+      try {
+        const url = new URL(property.urls[0]), shop = host.document.querySelector('[data-qb-cart-shop]')?.getAttribute('data-qb-cart-shop')?.replace(/\.myshopline\.com$/i,'') || host.Shopline?.handle;
+        if (url.protocol !== 'https:' || url.hostname !== shop + '.myshopline.com' || url.pathname !== '/admin/apps/duojianzhekou-ceshihuanjing') continue;
+        const match = url.searchParams.get('path')?.match(/^\/quantity-breaks\/campaigns\/([^/]+)\/edit$/); if (!match) continue;
+        campaignId = decodeURIComponent(match[1]);
+      } catch (_) { continue; }
+      const source = sources.find(source => source.campaignId === campaignId); if (!source) continue;
+      if (row.line_level_discount_allocations != null && !Array.isArray(row.line_level_discount_allocations)) continue;
+      let minor = 0, valid = true;
+      for (const allocation of row.line_level_discount_allocations || []) {
+        const app = allocation?.discount_application;
+        if (app?.activity_seq !== source.id || app?.promotion_seq !== source.id) continue;
+        const raw = allocation.amount, value = Number(raw), scaled = value * scale, rounded = Math.round(scaled);
+        if (!['string','number'].includes(typeof raw) || String(raw).trim() === '' || !Number.isFinite(value) || value < 0 || !Number.isSafeInteger(rounded) || Math.abs(scaled-rounded) > 0.00001 || !Number.isSafeInteger(minor+rounded)) {valid=false;break;}
+        minor += rounded;
+      }
+      if (!valid) continue;
+      const value = source.name + '｜' + cart.currency + ' ' + (minor / scale).toFixed(decimals);
+      if (property.value === value) continue;
+      const output = [];
+      for (const p of row.properties) {
+        if (!p || typeof p.name !== 'string' || typeof p.value !== 'string' || !['text','link','picture'].includes(p.type) || p.export != null) {valid=false;break;}
+        const copy = {};
+        for (const key of ['name','value','type','urls','extInfo','additional']) if (p[key] != null) copy[key] = p[key];
+        if (['none','merchant','customer','all'].includes(p.roleVisibility)) copy.roleVisibility=p.roleVisibility;
+        else if (p.roleVisibility == null || p.roleVisibility === '') { if(p.show != null)copy.show=p.show; } else {valid=false;break;}
+        output.push(p === property ? {...copy,value} : copy);
+      }
+      // Properties only: never send quantity, so a concurrent deletion cannot be undone.
+      if (valid) updates.push({id,groupId,properties:output});
+    }
+    return updates;
   }
   function cartBadgeRoles() {
     const roles = new Map();
@@ -366,8 +418,24 @@ ${cls}__icon { flex: none; color: inherit; font-size: var(${token}icon-size, ${b
     }
     if (version === generation && !activeWrites) remember(cart);
     if (removed.length) refresh(cart, removed);
-    const discountIds = await readBadgeDiscountIds(cart);
-    if (version === generation && !activeWrites) { badgeDiscountIds = discountIds; remember(cart); }
+    const registry = await readBadgeDiscountIds(cart);
+    if (version !== generation || activeWrites) return;
+    badgeDiscountIds = registry.ids; remember(cart);
+    let metadataChanged = false;
+    for (const candidate of sourceUpdates(cart, registry.sources)) {
+      if (version !== generation || activeWrites) break;
+      const fresh = await read();
+      const update = sourceUpdates(fresh, registry.sources).find(p => p.id === candidate.id && p.groupId === candidate.groupId);
+      if (!update || version !== generation || activeWrites) continue;
+      try {
+        const updated = await request('/cart/update', {method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(update)});
+        if (version === generation && !activeWrites && completeCart(updated)) {
+          const confirmed = updated.items.some(row => (row.variant_id ?? row.id) === update.id && Array.isArray(row.properties) && row.properties.length === update.properties.length && update.properties.every(wanted => row.properties.some(actual => actual.name === wanted.name && actual.value === wanted.value && actual.type === wanted.type && (actual.roleVisibility || (actual.show ? 'all' : 'none')) === (wanted.roleVisibility || (wanted.show ? 'all' : 'none')) && JSON.stringify(actual.urls || []) === JSON.stringify(wanted.urls || []))));
+          metadataChanged = metadataChanged || confirmed;cart=updated;remember(cart);
+        }
+      } catch (_) { /* No blind retry of uncertain metadata writes. */ }
+    }
+    if (metadataChanged && version === generation && !activeWrites && (drawerOpen || /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?cart\/?(?:[?#]|$)/i.test(new URL(host.location.href).pathname))) refresh(cart, []);
   }
   function bindTheme() {
     if (themeBound || typeof host.themeEventCenter?.addListener !== 'function') return;
