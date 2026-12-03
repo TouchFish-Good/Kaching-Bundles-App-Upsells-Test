@@ -396,3 +396,35 @@ test('native known sellable variants default independently from missing prices',
  const h=setupOffers({markup:offerMarkup().replace('data-offer-variant="v-c" data-title="S" data-price="2000" data-available="true"','data-offer-variant="v-c" data-title="S" data-price="" data-available="true"')});await h.theme.mountBlock(h.block);
  const card=h.block.querySelector('[data-offer-rule="c"]');assert.equal(card.querySelector('select').value,'v-c');assert.equal(card.dataset.included,'false');assert.equal(card.querySelector('[data-offer-select]').disabled,true);
 });
+
+test('OS2.1 reuses one native Product for independent gift and bundle cards, filtering both only on its own page',async()=>{
+ for(const ownPage of [false,true]){
+  const context=structuredClone(os21Context),campaign=offerCampaign();
+  context.product.id=ownPage?'p-a':'main';campaign.gifts.items=[rule('a')];
+  campaign.bundles.items=[{...rule('c'),productId:'p-a',allowedVariantIds:['v-a','v-a-2'],discountType:'percentage',discountValue:5000}];
+  context.all_products={'shared-accessory':{id:'p-a',handle:'shared-accessory',title:'Shared accessory',variants:[{id:'v-a',title:'S',price:2000,available:true},{id:'v-a-2',title:'L',price:4000,available:true}]}};
+  context.shop.metafields={qb_test_offers:{catalog_v1:{value:{version:1,entries:[{campaignId:'offers',digest,scope:{kind:'products',productIds:['main','p-a'],excludedProductIds:[]},products:[{id:'p-a',handle:'shared-accessory',variantIds:['v-a','v-a-2']}]}]}}}};
+  const h=setupOffers({campaign,markup:renderOs21(context)});
+  assert.equal(h.block.querySelectorAll('[data-offer-product="p-a"]').length,1);
+  await h.theme.mountBlock(h.block);
+  if(ownPage){assert.equal(h.block.querySelectorAll('[data-offer-rule]').length,0);continue;}
+  assert.equal(h.block.querySelector('[data-offer-rule="a"]').dataset.included,'true');
+  assert.equal(h.block.querySelector('[data-offer-rule="c"]').dataset.included,'false');
+  changeOfferSelection(h,'c');assert.equal(h.block.querySelector('[data-offer-rule="c"]').dataset.included,'true');
+  assert.equal(h.block.querySelector('[data-offer-rule="a"]').dataset.included,'true');
+  assert.equal(h.block.querySelectorAll('.qb-offer-receipt').length,2);
+ }
+});
+
+test('overlapping Product cards use independent gift and bundle thresholds without hiding either',async()=>{
+ const campaign=offerCampaign();campaign.gifts.items=[rule('a',2)];
+ campaign.bundles.items=[{...rule('c',4),productId:'p-a',allowedVariantIds:['v-a','v-a-2'],discountType:'percentage',discountValue:5000}];
+ const h=setupOffers({campaign,markup:offerMarkup()});await h.theme.mountBlock(h.block);
+ h.block.querySelector('[data-tier-id="t2"] .qb-tier-header').click();
+ assert.equal(h.block.querySelector('[data-offer-rule="a"]').dataset.included,'true');
+ assert.equal(h.block.querySelector('[data-offer-rule="c"]').dataset.included,'false');
+ assert.ok(h.block.querySelector('[data-offer-rule="c"] [data-offer-select]').disabled);
+ h.block.querySelector('[data-tier-id="t4"] .qb-tier-header').click();changeOfferSelection(h,'c');
+ assert.equal(h.block.querySelector('[data-offer-rule="a"]').dataset.included,'true');
+ assert.equal(h.block.querySelector('[data-offer-rule="c"]').dataset.included,'true');
+});

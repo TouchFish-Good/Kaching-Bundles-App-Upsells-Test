@@ -227,3 +227,25 @@ test('rollout defaults to old accessory exclusion until Function and published r
   await local.response('en',true,200,{shopId:'900001',themeVersion:'2.1'});
  }finally{local.database.close();}
 });
+
+test('same Product and variant display in both modules and retain separate role discounts through Go',async()=>{
+ const local=await savedShop({mutate:c=>{
+  c.bundles.items[0].productId=c.gifts.items[0].productId;
+  c.bundles.items[0].allowedVariantIds=[...c.gifts.items[0].allowedVariantIds];
+ }});
+ try{
+  const response=await local.response();
+  const {h,batch}=await cartFromPublic(response,2);
+  assert.equal(h.block.querySelector('[data-offer-rule="a"]').dataset.included,'true');
+  assert.equal(h.block.querySelector('[data-offer-rule="c"]').dataset.included,'true');
+  const shared=batch.filter(item=>item.id==='v-a');assert.equal(shared.length,2);
+  assert.deepEqual(shared.map(item=>item.properties.find(p=>p.name==='_qb_role').value),['gift','bundle']);
+  assert.notDeepEqual(shared[0].properties,shared[1].properties,'same SKU roles must never merge into one cart line');
+  const targets=evaluate(local.rule,batch);
+  assert.deepEqual(targets,[{line:'line-1',quantity:1,amount:'20.00',each:false},{line:'line-2',quantity:1,amount:'10.00',each:false},{line:'line-3',quantity:1,amount:'10.00',each:false}]);
+  assert.deepEqual(evaluate(local.rule,batch,req=>{req.cart.lines=req.cart.lines.slice(1);return req;}),[],'neither accessory role funds the other without a main');
+  changeOfferSelection(h,'c');
+  assert.equal(h.block.querySelector('[data-offer-rule="a"]').dataset.included,'true','cancelling bundle leaves gift');
+  assert.equal(h.block.querySelector('[data-offer-rule="c"]').dataset.included,'false');
+ }finally{local.database.close();}
+});

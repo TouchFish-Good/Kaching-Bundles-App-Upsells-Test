@@ -1592,10 +1592,26 @@ Metadata value now formats campaign title｜discount_application.title | currenc
 
 Removed theme refresh after merchant-only source updates. Successful response still updates internal cart snapshot/badges; no sections fetch, OS3 refresh event or page reload is triggered solely by source metadata. Orphan deletion refresh remains. OS2.1 open drawer retains DOM; OS3/cart-page test verifies no events/reload and settled update idempotence. Cart suite71/71, theme sync/check, JS syntax and diff checks pass. Includes preceding unpushed discount-title format change. Actual published storefront behavior remains unverified. Not pushed/deployed.
 
-## 2026-12-03 Per-line main eligibility and self accessory filtering (local)
+## 2026-12-03 按商品行身份计算优惠，并过滤当前商品自身（本地实现记录）
 
-Implemented approved change across Worker projection/route, OS2.1/OS3 generated runtime, React preview and Go Function. Only current Product accessory cards are filtered; matching main tier pricing remains. Ordinary and valid marked main rows qualify by campaign scope, gift/bundle/malformed marked rows never become main quantities. A Product cannot qualify its own accessory via itself, while another eligible main Product can unlock it. Explicit merchant exclusions remain. Canonical source/assets synchronized; no focus CSS edits or unrelated activity changes.
+已同步修改 Worker 规则投影／活动匹配、2.1／3.0 主题脚本、React 预览及 Go 折扣函数。商品作为主商品时保留多件优惠；赠品、捆绑及格式异常的标记行不计入主商品数量。当前商品页过滤其自身的配件卡片，其他合格主商品仍能解锁它的配件行；商家明确设置的排除项保持有效。
 
-Review found old published platform rules retain generated exclusions. Added default-off SHOPLINE_MAIN_LINE_ELIGIBILITY_ENABLED; legacy public matching remains until Function/extensions and all live rules/catalogs are rebuilt and verified. Re-review found no remaining actionable issues. Gate regression covers V1/V2/OS2.1, absent/true flag and unaffected ordinary main; no external mutation/deployment performed.
+审阅发现旧平台规则保留了自动排除列表，因此增加默认关闭的 SHOPLINE_MAIN_LINE_ELIGIBILITY_ENABLED。迁移验证之前保持旧前台行为，避免预览与结账不一致。复审未发现其他待修问题。该批已于提交 2d4757b 推送并部署 Worker，当时开关保持关闭。
 
-Verification: SQLite Worker/D1→public JSON→actual Go codec10/10; React editor47/47; Go V2/accessory/codec tests pass. Theme248/249, only existing default radius10px/8px failure. Full Go retains existing collection-node conflict test failure, reproduced on baseline in separate temp copy. Worker typecheck, Vite build, theme sync/check, JS syntax and diff checks pass. Cloudflare test pool blocked by baseline node:vm import; official CLI WASM build blocked by missing TinyGo0.27.0 after scanning. WASM/dist not updated. Local Chrome reference/results for both theme runtime modes and real bundle checkbox interaction saved in local/main-role-filter (synthetic data, not actual SHOPLINE renderer/checkout). Real checkout validation pending; not pushed/deployed.
+本地验证：SQLite／Worker／公开响应／Go 编解码跨层测试 10/10，React 编辑预览 47/47，Go V2／配件测试通过。主题测试 248/249，唯一失败为原有的圆角 10px／8px 断言；Go 全量仍有原有集合活动冲突测试失败，已在基线代码复现。Worker 类型检查、前端构建、主题同步及语法检查通过。Cloudflare 测试池受既有 node:vm 错误阻塞；本机缺少 TinyGo，未构建新版 WASM。两代主题本地浏览器截图在 local/main-role-filter，属于模拟数据，并非真实结账验收。
+
+## 2026-12-03 同商品、同规格的赠品和捆绑独立展示
+
+用户确认：同商品在其他商品页可同时作为赠品和捆绑展示，条件及优惠分别判断；自身商品页仍过滤两种配件卡片。现有核心已按角色／规则区分商品行，无需新增优先级或互斥计价逻辑。
+
+已补齐同 SKU 分行加购、赠品优惠 20／捆绑优惠 10、移除主商品后停止配件优惠、取消捆绑不影响赠品、2.1 模板复用商品目录及独立门槛的回归测试，并更新需求说明。该轮主题／跨层 48/48、React 编辑预览 48/48，通过主题同步和差异检查。未将本地验证标记为真实结账验证。
+
+## 2026-12-03 修复配件排序并开启测试环境新匹配行为
+
+发现排序原因：编辑器 arrayMove 只调整数组，未重排 displayOrder，前台按旧 displayOrder 排序。现已在统一 replaceItems 路径重新编号，覆盖拖拽、方向键调序和移除；保留规则身份及对应草稿。新增赠品／捆绑方向键排序回归，修复前失败，修复后通过。
+
+用户确认已构建发布新版 Function 和主题扩展，并明确旧活动由其自行删除重建，本任务不迁移或修改商家活动。只读核对测试店当前唯一有效活动：平台折扣规则与当前生成规则完全一致，明确排除列表为空，平台目录索引摘要与 D1 活动一致，均为有效状态。因此将测试环境开关设为 true；新建活动使用新规则。未复用浏览器 Cookie，凭证未写入提交内容。
+
+本轮验证：React 编辑测试 50/50、主题／跨层测试 48/48、Worker 类型检查、前端构建、主题同步及差异检查通过。推送部署及线上 404 回归结果在本轮完成后报告；真实结账未实测。
+
+本地浏览器复核：赠品、捆绑分别由 A:0 → B:1 调成 B:0 → A:1，截图与真实组件模拟页保存在 local/offer-order。商家活动未被自动调序或修改。本次用户已明确授权推送部署，执行范围包括上一批独立角色测试、排序修复、测试环境开关开启以及中文进度记录。

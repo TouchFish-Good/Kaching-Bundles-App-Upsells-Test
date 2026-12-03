@@ -1320,3 +1320,27 @@ test('receipt templates place the actual variant before or after merchant emoji'
     assert.match(receipt.textContent, /s Product b ✨ × 1/);
     assert.doesNotMatch(receipt.textContent, /\{variant_name\}/);
   }));
+
+test('same Product and variant remain independent gift and bundle cards in preview',()=>harness(async({vite,render,click})=>{
+ const {StorefrontWidget}=await vite.ssrLoadModule('/src/prototype/StorefrontWidget.tsx');
+ const gifts=moduleFor('gifts',[rule('a')]);
+ const bundles=moduleFor('bundles',[{...rule('a'),ruleId:'bundle-a',discountType:'percentage',discountValue:5000}]);
+ await render(StorefrontWidget,{...base,gifts,bundles,offerPreview:{state:'ready',products}});
+ const gift=()=>document.querySelector('[data-rule-id="a"]');
+ const bundle=()=>document.querySelector('[data-rule-id="bundle-a"]');
+ assert.ok(gift());assert.ok(bundle());assert.equal(gift().dataset.included,'true');
+ await click(bundle().querySelector('input[type="checkbox"]'));
+ assert.equal(bundle().dataset.included,'true');assert.equal(gift().dataset.included,'true');
+ await click(bundle().querySelector('input[type="checkbox"]'));
+ assert.equal(bundle().dataset.included,'false');assert.equal(gift().dataset.included,'true');
+}));
+
+for(const kind of ['gifts','bundles'])test(`${kind} reordering renumbers displayOrder with the visible order`,()=>harness(async({vite,render,click})=>{
+ const {OfferModulePanel}=await vite.ssrLoadModule('/src/prototype/OfferModulePanel.tsx');let current;
+ const fetcher=async()=>json({products:pickerProducts(),missingIds:[]});
+ function Form(){const [value,setValue]=React.useState(moduleFor(kind,[rule('a'),rule('b')]));current=value;return React.createElement(OfferModulePanel,{kind,value,onChange:setValue,onDraftError:()=>{},tiers:base.tiers,locale:'en',fetcher,currencyCode:'USD'});}
+ await render(Form,{});await click(document.querySelector('[aria-expanded]'));await settle();
+ const handle=document.querySelector('[class*="tierDragHandle"]');assert.ok(handle);
+ await act(async()=>handle.dispatchEvent(new window.KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true,cancelable:true})));
+ assert.deepEqual(current.items.map(r=>[r.ruleId,r.displayOrder]),[['b',0],['a',1]]);
+}));

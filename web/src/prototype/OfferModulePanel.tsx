@@ -137,7 +137,7 @@ export function OfferModulePanel({
       if (!retained.has(id)) pending.current.delete(id);
     }
     onDraftError(Object.values(nextErrors)[0] ?? "");
-    onChange({ ...value, items });
+    onChange({ ...value, items: items.map((rule, displayOrder) => ({ ...rule, displayOrder })) });
   };
   const selectProducts = (selected: string[]) => {
     const items = selected.map((id, index) => {
