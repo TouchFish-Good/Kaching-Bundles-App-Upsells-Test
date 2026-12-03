@@ -35,5 +35,11 @@
       "cart_bundle_badge": "Balíček",
       "cart_multi_badge": "Více kusů"
     }
+  },
+  "appBlock": {
+    "cartBadgeHelp": {
+      "title": "Upozornění",
+      "message": "Pokud se štítky u způsobilých položek v košíku nezobrazují správně, kontaktujte: appideasbox@gmail.com"
+    }
   }
 }

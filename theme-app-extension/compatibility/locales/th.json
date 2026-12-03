@@ -35,5 +35,11 @@
       "cart_bundle_badge": "สินค้าชุด",
       "cart_multi_badge": "ซื้อหลายชิ้น"
     }
+  },
+  "appBlock": {
+    "cartBadgeHelp": {
+      "title": "ข้อแนะนำ",
+      "message": "หากป้ายกำกับไม่แสดงอย่างถูกต้องบนสินค้าในตะกร้าที่เข้าเงื่อนไข โปรดติดต่อ: appideasbox@gmail.com"
+    }
   }
 }

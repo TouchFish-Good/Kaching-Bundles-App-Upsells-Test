@@ -35,5 +35,11 @@
       "cart_bundle_badge": "Zestaw",
       "cart_multi_badge": "Zakup wielu sztuk"
     }
+  },
+  "appBlock": {
+    "cartBadgeHelp": {
+      "title": "Przypomnienie",
+      "message": "Jeśli etykiety nie wyświetlają się poprawnie przy kwalifikujących się produktach w koszyku, skontaktuj się: appideasbox@gmail.com"
+    }
   }
 }

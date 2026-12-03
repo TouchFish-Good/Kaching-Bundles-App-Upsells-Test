@@ -35,5 +35,11 @@
       "cart_bundle_badge": "Paketti",
       "cart_multi_badge": "Usean tuotteen osto"
     }
+  },
+  "appBlock": {
+    "cartBadgeHelp": {
+      "title": "Muistutus",
+      "message": "Jos tunnisteet eivät näy oikein ehdot täyttävillä ostoskorin tuotteilla, ota yhteyttä: appideasbox@gmail.com"
+    }
   }
 }

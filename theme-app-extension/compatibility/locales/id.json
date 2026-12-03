@@ -35,5 +35,11 @@
       "cart_bundle_badge": "Paket",
       "cart_multi_badge": "Pembelian banyak"
     }
+  },
+  "appBlock": {
+    "cartBadgeHelp": {
+      "title": "Pengingat",
+      "message": "Jika label tidak tampil dengan benar pada produk keranjang yang memenuhi syarat, hubungi: appideasbox@gmail.com"
+    }
   }
 }

@@ -35,5 +35,11 @@
       "cart_bundle_badge": "Rinkinys",
       "cart_multi_badge": "Kelių prekių pirkimas"
     }
+  },
+  "appBlock": {
+    "cartBadgeHelp": {
+      "title": "Priminimas",
+      "message": "Jei tinkamų krepšelio prekių žymos rodomos netinkamai, susisiekite: appideasbox@gmail.com"
+    }
   }
 }

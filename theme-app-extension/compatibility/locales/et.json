@@ -35,5 +35,11 @@
       "cart_bundle_badge": "Komplekt",
       "cart_multi_badge": "Mitme toote ost"
     }
+  },
+  "appBlock": {
+    "cartBadgeHelp": {
+      "title": "Meeldetuletus",
+      "message": "Kui sobivate ostukorvitoodete sildid ei ilmu õigesti, võtke ühendust: appideasbox@gmail.com"
+    }
   }
 }

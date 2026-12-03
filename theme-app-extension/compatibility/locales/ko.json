@@ -35,5 +35,11 @@
       "cart_bundle_badge": "묶음 상품",
       "cart_multi_badge": "다량 구매"
     }
+  },
+  "appBlock": {
+    "cartBadgeHelp": {
+      "title": "안내",
+      "message": "조건을 충족하는 장바구니 상품에 라벨이 올바르게 표시되지 않으면 다음 주소로 문의해 주세요: appideasbox@gmail.com"
+    }
   }
 }

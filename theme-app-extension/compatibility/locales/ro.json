@@ -35,5 +35,11 @@
       "cart_bundle_badge": "Pachet",
       "cart_multi_badge": "Achiziție multiplă"
     }
+  },
+  "appBlock": {
+    "cartBadgeHelp": {
+      "title": "Memento",
+      "message": "Dacă etichetele nu apar corect pentru produsele eligibile din coș, contactați: appideasbox@gmail.com"
+    }
   }
 }

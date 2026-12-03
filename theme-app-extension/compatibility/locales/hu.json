@@ -35,5 +35,11 @@
       "cart_bundle_badge": "Csomag",
       "cart_multi_badge": "Többdarabos vásárlás"
     }
+  },
+  "appBlock": {
+    "cartBadgeHelp": {
+      "title": "Emlékeztető",
+      "message": "Ha a megfelelő kosártételeken nem jelennek meg helyesen a címkék, lépjen kapcsolatba velünk: appideasbox@gmail.com"
+    }
   }
 }

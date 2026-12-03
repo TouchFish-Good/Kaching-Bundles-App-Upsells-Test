@@ -35,5 +35,11 @@
       "cart_bundle_badge": "Set",
       "cart_multi_badge": "Mehrfachkauf"
     }
+  },
+  "appBlock": {
+    "cartBadgeHelp": {
+      "title": "Hinweis",
+      "message": "Wenn bei berechtigten Warenkorbartikeln keine korrekten Labels angezeigt werden, kontaktieren Sie bitte: appideasbox@gmail.com"
+    }
   }
 }

@@ -35,5 +35,11 @@
       "cart_bundle_badge": "Lot",
       "cart_multi_badge": "Achat multiple"
     }
+  },
+  "appBlock": {
+    "cartBadgeHelp": {
+      "title": "Petit rappel",
+      "message": "Si les étiquettes ne s’affichent pas correctement sur les articles admissibles du panier, contactez : appideasbox@gmail.com"
+    }
   }
 }

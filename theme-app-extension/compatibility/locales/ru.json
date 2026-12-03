@@ -35,5 +35,11 @@
       "cart_bundle_badge": "Комплект",
       "cart_multi_badge": "Покупка нескольких товаров"
     }
+  },
+  "appBlock": {
+    "cartBadgeHelp": {
+      "title": "Напоминание",
+      "message": "Если метки некорректно отображаются у подходящих товаров в корзине, свяжитесь с нами: appideasbox@gmail.com"
+    }
   }
 }

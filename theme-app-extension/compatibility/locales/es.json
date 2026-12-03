@@ -35,5 +35,11 @@
       "cart_bundle_badge": "Paquete",
       "cart_multi_badge": "Compra múltiple"
     }
+  },
+  "appBlock": {
+    "cartBadgeHelp": {
+      "title": "Recordatorio",
+      "message": "Si las etiquetas no aparecen correctamente en los artículos elegibles del carrito, contacte con: appideasbox@gmail.com"
+    }
   }
 }

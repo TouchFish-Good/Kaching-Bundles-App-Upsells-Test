@@ -38,14 +38,21 @@ for (const name of sources) {
   }
   editorLocales[locale] = editorCopy;
   locales[locale] = copy;
-  outputs.set(`compatibility/locales/${name}`, content);
+  // Legacy editor translation keys must also ship in its locale resources.
+  // Keep product-block inline locales limited to storefront copy to avoid duplication.
+  const legacyCopy = structuredClone(copy);
+  for (const key of editorKeys) {
+    const parts = key.split('.'); let target = legacyCopy;
+    for (const part of parts.slice(0, -1)) target = target[part] ||= {};
+    target[parts.at(-1)] = parts.reduce((value, part) => value[part], editorCopy);
+  }
+  outputs.set(`compatibility/locales/${name}`, editorKeys.length ? Buffer.from(JSON.stringify(legacyCopy, null, 2) + '\n') : content);
 }
 if (!locales.en) throw new Error('i18n/en.json is required as the shared English source');
 const editorEnglish = JSON.parse((await read('i18n/en.schema.json')).toString('utf8'));
 const name = editorEnglish.appBlock?.block?.name;
 if (typeof name !== 'string' || !name.trim() || name.startsWith('t:')) throw new Error('Missing literal English app block name');
-// The official migration guide documents schema.locales for OS2.1. Avoid
-// depending on the unverified OS3 .schema.json / t: editor-name convention.
+// Preserve the existing literal root block name and legacy inline runtime locales.
 const generatedSchema = { ...schema, name, settings: schema.settings ?? [], locales };
 // Use a callback so merchant copy containing $& or $1 is never interpreted as
 // a String.replace substitution. Preserve placeholder strings verbatim.
