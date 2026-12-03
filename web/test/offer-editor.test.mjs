@@ -1387,3 +1387,12 @@ test('offer style exposes independent card border before selected border and pre
  await render(StorefrontWidget,{...base,bundles,offerPreview:{state:'ready',products}});
  assert.equal(document.querySelector('[data-offer-kind="bundles"]').style.getPropertyValue('--offer-border'),'#123456');
 }));
+
+test('large accessory catalogs cannot starve a small product and publish completed batches immediately',()=>harness(async({vite,render})=>{
+ const {useOfferPreview}=await vite.ssrLoadModule('/src/prototype/offer-preview-client.ts');let state;const requests=[];
+ const fetcher=async(_,opts)=>{const body=JSON.parse(opts.body);requests.push(body.selection);const size=body.selection.reduce((n,p)=>n+p.variantIds.length,0);assert.ok(size<=16,'bound each stock query batch');if(requests.length>1)return new Promise(()=>{});return json({version:2,...body,products:body.selection.map(p=>({id:p.productId,title:p.productId,identityVerified:true,available:true,variants:p.variantIds.map(id=>({id,available:true,availability:'available',price:{amountMinor:100,currencyCode:'USD',currencyDecimals:2}}))}))});};
+ function Probe(){state=useOfferPreview(moduleFor('gifts',[{...rule('a'),allowedVariantIds:Array.from({length:96},(_,i)=>'a'+i)},rule('b')]),undefined,{locale:'en',currencyCode:'USD'},fetcher);return null;}
+ await render(Probe,{});await settle();
+ assert.deepEqual(requests[0],[{productId:'b',variantIds:['bl','bs']}]);
+ assert.equal(state.state,'loading');assert.ok(state.products.some(p=>p.id==='b'&&p.available));
+}));

@@ -1644,3 +1644,10 @@ Removed theme refresh after merchant-only source updates. Successful response st
 - 原生扩展此前仅定义主区域标题的装饰线，未定义 qb-offer-heading 伪元素；补齐 2.1／3.0 共用规则及设备颜色投影。
 - 54 项编辑器／预览、40 项主题、1 项 Worker 状态测试通过；Worker typecheck、web build、theme:check 通过。本地浏览器确认三列尺寸一致，标题两侧伪元素及卡片边框均为配置颜色，证据 border-style.png。
 - 本批合并此前下架状态、弹窗横排及多列居中修复一起推送；测试 Worker 部署结果以本次交付消息为准。SHOPLINE 扩展需另行构建发布，平台效果未提前标记验收。
+
+## 2026-12-03 多规格预览未知状态根因与修复（本地完成，未推送）
+
+- 已只读复现：当前赠品配置 111 规格，其中一商品 96 规格，4 并发共用 8 秒查询时限；末尾外套未查到，错误保留为未知。外套实际 active，red 可售、库存 109。
+- 客户端每批最多 16 规格，小批优先，成功批次立即显示；不改变规则顺序及业务判断。
+- 同一真实配置分 7 批只读验证，111 规格全部明确、unknown=0；首批约 4 秒包含外套。自动化 55 项通过，web build 通过。
+- 细节及限制：docs/local/offer-preview-batches/README.md。待本批推送审批；未部署或声称线上页面已修复。

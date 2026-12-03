@@ -216,11 +216,13 @@ export function useOfferPreview(
       }
       const selections = [...items].flatMap(([productId, ids]) => {
         const all = [...ids];
-        return Array.from({ length: Math.ceil(all.length / 100) }, (_, i) => ({
+        return Array.from({ length: Math.ceil(all.length / 16) }, (_, i) => ({
           productId,
-          variantIds: all.slice(i * 100, (i + 1) * 100),
+          variantIds: all.slice(i * 16, (i + 1) * 16),
         }));
       });
+      // Small products must not sit behind a product with dozens of variants.
+      selections.sort((a, b) => a.variantIds.length - b.variantIds.length);
       const batches: (typeof selections)[] = [];
       for (const selection of selections) {
         const last = batches.at(-1);
@@ -230,37 +232,17 @@ export function useOfferPreview(
           last.some((s) => s.productId === selection.productId) ||
           last.reduce((n, s) => n + s.variantIds.length, 0) +
             selection.variantIds.length >
-            200
+            16
         )
           batches.push([selection]);
         else last.push(selection);
       }
       setResult({ key, fetcher, value: { state: batches.length ? "loading" : "ready", products: visibleProducts() } });
       try {
-        const products = new Map<string, OfferPreviewProduct>();
-        for (const batch of batches)
-          for (const product of await loadOfferPreview(
-            batch,
-            revision,
-            context,
-            fetcher,
-            controller.signal,
-            kind,
-          )) {
-            const old = products.get(product.id);
-            products.set(
-              product.id,
-              old
-                ? {
-                    ...product,
-                    available: old.available || product.available,
-                    variants: [...old.variants, ...product.variants],
-                  }
-                : product,
-            );
-          }
-        if (!controller.signal.aborted && cache.current === activeCache) {
-          for (const product of products.values()) {
+        for (const batch of batches) {
+          const products = await loadOfferPreview(batch, revision, context, fetcher, controller.signal, kind);
+          if (controller.signal.aborted || cache.current !== activeCache) return;
+          for (const product of products) {
             const previous = activeCache.products.get(product.id);
             const old = previous && previous.expiresAt > Date.now() ? previous.product : undefined;
             const variants = new Map(old?.variants.map(v => [v.id, v]));
@@ -271,6 +253,9 @@ export function useOfferPreview(
               expiresAt: Math.min(old ? previous!.expiresAt : Infinity, Date.now() + 5 * 60_000),
             });
           }
+          setResult({ key, fetcher, value: { state: "loading", products: visibleProducts() } });
+        }
+        if (!controller.signal.aborted && cache.current === activeCache) {
           // Only recover variants known before this request. A genuinely omitted
           // API variant must not create an unbounded immediate retry loop.
           const lostCachedVariant = selectionsKey.some(([id, ids]) => {
