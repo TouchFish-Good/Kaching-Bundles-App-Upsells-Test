@@ -32,6 +32,7 @@
   "translationSave": "Spara översättning",
   "translationLoading": "Läser in butiksspråk...",
   "translationRefresh": "Uppdatera",
+  "translationRefreshing": "Uppdaterar…",
   "translationUnavailable": "Butiksspråken är inte tillgängliga. Originaltexterna visas fortfarande, men redigering är avstängd.",
   "groupWidget": "Widgetrubrik",
   "groupPrice": "Prissammanfattning",

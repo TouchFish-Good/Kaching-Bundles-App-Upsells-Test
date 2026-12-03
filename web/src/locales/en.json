@@ -32,6 +32,7 @@
   "translationSave": "Save translation",
   "translationLoading": "Loading storefront languages...",
   "translationRefresh": "Refresh",
+  "translationRefreshing": "Refreshing…",
   "translationUnavailable": "Storefront languages are unavailable. Original copy remains visible but editing is disabled.",
   "groupWidget": "Widget header",
   "groupPrice": "Price summary",

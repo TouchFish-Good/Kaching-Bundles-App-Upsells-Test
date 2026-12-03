@@ -32,6 +32,7 @@
   "translationSave": "Lưu bản dịch",
   "translationLoading": "Đang tải ngôn ngữ storefront...",
   "translationRefresh": "Làm mới",
+  "translationRefreshing": "Đang làm mới…",
   "translationUnavailable": "Ngôn ngữ storefront không khả dụng. Nội dung gốc vẫn hiển thị nhưng không thể chỉnh sửa.",
   "groupWidget": "Tiêu đề widget",
   "groupPrice": "Tóm tắt giá",

@@ -32,6 +32,7 @@
   "translationSave": "保存翻译",
   "translationLoading": "正在加载店铺前台语言...",
   "translationRefresh": "刷新",
+  "translationRefreshing": "刷新中…",
   "translationUnavailable": "无法获取店铺语言，当前仅显示英文原文，暂不能编辑。",
   "groupWidget": "组件标题",
   "groupPrice": "价格汇总",

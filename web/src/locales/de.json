@@ -32,6 +32,7 @@
   "translationSave": "Übersetzung speichern",
   "translationLoading": "Shop-Sprachen werden geladen...",
   "translationRefresh": "Aktualisieren",
+  "translationRefreshing": "Wird aktualisiert…",
   "translationUnavailable": "Shop-Sprachen sind nicht verfügbar. Originaltexte bleiben sichtbar, die Bearbeitung ist deaktiviert.",
   "groupWidget": "Widget-Kopfzeile",
   "groupPrice": "Preisübersicht",

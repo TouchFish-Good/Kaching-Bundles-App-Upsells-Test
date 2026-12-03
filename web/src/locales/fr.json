@@ -32,6 +32,7 @@
   "translationSave": "Enregistrer la traduction",
   "translationLoading": "Chargement des langues de la boutique...",
   "translationRefresh": "Actualiser",
+  "translationRefreshing": "Actualisation…",
   "translationUnavailable": "Les langues de la boutique sont indisponibles. Les textes d’origine restent visibles, mais la modification est désactivée.",
   "groupWidget": "En-tête du widget",
   "groupPrice": "Récapitulatif des prix",

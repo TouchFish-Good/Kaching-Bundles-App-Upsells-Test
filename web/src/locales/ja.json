@@ -32,6 +32,7 @@
   "translationSave": "翻訳を保存",
   "translationLoading": "ストアフロント言語を読み込み中...",
   "translationRefresh": "更新",
+  "translationRefreshing": "更新中…",
   "translationUnavailable": "ストアフロント言語を利用できません。元の文言は表示されますが、編集は無効です。",
   "groupWidget": "ウィジェット見出し",
   "groupPrice": "価格概要",

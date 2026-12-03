@@ -1271,3 +1271,8 @@ label:has(:global(input#schedule-never-expires)) input { cursor:pointer; }
 
 /* Keep picker rows horizontal inside offer panels with column-oriented labels. */
 .selectionDialog .selectorResults > li > label { flex-direction: row; align-items: center; }
+
+.translationRefreshButton[aria-busy="true"] { cursor: progress; background: #f4f4f5; }
+.translationRefreshButton[aria-busy="true"] svg { animation: listRefreshSpin .8s linear infinite; }
+@keyframes listRefreshSpin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .translationRefreshButton[aria-busy="true"] svg { animation: none; } }

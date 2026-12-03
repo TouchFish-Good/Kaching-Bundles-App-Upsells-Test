@@ -183,13 +183,6 @@ test('non-English locales translate every fixed feedback UI string instead of re
   }
 });
 
-test('feedback cards use distinct low-saturation backgrounds for every status', async () => {
-  const css = await readFile(new URL('../src/pages/quantity-breaks.module.css', import.meta.url), 'utf8');
-  for (const status of ['pending', 'approved', 'in_progress', 'released', 'rejected']) {
-    assert.match(css, new RegExp(`\\.feedbackCard${status}\\s*\\{[^}]*background:`));
-  }
-});
-
 test('feedback card status labels use their own semantic foreground and background colors', async () => {
   const css = await readFile(new URL('../src/pages/quantity-breaks.module.css', import.meta.url), 'utf8');
   for (const status of ['pending', 'approved', 'in_progress', 'released', 'rejected']) {

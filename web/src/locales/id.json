@@ -32,6 +32,7 @@
   "translationSave": "Simpan terjemahan",
   "translationLoading": "Memuat bahasa storefront...",
   "translationRefresh": "Segarkan",
+  "translationRefreshing": "Memuat ulang…",
   "translationUnavailable": "Bahasa storefront tidak tersedia. Teks asli tetap terlihat, tetapi pengeditan dinonaktifkan.",
   "groupWidget": "Header widget",
   "groupPrice": "Ringkasan harga",

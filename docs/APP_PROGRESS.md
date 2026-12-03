@@ -1667,3 +1667,11 @@ Removed theme refresh after merchant-only source updates. Successful response st
 - 两项新工作区回归通过；启动恢复／语言／首页 49 项通过，反馈板 30 项通过及 1 项既有 CSS 背景断言失败（HEAD 同样失败）。修复原反馈测试 JSON 导入在 Node 22 不兼容的问题，仅改测试读取方式。
 - web build、Worker typecheck 通过；本地组件截图见 docs/local/list-refresh。批量删除修复 4 项、既有跨层 11 项通过。未执行真实删除。
 - 本次合并前节删除版本修复推送部署；实际结果以交付消息为准。
+
+## 2026-12-03 刷新按钮操作反馈（本地完成，未推送）
+
+- 按用户要求移除反馈卡片背景的过时 CSS 文本断言，未移除或修改卡片状态背景样式。
+- 折扣／需求建议／翻译页刷新按钮增加刷新中多语言文案、aria-busy 及旋转图标，刷新期间禁用；完成／失败后恢复。翻译页也阻止重复刷新。
+- 共用动画 0.8 秒一圈，尊重 prefers-reduced-motion；未新增或改动焦点伪类。
+- 工作区刷新 2 项、反馈板 30 项、翻译预览 6 项通过；翻译预览两处旧 21 项数量断言同步为既有 19 项（此前已隐藏仅商家可见的 Gift Source 两项）。web build 通过。
+- 本地真实组件确认 busy 文案／禁用及动画样式，保存 campaign-refreshing.png、feedback-refreshing.png；原有 reference／result 截图保留。当前未推送部署。

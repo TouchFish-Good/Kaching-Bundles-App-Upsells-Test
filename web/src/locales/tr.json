@@ -32,6 +32,7 @@
   "translationSave": "Çeviriyi kaydet",
   "translationLoading": "Mağaza dilleri yükleniyor...",
   "translationRefresh": "Yenile",
+  "translationRefreshing": "Yenileniyor…",
   "translationUnavailable": "Mağaza dilleri kullanılamıyor. Özgün metinler görünür, ancak düzenleme devre dışıdır.",
   "groupWidget": "Widget başlığı",
   "groupPrice": "Fiyat özeti",

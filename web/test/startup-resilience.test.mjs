@@ -603,7 +603,7 @@ test('campaign refresh only reloads the list and retains rows while pending',asy
  const button=document.querySelector('[data-refresh-campaigns]');assert.ok(button);
  const header=button.parentElement;assert.ok(header.querySelector('select').compareDocumentPosition(button)&4);
  const before=calls.length;hold=true;await act(async()=>button.click());await flush();
- assert.ok(document.querySelector('a[href$="/delete-offer/edit"]'));assert.equal(button.disabled,true);
+ assert.ok(document.querySelector('a[href$="/delete-offer/edit"]'));assert.equal(button.disabled,true);assert.equal(button.getAttribute('aria-busy'),'true');assert.match(button.textContent,/Refreshing/);
  assert.ok(calls.slice(before).some(u=>u.split('?')[0].endsWith('/campaigns')));assert.ok(!calls.slice(before).some(u=>/bootstrap|subscription|\/shop$/.test(u)));
  release(Response.json({campaigns:[{...deletableOffer,name:'Refreshed campaign'}]}));await flush();assert.match(document.querySelector('tbody').textContent,/Refreshed campaign/);assert.equal(button.disabled,false);
  });
@@ -613,7 +613,7 @@ test('feedback refresh retains current cards while fetching updated suggestions'
  let release,hold=false;const item={id:'one',authorLabel:'merchant',isMine:true,title:'Before refresh',excerpt:'Example',status:'pending',voteCount:0,commentCount:0,voted:false,createdAt:'2026-12-03T00:00:00Z',hasOfficialReply:false};
  await workspace('/quantity-breaks/feedback',url=>url.split('?')[0].endsWith('/feedback')?(hold?new Promise(r=>release=r):Response.json({data:{items:[item],total:1,totalPages:1,page:1}})):null,async({document,flush,calls})=>{
  await flush(20);const button=document.querySelector('[data-refresh-feedback]');assert.ok(button);const before=calls.length;hold=true;
- await act(async()=>button.click());await flush(20);assert.equal(button.disabled,true);assert.match(document.body.textContent,/Before refresh/);assert.ok(!calls.slice(before).some(u=>/bootstrap|subscription|\/shop$/.test(u)));
+ await act(async()=>button.click());await flush(20);assert.equal(button.disabled,true);assert.equal(button.getAttribute('aria-busy'),'true');assert.match(button.textContent,/Refreshing/);assert.match(document.body.textContent,/Before refresh/);assert.ok(!calls.slice(before).some(u=>/bootstrap|subscription|\/shop$/.test(u)));
  release(Response.json({data:{items:[{...item,title:'After refresh'}],total:1,totalPages:1,page:1}}));await flush(20);assert.match(document.body.textContent,/After refresh/);assert.equal(button.disabled,false);
  });
 });

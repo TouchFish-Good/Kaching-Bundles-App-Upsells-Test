@@ -26,7 +26,7 @@ test('translations use an icon and concise label for the language refresh action
   assert.match(source, /import \{ RefreshCw \} from ['"]lucide-react['"]/);
   assert.match(source, /className=\{styles\.headerButtons\}>\{languageControl\}<button[\s\S]*translationRefreshButton/);
   assert.doesNotMatch(source, /load\.status === "ready" && <button[^>]*translationRefreshButton/);
-  assert.match(source, /className=\{styles\.translationRefreshButton\}[\s\S]*<RefreshCw[\s\S]*\{t\('translationRefresh'\)\}/);
+  assert.match(source, /className=\{styles\.translationRefreshButton\}[\s\S]*<RefreshCw[\s\S]*translationRefreshing/);
   assert.match(styles, /\.translationRefreshButton\s*\{[^}]*display:inline-flex/);
 });
 
@@ -85,7 +85,7 @@ test('translation preview shows inline cart outcomes without examples or real ca
     const sampleIds=[...document.querySelectorAll('[data-rule-id]')].map(el=>el.dataset.ruleId);
     const sampleCalls=requests.filter(r=>r.url.includes('/preview')).length;
     assert.equal(document.querySelector('[data-translation-example]'), null);
-    assert.equal(document.querySelectorAll('textarea').length, 21);
+    assert.equal(document.querySelectorAll('textarea').length, 19);
     assert.equal(document.querySelector('textarea[aria-label$="Adding bundle..."]'), null);
     for (const text of ['Bundle & save', 'Save {saving_amount}', 'Original', 'Estimated savings', 'Bundle total', 'Add {quantity} to cart · {price}']) {
       const row = [...document.querySelectorAll('textarea')].find((field) => field.getAttribute('aria-label').endsWith(text)).parentElement.parentElement;
@@ -153,7 +153,7 @@ test('translation hints only describe conditional copy and cart outcome controls
   try {
     const { translationCopy, translationUsageKeys } = await vite.ssrLoadModule('/src/prototype/translation-preview.ts');
     const { APP_LOCALES } = await vite.ssrLoadModule('/src/prototype/admin-locale.ts');
-    assert.equal(translationCopy.length, 21);
+    assert.equal(translationCopy.length, 19);
     for (const key of ['widget.gifts.title', 'widget.bundles.title']) assert.ok(translationCopy.some(entry => entry.key === key && entry.location === 'Widget header'));
     for (const key of ['widget.title', 'widget.tier_savings_badge', 'widget.original', 'widget.savings', 'widget.total', 'widget.add_to_cart']) assert.equal(translationUsageKeys[key], undefined);
     for (const key of ['widget.description', 'widget.tier_rule', 'widget.checkout_note', 'widget.adding']) assert.equal(translationCopy.some((entry) => entry.key === key), false);

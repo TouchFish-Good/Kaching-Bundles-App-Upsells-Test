@@ -32,6 +32,7 @@
   "translationSave": "บันทึกคำแปล",
   "translationLoading": "กำลังโหลดภาษาหน้าร้าน...",
   "translationRefresh": "รีเฟรช",
+  "translationRefreshing": "กำลังรีเฟรช…",
   "translationUnavailable": "ไม่สามารถใช้ภาษาหน้าร้านได้ ข้อความต้นฉบับยังแสดงอยู่แต่ปิดการแก้ไข",
   "groupWidget": "หัววิดเจ็ต",
   "groupPrice": "สรุปราคา",

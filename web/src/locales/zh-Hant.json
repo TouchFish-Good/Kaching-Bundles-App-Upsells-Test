@@ -32,6 +32,7 @@
   "translationSave": "儲存翻譯",
   "translationLoading": "正在載入商店前台語言...",
   "translationRefresh": "重新整理",
+  "translationRefreshing": "重新整理中…",
   "translationUnavailable": "暫時無法取得商店語言。原始文案仍可查看，但編輯已停用。",
   "groupWidget": "元件標題",
   "groupPrice": "價格摘要",

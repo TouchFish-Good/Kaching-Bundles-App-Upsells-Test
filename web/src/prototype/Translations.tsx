@@ -53,6 +53,7 @@ export function Translations({ shopId, notify, fetcher, languageControl }: Props
   const cachedLocale = shopId ? restoreTranslationLocale(shopId, storage) : '';
   const [load, setLoad] = useState<LoadState>(() => cachedLanguages ? { status: 'ready', data: cachedLanguages } : { status: "loading" });
   const [refresh, setRefresh] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
   const [locale, setLocale] = useState(cachedLocale);
   const [translationDrafts, setTranslationDrafts] = useState<TranslationDrafts>(cachedDrafts);
   const [loadedLocales, setLoadedLocales] = useState<Record<string, boolean>>(() => Object.fromEntries(Object.keys(cachedDrafts).map((code) => [code, true])));
@@ -94,7 +95,8 @@ export function Translations({ shopId, notify, fetcher, languageControl }: Props
         setLoad({ status: "ready", data });
         setLocale((current) => data.languages.includes(current) ? current : data.defaultLanguage);
       })
-      .catch((error) => { if (error.name !== "AbortError" && !cached) setLoad({ status: "error", error: error.message }); });
+      .catch((error) => { if (error.name !== "AbortError" && !cached) setLoad({ status: "error", error: error.message }); })
+      .finally(() => { if (!controller.signal.aborted) setRefreshing(false); });
     return () => controller.abort();
   }, [refresh, shopId, fetcher]);
 
@@ -201,7 +203,7 @@ export function Translations({ shopId, notify, fetcher, languageControl }: Props
   }, [app, copyState, dirty, handleDiscard, load.status, saveBarUpdateLabel, saving]);
 
   return <div className={styles.translationsWorkspace}>
-    <header className={styles.translationsHeader}><div><span className={styles.eyebrow}>{t('translationTitle')}</span></div><div className={styles.headerButtons}>{languageControl}<button type="button" className={styles.translationRefreshButton} onClick={() => setRefresh((count) => count + 1)} aria-label={t('translationRefresh')} title={t('translationRefresh')}><RefreshCw size={14} aria-hidden="true" /><span>{t('translationRefresh')}</span></button></div></header>
+    <header className={styles.translationsHeader}><div><span className={styles.eyebrow}>{t('translationTitle')}</span></div><div className={styles.headerButtons}>{languageControl}<button type="button" className={styles.translationRefreshButton} disabled={refreshing || load.status === "loading" || !shopId} aria-busy={refreshing} onClick={() => { setRefreshing(true); setRefresh((count) => count + 1); }} aria-label={t('translationRefresh')} title={t('translationRefresh')}><RefreshCw size={14} aria-hidden="true" /><span>{t(refreshing ? 'translationRefreshing' : 'translationRefresh')}</span></button></div></header>
     {load.status === "loading" && <TranslationsLoading />}
     {load.status === "error" && <div className={styles.translationLoadError} role="alert"><p>{t('translationUnavailable')}</p><button type="button" onClick={() => setRefresh((count) => count + 1)}>{t('retry')}</button></div>}
     {load.status !== "loading" && <div className={styles.translationWorkspaceGrid}>
