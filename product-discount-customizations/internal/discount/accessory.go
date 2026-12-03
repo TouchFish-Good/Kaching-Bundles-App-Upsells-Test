@@ -213,6 +213,36 @@ func moneyFor(r discountRule, value *int64, overrides map[string]marketOverride,
 	}
 	return m
 }
+
+// Percentages and zero prices have no fixed currency of their own. Use the
+// campaign's monetary rules for the current market so all V2 line totals share
+// the same price set. Keep the original percentage/zero value unchanged.
+func moneyForDiscount(r discountRule, typ string, value *int64, overrides map[string]marketOverride, market string) offerMoney {
+	m := moneyFor(r, value, overrides, market)
+	if typ != "percentage" && m.amount != 0 {
+		return m
+	}
+	for _, tier := range r.Tiers {
+		context := moneyFor(r, tier.DiscountValue, tier.MarketOverrides, market)
+		if tier.DiscountType != "none" && tier.DiscountType != "percentage" && context.amount != 0 {
+			context.amount = m.amount
+			return context
+		}
+	}
+	for _, module := range []*offerModule{r.Gifts, r.Bundles} {
+		if !enabled(module) {
+			continue
+		}
+		for _, item := range module.Items {
+			context := moneyFor(r, item.DiscountValue, item.MarketOverrides, market)
+			if item.DiscountType != "percentage" && context.amount != 0 {
+				context.amount = m.amount
+				return context
+			}
+		}
+	}
+	return offerMoney{mode: "shop", currency: r.StoreCurrencyCode, decimals: r.StoreCurrencyDecimals, amount: m.amount}
+}
 func priceFor(l *module.CartLineInput, m offerMoney) (int64, bool) {
 	if l == nil || l.Merchandise == nil || l.Merchandise.ProductVariant == nil || l.Merchandise.ProductVariant.PriceSet == nil {
 		return 0, false
@@ -397,7 +427,7 @@ func evaluateOffersV2(req *module.ProductDiscountCustomizationFunctionRequest, n
 			if selected == nil || selected.DiscountType == "none" {
 				continue
 			}
-			money := moneyFor(r, selected.DiscountValue, selected.MarketOverrides, market)
+			money := moneyForDiscount(r, selected.DiscountType, selected.DiscountValue, selected.MarketOverrides, market)
 			group := offerAllocation{money: money}
 			subtotal := int64(0)
 			bundle := selected.DiscountType == "bundle_fixed_amount" || selected.DiscountType == "bundle_fixed_price"
@@ -494,7 +524,7 @@ func evaluateOffersV2(req *module.ProductDiscountCustomizationFunctionRequest, n
 				if m == r.Gifts {
 					role = "gift"
 				}
-				money := moneyFor(r, item.DiscountValue, item.MarketOverrides, market)
+				money := moneyForDiscount(r, item.DiscountType, item.DiscountValue, item.MarketOverrides, market)
 				a := offerAllocation{money: money}
 				for _, l := range lines {
 					if remaining == 0 {

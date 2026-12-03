@@ -270,7 +270,7 @@ func TestV2MoneyModesCannotMixAcrossModulesOrLegacyOutputs(t *testing.T) {
 	item := offerItem("b", "bb", 2, 1, "fixed_amount", 500)
 	marketItem := strings.Replace(item, `"trigger":`, `"marketOverrides":{"market-eu":{"mode":"specified_amount","amountMinor":200,"currencyCode":"EUR","currencyDecimals":2}},"trigger":`, 1)
 	r := v2Rule(testOfferModule("all_eligible", offerItem("a", "ga", 2, 1, "fixed_price", 0)), testOfferModule("multiple", marketItem))
-	assertTargets(t, serializedTargets(t, []string{r}, testLine("m", "p1", "20.00", "18.00", 2), accessory("g", "ga", "gift", "a", "p1", 1), accessory("b", "bb", "bundle", "b", "p1", 1)), map[string]v2Target{})
+	assertTargets(t, serializedTargets(t, []string{r}, testLine("m", "p1", "20.00", "18.00", 2), accessory("g", "ga", "gift", "a", "p1", 1), accessory("b", "bb", "bundle", "b", "p1", 1)), map[string]v2Target{"g": {1, "9.00", "presentment", false}, "b": {1, "2.00", "presentment", false}})
 	// Single selection must never numerically compare unlike currencies.
 	r = v2Rule("", testOfferModule("single", offerItem("a", "ba", 2, 1, "fixed_amount", 500), marketItem))
 	assertTargets(t, serializedTargets(t, []string{r}, testLine("m", "p1", "20.00", "18.00", 2), accessory("a", "ba", "bundle", "a", "p1", 1), accessory("b", "bb", "bundle", "b", "p1", 1)), map[string]v2Target{})
@@ -448,4 +448,32 @@ func TestV2BundleProductKeepsMainDiscountWithoutSelfQualification(t *testing.T) 
 	marked := accessory("main", "p1", "main", "", "p1", 2)
 	marked.Merchandise.ProductVariant.PriceSet.ShopMoney.Amount = "20.00"
 	assertTargets(t, serializedTargets(t, []string{r}, marked, accessory("other", "gb", "bundle", "other", "p1", 1)), map[string]v2Target{"main": {2, "4.00", "shop", false}, "other": {1, "5.00", "shop", false}})
+}
+
+func TestV2NeutralMoneyFollowsMarketFixedAmounts(t *testing.T) {
+	gift := testOfferModule("all_eligible", offerItem("a", "ga", 2, 1, "fixed_price", 0))
+	bundle := testOfferModule("multiple", offerItem("b", "bb", 2, 1, "percentage", 2500))
+	r := v2Rule(gift, bundle)
+	r = strings.Replace(r, `{"tierId":"two","quantity":2,"discountType":"none"}`, `{"tierId":"two","quantity":2,"discountType":"percentage","discountValue":1000}`, 1)
+	r = strings.Replace(r, `{"tierId":"three","quantity":3,"discountType":"none"}`, `{"tierId":"three","quantity":3,"discountType":"fixed_amount","discountValue":1000,"marketOverrides":{"market-eu":{"mode":"specified_amount","amountMinor":200,"currencyCode":"EUR","currencyDecimals":2}}}`, 1)
+	for _, q := range []int64{2, 3} {
+		mainAmount := "3.60"
+		if q == 3 {
+			mainAmount = "6.00"
+		}
+		assertTargets(t, serializedTargets(t, []string{r}, testLine("m", "p1", "20.00", "18.00", q), accessory("g", "ga", "gift", "a", "p1", 1), accessory("b", "bb", "bundle", "b", "p1", 1)), map[string]v2Target{"m": {q, mainAmount, "presentment", false}, "g": {1, "9.00", "presentment", false}, "b": {1, "2.25", "presentment", false}})
+	}
+}
+
+func TestV2NeutralMoneyZeroDecimalMarket(t *testing.T) {
+	r := v2Rule(testOfferModule("all_eligible", offerItem("a", "ga", 2, 1, "fixed_price", 0)), testOfferModule("multiple", offerItem("b", "bb", 2, 1, "percentage", 2500)))
+	r = strings.Replace(r, `{"tierId":"two","quantity":2,"discountType":"none"}`, `{"tierId":"two","quantity":2,"discountType":"percentage","discountValue":1000}`, 1)
+	r = strings.Replace(r, `{"tierId":"three","quantity":3,"discountType":"none"}`, `{"tierId":"three","quantity":3,"discountType":"fixed_amount","discountValue":1000,"marketOverrides":{"market-eu":{"mode":"specified_amount","amountMinor":200,"currencyCode":"JPY","currencyDecimals":0}}}`, 1)
+	m, g, b := testLine("m", "p1", "20.00", "1800", 2), accessory("g", "ga", "gift", "a", "p1", 1), accessory("b", "bb", "bundle", "b", "p1", 1)
+	for _, l := range []*module.CartLineInput{m, g, b} {
+		l.Merchandise.ProductVariant.PriceSet.PresentmentMoney.CurrencyCode = "JPY"
+	}
+	g.Merchandise.ProductVariant.PriceSet.PresentmentMoney.Amount = "900"
+	b.Merchandise.ProductVariant.PriceSet.PresentmentMoney.Amount = "900"
+	assertTargets(t, serializedTargets(t, []string{r}, m, g, b), map[string]v2Target{"m": {2, "360", "presentment", false}, "g": {1, "900", "presentment", false}, "b": {1, "225", "presentment", false}})
 }

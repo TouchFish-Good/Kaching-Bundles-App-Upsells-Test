@@ -93,9 +93,12 @@ function assertCompatibleOfferMoney(campaign: CampaignDraft): void {
   const amounts = [...campaign.tiers.filter(tier => tier.discountType !== 'none'), ...[campaign.gifts, campaign.bundles].flatMap(module => module?.enabled ? module.items : [])];
   const markets = new Set(amounts.flatMap(amount => Object.keys(amount.marketOverrides ?? {})));
   for (const market of markets) {
-    const modes = new Set(amounts.map(amount => {
+    const modes = new Set(amounts.flatMap(amount => {
       const override = amount.marketOverrides?.[market];
-      return override?.mode === 'specified_amount' ? `${override.currencyCode}:${trustedCurrencyDecimals(override.currencyCode)}` : 'auto';
+      const value = override?.mode === 'specified_amount' ? override.amountMinor : amount.discountValue;
+      // Percentages and zero amounts use the common market money context in V2.
+      if (amount.discountType === 'percentage' || value === 0) return [];
+      return [override?.mode === 'specified_amount' ? `${override.currencyCode}:${trustedCurrencyDecimals(override.currencyCode)}` : 'auto'];
     }));
     if (modes.size > 1) throw new Error('Unsafe mixed currency/money modes in gift/bundle publication.');
   }

@@ -1675,3 +1675,15 @@ Removed theme refresh after merchant-only source updates. Successful response st
 - 共用动画 0.8 秒一圈，尊重 prefers-reduced-motion；未新增或改动焦点伪类。
 - 工作区刷新 2 项、反馈板 30 项、翻译预览 6 项通过；翻译预览两处旧 21 项数量断言同步为既有 19 项（此前已隐藏仅商家可见的 Gift Source 两项）。web build 通过。
 - 本地真实组件确认 busy 文案／禁用及动画样式，保存 campaign-refreshing.png、feedback-refreshing.png；原有 reference／result 截图保留。当前未推送部署。
+
+## 2026-12-03 免费赠品与多市场指定金额（本地完成，未推送发布）
+
+- 定位用户创建失败：仅赠品／捆绑启用时的 Worker 金额模式校验误将百分比和免费价 0 当独立 auto 模式，导致与 USD／CNY／JPY 指定金额冲突。
+- Worker 校验按市场有效正金额判断；V2 Function 为百分比／零金额选择统一市场金额上下文，保留原比例／0 元语义与真正金额冲突保护。
+- 原始用户配置本地投影通过，未重放创建请求；Worker 3 项、Go TestV2 全部、跨层 11 项及 Worker typecheck 通过。
+- 无本地 TinyGo，未编译 WASM、未发布 Function、未验收真实结账。必须先构建发布新版 Function，确认后再部署 Worker。线上暂未放开校验。
+- 变更和验证见 docs/local/offer-money-context/README.md；待本批推送批准。
+
+### 同日发布推进
+
+用户已明确确认新版 Function 发布，并授权推送与部署 Worker。复核 Worker typecheck、3 项金额上下文单测及 Go TestV2 全通过；按确认继续测试 Worker 部署，未自动操作商家活动或购物车。实际结果以本次交付消息为准。
