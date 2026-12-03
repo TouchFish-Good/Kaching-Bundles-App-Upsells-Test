@@ -8,10 +8,10 @@ import type { Env } from '../src/env';
 import { offerDraft } from './helpers/offers';
 
 afterEach(()=>vi.unstubAllGlobals());
-it('projects compact v2 offers with trusted precision and excludes all accessory Products from main scope',()=>{
+it('projects compact v2 offers with trusted precision and preserves explicit exclusions without excluding accessory Products',()=>{
  const c=offerDraft(); c.gifts!.items[0].marketOverrides={jp:{mode:'specified_amount',currencyCode:'JPY',amountMinor:0}};
  const result=buildDiscountRule(c,'USD');
- expect(result.schemaVersion).toBe(2); expect(result.scope).toMatchObject({excludedProductIds:['gift-product']});
+ expect(result.schemaVersion).toBe(2); expect(result.scope).toMatchObject({excludedProductIds:[]});
  expect(result.gifts).toMatchObject({items:[{allowedVariantIds:['900719925474099312345'],marketOverrides:{jp:{currencyDecimals:0}}}]});
  expect(JSON.stringify(result)).not.toMatch(/Visual|showImage|style|labelPosition/);
  c.gifts!.enabled=false; const legacy=buildDiscountRule(c,'USD'); expect(legacy.schemaVersion).toBe(1); expect(legacy).not.toHaveProperty('gifts');

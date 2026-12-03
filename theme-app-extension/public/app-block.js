@@ -898,13 +898,14 @@ return exports; })();
     const groups = [];
     for (const kind of ['gifts','bundles']) {
       if (!campaign[kind]?.enabled) continue;
-      try { groups.push({kind,module:OfferCore.normalizeOfferModule(campaign[kind],kind)}); } catch (_) { /* malformed extras cannot break main */ }
+      try {
+        const module=OfferCore.normalizeOfferModule(campaign[kind],kind);
+        const items=module.items.filter(rule=>rule.productId!==block.dataset.productId);
+        if(items.length)groups.push({kind,module:{...module,items}});
+      } catch (_) { /* malformed extras cannot break main */ }
     }
-    // Match Function qualification: all configured Products in enabled modules
-    // are accessories, even if native data for a particular rule is unavailable.
-    const accessoryProducts = new Set(groups.flatMap(g=>g.module.items.map(r=>r.productId)));
-    const mainQualifies = !accessoryProducts.has(block.dataset.productId);
-    const mainProducts = quantity=>mainQualifies?[{productId:block.dataset.productId,quantity}]:[];
+    const mainQualifies = true;
+    const mainProducts = quantity=>[{productId:block.dataset.productId,quantity}];
     const validRules = new Set(groups.flatMap(g=>g.module.items.map(r=>r.ruleId)));
     for (const key of state.choices.keys()) if (!validRules.has(key)) state.choices.delete(key);
     const sellable = v=>v?.available===true && safeAmount(v.priceMinor);
@@ -1169,11 +1170,6 @@ return exports; })();
       campaign = envelope?.campaign;
       if (!campaign || !Array.isArray(campaign.tiers) || !campaign.tiers.length) { hideBlock(); return; }
     } catch (_) { if(saved.generation===generation && offerContext(block)===contextKey)hideBlock(); return; }
-    // Defend local previews/older envelopes too: an accessory Product never
-    // receives a main-tier discount, matching Function's global exclusion.
-    if ([campaign.gifts,campaign.bundles].some(module=>module?.enabled && module.items?.some(rule=>rule.productId===productId))) {
-      campaign={...campaign,tiers:campaign.tiers.map(tier=>({...tier,discountType:'none',discountValue:0,marketOverrides:undefined}))};
-    }
     if (lifecycle.disposed) return;
     saved.cleanup?.();
     const doc = block.ownerDocument;

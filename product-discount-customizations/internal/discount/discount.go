@@ -128,7 +128,7 @@ func evaluateDiscounts(req *module.ProductDiscountCustomizationFunctionRequest, 
 			}
 		}
 	}
-	legacyReq := mainRequest(req, validNodes)
+	legacyReq := mainRequest(req)
 	trace("quantity-breaks: evaluate matched products")
 	for _, entry := range validNodes {
 		trace("quantity-breaks: evaluate apply rule")

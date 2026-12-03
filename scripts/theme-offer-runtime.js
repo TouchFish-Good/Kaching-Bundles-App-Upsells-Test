@@ -161,13 +161,14 @@
     const groups = [];
     for (const kind of ['gifts','bundles']) {
       if (!campaign[kind]?.enabled) continue;
-      try { groups.push({kind,module:OfferCore.normalizeOfferModule(campaign[kind],kind)}); } catch (_) { /* malformed extras cannot break main */ }
+      try {
+        const module=OfferCore.normalizeOfferModule(campaign[kind],kind);
+        const items=module.items.filter(rule=>rule.productId!==block.dataset.productId);
+        if(items.length)groups.push({kind,module:{...module,items}});
+      } catch (_) { /* malformed extras cannot break main */ }
     }
-    // Match Function qualification: all configured Products in enabled modules
-    // are accessories, even if native data for a particular rule is unavailable.
-    const accessoryProducts = new Set(groups.flatMap(g=>g.module.items.map(r=>r.productId)));
-    const mainQualifies = !accessoryProducts.has(block.dataset.productId);
-    const mainProducts = quantity=>mainQualifies?[{productId:block.dataset.productId,quantity}]:[];
+    const mainQualifies = true;
+    const mainProducts = quantity=>[{productId:block.dataset.productId,quantity}];
     const validRules = new Set(groups.flatMap(g=>g.module.items.map(r=>r.ruleId)));
     for (const key of state.choices.keys()) if (!validRules.has(key)) state.choices.delete(key);
     const sellable = v=>v?.available===true && safeAmount(v.priceMinor);

@@ -177,33 +177,16 @@ func actualProduct(l *module.CartLineInput) string {
 	return *l.Merchandise.ProductVariant.Product.Id
 }
 func enabled(m *offerModule) bool { return m != nil && m.Enabled != nil && *m.Enabled }
-func accessoryProducts(nodes []ruleNode) map[string]bool {
-	ids := map[string]bool{}
-	for _, e := range nodes {
-		if e.rule.SchemaVersion != 2 {
-			continue
-		}
-		for _, m := range []*offerModule{e.rule.Gifts, e.rule.Bundles} {
-			if enabled(m) {
-				for _, item := range m.Items {
-					ids[item.ProductID] = true
-				}
-			}
-		}
-	}
-	return ids
-}
 
 // Protocol segregation does not depend on live campaign metadata: stale gift,
 // bundle and malformed marked lines must never become legacy main units.
-func mainRequest(req *module.ProductDiscountCustomizationFunctionRequest, nodes []ruleNode) *module.ProductDiscountCustomizationFunctionRequest {
+func mainRequest(req *module.ProductDiscountCustomizationFunctionRequest) *module.ProductDiscountCustomizationFunctionRequest {
 	copyReq := *req
 	copyCart := *req.Cart
 	copyCart.Lines = nil
-	excluded := accessoryProducts(nodes)
 	for _, line := range req.Cart.Lines {
 		p := protocol(line)
-		if p.main && !excluded[actualProduct(line)] {
+		if p.main {
 			copyCart.Lines = append(copyCart.Lines, line)
 		}
 	}
@@ -350,7 +333,6 @@ type offerAllocation struct {
 }
 
 func evaluateOffersV2(req *module.ProductDiscountCustomizationFunctionRequest, nodes []ruleNode) []candidate {
-	excluded := accessoryProducts(nodes)
 	lines := append([]*module.CartLineInput(nil), req.Cart.Lines...)
 	sort.SliceStable(lines, func(i, j int) bool {
 		a, b := "", ""
@@ -386,7 +368,7 @@ func evaluateOffersV2(req *module.ProductDiscountCustomizationFunctionRequest, n
 		for _, l := range lines {
 			id := actualProduct(l)
 			p := protocol(l)
-			if id == "" || excluded[id] || !p.main || !ownsProduct(nodes, index, l) {
+			if id == "" || !p.main || !ownsProduct(nodes, index, l) {
 				continue
 			}
 			if p.marked && (p.values["_qb_campaign"] != r.CampaignID || p.values["_qb_source_product"] != id) {
@@ -492,7 +474,7 @@ func evaluateOffersV2(req *module.ProductDiscountCustomizationFunctionRequest, n
 			for _, item := range items {
 				sources := map[string]bool{}
 				for productID, quantity := range quantities {
-					if eligible(item, r.Tiers, quantity) {
+					if productID != item.ProductID && eligible(item, r.Tiers, quantity) {
 						sources[productID] = true
 					}
 				}

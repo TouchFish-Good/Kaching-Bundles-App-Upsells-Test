@@ -1110,13 +1110,13 @@ test("unsafe aggregate quote exposes no partial accessory quantity or cart lines
     assert.equal(selection.discounted, 0);
   }));
 
-test('every enabled accessory Product is excluded from React main eligibility and unlock',()=>harness(async({vite,render,click})=>{
+test('React filters only the current main product and keeps other accessories eligible',()=>harness(async({vite,render,click})=>{
  const {StorefrontWidget}=await vite.ssrLoadModule('/src/prototype/StorefrontWidget.tsx');
  const gifts=moduleFor('gifts',[rule('a'),rule('b',3)]),bundles=moduleFor('bundles',[rule('c')]);
  const props={...base,campaignProduct:{...products[0],variants:products[0].variants.map(v=>({...v,price:10}))},gifts,bundles,offerPreview:{state:'ready',products}};
- await render(StorefrontWidget,props);assert.equal(document.querySelectorAll('[data-included="true"]').length,0);
- assert.equal(document.querySelectorAll('[data-offer-kind="gifts"] button:not(:disabled)').length,0);
- assert.equal(document.querySelector('[data-offer-kind="bundles"] input[type="checkbox"]').disabled,true);
+ await render(StorefrontWidget,props);assert.ok(!document.querySelector('[data-rule-id="a"]'));
+ assert.ok(document.querySelector('[data-rule-id="b"]'));
+ assert.equal(document.querySelector('[data-offer-kind="bundles"] input[type="checkbox"]').disabled,false);
  await render(StorefrontWidget,{...props,gifts:{...gifts,enabled:false}});const input=document.querySelector('[data-offer-kind="bundles"] input[type="checkbox"]');assert.equal(input.disabled,false);await click(input);assert.equal(input.checked,true);
 }));
 
@@ -1142,10 +1142,10 @@ test('visual and disabled draft edits preserve canonical enabled price demand',(
  await render(Probe,{...props,gifts:moduleFor('gifts',[rule('c')])});await settle();assert.equal(calls,3);
 }));
 
-test('accessory Product has full main tier prices in React preview',()=>harness(async({vite,render})=>{
+test('self-filtered accessory Product retains main tier prices in React preview',()=>harness(async({vite,render})=>{
  const {StorefrontWidget}=await vite.ssrLoadModule('/src/prototype/StorefrontWidget.tsx');
  const props={...base,tiers:base.tiers.map(t=>({...t,discountPercent:50})),campaignProduct:{...pickerProducts()[0],variants:pickerProducts()[0].variants.map(v=>({...v,price:10}))},gifts:moduleFor('gifts',[rule('a')]),offerPreview:{state:'ready',products}};
- await render(StorefrontWidget,props);assert.equal(document.querySelector('[data-offer-summary]'),null);assert.ok(document.querySelector('[data-rule-id="a"]'));
+ await render(StorefrontWidget,props);assert.equal(document.querySelector('[data-offer-summary]'),null);assert.ok(!document.querySelector('[data-rule-id="a"]'));
 }));
 
 test('bundle market amounts reuse authenticated markets and Settings Style tabs',()=>harness(async({vite,render,click,change})=>{

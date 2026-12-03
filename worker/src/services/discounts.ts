@@ -106,14 +106,13 @@ export function buildDiscountRule(campaign: CampaignDraft, currency: string): Re
   const errors = validateCampaign(campaign);
   if (errors.length) throw new Error(errors.join(' '));
   const enabled = hasEnabledOffers(campaign);
-  const selections = enabled ? offerSelections(campaign) : [];
   if (enabled) {
     const ids = [campaign.gifts, campaign.bundles].flatMap(module => module?.enabled ? module.items.map(rule => rule.ruleId) : []);
     if (new Set(ids).size !== ids.length) throw new Error('Offer rule IDs must be unique across modules.');
     assertCompatibleOfferMoney(campaign);
     trustedCurrencyDecimals(currency);
   }
-  const excludedProductIds = enabled ? [...new Set([...(campaign.scope.excludedProductIds ?? []), ...selections.map(selection => selection.productId)])] : campaign.scope.excludedProductIds;
+  const excludedProductIds = campaign.scope.excludedProductIds;
   return {
     schemaVersion: enabled ? 2 : 1, campaignId: campaign.id, storeCurrencyCode: currency,
     storeCurrencyDecimals: currencyDecimals(currency),

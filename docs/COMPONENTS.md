@@ -1,5 +1,10 @@
 # Component Inventory
 
+## 2026-12-03 商品行身份与当前商品过滤（本批规则）
+
+Worker 活动匹配及 catalogScope/buildDiscountRule 不再自动将配件 Product 加入主商品排除。createOffers/useOfferSelection 在渲染前过滤当前 Product。Go mainRequest/evaluateOffersV2 依据商品行协议身份隔离主商品与配件；配件额度排除与其自身同 Product 的主商品来源。组合加购防止同 Product 自我组合的校验保留。
+
+
 ## 2026-11-26 测试环境界面与预览修订（本批最新规则）
 
 新增OfferVariantPicker（≤5内联/>5复用SelectionDialog）、OfferTriggerEditor（动态tierId预设/自定义）、OfferColorPicker（共用色谱算法及弹层样式）；OfferStyleEditor复用折扣布局/颜色/字体控件。OfferPreview将模拟checked与可信included分开。Worker预览添加available/sold_out/unknown及不可用原因，保留REST核验后的款式标题与选项；价格仍仅在已验证主市场/默认币种上下文返回。共享layout新增可选cardLayout，旧配置保持兼容。

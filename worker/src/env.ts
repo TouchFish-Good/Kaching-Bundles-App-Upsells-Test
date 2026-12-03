@@ -10,6 +10,8 @@ export type Env = {
   SHOPLINE_PARTNER_ACCESS_TOKEN: string;
   SHOPLINE_PRODUCT_DISCOUNT_FUNCTION_ID: string;
   SHOPLINE_QUANTITY_BREAKS_PUBLICATION_ENABLED: string;
+  /** Enable only after publishing the new Function and rebuilding all active discount rules/catalog indexes. */
+  SHOPLINE_MAIN_LINE_ELIGIBILITY_ENABLED?: string;
   SHOPLINE_STORE_CURRENCY_CODE?: string;
   /** Trusted, evidence-backed per-shop Function capability map. Missing means disabled. */
   SHOPLINE_OFFER_FUNCTION_CAPABILITIES?: string;

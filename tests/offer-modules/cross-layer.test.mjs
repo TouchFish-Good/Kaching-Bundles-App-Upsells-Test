@@ -23,7 +23,7 @@ async function savedShop({ disabled = false, mutate } = {}) {
   await applyMigrations(database);
   const handle = 'local-offer-integration';
   // Synthetic values only, never load .env, TOML or a merchant session.
-  const bindings = { DB: database, SHOPLINE_APP_KEY: 'local-app', TOKEN_ENCRYPTION_KEY: Buffer.from('0123456789abcdef0123456789abcdef').toString('base64url'), SHOPLINE_PRODUCT_DISCOUNT_FUNCTION_ID: 'local-function', SHOPLINE_OFFER_FUNCTION_CAPABILITIES: JSON.stringify({ [handle]: { functionId: 'local-function', protocol: 'gift-bundles-v1', skuIsVariantId: true, lineTotalTargets: true } }) };
+  const bindings = { DB: database, SHOPLINE_APP_KEY: 'local-app', SHOPLINE_MAIN_LINE_ELIGIBILITY_ENABLED:'true', TOKEN_ENCRYPTION_KEY: Buffer.from('0123456789abcdef0123456789abcdef').toString('base64url'), SHOPLINE_PRODUCT_DISCOUNT_FUNCTION_ID: 'local-function', SHOPLINE_OFFER_FUNCTION_CAPABILITIES: JSON.stringify({ [handle]: { functionId: 'local-function', protocol: 'gift-bundles-v1', skuIsVariantId: true, lineTotalTargets: true } }) };
   await new D1SessionStore(database, bindings.TOKEN_ENCRYPTION_KEY).upsert({ handle, storeId: '900001', installed: true, accessToken: 'synthetic-only', refreshToken: 'synthetic-only', scope: 'read_products', expiresAt: '2099-01-01T00:00:00Z' });
   await new D1SubscriptionRepository(database).writeEntitlement({ appKey: bindings.SHOPLINE_APP_KEY, handle, state: 'active', featureKeys: ['quantity_breaks_access'], activeSubscriptionId: 'local-sub', activeSpuKey: 'ultra', validFrom: null, validUntil: null, graceUntil: null, autoRecurring: true, absenceConfirmations: 0 });
   const fixture = offerCampaign();
@@ -44,14 +44,14 @@ async function savedShop({ disabled = false, mutate } = {}) {
   assert.ok(saved.bundles.items.every(rule => rule.quantity === 1), "save/read canonical bundle quantity");
   const translations = new D1TranslationRepository(database);
   const pending = [];
-  async function response(locale = 'en', negotiate = true, expectedStatus = 200) {
-    const query = new URLSearchParams({ shop: handle, productId: 'main', locale, ...(negotiate ? { clientFeatures: 'gift-bundles-v1' } : {}) });
+  async function response(locale = 'en', negotiate = true, expectedStatus = 200, params = {}) {
+    const query = new URLSearchParams({ shop: handle, productId: 'main', locale, ...(negotiate ? { clientFeatures: 'gift-bundles-v1' } : {}), ...params });
     const result = await worker.fetch(new Request(`https://local.invalid/public/quantity-breaks/campaign?${query}`), bindings, { waitUntil(promise) { pending.push(promise); } });
     assert.equal(result.status, expectedStatus);
     await Promise.all(pending.splice(0));
     return result.json();
   }
-  return { database, saved, translations, response, rule: buildDiscountRule(saved, 'USD') };
+  return { database, bindings, saved, translations, response, rule: buildDiscountRule(saved, 'USD') };
 }
 
 function evaluate(rule, batch, transform = value => value) {
@@ -168,13 +168,17 @@ test('both saved disabled modules and nonnegotiating clients preserve v1 and mai
   }
 });
 
-test('effective accessory exclusion agrees from public protocols through actual Go main price output',async()=>{
+test('accessory-configured products remain main eligible across public protocols and Go',async()=>{
  const local=await savedShop({mutate:c=>{c.gifts.items[0].productId='main';c.tiers.forEach(t=>{t.discountType='percentage';t.discountValue=50;});}});
  try{
- for(const negotiate of [false,true])await local.response('en',negotiate,404);
- const batch=[{id:'v-main',quantity:4,properties:[]}];assert.deepEqual(evaluate(local.rule,batch),[],'Go charges full $40 main price for accessory Product');
+ for(const negotiate of [false,true]){
+  await local.response('en',negotiate,200);
+  await local.response('en',negotiate,200,{shopId:'900001',themeVersion:'2.1'});
+ }
+ assert.deepEqual(local.rule.scope.excludedProductIds,[],'no generated accessory exclusions');
+ const batch=[{id:'v-main',quantity:4,properties:[]}];assert.ok(evaluate(local.rule,batch).some(t=>t.line==='line-0'),'ordinary main receives its tier discount');
  const ordinary=structuredClone(local.rule);delete ordinary.gifts;delete ordinary.bundles;ordinary.schemaVersion=1;ordinary.scope.excludedProductIds=[];
- assert.deepEqual(evaluate(ordinary,batch,request=>{request.discountNodes.push({priceRuleId:'accessory-other',metafields:[{namespace:'sale',key:'quantity_breaks',type:'json',value:JSON.stringify(local.rule)}]});return request;}),[],'cross-campaign accessory node also prevents legacy main discounts');
+ assert.ok(evaluate(ordinary,batch,request=>{request.discountNodes.push({priceRuleId:'accessory-other',metafields:[{namespace:'sale',key:'quantity_breaks',type:'json',value:JSON.stringify({...local.rule,scope:{kind:'products',productIds:['other-main'],excludedProductIds:[]}})}]});return request;}).length>0,'cross-campaign accessory config does not block ordinary main discounts');
  }finally{local.database.close();}
 });
 
@@ -201,4 +205,25 @@ test('visual gift options persist through D1 and public v2 but never enter Funct
   assert.deepEqual(publicData.campaign.gifts.style.mobile.typography.variant,{sizePx:12,weight:500});
   assert.equal(Object.hasOwn(shop.rule.gifts.items[0],'showSavings'),false);
   assert.equal(Object.hasOwn(shop.rule.gifts,'style'),false);
+});
+
+test('explicit merchant exclusions still block ordinary main lines and public OS2.1 campaigns',async()=>{
+ const local=await savedShop({mutate:c=>{c.scope.excludedProductIds=['main'];c.gifts.items[0].productId='main';}});
+ try{
+  assert.deepEqual(local.rule.scope.excludedProductIds,['main']);
+  await local.response('en',true,404,{shopId:'900001',themeVersion:'2.1'});
+  assert.deepEqual(evaluate(local.rule,[{id:'v-main',quantity:4,properties:[]}]),[]);
+ }finally{local.database.close();}
+});
+
+test('rollout defaults to old accessory exclusion until Function and published rules are migrated',async()=>{
+ const local=await savedShop({mutate:c=>{c.gifts.items[0].productId='main';}});
+ try{
+  delete local.bindings.SHOPLINE_MAIN_LINE_ELIGIBILITY_ENABLED;
+  for(const negotiate of [false,true])await local.response('en',negotiate,404);
+  await local.response('en',true,404,{shopId:'900001',themeVersion:'2.1'});
+  await local.response('en',true,200,{productId:'main-2'});
+  local.bindings.SHOPLINE_MAIN_LINE_ELIGIBILITY_ENABLED='true';
+  await local.response('en',true,200,{shopId:'900001',themeVersion:'2.1'});
+ }finally{local.database.close();}
 });

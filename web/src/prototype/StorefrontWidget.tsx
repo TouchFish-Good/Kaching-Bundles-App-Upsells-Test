@@ -88,9 +88,8 @@ export function StorefrontWidget({ device, accent, locale, config, notify, tiers
   const copy = (key: StorefrontCopyKey, variables?: Record<string, string | number>) => renderStorefrontCopy(key, translations, variables);
   const activeTiers = useMemo(() => {
     const source = tiers?.length ? tiers : defaultTiers;
-    const excluded = [gifts, bundles].some(module => module?.enabled && module.items.some(rule => rule.productId === campaignProduct?.id));
-    return excluded ? source.map(tier => ({ ...tier, discountType: 'none' as const, discountValue: 0, discountPercent: 0, marketOverrides: undefined })) : source;
-  }, [tiers, gifts, bundles, campaignProduct?.id]);
+    return source;
+  }, [tiers]);
   const catalog = useMemo<Variant[]>(() => {
     if (!campaignProduct) return variants;
     const productVariants = Array.isArray(campaignProduct.variants) ? campaignProduct.variants : [];

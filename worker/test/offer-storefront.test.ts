@@ -9,7 +9,7 @@ import { D1TranslationRepository } from '../src/db/translations';
 import { offerDraft } from './helpers/offers';
 import { hmacHex } from '../src/crypto';
 import type { Env } from '../src/env';
-const bindings={...(env as Env),SHOPLINE_APP_KEY:'offers-app',SHOPLINE_APP_SECRET:'offers-test',TOKEN_ENCRYPTION_KEY:'MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY'};
+const bindings={...(env as Env),SHOPLINE_MAIN_LINE_ELIGIBILITY_ENABLED:'true',SHOPLINE_APP_KEY:'offers-app',SHOPLINE_APP_SECRET:'offers-test',TOKEN_ENCRYPTION_KEY:'MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY'};
 let shop=''; let index=0;let revision=0;
 function request(path='campaign',extra:Record<string,string>={},method='GET') { const params=new URLSearchParams({shop,productId:'main',clientFeatures:'gift-bundles-v1',...extra}); return worker.fetch(new Request(`https://example.com/public/quantity-breaks/${path}${method==='GET'?`?${params}`:''}`,{method,...(method==='POST'?{headers:{'Content-Type':'application/x-www-form-urlencoded'},body:params}: {})}),bindings,createExecutionContext()); }
 beforeEach(async()=>{
@@ -97,14 +97,14 @@ it.each(['reference','currency','market','variant'])('bounds preview retry delay
  }
 });
 
-it.each(['','gift-bundles-v1'])('excludes enabled accessory Products globally for public protocol %s',async clientFeatures=>{
+it.each(['','gift-bundles-v1'])('allows accessory-configured main Products for public protocol %s',async clientFeatures=>{
  const repository=new D1CampaignRepository(bindings.DB);
  await bindings.DB.prepare("UPDATE quantity_breaks_campaigns SET campaign_json=json_set(campaign_json,'$.scope.productIds',json(?),'$.tiers[0].discountType','percentage','$.tiers[0].discountValue',50) WHERE shop_handle=?").bind(JSON.stringify(['main','gift-product']),shop).run();
- expect((await request('campaign',{productId:'gift-product',clientFeatures})).status).toBe(404);
+ expect((await request('campaign',{productId:'gift-product',clientFeatures})).status).toBe(200);
  const other=offerDraft();other.id='other';other.status='draft';other.scope={kind:'products',productIds:['cross'],excludedProductIds:[]};other.gifts!.items[0].productId='main';
  await repository.save(shop,other,0);expect((await request('campaign',{clientFeatures})).status,'unsaved/unpublished other campaign must not exclude').toBe(200);
  const lease=await repository.beginPublication(shop,other.id,1,'publish');await repository.finishPublication(shop,other.id,1,'publish','other-discount',lease.owner);
- expect((await request('campaign',{clientFeatures})).status,'published accessory in another campaign excludes main').toBe(404);
+ expect((await request('campaign',{clientFeatures})).status,'published accessory in another campaign does not exclude main').toBe(200);
  for(const field of ['future','expired','disabled','paused']){
  const c=await repository.get(shop,other.id);if(!c)throw Error();delete c.endsAt;c.startsAt='2020-01-01T00:00:00Z';c.gifts!.enabled=true;
  if(field==='future')c.startsAt='2099-01-01T00:00:00Z';if(field==='expired')c.endsAt='2020-01-02T00:00:00Z';if(field==='disabled')c.gifts!.enabled=false;

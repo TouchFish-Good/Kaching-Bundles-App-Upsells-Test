@@ -432,3 +432,20 @@ func TestCartBadgeMetadataDoesNotChangeDiscountEligibility(t *testing.T) {
 		t.Fatalf("badge metadata changed discount: before=%v after=%v", before, after)
 	}
 }
+
+func TestV2ProductMayBeOrdinaryMainAndAccessoryOnSeparateLines(t *testing.T) {
+	r := strings.Replace(v2Rule(testOfferModule("all_eligible", offerItem("self", "p1", 2, 1, "fixed_price", 0), offerItem("other", "ga", 2, 1, "fixed_price", 0)), ""), `"discountType":"none"`, `"discountType":"percentage","discountValue":1000`, 1)
+	assertTargets(t, serializedTargets(t, []string{r}, testLine("main", "p1", "20.00", "18.00", 2), accessory("self", "p1", "gift", "self", "p1", 1), accessory("other", "ga", "gift", "other", "p1", 1)), map[string]v2Target{"main": {2, "4.00", "shop", false}, "other": {1, "10.00", "shop", false}})
+	assertTargets(t, serializedTargets(t, []string{r}, testLine("main", "p1", "20.00", "18.00", 1), accessory("self", "p1", "gift", "self", "p1", 4)), map[string]v2Target{})
+	assertTargets(t, serializedTargets(t, []string{r}, testLine("main", "p1", "20.00", "18.00", 2), testLine("other-main", "p2", "20.00", "18.00", 2), accessory("self", "p1", "gift", "self", "p2", 1)), map[string]v2Target{"main": {2, "4.00", "shop", false}, "other-main": {2, "4.00", "shop", false}, "self": {1, "10.00", "shop", false}})
+}
+
+func TestV2BundleProductKeepsMainDiscountWithoutSelfQualification(t *testing.T) {
+	r := strings.Replace(v2Rule("", testOfferModule("multiple", offerItem("self", "p1", 2, 1, "percentage", 5000), offerItem("other", "gb", 2, 1, "percentage", 5000))), `"discountType":"none"`, `"discountType":"percentage","discountValue":1000`, 1)
+	main := testLine("main", "p1", "20.00", "18.00", 2)
+	assertTargets(t, serializedTargets(t, []string{r}, main, accessory("self", "p1", "bundle", "self", "p1", 1), accessory("other", "gb", "bundle", "other", "p1", 1)), map[string]v2Target{"main": {2, "4.00", "shop", false}, "other": {1, "5.00", "shop", false}})
+	// Marked main rows use the same eligible pool; rule/context identifiers still stay validated.
+	marked := accessory("main", "p1", "main", "", "p1", 2)
+	marked.Merchandise.ProductVariant.PriceSet.ShopMoney.Amount = "20.00"
+	assertTargets(t, serializedTargets(t, []string{r}, marked, accessory("other", "gb", "bundle", "other", "p1", 1)), map[string]v2Target{"main": {2, "4.00", "shop", false}, "other": {1, "5.00", "shop", false}})
+}

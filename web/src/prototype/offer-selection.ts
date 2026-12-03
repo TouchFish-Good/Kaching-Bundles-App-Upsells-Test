@@ -72,7 +72,7 @@ export function useOfferSelection({
   );
   const [choices, setChoices] = useState<string[]>([]);
   const [variants, setVariants] = useState<Record<string, string>>({});
-  const mainQualifies = ![gifts, bundles].some(module => module?.enabled && module.items.some(rule => rule.productId === mainProductId));
+  const mainQualifies = true;
   const groups = (
     [
       ["gifts", gifts],
@@ -86,7 +86,7 @@ export function useOfferSelection({
     .map(([kind, module]) => ({
       kind,
       module,
-      cards: module.items.map((rule) => {
+      cards: module.items.filter(rule => rule.productId !== mainProductId).map((rule) => {
         const modulePreview = preview && "gifts" in preview ? preview[kind] : preview;
         const product =
           modulePreview
@@ -190,7 +190,7 @@ export function useOfferSelection({
                 discountReady)),
         };
       }).filter(card => !card.hidden),
-    }));
+    })).filter(group => group.module.items.length === 0 || group.module.items.some(rule => rule.productId !== mainProductId));
   const bundle = groups.find((g) => g.kind === "bundles");
   if (bundle?.module.selectionMode === "single") {
     const selected = bundle.cards

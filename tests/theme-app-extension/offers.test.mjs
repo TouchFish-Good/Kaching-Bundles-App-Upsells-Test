@@ -190,16 +190,15 @@ test('single bundle monetary fallback considers only anomalous explicitly select
   assert.equal(h.block.querySelector('[data-offer-rule="d"]').dataset.included,'true');
   assert.equal(h.block.querySelector('[data-offer-rule="c"]').dataset.included,'false');
 });
-test('all configured accessory Products are excluded from main eligibility, quotas, unlock and receipt',async()=>{
-  for(const missingNative of [false,true]) {
-    const campaign=offerCampaign();
-    const h=setupOffers({campaign,markup:offerMarkup(campaign).replace('data-product-id="main"','data-product-id="p-a"').replace(missingNative?'data-offer-product="p-a"':'NO-MATCH','data-offer-product="absent"')});await h.theme.mountBlock(h.block);
-    assert.equal(h.block.querySelectorAll('[data-included="true"]').length,0,'accessory main cannot unlock any other rule');
-    assert.equal(h.block.querySelector('.qb-offer-unlock'),null,'no tier can qualify excluded main');
-    for(const input of h.block.querySelectorAll('[data-offer-select]')){input.checked=true;input.dispatchEvent(new h.window.Event('change'));}
-    assert.equal(h.block.querySelectorAll('.qb-offer-receipt').length,0);
-    assert.equal(h.block.querySelector('[data-bundle-total]').textContent,'$40.00');
-  }
+test('current main product is filtered from offers while other gifts and bundles still qualify',async()=>{
+ for(const missingNative of [false,true]) {
+  const campaign=offerCampaign();
+  const h=setupOffers({campaign,markup:offerMarkup(campaign).replace('data-product-id="main"','data-product-id="p-a"').replace(missingNative?'data-offer-product="p-a"':'NO-MATCH','data-offer-product="absent"')});await h.theme.mountBlock(h.block);
+  assert.ok(!h.block.querySelector('[data-offer-rule="a"]'));
+  assert.equal(h.block.querySelector('[data-offer-rule="b"]').dataset.included,'true');
+  changeOfferSelection(h,'c');assert.equal(h.block.querySelector('[data-offer-rule="c"]').dataset.included,'true');
+  assert.ok(h.block.querySelectorAll('.qb-offer-receipt').length>0);
+ }
 });
 test('disabled retained accessory config does not exclude its Product from main qualification',async()=>{
   const campaign=offerCampaign();campaign.gifts.enabled=false;
@@ -314,9 +313,9 @@ test('native fixed-one checkboxes include locked and disabled cards without dupl
  const unavailable=setupOffers({markup:offerMarkup().replaceAll('data-available="true"','data-available="unknown"')});await unavailable.theme.mountBlock(unavailable.block);assert.equal(unavailable.block.querySelector('[data-offer-select]').disabled,true);
 });
 
-test('accessory Product main quote does not advertise any tier savings',async()=>{
+test('self-filtered accessory product keeps its main tier savings',async()=>{
  const campaign=offerCampaign();campaign.gifts.items[0].productId='main';campaign.tiers.forEach(t=>{t.discountType='percentage';t.discountValue=5000;});const h=setupOffers({campaign});await h.theme.mountBlock(h.block);
- assert.equal(h.block.querySelector('[data-bundle-total]').textContent,'$40.00');assert.equal(h.block.querySelector('[data-tier-id="t2"] .qb-tier-price').textContent,'$20.00');
+ assert.equal(h.block.querySelector('[data-tier-id="t2"] .qb-tier-price').textContent,'$10.00');assert.ok(!h.block.querySelector('[data-offer-rule="a"]'));
 });
 test('theme carousel nested select arrows stay native and buttons track scroll boundaries',async()=>{
  const campaign=offerCampaign();campaign.bundles.style.desktop.layout.mode='carousel';const h=setupOffers({campaign});await h.theme.mountBlock(h.block);

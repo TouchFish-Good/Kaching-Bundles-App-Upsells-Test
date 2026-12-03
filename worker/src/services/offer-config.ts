@@ -18,7 +18,7 @@ export function catalogScope(campaign: CampaignDraft) {
   return { kind: campaign.scope.kind,
     ...(campaign.scope.kind === 'products' ? { productIds: [...(campaign.scope.productIds ?? [])].sort() } : {}),
     ...(campaign.scope.kind === 'collections' ? { collectionIds: [...(campaign.scope.collectionIds ?? [])].sort() } : {}),
-    excludedProductIds: [...new Set([...(campaign.scope.excludedProductIds ?? []), ...offerSelections(campaign).map(item => item.productId)])].sort(),
+    excludedProductIds: [...new Set([...(campaign.scope.excludedProductIds ?? [])])].sort(),
   };
 }
 /** Catalog authority only: styling, copy, discounts and lifecycle row revisions do not invalidate hydrated products. */
