@@ -5,7 +5,7 @@ import React from 'react';
 import i18next from 'i18next';
 import { I18nextProvider } from 'react-i18next';
 import { initReactI18next } from 'react-i18next';
-import zhHans from '../src/locales/zh-Hans.json' assert { type: 'json' };
+const zhHans = JSON.parse(await readFile(new URL('../src/locales/zh-Hans.json', import.meta.url), 'utf8'));
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Simulate } from 'react-dom/test-utils';

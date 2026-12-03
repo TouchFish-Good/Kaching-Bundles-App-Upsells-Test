@@ -1,6 +1,6 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Search } from "lucide-react";
+import { Search, RefreshCw } from "lucide-react";
 import { waitForCampaignOperationBatch, deleteCampaigns, readCampaign, readCampaignByPlatformDiscount, readCampaigns, saveCampaign as persistCampaign, deleteCampaign as removeCampaign, changeCampaignStatus, changeCampaignStatuses, readCampaignProductTitles } from "../prototype/campaign-api";
 import { formatCampaignDateTime, formatTierSummary, formatTierRows, toAdminCampaign, toCampaignDraft, type ServerCampaign } from "../prototype/campaign-adapter";
 import type { Campaign, CampaignStatus, Tier, Toast, WorkspacePage } from "../prototype/model";
@@ -48,6 +48,7 @@ export default function QuantityBreaksPrototype() {
   const [serverCampaigns, setServerCampaigns] = useState<ServerCampaign[]>([]);
   const [campaignStatus, setCampaignStatus] = useState<"loading" | "ready" | "error">("loading");
   const [campaignRefresh, setCampaignRefresh] = useState(0);
+  const [campaignRefreshing, setCampaignRefreshing] = useState(false);
   const [startupRefresh, setStartupRefresh] = useState(0);
   const campaignCacheReady = useRef(false);
   const confirmationPolling = useRef<{ storeId: string; until: number } | null>(null);
@@ -251,6 +252,7 @@ export default function QuantityBreaksPrototype() {
     if (!shop?.storeId) return;
     let active = true;
     const isInitialLoad = !campaignCacheReady.current;
+    setCampaignRefreshing(true);
     if (isInitialLoad) setCampaignStatus("loading");
     let appliedVersion = 0;
     let confirmationTimer: ReturnType<typeof setTimeout> | undefined;
@@ -304,7 +306,7 @@ export default function QuantityBreaksPrototype() {
       scheduleConfirmation();
       if (!isInitialLoad && (error as { status?: number }).status !== 401 && (error as { status?: number }).status !== 403) return;
       setCampaignStatus("error");
-    });
+    }).finally(() => { if (active) setCampaignRefreshing(false); });
     return () => { active = false; clearTimeout(confirmationTimer); };
   }, [shop?.storeId, campaignRefresh, fetcher, needsCampaigns, subscriptionStatus, shopStatus]);
   const refreshCampaignsAfterWrite = (pending: boolean) => {
@@ -509,7 +511,7 @@ export default function QuantityBreaksPrototype() {
         <div className={styles.subscriptionNoticeCopy}><span>{notice.current}{notice.next && <> {notice.next}</>}</span></div>
         <Button variant="secondary" onClick={() => { void renewPlan(); }}>{subscriptionText(i18n.language, 'renew')}</Button>
       </div>}
-      {isHome && <Dashboard key={shop?.storeId ?? "unverified"} campaigns={identityReady ? campaigns.map((campaign) => activationConfirmations?.storeId === shop?.storeId && activationConfirmations?.ids.includes(campaign.id) ? { ...campaign, listStatus: 'Starting' } : campaign) : []} onCreate={() => openEditor()} onEdit={openEditor} onBatchAction={batchCampaignAction} onStatusAction={toggleCampaign} languageControl={languageControl}
+      {isHome && <Dashboard key={shop?.storeId ?? "unverified"} campaigns={identityReady ? campaigns.map((campaign) => activationConfirmations?.storeId === shop?.storeId && activationConfirmations?.ids.includes(campaign.id) ? { ...campaign, listStatus: 'Starting' } : campaign) : []} onCreate={() => openEditor()} onEdit={openEditor} onBatchAction={batchCampaignAction} onStatusAction={toggleCampaign} languageControl={languageControl} refreshing={campaignRefreshing} onRefresh={() => { setCampaignRefreshing(true); setCampaignRefresh((value) => value + 1); }}
         loadState={hasPageLoadError ? 'error' : identityReady && campaignStatus === 'ready' ? 'ready' : 'loading'} onRetry={retryStartupRegion} />}
       {isIndependentPage && !identityReady && <header className={page === 'translations' ? styles.translationsHeader : styles.feedbackHeader}><div>{page === 'translations' ? <span className={styles.eyebrow}>{t('translationTitle')}</span> : <h1>{t('feedbackTitle')}</h1>}</div><div className={styles.headerButtons}>{languageControl}</div></header>}
       {!isHome && usesCampaignLoadingFrame && pageLoading && <CampaignLoading />}
@@ -537,7 +539,7 @@ function CampaignLoading() {
   return <div className={styles.loadingFrame} role="status"><div className={styles.loadingFrameCards}><span /><span /><span /><span /></div><p>{t('loadingCampaigns')}</p></div>;
 }
 
-export function Dashboard({ campaigns, onCreate, onEdit, onBatchAction, languageControl, loadState = 'ready', onRetry }: { campaigns: Campaign[]; onCreate: () => void; onEdit: (campaign: Campaign) => void; onBatchAction: (ids: string[], action: 'activate' | 'pause' | 'delete') => Promise<void>; onStatusAction?: (id: string) => Promise<void>; languageControl?: React.ReactNode; loadState?: 'loading' | 'ready' | 'error'; onRetry?: () => void }) {
+export function Dashboard({ campaigns, onCreate, onEdit, onBatchAction, languageControl, loadState = 'ready', onRetry, onRefresh, refreshing = false }: { campaigns: Campaign[]; onCreate: () => void; onEdit: (campaign: Campaign) => void; onBatchAction: (ids: string[], action: 'activate' | 'pause' | 'delete') => Promise<void>; onStatusAction?: (id: string) => Promise<void>; languageControl?: React.ReactNode; loadState?: 'loading' | 'ready' | 'error'; onRetry?: () => void; onRefresh?: () => void; refreshing?: boolean }) {
   const { t, i18n } = useTranslation();
   const [setupGuideOpen, setSetupGuideOpen] = useState(false);
   const setupGuide = themeSetupGuideText(i18n.language);
@@ -546,7 +548,7 @@ export function Dashboard({ campaigns, onCreate, onEdit, onBatchAction, language
   const listCampaigns = campaigns.map((campaign) => ({ ...campaign, listStatus: normalizedListStatus(campaign) }));
   return <div className={styles.homeContent}>
     <ThemeSetupGuide language={i18n.language} onOpenGuide={() => setSetupGuideOpen(true)} />
-    <header className={styles.homePageHeader}><div><h1>{t('campaignTitle')}</h1><p>{t('campaignSubtitle')}</p></div><div className={styles.headerButtons}>{languageControl}<button type="button" className={styles.themeSetupGuideButton} onClick={() => setSetupGuideOpen(true)}>{setupGuide.setupGuide}</button><Button disabled={loadState !== 'ready'} onClick={onCreate}>{t('createCampaign')}</Button></div></header>
+    <header className={styles.homePageHeader}><div><h1>{t('campaignTitle')}</h1><p>{t('campaignSubtitle')}</p></div><div className={styles.headerButtons}>{languageControl}{onRefresh && <button type="button" data-refresh-campaigns className={styles.translationRefreshButton} disabled={refreshing || loadState !== 'ready'} aria-busy={refreshing} aria-label={t('translationRefresh')} title={t('translationRefresh')} onClick={onRefresh}><RefreshCw size={14} aria-hidden="true" /><span>{t('translationRefresh')}</span></button>}<button type="button" className={styles.themeSetupGuideButton} onClick={() => setSetupGuideOpen(true)}>{setupGuide.setupGuide}</button><Button disabled={loadState !== 'ready'} onClick={onCreate}>{t('createCampaign')}</Button></div></header>
     {loadState === 'loading' && <CampaignLoading />}
     {loadState === 'error' && <div role="alert"><p>{startupLoadError(i18n.language)}</p><Button onClick={onRetry}>{t('retry')}</Button></div>}
     {loadState === 'ready' && <><section className={styles.overviewSurface} aria-label={t('overview')}><div className={styles.metricGrid}><Metric value={String(count("Active"))} label={wt('activeCampaigns')} detail={wt('currentlyRunning')} /><Metric value={String(count("Scheduled"))} label={wt('scheduledCampaigns')} detail={wt('startingLater')} /><Metric value={String(count("Paused"))} label={wt('pausedCampaigns')} detail={wt('notShownInStore')} /><Metric value={String(campaigns.length)} label={wt('allCampaigns')} detail={wt('includingDraftsEnded')} /></div></section>

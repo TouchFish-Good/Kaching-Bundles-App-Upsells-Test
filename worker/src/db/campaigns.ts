@@ -176,12 +176,13 @@ export class D1CampaignRepository {
     ]);
   }
 
-  async reconcilePlatformStates(shopHandle: string, states: ReadonlyArray<{ campaignId: string; state: 'active' | 'paused' | 'missing'; nodeId: string | null; endsAt?: string }>): Promise<void> {
+  async reconcilePlatformStates(shopHandle: string, states: ReadonlyArray<{ campaignId: string; state: 'active' | 'paused' | 'missing'; nodeId: string | null; endsAt?: string }>, revisionChanges?: Map<string, { before: number; after: number }>): Promise<void> {
     if (!states.length) return;
     const projections = await this.listProjections(shopHandle);
     const byCampaign = new Map(projections.map((projection) => [projection.campaign.id, projection]));
     const now = nowIso(this.clock);
     const statements: D1PreparedStatement[] = [];
+    const changes: Array<{ index: number; id: string; before: number; after: number }> = [];
     for (const state of states) {
       const projection = byCampaign.get(state.campaignId);
       if (!projection?.publication.discountId) continue;
@@ -204,13 +205,19 @@ export class D1CampaignRepository {
       const changedCampaign = campaign.status !== nextStatus || (campaign.pauseReason ?? null) !== null || campaign.endsAt !== confirmed.endsAt || campaign.neverExpires !== confirmed.neverExpires;
       if (changedCampaign) {
         const next: Campaign = { ...confirmed, status: nextStatus, pauseReason: undefined, revision: campaign.revision + 1, updatedAt: now };
+        changes.push({ index: statements.length, id: campaign.id, before: campaign.revision, after: next.revision });
         statements.push(this.database.prepare('UPDATE quantity_breaks_campaigns SET campaign_json = ?, revision = ?, updated_at = ? WHERE shop_handle = ? AND id = ? AND revision = ?')
           .bind(JSON.stringify(next), next.revision, now, shopHandle, campaign.id, campaign.revision));
       }
       statements.push(this.database.prepare('UPDATE quantity_breaks_publications SET state = ?, discount_id = ?, platform_node_id = ?, owner = NULL, last_verified_at = ?, state_reason = ?, updated_at = ? WHERE shop_handle = ? AND campaign_id = ?')
         .bind(nextPublication, nextDiscountId, nextNodeId, now, nextReason, now, shopHandle, campaign.id));
     }
-    if (statements.length) await this.database.batch(statements);
+    if (statements.length) {
+      const results = await this.database.batch(statements);
+      // Carry forward only revisions written by this reconciliation, never a concurrent edit.
+      for (const change of changes) if (results[change.index].meta.changes === 1)
+        revisionChanges?.set(change.id, { before: change.before, after: change.after });
+    }
   }
 
   async reconcilePlatformState(shopHandle: string, id: string, state: 'active' | 'paused' | 'missing', nodeId: string | null, endsAt?: string): Promise<Campaign | null> {

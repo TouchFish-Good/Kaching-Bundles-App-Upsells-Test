@@ -120,7 +120,7 @@ export async function reconcileCampaign(repository: D1CampaignRepository, sessio
   }
 }
 
-async function reconcileCampaignList(repository: D1CampaignRepository, session: AuthContext, env: Env, projections: CampaignPublicationProjection[]): Promise<Map<string, PlatformStatus>> {
+async function reconcileCampaignList(repository: D1CampaignRepository, session: AuthContext, env: Env, projections: CampaignPublicationProjection[], revisionChanges?: Map<string, { before: number; after: number }>): Promise<Map<string, PlatformStatus>> {
   const relevant = projections.filter((item) => Boolean(item.publication.discountId)
     || item.publication.state === 'needs_reconciliation' || item.publication.stateReason === 'parallel_replacement_new');
   const results = new Map<string, PlatformStatus>();
@@ -146,7 +146,7 @@ async function reconcileCampaignList(repository: D1CampaignRepository, session: 
       direct.push({ campaignId: campaign.id, state: state.state, nodeId: state.nodeId, endsAt: state.endsAt });
       results.set(campaign.id, state.state);
     }
-    await repository.reconcilePlatformStates(session.handle, direct);
+    await repository.reconcilePlatformStates(session.handle, direct, revisionChanges);
   } catch (error) {
     for (const { campaign } of relevant) {
       await recordCampaignReadDiagnostic(env, session, campaign.id, error);
@@ -758,20 +758,23 @@ export function registerCampaignRoutes(app: App): void {
         parsed.push({ id: candidate.id, expectedRevision });
       }
       const repository = campaignRepository(c.env);
-      const statuses = await reconcileCampaignList(repository, session, c.env, await repository.listProjections(session.handle));
+      const revisionChanges = new Map<string, { before: number; after: number }>();
+      const statuses = await reconcileCampaignList(repository, session, c.env, await repository.listProjections(session.handle), revisionChanges);
       const results: Array<{ id: string; outcome: 'queued' | 'requires_pause' | 'unverified' | 'failed'; message?: string }> = [];
       const eligible: Array<{ campaignId: string; expectedRevision: number }> = [];
       const now = c.env.now?.() ?? Date.now();
       for (const item of parsed) {
         const campaign = await repository.get(session.handle, item.id);
         if (!campaign) { results.push({ id: item.id, outcome: 'failed', message: 'Campaign not found.' }); continue; }
-        if (campaign.revision !== item.expectedRevision) { results.push({ id: item.id, outcome: 'failed', message: 'Campaign revision has changed. Refresh and retry.' }); continue; }
+        const reconciled = revisionChanges.get(item.id);
+        const actionRevision = reconciled?.before === item.expectedRevision ? reconciled.after : item.expectedRevision;
+        if (campaign.revision !== actionRevision) { results.push({ id: item.id, outcome: 'failed', message: 'Campaign revision has changed. Refresh and retry.' }); continue; }
         const platformStatus = statuses.get(item.id) ?? null;
         if (platformStatus === 'unverified') { results.push({ id: item.id, outcome: 'unverified', message: 'SHOPLINE status is temporarily unavailable.' }); continue; }
         const publication = await repository.getPublication(session.handle, item.id);
         const currentlyEffective = platformStatus === 'active' && campaign.status === 'active' && (!campaign.startsAt || Date.parse(campaign.startsAt) <= now);
         if (currentlyEffective && publication.discountId) { results.push({ id: item.id, outcome: 'requires_pause', message: 'Current campaign is active. Pause it before deleting.' }); continue; }
-        eligible.push({ campaignId: item.id, expectedRevision: item.expectedRevision });
+        eligible.push({ campaignId: item.id, expectedRevision: actionRevision });
       }
       if (!eligible.length) return c.json({ results }, 200);
       const batch = await new D1CampaignOperationRepository(c.env.DB, () => c.env.now?.() ?? Date.now()).enqueueBatch({ handle: session.handle, type: 'delete', campaigns: eligible });

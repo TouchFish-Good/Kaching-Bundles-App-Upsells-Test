@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { MessageCircle, Plus, Search, ThumbsUp, X } from 'lucide-react';
+import { MessageCircle, Plus, RefreshCw, Search, ThumbsUp, X } from 'lucide-react';
 
 import { FeedbackDetailDialog } from './FeedbackDetailDialog';
 import { FeedbackStatusFilters } from './FeedbackStatusFilters';
@@ -49,6 +49,8 @@ export function FeedbackBoard({ fetcher, notify, initialSuggestionDialogOpen = f
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [suggestionDialogOpen, setSuggestionDialogOpen] = useState(initialSuggestionDialogOpen);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
+  const manualRefreshRef = useRef(false);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [votingIds, setVotingIds] = useState<Set<string>>(() => new Set());
   const [votePulseId, setVotePulseId] = useState<string | null>(null);
@@ -65,7 +67,7 @@ export function FeedbackBoard({ fetcher, notify, initialSuggestionDialogOpen = f
     let active = true;
     const timer = window.setTimeout(() => {
       const isFirstPage = page === 1;
-      if (isFirstPage) setLoadState('loading');
+      if (isFirstPage) { if (!manualRefreshRef.current) setLoadState('loading'); }
       else {
         loadingMoreRef.current = true;
         setIsLoadingMore(true);
@@ -83,13 +85,15 @@ export function FeedbackBoard({ fetcher, notify, initialSuggestionDialogOpen = f
         })
         .catch((caught) => {
           if (!active) return;
-          setLoadState('error');
+          if (!manualRefreshRef.current) setLoadState('error');
           notifyRef.current((caught as Error).message, 'error');
         })
         .finally(() => {
           if (!active) return;
           loadingMoreRef.current = false;
           setIsLoadingMore(false);
+          manualRefreshRef.current = false;
+          setRefreshing(false);
         });
     }, query ? 350 : 0);
     return () => { active = false; window.clearTimeout(timer); };
@@ -105,7 +109,7 @@ export function FeedbackBoard({ fetcher, notify, initialSuggestionDialogOpen = f
     const target = loadMoreRef.current;
     if (!target || loadState !== 'ready' || page >= totalPages || typeof IntersectionObserver === 'undefined') return;
     const observer = new IntersectionObserver((entries) => {
-      if (!entries.some((entry) => entry.isIntersecting) || loadingMoreRef.current) return;
+      if (manualRefreshRef.current || !entries.some((entry) => entry.isIntersecting) || loadingMoreRef.current) return;
       loadingMoreRef.current = true;
       setIsLoadingMore(true);
       setPage((current) => current < totalPages ? current + 1 : current);
@@ -195,7 +199,7 @@ export function FeedbackBoard({ fetcher, notify, initialSuggestionDialogOpen = f
   };
 
   return <section className={styles.feedbackPreview}>
-    <header className={styles.feedbackHeader}><div><h1>{t('feedbackTitle')}</h1><p>{t('feedbackShareIntro')}</p><p className={styles.feedbackContact}>{t('feedbackContact')}<a href="mailto:appideasbox@gmail.com">appideasbox@gmail.com</a></p></div><div className={styles.feedbackHeaderActions}>{languageControl}<Button type="button" onClick={() => setSuggestionDialogOpen(true)}><Plus size={16} aria-hidden="true" />{t('feedbackAddSuggestion')}</Button></div></header>
+    <header className={styles.feedbackHeader}><div><h1>{t('feedbackTitle')}</h1><p>{t('feedbackShareIntro')}</p><p className={styles.feedbackContact}>{t('feedbackContact')}<a href="mailto:appideasbox@gmail.com">appideasbox@gmail.com</a></p></div><div className={styles.feedbackHeaderActions}>{languageControl}<button type="button" data-refresh-feedback className={styles.translationRefreshButton} disabled={refreshing || loadState === 'loading' || isLoadingMore} aria-busy={refreshing} aria-label={t('translationRefresh')} title={t('translationRefresh')} onClick={() => { manualRefreshRef.current = true; setRefreshing(true); reload(); }}><RefreshCw size={14} aria-hidden="true" /><span>{t('translationRefresh')}</span></button><Button type="button" onClick={() => setSuggestionDialogOpen(true)}><Plus size={16} aria-hidden="true" />{t('feedbackAddSuggestion')}</Button></div></header>
     <section className={styles.feedbackSurface} aria-label={t('feedbackListLabel')}>
       <div className={styles.feedbackToolbar}>
         <label className={styles.feedbackSearch}><span className={styles.srOnly}>{t('feedbackSearchLabel')}</span><Search aria-hidden="true" /><input value={query} onChange={(event) => { setQuery(event.target.value); resetPage(); }} placeholder={t('feedbackSearchPlaceholder')} /></label>
