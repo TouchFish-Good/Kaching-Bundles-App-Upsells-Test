@@ -869,6 +869,7 @@ return exports; })();
     const root = block.querySelector('[data-offer-native-catalog]');
     if (!root) return null;
     const products = new Map(), entries = [], owners = new Map();
+    const unpublished = new Map(Array.from(root.querySelectorAll("[data-offer-unpublished]"), node => [node.dataset.offerUnpublished, node.dataset.handle]));
     for (const node of root.querySelectorAll('[data-offer-product]')) {
       const id = node.dataset.offerProduct;
       if (!offerId(id) || products.has(id)) return null;
@@ -884,7 +885,7 @@ return exports; })();
       products.set(id,{id,handle:node.dataset.handle,title:node.dataset.title || node.dataset.handle,image:offerImageUrl(node.dataset.image),variants});
     }
     for (const node of root.querySelectorAll('[data-offer-entry]')) entries.push({id:node.dataset.offerEntry,digest:node.dataset.digest,refs:Array.from(node.querySelectorAll('[data-offer-ref]'),r=>({id:r.dataset.offerRef,handle:r.dataset.handle,variantIds:Array.from(r.querySelectorAll('[data-offer-allowed]'),v=>v.dataset.offerAllowed)}))});
-    return {currency:root.dataset.currency,locale:root.dataset.locale,country:root.dataset.countryCode || '',products,entries};
+    return {currency:root.dataset.currency,locale:root.dataset.locale,country:root.dataset.countryCode || '',products,entries,unpublished};
   }
   function offerContext(block) {
     return JSON.stringify([block.dataset.shop,block.dataset.shopId,block.dataset.productId,block.dataset.currency,block.dataset.shopCurrency,block.dataset.countryCode,normalizeLocale(block.dataset.locale)]);
@@ -936,7 +937,7 @@ return exports; })();
         const grid=element(doc,'div',`qb-offer-grid${device.layout.mode==='carousel'?' qb-offer-carousel':''}`);
         grid.dataset.cardLayout=device.layout.cardLayout || (device.layout.columns===1?'stacked':device.layout.columns===2?'grid':'horizontal');
         const width=block.getBoundingClientRect?.().width || (mediaQuery.matches?332:700);
-        for(const [key,value] of Object.entries({background:device.colors?.background || '#ffffff',text:device.colors?.text || '#171717','title-color':device.colors?.title || device.colors?.text || '#171717','section-title-color':device.colors?.sectionTitle || device.colors?.text || '#171717','badge-text':device.colors?.badgeText || '#ffffff','badge-background':device.colors?.badgeBackground || '#171717'}))section.style.setProperty('--qb-offer-'+key,value);
+        for(const [key,value] of Object.entries({'border-color':device.colors?.border || '#dedede',background:device.colors?.background || '#ffffff',text:device.colors?.text || '#171717','title-color':device.colors?.title || device.colors?.text || '#171717','section-title-color':device.colors?.sectionTitle || device.colors?.text || '#171717','badge-text':device.colors?.badgeText || '#ffffff','badge-background':device.colors?.badgeBackground || '#171717'}))section.style.setProperty('--qb-offer-'+key,value);
         for(const field of ['price','comparePrice','savings','variant','selectedBorder'])section.style.setProperty('--qb-offer-'+field+'-color',device.colors?.[field] || (field==='comparePrice'?'#777777':device.colors?.text || '#171717'));
         section.style.setProperty('--qb-offer-badge-radius',`${device.badge?.radiusPx ?? 4}px`);
         section.style.setProperty('--qb-offer-card-radius',`${device.card?.radiusPx ?? 8}px`);
@@ -986,7 +987,7 @@ return exports; })();
           const displaySavings=ready?selected.reduce((sum,v,i)=>sum+(i<displayCap?OfferCore.offerDiscountMinor(v.priceMinor,rule,override):0),0):0;
           ready=ready && safeAmount(original) && safeAmount(savings) && safeAmount(original-savings) && safeAmount(displaySavings) && safeAmount(original-displaySavings);
           return {kind,module,rule,product,eligible,choice,count,options,selected,ready,original,savings,displaySavings,unlockTier,soldOut,included:ready && eligible && (kind==='gifts' || choice.selected)};
-        }).filter(c=>!c.soldOut);
+        }).filter(c=>!c.soldOut && !(trusted && !c.product && entry.refs.some(ref=>ref.id===c.rule.productId && native.unpublished.get(ref.id)===ref.handle)));
         if(kind==='bundles' && module.selectionMode==='single') {
           const candidates=cards.filter(c=>c.choice.selected && c.ready && c.eligible);
           const picked=candidates.sort((a,b)=>b.savings-a.savings || a.rule.displayOrder-b.rule.displayOrder)[0];

@@ -1,5 +1,5 @@
 .panel {
-  border: 1px solid var(--border, #dedede);
+  border: 1px solid var(--offer-border, #dedede);
   border-radius: 18px;
   background: var(--surface, #fff);
   min-width: 0;
@@ -85,7 +85,7 @@
   min-width: 0;
   margin: 0;
   padding: 12px;
-  border: 1px solid var(--border, #dedede);
+  border: 1px solid var(--offer-border, #dedede);
   border-radius: 8px;
   margin-top: 14px;
 }
@@ -129,7 +129,7 @@
 }
 .variantList > label,
 .variantList > [data-variant-list] label {
-  border: 1px solid var(--border, #dedede);
+  border: 1px solid var(--offer-border, #dedede);
   padding: 6px;
   border-radius: 5px;
 }
@@ -218,7 +218,7 @@
   flex-direction: column;
   align-items: stretch;
   gap: 10px;
-  border: 1px solid var(--border, #dedede);
+  border: 1px solid var(--offer-border, #dedede);
   border-radius: var(--offer-card-radius, 8px);
   background: var(--offer-background);
   overflow-wrap: anywhere;
@@ -388,7 +388,7 @@
 
 /* Gift and bundle refinements reuse the existing campaign controls. */
 .panel .badgePositions { margin-top: 0; }
-.groupHeading::before, .groupHeading::after { content: ""; height: 1px; background: currentColor; opacity: .2; }
+.groupHeading::before, .groupHeading::after { content: ""; height: 1px; background: var(--offer-border, #dedede); }
 .cardList { position: relative; min-width: 0; }
 .cardList .arrows { position: absolute; inset: 0; z-index: 4; pointer-events: none; align-items: center; justify-content: space-between; }
 .cardList .arrows button { pointer-events: auto; position: absolute; top: 50%; transform: translateY(-50%); }
@@ -462,3 +462,6 @@
 .moduleSettingsRow label.check { flex: 0 1 auto; flex-direction: row; align-items: center; }
 
 .moduleProductPicker > div { margin-top: 0; }
+
+.group[data-offer-kind="bundles"] .card[data-offer-orientation="vertical"] > .productImage,
+.group[data-offer-kind="bundles"] .card[data-offer-orientation="vertical"] > .imageBlank { justify-self: center; }

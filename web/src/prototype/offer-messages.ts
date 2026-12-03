@@ -857,3 +857,8 @@ const dictionaries: Record<AdminLocale, Record<Key, string>> = {
 export function offerText(locale: string, key: Key): string {
   return (dictionaries[locale as AdminLocale] ?? en)[key];
 }
+
+const unpublishedLabels: Record<AdminLocale, string> = {"en": "Unpublished", "fr": "Non publié", "de": "Nicht veröffentlicht", "es": "No publicado", "it": "Non pubblicato", "nl": "Niet gepubliceerd", "sv": "Avpublicerad", "tr": "Yayında değil", "pt-BR": "Não publicado", "zh-Hans": "下架", "zh-Hant": "下架", "ms": "Tidak diterbitkan", "th": "ยกเลิกการเผยแพร่", "id": "Tidak diterbitkan", "vi": "Chưa xuất bản", "ja": "非公開"};
+export function unpublishedProductLabel(locale: string): string {
+  return unpublishedLabels[locale as AdminLocale] ?? unpublishedLabels.en;
+}

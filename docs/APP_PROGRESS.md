@@ -1622,3 +1622,25 @@ Removed theme refresh after merchant-only source updates. Successful response st
 用户反馈 app-embed-block 的提示标题／说明显示原始 key。检查发现两项文案仅在 3.0 .schema.json 和 2.1 schema.locales 内，兼容发布目录 locales/*.json 未携带编辑器引用。同步脚本现在将被引用的编辑器文案合并到全部 36 种兼容语言资源，同时保留 storefront 内容和原有内嵌副本；商品块内嵌语言不重复加入这些文案，总块大小仍为 98153 字节。
 
 新增发布资源回归先失败、修复后兼容同步测试 6/6；theme:sync、theme:check、JSON／差异检查通过。官方迁移文档确认 2.1 与 3.0 本地化目录不同，旧框架链接已不可访问；实际平台编辑器解析效果尚待重新发布扩展后验证，不把文件检查当作平台验收。本批修改尚未推送／部署，前一批排序及 404 修复已部署成功。
+
+## 2026-12-03 下架赠品／捆绑展示（本地完成，未推送部署）
+
+- 商品目录与可信预览补充 Admin status，规则标题追加本地化“（下架）”；保留商家配置和规格。
+- React 预览隐藏 draft/archived 商品；两代主题对实际目录查询返回空的商品输出匹配标记并隐藏卡片，不再显示重复 Unavailable。
+- 不将接口错误、摘要不匹配或 OS2.1 查询数量上限误判为下架。
+- 本地测试与截图见 docs/local/unpublished-offers/README.md。真实平台发布后验收待进行；不修改旧活动。
+
+### 2026-12-03 商品选择弹窗与多列图片补充（未推送部署）
+
+- 共用 CampaignProductPicker 在添加及已选商品标题后标注本地化下架状态，覆盖折扣、赠品和捆绑选择入口；下架商品仍可选择和保存。
+- 选择弹窗商品行显式使用 flex-direction: row，覆盖赠品／捆绑面板继承的纵向 label 样式。
+- 多列捆绑卡片补充 justify-self: center，修复原生 Grid 中图片偏左；同步 OS2.1 样式及 React 预览。
+- 新增弹窗回归测试通过，web build、theme:check 通过。本地真实编辑组件确认弹窗行方向为 row；原生多列样式模拟确认图片中心偏差 <0.01px。截图 picker.png、multicolumn.png 位于 docs/local/unpublished-offers。真实平台发布后验收待进行。
+
+### 2026-12-03 卡片边框与区域标题装饰线（已获本批推送部署授权）
+
+- 赠品／捆绑样式新增独立 colors.border，默认 #dedede，放在选中卡片边框左侧，复用全语言常规卡片边框文案。
+- 颜色配置固定三列。React 普通卡片及标题两侧伪元素使用该颜色；选中边框独立保留。
+- 原生扩展此前仅定义主区域标题的装饰线，未定义 qb-offer-heading 伪元素；补齐 2.1／3.0 共用规则及设备颜色投影。
+- 54 项编辑器／预览、40 项主题、1 项 Worker 状态测试通过；Worker typecheck、web build、theme:check 通过。本地浏览器确认三列尺寸一致，标题两侧伪元素及卡片边框均为配置颜色，证据 border-style.png。
+- 本批合并此前下架状态、弹窗横排及多列居中修复一起推送；测试 Worker 部署结果以本次交付消息为准。SHOPLINE 扩展需另行构建发布，平台效果未提前标记验收。

@@ -428,3 +428,34 @@ test('overlapping Product cards use independent gift and bundle thresholds witho
  assert.equal(h.block.querySelector('[data-offer-rule="a"]').dataset.included,'true');
  assert.equal(h.block.querySelector('[data-offer-rule="c"]').dataset.included,'true');
 });
+
+test('explicit storefront catalog omissions hide cards without hiding healthy accessories', async()=>{
+ const h=setupOffers({markup:offerMarkup().replace(/<div data-offer-product="p-a"[\s\S]*?<\/div>/,'<i data-offer-unpublished="p-a" data-handle="p-a"></i>')});
+ await h.theme.mountBlock(h.block);
+ assert.ok(!h.block.querySelector('[data-offer-rule="a"]'));
+ assert.ok(h.block.querySelector('[data-offer-rule="c"]'));
+});
+
+test('OS2.1 emits a missing-product sentinel and hides unpublished single-variant cards',async()=>{
+ const context=structuredClone(os21Context),campaign=offerCampaign();context.product.id='main';
+ campaign.gifts.items=[{...rule('a'),allowedVariantIds:['v-a']}];campaign.bundles.enabled=false;context.all_products={};
+ context.shop.metafields={qb_test_offers:{catalog_v1:{value:{version:1,entries:[{campaignId:'offers',digest,scope:{kind:'products',productIds:['main'],excludedProductIds:[]},products:[{id:'p-a',handle:'draft-product',variantIds:['v-a']}]}]}}}};
+ const h=setupOffers({campaign,markup:renderOs21(context)});
+ assert.equal(h.block.querySelector('[data-offer-unpublished="p-a"]')?.dataset.handle,'draft-product');
+ await h.theme.mountBlock(h.block);
+ assert.ok(!h.block.querySelector('[data-offer-rule="a"]'));
+ assert.ok(!h.block.textContent.includes('Unavailable'));
+});
+
+test('gift and bundle card borders project independently for each device',async()=>{
+ const campaign=offerCampaign();
+ for(const kind of ['gifts','bundles']){campaign[kind].style.desktop.colors={border:'#123456',selectedBorder:'#abcdef'};campaign[kind].style.mobile.colors={border:'#654321',selectedBorder:'#fedcba'};}
+ for(const mobile of [false,true]){
+ const h=setupOffers({campaign,mobile});await h.theme.mountBlock(h.block);
+ for(const section of h.block.querySelectorAll('[data-offer-module]')){
+ assert.equal(section.style.getPropertyValue('--qb-offer-border-color'),mobile?'#654321':'#123456');
+ assert.equal(section.style.getPropertyValue('--qb-offer-selectedBorder-color'),mobile?'#fedcba':'#abcdef');
+ assert.ok(section.querySelector('.qb-offer-heading'));
+ }
+ }
+});

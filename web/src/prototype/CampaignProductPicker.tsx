@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { Plus, X } from 'lucide-react';
 import styles from '../pages/quantity-breaks.module.css';
 import { SelectionDialog } from './SelectionDialog';
+import { unpublishedProductLabel } from './offer-messages';
 
 export type ProductVariant = { id: string; title: string; price: number; compareAtPrice: number | null; options: Array<{ name: string; value: string }>; imageUrl: string | null; inventory: number; inventoryPolicy: 'deny' | 'continue'; inventoryTracker?: boolean; available: boolean };
-export type Product = { id: string; title: string; imageUrl: string | null; optionNames?: string[]; variants?: ProductVariant[] };
+export type Product = { status?: string; id: string; title: string; imageUrl: string | null; optionNames?: string[]; variants?: ProductVariant[] };
 type Labels = { search: string; loading: string; empty: string; failed: string; unavailable?: string; previous: string; next: string; retry: string; remove: string; add: string; selectTitle: string; selectedTitle: string; viewSelected: string; cancel: string; selectItems: (count: number) => string; close: string; selectedCount: (count: number) => string };
 const labels: Record<string, Labels> = {
   en: { search: 'Search products', loading: 'Loading products...', empty: 'No products found', failed: 'Could not load products', unavailable: 'Unavailable product', previous: 'Previous', next: 'Next', retry: 'Retry', remove: 'Remove', add: 'Add products', selectTitle: 'Select products', selectedTitle: 'Selected products', viewSelected: 'View selected items', cancel: 'Cancel', selectItems: (count) => `Select ${count} ${count === 1 ? 'item' : 'items'}`, close: 'Close', selectedCount: (count) => `${count} selected` },
@@ -28,6 +29,7 @@ type Props = { fetcher: typeof fetch; selectedIds: string[]; onChange: (ids: str
 
 export function CampaignProductPicker({ fetcher, selectedIds, onChange, locale, onPreviewProduct, inputId = 'campaign-product-search', pageSize = 50, autoPreviewFirst = false, mode = 'inline', selectionLimit, triggerLabel, compactTrigger = false, showSelectedItems = true }: Props) {
   const copy = productPickerLabels(locale);
+  const productTitle = (item: Product) => item.title + (["draft", "archived"].includes(item.status ?? "") ? `（${unpublishedProductLabel(locale)}）` : "");
   const [query, setQuery] = useState('');
   const [search, setSearch] = useState('');
   const composing = useRef(false);
@@ -99,26 +101,26 @@ export function CampaignProductPicker({ fetcher, selectedIds, onChange, locale, 
   };
   const pagination = <div className={styles.productPickerPagination}><button type="button" disabled={state === 'loading' || pageIndex === 0} onClick={() => movePage(-1)}>{copy.previous}</button><button type="button" disabled={state === 'loading' || !nextPageInfo || nextPageInfo === cursors[pageIndex]} onClick={() => movePage(1)}>{copy.next}</button></div>;
   const resultList = mode === 'dialog'
-    ? <ul className={styles.selectorResults}>{products.map((item) => <li key={item.id}><label><input type="checkbox" checked={draftIds.includes(item.id)} onChange={() => toggleDraft(item)} />{item.imageUrl ? <img src={item.imageUrl} alt="" /> : <span className={styles.selectorImageFallback} aria-hidden="true" />}<span>{item.title}</span></label></li>)}</ul>
-    : <ul className={styles.productPickerResults}>{products.map((item) => <li key={item.id}><button type="button" aria-pressed={selectedIds.includes(item.id)} onClick={() => selectFromInline(item)}>{item.imageUrl && <img src={item.imageUrl} alt="" />}<span>{item.title}</span></button></li>)}</ul>;
+    ? <ul className={styles.selectorResults}>{products.map((item) => <li key={item.id}><label><input type="checkbox" checked={draftIds.includes(item.id)} onChange={() => toggleDraft(item)} />{item.imageUrl ? <img src={item.imageUrl} alt="" /> : <span className={styles.selectorImageFallback} aria-hidden="true" />}<span>{productTitle(item)}</span></label></li>)}</ul>
+    : <ul className={styles.productPickerResults}>{products.map((item) => <li key={item.id}><button type="button" aria-pressed={selectedIds.includes(item.id)} onClick={() => selectFromInline(item)}>{item.imageUrl && <img src={item.imageUrl} alt="" />}<span>{productTitle(item)}</span></button></li>)}</ul>;
   const listContent = <>{state === 'error' && <><p role="alert">{copy.failed}</p><button type="button" onClick={() => setRetry((count) => count + 1)}>{copy.retry}</button></>}{state === 'loading' && <p role="status">{copy.loading}</p>}{state === 'ready' && !products.length && <p role="status">{copy.empty}</p>}{products.length > 0 && resultList}{mode === 'inline' && (state === 'ready' || state === 'loading') && pagination}</>;
 
   if (mode === 'inline') return <div className={styles.productPicker}>
     <label className={styles.field}>{copy.search}<input id={inputId} type="search" value={query} onChange={(event) => updateSearch(event.target.value)} onCompositionStart={() => { composing.current = true; if (debounce.current) clearTimeout(debounce.current); }} onCompositionEnd={(event) => { composing.current = false; updateSearch((event.target as HTMLInputElement).value); }} /></label>
-    {selectedIds.length > 0 && <ul className={styles.productPickerSelected}>{selectedItems.map((item) => <li key={item.id}><span>{item.title}</span><button type="button" aria-label={`${copy.remove} ${item.title}`} title={`${copy.remove} ${item.title}`} onClick={() => remove(item.id)}><X size={16} aria-hidden="true" /></button></li>)}</ul>}
+    {selectedIds.length > 0 && <ul className={styles.productPickerSelected}>{selectedItems.map((item) => <li key={item.id}><span>{productTitle(item)}</span><button type="button" aria-label={`${copy.remove} ${item.title}`} title={`${copy.remove} ${item.title}`} onClick={() => remove(item.id)}><X size={16} aria-hidden="true" /></button></li>)}</ul>}
     {listContent}
   </div>;
 
   return <div className={styles.scopePicker}>
     <button type="button" className={styles.scopePickerAdd} onClick={openSelector} aria-label={compactTrigger ? triggerLabel ?? copy.add : undefined} title={compactTrigger ? triggerLabel ?? copy.add : undefined}><Plus size={16} aria-hidden="true" />{compactTrigger ? <span className={styles.srOnly}>{triggerLabel ?? copy.add}</span> : triggerLabel ?? copy.add}</button>
-    {showSelectedItems && selectedIds.length > 0 && selectedIds.length <= 10 && <ul className={styles.scopePickerSelected}>{selectedItems.map((item) => <li key={item.id}>{item.imageUrl ? <img src={item.imageUrl} alt="" /> : <span className={styles.selectorImageFallback} aria-hidden="true" />}<span>{item.title}</span><button type="button" aria-label={`${copy.remove} ${item.title}`} title={`${copy.remove} ${item.title}`} onClick={() => remove(item.id)}><X size={16} aria-hidden="true" /></button></li>)}</ul>}
+    {showSelectedItems && selectedIds.length > 0 && selectedIds.length <= 10 && <ul className={styles.scopePickerSelected}>{selectedItems.map((item) => <li key={item.id}>{item.imageUrl ? <img src={item.imageUrl} alt="" /> : <span className={styles.selectorImageFallback} aria-hidden="true" />}<span>{productTitle(item)}</span><button type="button" aria-label={`${copy.remove} ${item.title}`} title={`${copy.remove} ${item.title}`} onClick={() => remove(item.id)}><X size={16} aria-hidden="true" /></button></li>)}</ul>}
     {showSelectedItems && selectedIds.length > 10 && <button type="button" className={styles.scopePickerView} onClick={() => setViewingSelected(true)}>{copy.viewSelected} ({selectedIds.length})</button>}
     {selecting && <SelectionDialog ariaLabel={copy.selectTitle} title={copy.selectTitle} closeLabel={copy.close} onClose={() => setSelecting(false)} footer={<>{(state === 'ready' || state === 'loading') && pagination}<span>{copy.selectedCount(draftIds.length)}</span><div><button type="button" onClick={() => setSelecting(false)}>{copy.cancel}</button><button type="button" className={styles.scopePickerConfirm} disabled={!draftIds.length} onClick={() => { onChange(draftIds); const preview = selected[draftIds[0]]; if (preview) onPreviewProduct?.(preview); setSelecting(false); }}>{copy.selectItems(draftIds.length)}</button></div></>}>
       <label className={styles.selectionDialogSearch}>{copy.search}<input data-dialog-autofocus type="search" value={query} onChange={(event) => updateSearch(event.target.value)} onCompositionStart={() => { composing.current = true; if (debounce.current) clearTimeout(debounce.current); }} onCompositionEnd={(event) => { composing.current = false; updateSearch((event.target as HTMLInputElement).value); }} /></label>{listContent}
     </SelectionDialog>}
     {viewingSelected && <SelectionDialog ariaLabel={copy.selectedTitle} title={copy.selectedTitle} closeLabel={copy.close} onClose={() => setViewingSelected(false)} footer={<button type="button" data-dialog-autofocus onClick={() => setViewingSelected(false)}>{copy.close}</button>}>
       {selectedLoadError && <p role="alert">{copy.failed} <button type="button" onClick={() => setSelectedRetry((count) => count + 1)}>{copy.retry}</button></p>}
-      <ul className={styles.selectorResults}>{selectedItems.map((item) => <li key={item.id}><div>{item.imageUrl ? <img src={item.imageUrl} alt="" /> : <span className={styles.selectorImageFallback} aria-hidden="true" />}<span>{item.title}</span></div><button type="button" aria-label={`${copy.remove} ${item.title}`} onClick={() => remove(item.id)}><X size={16} aria-hidden="true" /></button></li>)}</ul>
+      <ul className={styles.selectorResults}>{selectedItems.map((item) => <li key={item.id}><div>{item.imageUrl ? <img src={item.imageUrl} alt="" /> : <span className={styles.selectorImageFallback} aria-hidden="true" />}<span>{productTitle(item)}</span></div><button type="button" aria-label={`${copy.remove} ${item.title}`} onClick={() => remove(item.id)}><X size={16} aria-hidden="true" /></button></li>)}</ul>
     </SelectionDialog>}
   </div>;
 }

@@ -52,6 +52,8 @@
                     <span data-offer-variant="{{ variant.id }}" data-title="{{ variant.title }}" data-price="{{ variant.price }}" data-available="{{ variant.available }}" data-image="{{ image_url variant.image width=160 height=160 }}"></span>
                     {{/each}}
                   </div>
+                  {{else}}
+                  <i data-offer-unpublished="{{ ref.id }}" data-handle="{{ ref.handle }}"></i>
                   {{/if}}
                 {{/if}}
               {{/contains}}

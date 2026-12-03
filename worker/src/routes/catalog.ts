@@ -115,7 +115,7 @@ function imageUrl(value: unknown): string | null {
 
 function product(raw: unknown): Record<string, unknown> {
   if (!raw || typeof raw !== 'object') throw new Error('SHOPLINE product response is invalid.');
-  const source = raw as { id?: unknown; title?: unknown; image?: unknown; options?: unknown; variants?: unknown };
+  const source = raw as { id?: unknown; title?: unknown; status?: unknown; image?: unknown; options?: unknown; variants?: unknown };
   const id = String(source.id ?? '');
   if (!validId(id)) throw new Error('SHOPLINE product response has an invalid ID.');
   const optionNames = Array.isArray(source.options)
@@ -145,7 +145,7 @@ function product(raw: unknown): Record<string, unknown> {
       imageUrl: imageUrl(variant.image), inventory, inventoryPolicy, ...(inventoryTracker === undefined ? {} : { inventoryTracker }), available,
     }];
   }) : [];
-  return { id, title: typeof source.title === 'string' ? source.title : id, imageUrl: imageUrl(source.image), variants, ...(optionNames.length ? { optionNames } : {}) };
+  return { id, title: typeof source.title === 'string' ? source.title : id, ...(typeof source.status === 'string' ? { status: source.status } : {}), imageUrl: imageUrl(source.image), variants, ...(optionNames.length ? { optionNames } : {}) };
 }
 
 function collection(raw: unknown, fallbackKind?: 'manual' | 'smart'): Record<string, unknown> {
@@ -251,10 +251,10 @@ export function registerCatalogRoutes(app: App): void {
     }
     try {
       if (id) {
-        const payload = await (await admin(session, `/products/products/${encodeURIComponent(id)}.json?fields=id,title,image,options,variants`)).json() as { product?: unknown };
+        const payload = await (await admin(session, `/products/products/${encodeURIComponent(id)}.json?fields=id,title,status,image,options,variants`)).json() as { product?: unknown };
         return c.json({ product: product(payload.product) });
       }
-      const query = new URLSearchParams({ fields: 'id,title,image,options,variants', limit: String(limit), ...(title ? { title } : {}), ...(cursor ? { page_info: cursor } : {}) });
+      const query = new URLSearchParams({ fields: 'id,title,status,image,options,variants', limit: String(limit), ...(title ? { title } : {}), ...(cursor ? { page_info: cursor } : {}) });
       const response = await admin(session, `/products/products.json?${query}`);
       const payload = await response.json() as { products?: unknown[] };
       if (!Array.isArray(payload.products) || payload.products.length > limit) throw new Error('SHOPLINE product response is invalid.');

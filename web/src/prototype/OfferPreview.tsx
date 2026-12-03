@@ -156,6 +156,7 @@ function OfferGroup({
     "--offer-image-size": `${style.image.sizePx}px`,
     "--offer-image-radius": `${style.image.radiusPx}px`,
     "--offer-card-radius": `${style.card?.radiusPx ?? 8}px`,
+    "--offer-border": style.colors?.border ?? "#dedede",
     "--offer-selected-border": style.colors?.selectedBorder ?? style.colors?.text ?? "#171717",
     ...Object.fromEntries(["price", "comparePrice", "savings", "variant"].flatMap(key => {
       const name = key === "comparePrice" ? "compare-price" : key;

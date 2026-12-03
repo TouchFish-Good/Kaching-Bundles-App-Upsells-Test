@@ -25,8 +25,8 @@ async function request(session: AuthContext, path: string, init: RequestInit = {
 }
 /** Existing authenticated Admin product API establishes nested Product/variant ownership; never accepts editable handles. */
 type VerifiedOfferRef = OfferProductRef & {
-  title: string; imageUrl: string | null; optionNames: string[];
-  variants: Array<{ id: string; title: string; imageUrl: string | null; options: Array<{ name: string; value: string }> }>;
+  status?: string; title: string; imageUrl: string | null; optionNames: string[];
+  variants: Array<{ id: string; status?: string; title: string; imageUrl: string | null; options: Array<{ name: string; value: string }> }>;
 };
 export async function verifiedOfferReferences(session: AuthContext, selections: OfferSelection[], signal?: AbortSignal): Promise<VerifiedOfferRef[]> {
   const refs = new Map<string, VerifiedOfferRef>();
@@ -34,7 +34,7 @@ export async function verifiedOfferReferences(session: AuthContext, selections: 
     signal?.throwIfAborted();
     const batch = selections.slice(start, start + 50);
     if (batch.some(item => !/^[A-Za-z0-9_-]{1,128}$/.test(item.productId))) throw new OfferIndexError('Invalid Product identity.');
-    const query = new URLSearchParams({ ids: batch.map(item => item.productId).join(','), limit: String(batch.length), fields: 'id,handle,title,image,options,variants' });
+    const query = new URLSearchParams({ ids: batch.map(item => item.productId).join(','), limit: String(batch.length), fields: 'id,handle,title,status,image,options,variants' });
     const raw = await request(session, `/products/products.json?${query}`, { signal });
     const products = object(raw) ? raw.products : undefined;
     if (!Array.isArray(products) || products.length !== batch.length) throw new OfferIndexError('Configured Product identity is unverified.');
@@ -51,6 +51,7 @@ export async function verifiedOfferReferences(session: AuthContext, selections: 
       const productVariants = product.variants;
       const optionNames = Array.isArray(product.options) ? product.options.flatMap(option => object(option) && typeof option.name === 'string' ? [option.name] : []) : [];
       refs.set(product.id, { id: product.id, handle: product.handle, variantIds: selected.variantIds,
+        ...(typeof product.status === 'string' ? { status: product.status } : {}),
         title: typeof product.title === 'string' ? product.title : product.handle,
         imageUrl: object(product.image) && typeof product.image.src === 'string' && product.image.src.startsWith('https://') ? product.image.src : null,
         optionNames,

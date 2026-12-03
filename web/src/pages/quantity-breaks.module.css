@@ -1268,3 +1268,6 @@ label:has(:global(input#schedule-never-expires)) input { cursor:pointer; }
 
 .campaignNameFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 .campaignNameFields > label{min-width:0}
+
+/* Keep picker rows horizontal inside offer panels with column-oriented labels. */
+.selectionDialog .selectorResults > li > label { flex-direction: row; align-items: center; }

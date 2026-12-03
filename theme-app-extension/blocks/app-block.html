@@ -88,6 +88,8 @@
                   <span data-offer-variant="{{ qb_offer_variant.id }}" data-title="{{ qb_offer_variant.title }}" data-price="{{ qb_offer_variant.price }}" data-available="{{ qb_offer_variant.available }}" data-image="{{ qb_offer_variant.image | image_url(width=160, height=160) }}"></span>
                   {{/for}}
                 </div>
+                {{#else /}}
+                <i data-offer-unpublished="{{ qb_offer_ref.id }}" data-handle="{{ qb_offer_ref.handle }}"></i>
                 {{/if}}
               {{/if}}
               {{/for}}

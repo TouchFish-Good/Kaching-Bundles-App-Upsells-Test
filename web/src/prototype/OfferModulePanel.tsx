@@ -16,7 +16,7 @@ import { Toggle } from "./ui";
 import { OfferVariantPicker } from "./OfferVariantPicker";
 import { OfferTriggerEditor } from "./OfferTriggerEditor";
 import { OfferStyleEditor } from "./OfferStyleEditor";
-import { offerText } from "./offer-messages";
+import { offerText, unpublishedProductLabel } from "./offer-messages";
 import { offerRefinementText } from "./offer-ui-copy";
 import { formatMoneyInput, parseMoney } from "./money";
 import { campaignText } from "./campaign-editor-messages";
@@ -311,6 +311,7 @@ export function OfferModulePanel({
                 <legend>
                   {product?.title ??
                     text(loadError ? "unavailable" : "loading")}
+                  {["draft", "archived"].includes(product?.status ?? "") && `（${unpublishedProductLabel(locale)}）`}
                 </legend>
                 <button
                   type="button"

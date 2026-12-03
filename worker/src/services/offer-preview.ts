@@ -11,7 +11,7 @@ type Price = { amountMinor: number; currencyCode: string; currencyDecimals: numb
 export type OfferAvailability = 'available' | 'sold_out' | 'unknown';
 export type OfferUnavailableReason = 'unsupported_market' | 'unsupported_currency' | 'unsupported_country' | 'price_unavailable' | 'price_context_unavailable' | 'availability_unknown' | 'sold_out' | 'rate_limited' | 'identity_unverified';
 type Variant = { id: string; title: string; available: boolean; availability: OfferAvailability; unavailableReason?: OfferUnavailableReason; price: Price | null; imageUrl: string | null; options: Array<{ name: string; value: string }> };
-export type OfferPreviewProduct = { id: string; title: string; handle: string; imageUrl: string | null; optionNames: string[]; identityVerified: boolean; available: boolean; availability: OfferAvailability; unavailableReason?: OfferUnavailableReason; variants: Variant[] };
+export type OfferPreviewProduct = { status?: string; id: string; title: string; handle: string; imageUrl: string | null; optionNames: string[]; identityVerified: boolean; available: boolean; availability: OfferAvailability; unavailableReason?: OfferUnavailableReason; variants: Variant[] };
 const object = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value);
 function money(raw: unknown, currencyCode: string): Price | null {
   if (typeof raw !== 'string' || !/^\d+(?:\.\d+)?$/.test(raw)) return null;
@@ -91,7 +91,7 @@ export async function resolveOfferPreview(session: AuthContext, selections: Offe
     if (failure instanceof OfferIndexError && failure.retryAfter) return { products: [], retryAfter: failure.retryAfter };
     throw failure;
   }
-  const products: OfferPreviewProduct[] = refs.map(ref => ({ id: ref.id, title: ref.title, handle: ref.handle, imageUrl: ref.imageUrl, optionNames: ref.optionNames, identityVerified: true, available: false, availability: 'unknown', variants: ref.variants.map(variant => ({ ...variant, available: false, availability: 'unknown', price: null, unavailableReason: 'availability_unknown' })) }));
+  const products: OfferPreviewProduct[] = refs.map(ref => ({ id: ref.id, status: ref.status, title: ref.title, handle: ref.handle, imageUrl: ref.imageUrl, optionNames: ref.optionNames, identityVerified: true, available: false, availability: 'unknown', variants: ref.variants.map(variant => ({ ...variant, available: false, availability: 'unknown', price: null, unavailableReason: 'availability_unknown' })) }));
   signal?.throwIfAborted();
   const pricing = await resolvePriceContext(session, context, signal);
   signal?.throwIfAborted();

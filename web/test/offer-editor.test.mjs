@@ -1344,3 +1344,46 @@ for(const kind of ['gifts','bundles'])test(`${kind} reordering renumbers display
  await act(async()=>handle.dispatchEvent(new window.KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true,cancelable:true})));
  assert.deepEqual(current.items.map(r=>[r.ruleId,r.displayOrder]),[['b',0],['a',1]]);
 }));
+
+test('draft accessory products are hidden even with available priced variants',()=>harness(async({vite,render})=>{
+ const {StorefrontWidget}=await vite.ssrLoadModule('/src/prototype/StorefrontWidget.tsx');
+ await render(StorefrontWidget,{...base,bundles:moduleFor('bundles',[rule('a'),rule('b')]),offerPreview:{state:'ready',products:products.map(p=>({...p,status:p.id==='a'?'draft':'active'}))}});
+ assert.ok(!document.querySelector('[data-rule-id="a"]'));
+ assert.ok(document.querySelector('[data-rule-id="b"]'));
+}));
+
+test('editor retains unpublished product settings and annotates the rule legend',()=>harness(async({vite,render,click})=>{
+ const {OfferModulePanel}=await vite.ssrLoadModule('/src/prototype/OfferModulePanel.tsx');
+ await render(OfferModulePanel,{kind:'bundles',value:moduleFor('bundles',[rule('a')]),onChange:()=>{},tiers:base.tiers,locale:'zh-Hans',fetcher:async()=>json({products:pickerProducts().map(p=>({...p,status:'draft'})),missingIds:[]}),currencyCode:'USD',onDraftError:()=>{}});
+ await click(document.querySelector('[aria-expanded]'));await settle();
+ assert.match(document.querySelector('fieldset legend').textContent,/Product a.*（下架）/);
+ assert.ok(document.querySelector('fieldset button'));
+}));
+
+test('product selection dialog marks unpublished products without disabling selection',()=>harness(async({vite,render,click})=>{
+ const {CampaignProductPicker}=await vite.ssrLoadModule('/src/prototype/CampaignProductPicker.tsx');
+ await render(CampaignProductPicker,{mode:'dialog',selectedIds:[],onChange:()=>{},locale:'zh-Hans',fetcher:async()=>json({products:pickerProducts().map((p,i)=>({...p,status:i===0?'draft':'active'})),nextPageInfo:null})});
+ await click(document.querySelector('button'));await settle();
+ const rows=[...document.querySelectorAll('[role="dialog"] li label')];
+ assert.match(rows[0].textContent,/Product a（下架）/);
+ assert.ok(!rows[0].querySelector('input').disabled);
+ assert.ok(!rows[1].textContent.includes('下架'));
+}));
+
+test('offer style exposes independent card border before selected border and previews its color',()=>harness(async({vite,render,click,change})=>{
+ const {OfferStyleEditor}=await vite.ssrLoadModule('/src/prototype/OfferStyleEditor.tsx');
+ for(const kind of ['gifts','bundles']){
+ let current=defaultOfferModule(kind).style.desktop;
+ function Form(){const[value,setValue]=React.useState(current);current=value;return React.createElement(OfferStyleEditor,{kind,value,onChange:setValue,locale:'en'});}
+ await render(Form,{key:kind});
+ const names=[...document.querySelectorAll('summary')].map(n=>n.getAttribute('aria-label'));
+ assert.ok(names.indexOf('Card border color')>=0);
+ assert.equal(names.indexOf('Selected card border color'),names.indexOf('Card border color')+1);
+ await click(document.querySelector('summary[aria-label="Card border color"]'));
+ await change(document.querySelector('input[aria-label="Card border hex"]'),'#123456');
+ assert.equal(current.colors.border,'#123456');
+ }
+ const {StorefrontWidget}=await vite.ssrLoadModule('/src/prototype/StorefrontWidget.tsx');const bundles=moduleFor('bundles',[rule('a')]);bundles.style.desktop.colors={border:'#123456',selectedBorder:'#abcdef'};
+ await render(StorefrontWidget,{...base,bundles,offerPreview:{state:'ready',products}});
+ assert.equal(document.querySelector('[data-offer-kind="bundles"]').style.getPropertyValue('--offer-border'),'#123456');
+}));

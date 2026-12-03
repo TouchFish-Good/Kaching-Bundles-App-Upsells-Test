@@ -17,6 +17,7 @@ export type OfferPreviewVariant = {
   imageUrl?: string | null;
 };
 export type OfferPreviewProduct = {
+  status?: string;
   id: string;
   title: string;
   identityVerified: boolean;

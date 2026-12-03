@@ -31,6 +31,7 @@ export function OfferStyleEditor({ value, onChange, locale, kind = 'bundles' }: 
     ]),
     { key: 'savings', label: 'styleColorsavingsPrice', fallback: '#171717' },
     ...(kind === 'gifts' ? [{ key: 'receiptSavings', label: null, fallback: '#171717' }] : []),
+    { key: 'border', label: 'styleColorcardBorder', fallback: '#dedede' },
     { key: 'selectedBorder', label: 'styleColorborder', fallback: '#171717' },
   ];
   const fonts = [...baseFonts,

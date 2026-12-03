@@ -169,7 +169,7 @@ export function useOfferSelection({
           rule,
           product,
           eligible,
-          hidden: !!product && rule.allowedVariantIds.length > 0 && rule.allowedVariantIds.every(id => product.variants.some(v => v.id === id && v.availability === "sold_out")),
+          hidden: !!product && (["draft", "archived"].includes(product.status ?? "") || (rule.allowedVariantIds.length > 0 && rule.allowedVariantIds.every(id => product.variants.some(v => v.id === id && v.availability === "sold_out")))),
           selectable: !!product && countPreviewable && options.length > 0,
           chosen: kind === "gifts" ? eligible : choices.includes(rule.ruleId) && eligible,
           checked: kind === "bundles" && eligible && choices.includes(rule.ruleId),

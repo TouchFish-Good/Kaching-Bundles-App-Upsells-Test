@@ -1,0 +1,12 @@
+import '../../../theme-app-extension/public/app-block.css';
+import React,{useState} from 'react';
+import {createRoot} from 'react-dom/client';
+import {OfferStyleEditor} from '../../../web/src/prototype/OfferStyleEditor';
+import {OfferModulePanel} from '../../../web/src/prototype/OfferModulePanel';
+import {defaultOfferModule} from '../../../shared/offer-core.mjs';
+const products=['A','B'].map(id=>({id,title:'商品 '+id,...(id==='A' && !location.search.includes('reference') ? {status:'draft'} : {}),variants:[{id:'v-'+id,title:'默认规格',price:20,available:true}]}));
+const rules=products.map((p,i)=>({ruleId:'r-'+p.id,displayOrder:i,productId:p.id,allowedVariantIds:['v-'+p.id],quantity:1,label:'',labelPosition:'corner',showImage:true,discountType:'fixed_price',discountValue:0,trigger:{type:'quantity',operator:'gte',quantity:2}}));
+const fetcher=async()=>Response.json({products,missingIds:[]});
+function StyleDemo(){const[value,setValue]=useState({...defaultOfferModule('bundles').style.desktop,colors:{border:'#9664cc',selectedBorder:'#171717'}});return <section><h2>捆绑样式 · 三列颜色控件</h2><OfferStyleEditor kind="bundles" value={value} onChange={setValue} locale="zh-Hans"/></section>}
+function Panel({kind}){const [value,setValue]=useState({...defaultOfferModule(kind),enabled:true,items:rules});return <section><OfferModulePanel kind={kind} value={value} onChange={setValue} onDraftError={()=>{}} tiers={[{tierId:'two',quantity:2,discountType:'none'}]} locale="zh-Hans" fetcher={fetcher} currencyCode="USD"/><output data-order={kind}>{value.items.map(x=>x.productId+':'+x.displayOrder).join(' → ')}</output></section>}
+createRoot(document.getElementById('root')!).render(<main><h1>本地模拟 · 下架商品状态</h1><p>商品 A 为下架状态，编辑配置保留并在商品标题后显示（下架）。</p><Panel kind="gifts"/><Panel kind="bundles"/><StyleDemo/><section><h2>前台多列图片居中（本地样式模拟）</h2><div className="quantity-breaks-app-block" style={{"--qb-offer-border-color":"#9664cc"}}><h4 className="qb-offer-heading">经常一起购买</h4><div className="qb-offer-grid" data-effective-columns="3" style={{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:12}}>{['A','B','C'].map(id=><article key={id} className="qb-offer-card" data-offer-role="bundle"><div className="qb-offer-product"><img className="qb-offer-image" alt="" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Crect width='96' height='96' fill='%23d9d3ff'/%3E%3C/svg%3E"/><div className="qb-offer-description"><strong>商品 {id}</strong></div></div></article>)}</div></div></section></main>);
