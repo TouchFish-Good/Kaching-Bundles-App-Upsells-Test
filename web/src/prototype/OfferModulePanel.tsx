@@ -233,7 +233,7 @@ export function OfferModulePanel({
     </div>
   );
   return (
-    <section className={styles.panel} data-offer-panel={kind}>
+    <section className={styles.panel} data-offer-panel={kind} id={`offer-${kind}-panel`} tabIndex={-1} onFocus={event => { if (event.target === event.currentTarget) setExpanded(true); }}>
       <header className={styles.panelHeader}>
         <button
           type="button"

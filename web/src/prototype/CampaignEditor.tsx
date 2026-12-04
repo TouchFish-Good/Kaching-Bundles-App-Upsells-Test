@@ -20,6 +20,7 @@ import { formatMoneyInput, parseMoney } from "./money";
 import { setMarketOverrideMode, validateMarketOverrides, type MarketsResponse } from "./market-config";
 import { reorderFromDragEnd } from "./tier-order";
 import { copyTierAfter, removeTierById, reconcileOfferTierPresets } from './tier-actions';
+import { offerValidationMessage } from './offer-validation-messages';
 import { TierDeleteDialog } from './TierDeleteDialog';
 import { CampaignProductPicker, productPickerLabels, type Product } from './CampaignProductPicker';
 import { CampaignCollectionPicker } from './CampaignCollectionPicker';
@@ -197,7 +198,9 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
   const giftPreview = useOfferModulePreview("gifts", gifts, offerPreviewContext, fetcher);
   const bundlePreview = useOfferModulePreview("bundles", bundles, offerPreviewContext, fetcher);
   const offerPreview = { gifts: giftPreview, bundles: bundlePreview };
-  const offerValidation = giftDraftError || bundleDraftError || [...validateOfferModule(gifts, 'gifts', tiers), ...validateOfferModule(bundles, 'bundles', tiers)][0] || '';
+  const rawOfferValidation = giftDraftError || bundleDraftError || [...validateOfferModule(gifts, 'gifts', tiers), ...validateOfferModule(bundles, 'bundles', tiers)][0] || '';
+  const offerValidation = offerValidationMessage(rawOfferValidation, i18n.language ?? 'en');
+  const invalidOfferKind = giftDraftError ? 'gifts' : bundleDraftError ? 'bundles' : /^(?:Unknown )?gifts(?=[. ]|$)/.test(rawOfferValidation) ? 'gifts' : 'bundles';
 
   useEffect(() => {
     if (!previewLocale) return;
@@ -262,7 +265,7 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
     : !neverExpires && !endsAt ? ct('endRequired')
     : startsAt && endsAt && new Date(startsAt) > new Date(endsAt) ? ct('endAfterStart')
     : "";
-  const errorTarget = !name.trim() ? "campaign-name" : !discountName.trim() ? "campaign-discount-name" : scope === 'Specific products' && !selectedProductIds.length ? 'campaign-product-search' : scope === 'Product collections' && !selectedCollectionIds.length ? 'campaign-collection-search' : invalidTierIndex >= 0 ? `tier-quantity-${invalidTierIndex}` : invalidAmountIndex >= 0 ? `tier-amount-${invalidAmountIndex}` : invalidMarketIndex >= 0 ? `tier-discount-${invalidMarketIndex}` : invalidPriceIndex >= 0 ? `tier-discount-${invalidPriceIndex}` : invalidActiveColorKey ? `widget-color-${activeStyleDevice}-${invalidActiveColorKey}` : invalidDesktopColorKey ? `widget-color-desktop-${invalidDesktopColorKey}` : invalidMobileColorKey ? `widget-color-mobile-${invalidMobileColorKey}` : !startsAt ? "schedule-starts-at" : "schedule-ends-at";
+  const errorTarget = !name.trim() ? "campaign-name" : !discountName.trim() ? "campaign-discount-name" : scope === 'Specific products' && !selectedProductIds.length ? 'campaign-product-search' : scope === 'Product collections' && !selectedCollectionIds.length ? 'campaign-collection-search' : invalidTierIndex >= 0 ? `tier-quantity-${invalidTierIndex}` : invalidAmountIndex >= 0 ? `tier-amount-${invalidAmountIndex}` : invalidMarketIndex >= 0 ? `tier-discount-${invalidMarketIndex}` : invalidPriceIndex >= 0 ? `tier-discount-${invalidPriceIndex}` : invalidActiveColorKey ? `widget-color-${activeStyleDevice}-${invalidActiveColorKey}` : invalidDesktopColorKey ? `widget-color-desktop-${invalidDesktopColorKey}` : invalidMobileColorKey ? `widget-color-mobile-${invalidMobileColorKey}` : offerValidation ? `offer-${invalidOfferKind}-panel` : !startsAt ? "schedule-starts-at" : "schedule-ends-at";
   const enabledCombinationTypes = getEnabledCombinationTypes({ combineOrder, combineProduct, combineShipping });
   const specifiedMarketRows = getSpecifiedMarketCombinationRows(tiers, Object.fromEntries((markets.data?.markets ?? []).map((market) => [market.id, market.name])));
   const summaryStartsAt = fromDateTimeInput(startsAt, campaign?.startsAt);

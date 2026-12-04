@@ -1,3 +1,4 @@
+import { offerValidationMessage } from '../prototype/offer-validation-messages';
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Search, RefreshCw } from "lucide-react";
@@ -387,7 +388,7 @@ export default function QuantityBreaksPrototype() {
       refreshCampaignsAfterWrite(pending);
       navigate("dashboard");
     } catch (error) {
-      notify(wt(intent === 'publish' ? 'publishFailed' : intent === 'update' ? 'campaignUpdateFailed' : 'saveFailed', { error: (error as Error).message }), "error");
+      notify(wt(intent === 'publish' ? 'publishFailed' : intent === 'update' ? 'campaignUpdateFailed' : 'saveFailed', { error: offerValidationMessage((error as Error).message, i18n.language ?? 'en') }), "error");
     } finally {
       finishLoading?.();
     }

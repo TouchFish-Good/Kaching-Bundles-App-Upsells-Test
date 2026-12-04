@@ -1,0 +1,12 @@
+import React from 'react';
+import {createRoot} from 'react-dom/client';
+import i18n from 'i18next';
+import {initReactI18next} from 'react-i18next';
+import zh from '../../../web/src/locales/zh-Hans.json';
+import {CampaignEditor} from '../../../web/src/prototype/CampaignEditor';
+import {defaultOfferModule} from '../../../shared/offer-core.mjs';
+import styles from '../../../web/src/pages/quantity-breaks.module.css';
+await i18n.use(initReactI18next).init({lng:'zh-Hans',resources:{'zh-Hans':{translation:zh}},interpolation:{escapeValue:false}});
+const fetcher=async(url:string)=>Response.json(url.includes('/markets')?{shopCurrencyCode:'USD',markets:[]}:url.includes('/products')?{products:[{id:'main',title:'模拟主商品',variants:[{id:'v',title:'默认规格',price:20,available:true}]}],missingIds:[],nextPageInfo:null}:{translations:{},state:'clear',conflicts:[]});
+const campaign={id:'local-validation',name:'本地校验示例',discountName:'多件优惠',status:'Draft',scope:{kind:'products',productIds:['main'],excludedProductIds:[]},tiers:[{tierId:'one',quantity:1,label:'单件',discountPercent:0},{tierId:'two',quantity:2,label:'两件',discountPercent:10}],startsAt:'2026-11-25T00:00:00.000Z',neverExpires:true,bundles:defaultOfferModule('bundles')};
+createRoot(document.getElementById('root')!).render(<div className={styles.appShell} style={{display:'block'}}><CampaignEditor campaign={campaign} campaigns={[]} fetcher={fetcher} onCancel={()=>{}} notify={()=>{}} onSave={async()=>{}} /></div>);
