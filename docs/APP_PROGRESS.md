@@ -1687,3 +1687,11 @@ Removed theme refresh after merchant-only source updates. Successful response st
 ### 同日发布推进
 
 用户已明确确认新版 Function 发布，并授权推送与部署 Worker。复核 Worker typecheck、3 项金额上下文单测及 Go TestV2 全通过；按确认继续测试 Worker 部署，未自动操作商家活动或购物车。实际结果以本次交付消息为准。
+
+## 2026-12-04 用户 CSS 优化推送部署批次（已获授权）
+
+- 保留用户对市场金额提示的粉色渐变、阴影、表格居中及文案颜色修改；规则汇总表 min-width 改为 auto。
+- 赠品／捆绑面板开关改为 38×22，滑块 18×18、选中位移 16px。没有修改焦点规则或业务逻辑。
+- web 前端构建与 CSS 解析、git diff --check 通过。既有 editor-structure 28 项中 25 通过、3 失败；使用 HEAD 归档在独立临时目录复跑，同样 3 项失败（覆盖提示 CSS、重复档位 radio ID、Variant price 标签），并非本批新增。
+- 最初误用根目录扩展构建入口，旧辅助工作目录缺少 i18n 资源导致失败；改用 web 的 Vite 构建已成功。未发布主题扩展。
+- 本批仅提交两个用户 CSS 文件及本进度记录，部署测试 Worker；正式仓库的其他文档修改未纳入。具体提交和部署结果以交付消息为准。
