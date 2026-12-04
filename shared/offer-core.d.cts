@@ -9,12 +9,12 @@ export type OfferRule = {
 };
 export type OfferLayout = { mode: 'grid' | 'carousel'; columns: 1 | 2 | 3; columnGapPx: number; rowGapPx: number; cardLayout?: 'stacked' | 'horizontal' | 'grid' | 'list' };
 export type OfferDeviceStyle = {
-  layout: OfferLayout; card?: { radiusPx: number }; badge?: { radiusPx: number }; image: { sizePx: number; radiusPx: number };
+  layout: OfferLayout; lock?: { blurPx: number }; card?: { radiusPx: number }; badge?: { radiusPx: number }; image: { sizePx: number; radiusPx: number };
   colors?: Record<string, string>; typography?: Record<string, { sizePx: number; weight: number }>;
 };
 export type OfferModuleConfig = {
   version: 1; enabled: boolean; selectionMode: 'all_eligible' | 'single' | 'multiple';
-  display?: { showImage: boolean; labelPosition: 'corner' | 'below_title'; showSavings?: boolean };
+  display?: { showImage: boolean; labelPosition: 'corner' | 'below_title'; showSavings?: boolean; hideUntilUnlocked?: boolean; showLockedProductInfo?: boolean };
   quantityMode: 'fixed'; quotaScope: 'main_product'; items: OfferRule[];
   style: { desktop: OfferDeviceStyle; mobile: OfferDeviceStyle };
 };

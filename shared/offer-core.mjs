@@ -53,7 +53,8 @@ function validateOfferModule(raw, kind, tiers) {
   if (raw === undefined) return errors;
   if (!['gifts', 'bundles'].includes(kind)) return ['Unknown offer module kind.'];
   if (!keys(raw, ['version','enabled','selectionMode','quantityMode','quotaScope','items','style','display'], kind, errors, ['display'])) return errors;
-  if (raw.display !== undefined && keys(raw.display, ['showImage','labelPosition','showSavings'], `${kind}.display`, errors, ['showSavings'])) {
+  if (raw.display !== undefined && keys(raw.display, ['showImage','labelPosition','showSavings','hideUntilUnlocked','showLockedProductInfo'], `${kind}.display`, errors, ['showSavings','hideUntilUnlocked','showLockedProductInfo'])) {
+    for (const key of ['hideUntilUnlocked','showLockedProductInfo']) if (raw.display[key] !== undefined && typeof raw.display[key] !== 'boolean') errors.push(`${kind}.display.${key} must be boolean.`);
     if (typeof raw.display.showImage !== 'boolean') errors.push(`${kind}.display.showImage must be boolean.`);
     if (!['corner','below_title'].includes(raw.display.labelPosition)) errors.push(`${kind}.display.labelPosition is invalid.`);
     if (raw.display.showSavings !== undefined && typeof raw.display.showSavings !== 'boolean') errors.push(`${kind}.display.showSavings must be boolean.`);
@@ -109,7 +110,7 @@ function validateOfferModule(raw, kind, tiers) {
   }
   if (keys(raw.style, ['desktop','mobile'], `${kind}.style`, errors)) for (const name of ['desktop','mobile']) {
     const style = raw.style[name], path = `${kind}.style.${name}`;
-    if (!keys(style, ['layout','image','colors','typography','card','badge'], path, errors, ['colors','typography','card','badge'])) continue;
+    if (!keys(style, ['layout','image','colors','typography','card','badge','lock'], path, errors, ['colors','typography','card','badge','lock'])) continue;
     if (keys(style.layout, ['mode','columns','columnGapPx','rowGapPx','cardLayout'], `${path}.layout`, errors, ['cardLayout'])) {
       if (!['grid','carousel'].includes(style.layout.mode) || ![1,2,3].includes(style.layout.columns)) errors.push(`${path} invalid layout.`);
       if (style.layout.cardLayout !== undefined && !['stacked','horizontal','grid','list'].includes(style.layout.cardLayout)) errors.push(`${path}.layout.cardLayout is invalid.`);
@@ -118,6 +119,7 @@ function validateOfferModule(raw, kind, tiers) {
     if (keys(style.image, ['sizePx','radiusPx'], `${path}.image`, errors)) {
       if (!integer(style.image.sizePx, 1, 1024) || !integer(style.image.radiusPx, 0, 1024)) errors.push(`${path} invalid image dimensions.`);
     }
+    if (style.lock !== undefined && keys(style.lock, ['blurPx'], `${path}.lock`, errors) && !integer(style.lock.blurPx, 0, 20)) errors.push(`${path}.lock.blurPx must be 0–20px.`);
     if (style.card !== undefined && keys(style.card, ['radiusPx'], `${path}.card`, errors) && !integer(style.card.radiusPx, 0, 1024)) errors.push(`${path}.card.radiusPx must be 0–1024px.`);
     if (style.badge !== undefined && keys(style.badge, ['radiusPx'], `${path}.badge`, errors) && !integer(style.badge.radiusPx, 0, 1024)) errors.push(`${path}.badge.radiusPx must be 0–1024px.`);
     if (style.colors !== undefined) {

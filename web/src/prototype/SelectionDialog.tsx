@@ -1,8 +1,10 @@
 import { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import styles from '../pages/quantity-breaks.module.css';
 
 type Props = {
+  portal?: boolean;
   ariaLabel: string;
   title: string;
   closeLabel: string;
@@ -11,7 +13,7 @@ type Props = {
   footer?: React.ReactNode;
 };
 
-export function SelectionDialog({ ariaLabel, title, closeLabel, onClose, children, footer }: Props) {
+export function SelectionDialog({ portal = false, ariaLabel, title, closeLabel, onClose, children, footer }: Props) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const openerRef = useRef<HTMLElement | null>(typeof document === 'undefined' ? null : document.activeElement as HTMLElement | null);
   const onCloseRef = useRef(onClose);
@@ -39,11 +41,13 @@ export function SelectionDialog({ ariaLabel, title, closeLabel, onClose, childre
     };
   }, []);
 
-  return <div className={styles.selectionDialogScrim} role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+  const dialog = <div className={styles.selectionDialogScrim} role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
     <section ref={dialogRef} className={styles.selectionDialog} role="dialog" aria-modal="true" aria-label={ariaLabel}>
       <header><h2>{title}</h2><button type="button" className={styles.selectionDialogClose} aria-label={closeLabel} title={closeLabel} onClick={onClose}><X size={18} aria-hidden="true" /></button></header>
       <div className={styles.selectionDialogBody}>{children}</div>
       {footer && <footer className={styles.selectionDialogFooter}>{footer}</footer>}
     </section>
   </div>;
+  const portalHost = openerRef.current?.closest(`.${styles.appShell}, .${styles.feedbackPreview}`) ?? document.body;
+  return portal ? createPortal(dialog, portalHost) : dialog;
 }

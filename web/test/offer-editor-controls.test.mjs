@@ -237,7 +237,7 @@ test('gift and bundle reorder handles move stable rules and preserve their setti
     assert.ok(handle);
     await act(() => handle.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })));
     assert.deepEqual(current.items.map(rule => rule.ruleId), ['b', 'a', 'c']);
-    assert.deepEqual(current.items[1], items[0]);
+    assert.deepEqual(current.items[1], {...items[0], displayOrder: 1});
     await act(() => document.querySelector('button[aria-roledescription="sortable"]').dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true })));
     assert.deepEqual(current.items.map(rule => rule.ruleId), ['b', 'a', 'c']);
   }

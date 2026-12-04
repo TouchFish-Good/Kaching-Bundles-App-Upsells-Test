@@ -376,12 +376,12 @@
 .arrows button:disabled { opacity: .35; cursor: not-allowed; }
 .cards { padding-top: max(8px, calc(var(--offer-badge-size, 11px) * .7 + 3px)); }
 .savings { font-size: 12px; }
-.card[data-locked="true"] > :not(.lockOverlay):not(.badge) { opacity: .5; }
+.card[data-locked="true"] > :not(.lockOverlay):not(.badge) { opacity: var(--offer-locked-content-opacity, .5); }
 .card .lockOverlay {
   position: absolute; inset: 0; z-index: 2; border: 0; border-radius: inherit;
-  background: #eeeeee80; backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
+  background: var(--offer-locked-background, #eeeeee80); backdrop-filter: var(--offer-lock-filter, blur(5px)); -webkit-backdrop-filter: var(--offer-lock-filter, blur(5px));
   display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 12px; color: #667085; font: inherit; font-size: 13px; cursor: pointer;
+  gap: 12px; color: var(--offer-locked-text, #667085); font: inherit; font-size: 13px; cursor: pointer;
 }
 .card .lockOverlay:disabled { cursor: not-allowed; }
 
@@ -469,3 +469,13 @@
 .ruleActions > div > div { margin-top: 0; }
 .ruleActions .remove { position: static; flex-shrink: 0; }
 .fields[data-offer-rule-fields="gifts"] > .triggerEditor { grid-column: 1 / -1; }
+
+.card .lockOverlay svg { color: var(--offer-locked-icon, #667085); }
+.legendAction { display: inline-block; vertical-align: middle; margin-left: 10px; }
+.legendAction > span > span { margin-top: 0; display: inline-flex; }
+
+.excludedProduct { opacity: .45; }
+.excludedProduct, .excludedProduct label, .excludedProduct input { cursor: not-allowed !important; }
+.selectorExisting { display: inline-block; margin-left: 8px; padding: 2px 6px; border-radius: 4px; background: #ececef; color: #62626a; font-size: 11px; }
+
+.legendAction button { width: 28px; min-height: 28px; padding: 5px; justify-content: center; }

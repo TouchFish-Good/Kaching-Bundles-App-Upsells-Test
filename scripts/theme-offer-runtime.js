@@ -202,6 +202,9 @@
         const width=block.getBoundingClientRect?.().width || (mediaQuery.matches?332:700);
         for(const [key,value] of Object.entries({'border-color':device.colors?.border || '#dedede',background:device.colors?.background || '#ffffff',text:device.colors?.text || '#171717','title-color':device.colors?.title || device.colors?.text || '#171717','section-title-color':device.colors?.sectionTitle || device.colors?.text || '#171717','badge-text':device.colors?.badgeText || '#ffffff','badge-background':device.colors?.badgeBackground || '#171717'}))section.style.setProperty('--qb-offer-'+key,value);
         for(const field of ['price','comparePrice','savings','variant','selectedBorder'])section.style.setProperty('--qb-offer-'+field+'-color',device.colors?.[field] || (field==='comparePrice'?'#777777':device.colors?.text || '#171717'));
+        for(const [key,fallback] of [['lockedBackground','#eeeeee80'],['lockedText','#667085'],['lockedIcon','#667085']])section.style.setProperty('--qb-offer-'+key,device.colors?.[key] ?? fallback);
+        section.style.setProperty('--qb-offer-lock-filter',module.display?.showLockedProductInfo?'none':`blur(${device.lock?.blurPx ?? 5}px)`);
+        section.style.setProperty('--qb-offer-locked-content-opacity',module.display?.showLockedProductInfo?'1':'.5');
         section.style.setProperty('--qb-offer-badge-radius',`${device.badge?.radiusPx ?? 4}px`);
         section.style.setProperty('--qb-offer-card-radius',`${device.card?.radiusPx ?? 8}px`);
         for(const [key,field,size] of [['title','title',14],['section-title','sectionTitle',16],['badge','badge',11],['price','price',14],['comparePrice','comparePrice',12],['savings','savings',12],['variant','variant',13]]){
@@ -262,6 +265,7 @@
           const showImage=display.showImage ?? rule.showImage, labelPosition=display.labelPosition ?? rule.labelPosition;
           const card=element(doc,'article','qb-offer-card');card.dataset.offerRule=rule.ruleId;card.dataset.offerRole=kind==='gifts'?'gift':'bundle';card.dataset.included=String(c.included);
           card.dataset.locked=String(!c.eligible);
+          if(!c.eligible && display.hideUntilUnlocked)card.style.display="none";
           if(rule.label && labelPosition==='corner')card.append(element(doc,'span','qb-badge qb-offer-label',rule.label));
           const image=c.selected[0]?.image || c.product?.image;
           const content=element(doc,'div',kind==='gifts'?'qb-offer-content':'qb-offer-product');
@@ -321,7 +325,7 @@
             overlay.setAttribute('aria-label',tier?`${locked}. ${copy('widget.offer_unlock','Unlock with {quantity} items',{quantity:tier.quantity})}`:locked);
             const icon=doc.createElementNS('http://www.w3.org/2000/svg','svg');icon.setAttribute('viewBox','0 0 48 56');icon.setAttribute('aria-hidden','true');
             const shackle=doc.createElementNS('http://www.w3.org/2000/svg','path');shackle.setAttribute('d','M12 23V15a12 12 0 0 1 24 0v8');shackle.setAttribute('fill','none');shackle.setAttribute('stroke','currentColor');shackle.setAttribute('stroke-width','5');
-            const body=doc.createElementNS('http://www.w3.org/2000/svg','path');body.setAttribute('d','M7 22h34a4 4 0 0 1 4 4v26a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V26a4 4 0 0 1 4-4Zm17 9a4 4 0 0 0-2 7.46V44a2 2 0 0 0 4 0v-5.54A4 4 0 0 0 24 31Z');body.setAttribute('fill','currentColor');body.setAttribute('fill-rule','evenodd');icon.append(shackle,body);
+            const body=doc.createElementNS('http://www.w3.org/2000/svg','path');body.setAttribute('d','M7 22h34a4 4 0 0 1 4 4v26a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V26a4 4 0 0 1 4-4Z M24 30a4.5 4.5 0 0 0-2.5 8.24L19.5 45h9l-2-6.76A4.5 4.5 0 0 0 24 30Z');body.setAttribute('fill','currentColor');body.setAttribute('fill-rule','evenodd');icon.append(shackle,body);
             overlay.append(icon);if(locked)overlay.append(element(doc,'span','',locked));
             overlay.addEventListener('click',()=>{if(overlay.disabled)return;if(kind==='bundles'){if(module.selectionMode==='single')cards.forEach(other=>other.choice.selected=false);choice.selected=true;}chooseTier(tier);});
             card.append(overlay);

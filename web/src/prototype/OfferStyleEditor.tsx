@@ -1,5 +1,6 @@
+import { offerLockText } from './offer-lock-messages';
 import { useId, useState } from 'react';
-import type { OfferDeviceStyle, OfferLayout, OfferModuleKind } from '../../../shared/offer-core.mjs';
+import type { OfferDeviceStyle, OfferLayout, OfferModuleKind, OfferModuleConfig } from '../../../shared/offer-core.mjs';
 import { campaignText, type CampaignEditorMessageKey } from './campaign-editor-messages';
 import { offerText } from './offer-messages';
 import { offerUiText, offerPriceTitle, offerBadgeRadiusTitle, offerReceiptSavingsTitle } from './offer-ui-copy';
@@ -21,7 +22,8 @@ const baseFonts = [
   { key: 'badge', label: 'styleTypebadge', sizePx: 11, weight: 600 },
 ] as const;
 
-export function OfferStyleEditor({ value, onChange, locale, kind = 'bundles' }: {
+export function OfferStyleEditor({ value, onChange, locale, kind = 'bundles', display, onDisplayChange }: {
+  display?: OfferModuleConfig["display"]; onDisplayChange?: (display: NonNullable<OfferModuleConfig["display"]>) => void;
   kind?: OfferModuleKind; value: OfferDeviceStyle; onChange: (value: OfferDeviceStyle) => void; locale: string;
 }) {
   const colorFields = [...baseColorFields,
@@ -33,6 +35,9 @@ export function OfferStyleEditor({ value, onChange, locale, kind = 'bundles' }: 
     ...(kind === 'gifts' ? [{ key: 'receiptSavings', label: null, fallback: '#171717' }] : []),
     { key: 'border', label: 'styleColorcardBorder', fallback: '#dedede' },
     { key: 'selectedBorder', label: 'styleColorborder', fallback: '#171717' },
+    { key: 'lockedBackground', label: null, fallback: '#eeeeee80' },
+    { key: 'lockedText', label: null, fallback: '#667085' },
+    { key: 'lockedIcon', label: null, fallback: '#667085' },
   ];
   const fonts = [...baseFonts,
     ...(kind === 'gifts' ? [{ key: 'variant', label: 'styleTypevariantValue', sizePx: 13, weight: 400 }] : [
@@ -46,7 +51,7 @@ export function OfferStyleEditor({ value, onChange, locale, kind = 'bundles' }: 
   const [openColor, setOpenColor] = useState<string | null>(null);
   const text = (key: Parameters<typeof offerText>[1]) => offerText(locale, key);
   const label = (key: CampaignEditorMessageKey) => campaignText(locale, key);
-  const fieldLabel = (key: string, message: string | null) => key === 'receiptSavings' ? offerReceiptSavingsTitle(locale) : key === 'price' || key === 'comparePrice' ? offerPriceTitle(locale, key === 'comparePrice') : message ? label(message as CampaignEditorMessageKey) : key === 'title' ? offerUiText(locale, 'productTitle') : text(key === 'text' ? 'textColor' : 'background');
+  const fieldLabel = (key: string, message: string | null) => key.startsWith('locked') ? offerLockText(locale, key === 'lockedBackground' ? 'background' : key === 'lockedText' ? 'text' : 'icon') : key === 'receiptSavings' ? offerReceiptSavingsTitle(locale) : key === 'price' || key === 'comparePrice' ? offerPriceTitle(locale, key === 'comparePrice') : message ? label(message as CampaignEditorMessageKey) : key === 'title' ? offerUiText(locale, 'productTitle') : text(key === 'text' ? 'textColor' : 'background');
   const cardLayout = value.layout.cardLayout ?? (value.layout.columns === 3 ? 'horizontal' : value.layout.columns === 2 ? 'grid' : 'stacked');
   const changeLayout = (patch: Partial<OfferLayout>) => onChange({ ...value, layout: { ...value.layout, ...patch } });
   return <div className={`${styles.campaignStyleEditor} ${local.editor}`}>
@@ -59,10 +64,15 @@ export function OfferStyleEditor({ value, onChange, locale, kind = 'bundles' }: 
           <span className={styles.srOnly}>{label(`styleLayout${layout}`)}</span>
         </label>)}
       </div>
-      <label className={local.carousel}>
-        <span>{text('carousel')}</span>
-        <button type="button" role="switch" aria-label={text('carousel')} aria-checked={value.layout.mode === 'carousel'} onClick={() => changeLayout({ mode: value.layout.mode === 'carousel' ? 'grid' : 'carousel' })}><span /></button>
-      </label>
+      <div className={local.displayControls} data-offer-display-controls>
+        <label className={local.carousel}><span>{text('carousel')}</span><button type="button" role="switch" aria-label={text('carousel')} aria-checked={value.layout.mode === 'carousel'} onClick={() => changeLayout({ mode: value.layout.mode === 'carousel' ? 'grid' : 'carousel' })}><span /></button></label>
+        {onDisplayChange && <label className={local.carousel}><span>{offerLockText(locale, 'hide')}</span><button type="button" role="switch" data-offer-hide-locked aria-label={offerLockText(locale, 'hide')} aria-checked={display?.hideUntilUnlocked ?? false} onClick={() => onDisplayChange({showImage: true, labelPosition: 'corner', ...display, hideUntilUnlocked: !display?.hideUntilUnlocked})}><span /></button></label>}
+        {onDisplayChange && <label className={local.carousel}><span>{offerLockText(locale, 'showInfo')}</span><button type="button" role="switch" data-offer-show-locked-info aria-label={offerLockText(locale, 'showInfo')} aria-checked={display?.showLockedProductInfo ?? false} onClick={() => onDisplayChange({showImage: true, labelPosition: 'corner', ...display, showLockedProductInfo: !display?.showLockedProductInfo})}><span /></button></label>}
+        {!display?.showLockedProductInfo && <div className={local.lockBlur}><label className={local.field}><span className={local.blurHeading}>{offerLockText(locale, 'blur')} <output>{value.lock?.blurPx ?? 5}px</output></span>
+          <input data-offer-lock-blur aria-label={offerLockText(locale, 'blur')} type="range" min="0" max="20" value={value.lock?.blurPx ?? 5} onChange={event => onChange({...value, lock: {blurPx: Number(event.target.value)}})} />
+        </label></div>}
+      </div>
+      {!display?.showLockedProductInfo && /^#[0-9a-f]{6}(ff)?$/i.test(value.colors?.lockedBackground ?? '#eeeeee80') && <small>{offerLockText(locale, 'opaque')}</small>}
       <div className={`${styles.styleFieldGrid} ${local.dimensions}`}>
         {(['columnGapPx', 'rowGapPx'] as const).map((key, i) => <label className={local.field} key={key}>{text(i ? 'rowGap' : 'columnGap')} <output>{value.layout[key]}px</output>
           <input aria-label={text(i ? 'rowGap' : 'columnGap')} type="range" min="0" max="128" value={value.layout[key]} onChange={(event) => changeLayout({ [key]: Number(event.target.value) })} />

@@ -59,3 +59,14 @@ test('historical bundle quantity normalizes across actual legacy read and web sa
  assert.equal((await repo.get('test-shop','offer')).bundles.items[0].quantity,1);
  }finally{await new Promise(resolve=>db.close(resolve));}
 });
+
+test('locked presentation survives web editing and persisted campaign reads',async()=>{
+ const db=new sqlite3.Database(':memory:');try{
+  const repo=new CampaignRepository(db),gifts=moduleConfig('gifts'),bundles=moduleConfig('bundles');
+  for(const m of [gifts,bundles]){m.display={showImage:true,labelPosition:'corner',hideUntilUnlocked:true,showLockedProductInfo:true};m.style.desktop.lock={blurPx:20};m.style.mobile.lock={blurPx:0};m.style.desktop.colors={lockedBackground:'#12345600',lockedText:'#abcdef',lockedIcon:'#654321'};}
+  const original=campaign({gifts,bundles});assert.deepEqual(validateWorker(original),[]);
+  const draft=toCampaignDraft(toAdminCampaign({...original,revision:1,updatedAt:'2026-12-04T00:00:00Z'}),original);
+  assert.deepEqual(draft.gifts,gifts);assert.deepEqual(draft.bundles,bundles);
+  await repo.save('test-shop',original,0);const saved=await repo.get('test-shop','offer');assert.deepEqual(saved.gifts,gifts);assert.deepEqual(saved.bundles,bundles);
+ }finally{await new Promise(resolve=>db.close(resolve));}
+});

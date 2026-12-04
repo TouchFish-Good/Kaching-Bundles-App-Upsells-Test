@@ -116,3 +116,11 @@ test('valid historical bundle quantities normalize to one only after strict vali
  for(const quantity of [0,-1,1.5,Number.MAX_SAFE_INTEGER+1,'2',null,undefined]){const raw=moduleConfig('bundles');raw.items[0].quantity=quantity;assert.throws(()=>core.normalizeOfferModule(raw,'bundles'));}
  const bad=moduleConfig('bundles');bad.items[0].quantity=3;bad.items[0].productId=5;assert.throws(()=>core.normalizeOfferModule(bad,'bundles'));
 });
+test('locked presentation persists independently and rejects invalid blur or booleans',()=>{
+ for(const kind of ['gifts','bundles']){
+  const m=moduleConfig(kind);m.display={showImage:true,labelPosition:'corner',hideUntilUnlocked:true,showLockedProductInfo:false};m.style.desktop.lock={blurPx:20};
+  assert.deepEqual(core.validateOfferModule(m,kind,tiers),[]);assert.deepEqual(core.normalizeOfferModule(m,kind).display,m.display);
+  for(const blur of [-1,21,1.5,'5']){const bad=structuredClone(m);bad.style.desktop.lock.blurPx=blur;assert.ok(core.validateOfferModule(bad,kind).length);}
+  m.display.hideUntilUnlocked='true';assert.ok(core.validateOfferModule(m,kind).length);
+ }
+});

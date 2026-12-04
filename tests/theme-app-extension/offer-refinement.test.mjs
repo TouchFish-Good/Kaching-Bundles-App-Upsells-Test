@@ -103,3 +103,16 @@ test('add confirmation distinguishes different source values',async()=>{
  const response=await theme.addComposite(items,async()=>({ok:true,json:async()=>({items:altered})}),async()=>({items:[]}));assert.equal(response.status,'uncertain');
  const confirmed=await theme.addComposite(items,async()=>({ok:true,json:async()=>({items:JSON.parse(JSON.stringify(items))})}),async()=>({items:[]}));assert.equal(confirmed.status,'added');
 });
+test('locked presentation hides only ineligible cards and retains independent device colors and blur',async()=>{
+ for(const mobile of [false,true]){
+ const campaign=offerCampaign();campaign.tiers.forEach(t=>t.recommended=t.quantity===2);for(const kind of ['gifts','bundles']){
+  campaign[kind].display={...campaign[kind].display,hideUntilUnlocked:true,showLockedProductInfo:mobile};
+  campaign[kind].style[mobile?'mobile':'desktop']={...campaign[kind].style[mobile?'mobile':'desktop'],colors:{lockedBackground:'#ff000000',lockedText:'#123456',lockedIcon:'#654321'},lock:{blurPx:19}};
+ }
+ const h=setupOffers({campaign,mobile});await h.theme.mountBlock(h.block);
+ for(const kind of ['gifts','bundles']){const section=h.block.querySelector(`[data-offer-module="${kind}"]`);assert.equal(section.style.getPropertyValue('--qb-offer-lock-filter'),mobile?'none':'blur(19px)');assert.equal(section.style.getPropertyValue('--qb-offer-lockedBackground'),'#ff000000');}
+ const locked=h.block.querySelector('[data-offer-rule="b"]');assert.equal(locked.dataset.locked,'true');assert.equal(locked.style.display,'none');assert.match(locked.querySelector('.qb-offer-lock svg path:last-child').getAttribute('d'),/M24 30/);
+ assert.notEqual(h.block.querySelector('[data-offer-rule="a"]').style.display,'none');
+ h.block.querySelector('[data-tier-id="t4"] .qb-tier-header').click();assert.equal(h.block.querySelector('[data-offer-rule="b"]').dataset.locked,'false');assert.notEqual(h.block.querySelector('[data-offer-rule="b"]').style.display,'none');
+ }
+});

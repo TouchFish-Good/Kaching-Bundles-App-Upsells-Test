@@ -17,6 +17,8 @@ export type OfferPreviewVariant = {
   imageUrl?: string | null;
 };
 export type OfferPreviewProduct = {
+  /** Metadata retained during refresh; prices are removed and cannot authorize savings. */
+  stale?: boolean;
   status?: string;
   id: string;
   title: string;
@@ -166,14 +168,16 @@ export function useOfferPreview(
   const key = demand.length ? JSON.stringify([selectionsKey, context.marketId ?? "", context.currencyCode ?? "", context.countryCode ?? "", context.sessionKey ?? "", normalizeStorefrontLocale(context.locale) ?? "en"]) : "";
   const contextKey = JSON.stringify([context.marketId ?? "", context.currencyCode ?? "", context.countryCode ?? "", context.sessionKey ?? "", normalizeStorefrontLocale(context.locale) ?? "en"]);
   // Deliberately scoped to this mounted editor and authenticated fetcher.
-  const cache = useRef<{ contextKey: string; fetcher: typeof fetch; products: Map<string, { product: OfferPreviewProduct; expiresAt: number }> }>({ contextKey, fetcher, products: new Map() });
+  const cache = useRef<{ contextKey: string; fetcher: typeof fetch; products: Map<string, { product: OfferPreviewProduct; expiresAt: number }>; metadata: Map<string, OfferPreviewProduct> }>({ contextKey, fetcher, products: new Map(), metadata: new Map() });
   if (cache.current.contextKey !== contextKey || cache.current.fetcher !== fetcher)
-    cache.current = { contextKey, fetcher, products: new Map() };
+    cache.current = { contextKey, fetcher, products: new Map(), metadata: new Map() };
   const visibleProducts = () => selectionsKey.flatMap(([id, ids]) => {
     const cached = cache.current.products.get(id);
-    if (!cached || cached.expiresAt <= Date.now()) return [];
-    if (cached.product.variants.every(v => ids.includes(v.id))) return [cached.product];
-    return [{ ...cached.product, variants: cached.product.variants.filter(v => ids.includes(v.id)) }];
+    const fresh = cached && cached.expiresAt > Date.now();
+    const product = fresh ? cached.product : cache.current.metadata.get(id);
+    if (!product) return [];
+    if (fresh && product.variants.every(v => ids.includes(v.id))) return [product];
+    return [{ ...product, ...(fresh ? {} : {stale: true}), variants: product.variants.filter(v => ids.includes(v.id)).map(v => fresh ? v : {...v, price: null}) }];
   });
   const sequence = useRef(0);
   const retryUntil = useRef(0);
@@ -185,6 +189,7 @@ export function useOfferPreview(
   useEffect(() => {
     if (!key) return;
     const activeCache = cache.current;
+    for (const id of activeCache.metadata.keys()) if (!requested.has(id)) activeCache.metadata.delete(id);
     const controller = new AbortController();
     const revision = `draft-${++sequence.current}`;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -252,6 +257,10 @@ export function useOfferPreview(
               // Extending a product must not extend the life of its old prices.
               expiresAt: Math.min(old ? previous!.expiresAt : Infinity, Date.now() + 5 * 60_000),
             });
+          }
+          for (const product of products) {
+            const refreshed = activeCache.products.get(product.id);
+            if (refreshed) activeCache.metadata.set(product.id, refreshed.product);
           }
           setResult({ key, fetcher, value: { state: "loading", products: visibleProducts() } });
         }

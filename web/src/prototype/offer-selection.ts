@@ -117,7 +117,7 @@ export function useOfferSelection({
             })
           : [];
         const ready =
-          product?.available === true &&
+          product?.available === true && !product.stale &&
           countPreviewable &&
           selected.length === count &&
           selected.every((v) => trustedOfferVariant(v, currencyCode));

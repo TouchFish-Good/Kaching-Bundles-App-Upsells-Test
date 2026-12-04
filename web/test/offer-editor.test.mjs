@@ -1413,7 +1413,7 @@ for(const kind of ['gifts','bundles'])test(`${kind} replacement retains rule set
  function Form(){const[value,setValue]=React.useState(current);current=value;return React.createElement(OfferModulePanel,{kind,value,onChange:setValue,onDraftError:()=>{},tiers:base.tiers,locale:'zh-Hans',currencyCode:'USD',fetcher});}
  await render(Form,{});await click(document.querySelector('[aria-expanded]'));await settle();const original=structuredClone(current.items[0]);
  await click(document.querySelector('[data-offer-replace="a"] button'));await settle();
- const labels=[...document.querySelectorAll('[role="dialog"] li label')];assert.ok(labels.find(l=>l.textContent==='Product b').querySelector('input').disabled);
+ const labels=[...document.querySelectorAll('[role="dialog"] li label')];assert.ok(document.querySelector('[data-offer-replace="a"]').closest('legend'));const excluded=labels.find(l=>l.textContent.startsWith('Product b'));assert.ok(excluded.querySelector('input').disabled);assert.match(excluded.textContent,/已存在/);assert.equal(excluded.closest('li').dataset.pickerExcluded,'true');
  await click(labels.find(l=>l.textContent==='Product c').querySelector('input'));assert.equal(current.items[0].productId,'a');
  await click([...document.querySelectorAll('[role="dialog"] button')].find(b=>b.textContent==='取消'));assert.deepEqual(current.items[0],original);
  await click(document.querySelector('[data-offer-replace="a"] button'));await settle();await click([...document.querySelectorAll('[role="dialog"] li label')].find(l=>l.textContent==='Product c').querySelector('input'));
@@ -1426,4 +1426,16 @@ test('replacement picker defers catalog requests until opened',()=>harness(async
  await render(CampaignProductPicker,{mode:'dialog',lazy:true,selectionLimit:1,selectedIds:['a'],onChange:()=>changes++,locale:'en',fetcher:async()=>{reads++;return json({products:pickerProducts(),missingIds:[],nextPageInfo:null});}});
  assert.equal(reads,0);await click(document.querySelector('button'));await settle();assert.ok(reads>0);
  await click([...document.querySelectorAll('[role="dialog"] button')].find(b=>b.textContent==='Cancel'));assert.equal(changes,0);
+}));
+test('TTL refresh keeps metadata but excludes expired prices and style changes do not refetch',()=>harness(async({vite,render})=>{
+ const {useOfferPreview}=await vite.ssrLoadModule('/src/prototype/offer-preview-client.ts');let state,selection,offset=0,resolve,calls=0;const timers=[];
+ const now=Date.now,timeout=globalThis.setTimeout;Date.now=()=>now()+offset;globalThis.setTimeout=(cb,delay,...args)=>delay>=1000?(timers.push({cb,delay}),{fake:true}):timeout(cb,delay,...args);
+ const fetcher=async(_,opts)=>{const body=JSON.parse(opts.body);calls++;return calls===1?json({version:2,...body,products}):new Promise(r=>resolve=()=>r(json({version:2,...body,products})));};
+ function Probe({gifts,context={locale:'en'}}){state=useOfferPreview(gifts,undefined,context,fetcher);return null;}
+ const gifts=moduleFor('gifts',[rule('a')]);try{
+  await render(Probe,{gifts});await settle();await render(Probe,{gifts:{...gifts,style:{...gifts.style,desktop:{...gifts.style.desktop,colors:{lockedText:'#123456'}}}}});assert.equal(calls,1);
+  offset=300001;await act(async()=>{timers.find(t=>t.delay>290000 && t.delay<=300000).cb();});await settle();assert.equal(state.state,'loading');assert.equal(state.products[0].title,'Product a');assert.equal(state.products[0].stale,true);assert.equal(state.products[0].variants[0].price,null);
+  await act(async()=>resolve());await settle();assert.equal(state.products[0].stale,undefined);
+  await render(Probe,{gifts,context:{locale:'en',marketId:'other'}});assert.deepEqual(state.products,[]);
+ }finally{Date.now=now;globalThis.setTimeout=timeout;}
 }));

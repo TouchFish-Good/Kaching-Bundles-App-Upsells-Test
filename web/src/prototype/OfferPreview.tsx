@@ -162,6 +162,11 @@ function OfferGroup({
       const name = key === "comparePrice" ? "compare-price" : key;
       return [[`--offer-${name}-color`, style.colors?.[key] ?? (key === "comparePrice" ? "#777777" : style.colors?.text ?? "#171717")], [`--offer-${name}-size`, `${style.typography?.[key]?.sizePx ?? (key === "price" ? 14 : key === "variant" ? 13 : 12)}px`], [`--offer-${name}-weight`, style.typography?.[key]?.weight ?? (key === "price" ? 600 : 400)]];
     })),
+    "--offer-locked-background": style.colors?.lockedBackground ?? "#eeeeee80",
+    "--offer-locked-text": style.colors?.lockedText ?? "#667085",
+    "--offer-locked-icon": style.colors?.lockedIcon ?? "#667085",
+    "--offer-lock-filter": group.module.display?.showLockedProductInfo ? "none" : `blur(${style.lock?.blurPx ?? 5}px)`,
+    "--offer-locked-content-opacity": group.module.display?.showLockedProductInfo ? 1 : .5,
     "--offer-background": style.colors?.background ?? "#ffffff",
     "--offer-text": style.colors?.text ?? "#171717",
     "--offer-title-size": `${style.typography?.title?.sizePx ?? 14}px`,
@@ -298,6 +303,7 @@ const OfferCard = memo(function OfferCard({card, group, selection, columns, text
                 data-rule-id={card.rule.ruleId}
                 data-included={card.included}
                 data-locked={!card.eligible}
+                style={{display: !card.eligible && group.module.display?.hideUntilUnlocked ? "none" : undefined}}
                 data-checked={bundle ? card.checked : undefined}
                 data-has-image={showImage}
                 data-selectable={bundle ? card.selectable && card.eligible : undefined}
@@ -379,7 +385,7 @@ const OfferCard = memo(function OfferCard({card, group, selection, columns, text
                   if (!unlock) return;
                   onUnlock(unlock.quantity);
                   if (group.kind === "bundles") selection.select(group.module, card.rule, true);
-                }}><svg width="42" height="56" viewBox="0 0 48 56" aria-hidden="true"><path d="M12 23V15a12 12 0 0 1 24 0v8" fill="none" stroke="currentColor" strokeWidth="5" /><path d="M7 22h34a4 4 0 0 1 4 4v26a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V26a4 4 0 0 1 4-4Zm17 9a4 4 0 0 0-2 7.46V44a2 2 0 0 0 4 0v-5.54A4 4 0 0 0 24 31Z" fill="currentColor" fillRule="evenodd" /></svg>{renderStorefrontCopy("widget.offer_locked", translations) && <span>{renderStorefrontCopy("widget.offer_locked", translations)}</span>}</button>}
+                }}><svg width="42" height="56" viewBox="0 0 48 56" aria-hidden="true"><path d="M12 23V15a12 12 0 0 1 24 0v8" fill="none" stroke="currentColor" strokeWidth="5" /><path d="M7 22h34a4 4 0 0 1 4 4v26a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V26a4 4 0 0 1 4-4Z M24 30a4.5 4.5 0 0 0-2.5 8.24L19.5 45h9l-2-6.76A4.5 4.5 0 0 0 24 30Z" fill="currentColor" fillRule="evenodd" /></svg>{renderStorefrontCopy("widget.offer_locked", translations) && <span>{renderStorefrontCopy("widget.offer_locked", translations)}</span>}</button>}
               </article>
             );
 }, (before, after) => before.renderKey === after.renderKey);

@@ -345,3 +345,28 @@ test('gift receipt savings font controls edit only their own styling',()=>harnes
  await render(OfferStyleEditor,{...props(),kind:'bundles'});
  assert.equal(document.querySelector('[data-offer-font="receiptSavings"]'),null);
 }));
+test('locked styles preserve transparent colors and hidden locked cards reappear when eligible',()=>harness(async({vite,render})=>{
+ const {OfferPreview}=await vite.ssrLoadModule('/src/prototype/OfferPreview.tsx');
+ for(const kind of ['gifts','bundles']){
+  const m=moduleFor(kind,[rule('a')]);m.style.desktop.colors={lockedBackground:'#12345600',lockedText:'#abcdef',lockedIcon:'#fedcba'};m.style.desktop.lock={blurPx:17};
+  const p=previewProps(m,kind);p.selection.groups[0].cards[0].eligible=false;
+  await render(OfferPreview,p);const section=document.querySelector('[data-offer-kind]');
+  assert.equal(section.style.getPropertyValue('--offer-locked-background'),'#12345600');assert.equal(section.style.getPropertyValue('--offer-lock-filter'),'blur(17px)');
+  assert.match(document.querySelector('[data-offer-lock] svg path:last-child').getAttribute('d'),/M24 30/);
+  m.display.showLockedProductInfo=true;await render(OfferPreview,p);assert.equal(document.querySelector('[data-offer-kind]').style.getPropertyValue('--offer-lock-filter'),'none');
+  m.display.hideUntilUnlocked=true;await render(OfferPreview,p);assert.equal(document.querySelector('article').style.display,'none');
+  p.selection.groups[0].cards[0].eligible=true;await render(OfferPreview,p);assert.equal(document.querySelector('article').style.display,'');
+ }
+}));
+test('lock info switch hides blur control without discarding the selected blur',()=>harness(async({vite,render,change,click})=>{
+ const {OfferStyleEditor}=await vite.ssrLoadModule('/src/prototype/OfferStyleEditor.tsx');let value=moduleFor('gifts',[]).style.desktop,display={showImage:true,labelPosition:'corner'};
+ const props=()=>({kind:'gifts',locale:'en',value,display,onChange:v=>value=v,onDisplayChange:d=>display=d});
+ await render(OfferStyleEditor,props());const controls=document.querySelector('[data-offer-display-controls]');assert.equal(controls.querySelectorAll('[role="switch"]').length,3);assert.equal(controls.children.length,4);assert.ok(controls.children[3].querySelector('[data-offer-lock-blur]'));assert.ok(controls.children[2].querySelector('[data-offer-show-locked-info]'));assert.ok(![...document.querySelectorAll('legend')].some(el=>el.textContent==='Locked appearance'));assert.equal(document.querySelector('[data-offer-lock-blur]').value,'5');await change(document.querySelector('[data-offer-lock-blur]'),'12');
+ await click(document.querySelector('[data-offer-show-locked-info]'));await render(OfferStyleEditor,props());assert.equal(document.querySelector('[data-offer-lock-blur]'),null);assert.equal(value.lock.blurPx,12);
+ await click(document.querySelector('[data-offer-show-locked-info]'));await render(OfferStyleEditor,props());assert.equal(document.querySelector('[data-offer-lock-blur]').value,'12');
+}));
+test('retained stale preview metadata cannot authorize an offer quote',()=>harness(async({vite,render})=>{
+ const {useOfferSelection}=await vite.ssrLoadModule('/src/prototype/offer-selection.ts');let selection;
+ const gifts=moduleFor('gifts',[rule('a')]);function Probe(){selection=useOfferSelection({gifts,preview:{state:'loading',products:[{...products[0],stale:true}]},tiers:base.tiers,mainProductId:'main',mainQuantity:2,currencyCode:'USD'});return null;}
+ await render(Probe,{});assert.equal(selection.groups[0].cards[0].product.title,'Product a');assert.equal(selection.groups[0].cards[0].ready,false);assert.equal(selection.groups[0].cards[0].savings,0);assert.equal(selection.quoteReady,false);
+}));

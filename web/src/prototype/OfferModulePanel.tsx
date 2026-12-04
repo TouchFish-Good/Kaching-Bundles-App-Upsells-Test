@@ -4,7 +4,7 @@ import { DndContext, PointerSensor, closestCenter, useSensor } from "@dnd-kit/co
 import { SortableContext, useSortable, verticalListSortingStrategy, arrayMove } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import type { ReactNode } from "react";
-import { ChevronRight, Gift, Package, Trash2, GripVertical, RefreshCw } from "lucide-react";
+import { ChevronRight, Gift, Package, Trash2, GripVertical } from "lucide-react";
 import type {
   OfferModuleConfig,
   OfferModuleKind,
@@ -315,11 +315,10 @@ export function OfferModulePanel({
                   {product?.title ??
                     text(loadError ? "unavailable" : "loading")}
                   {["draft", "archived"].includes(product?.status ?? "") && `（${unpublishedProductLabel(locale)}）`}
-                </legend>
-                <div className={styles.ruleActions}>
-                  <div data-offer-replace={rule.ruleId}><CampaignProductPicker fetcher={fetcher} selectedIds={[rule.productId]} locale={locale} mode="dialog" lazy selectionLimit={1} showSelectedItems={false}
+                <span className={styles.legendAction}>
+                  <span data-offer-replace={rule.ruleId}><CampaignProductPicker fetcher={fetcher} selectedIds={[rule.productId]} locale={locale} mode="dialog" lazy inlineTrigger compactTrigger selectionLimit={1} showSelectedItems={false}
                     excludedIds={value.items.filter(item => item.ruleId !== rule.ruleId).map(item => item.productId)}
-                    triggerLabel={offerRuleText(locale, "replace")} triggerIcon={<RefreshCw size={14} aria-hidden="true" />}
+                    triggerLabel={offerRuleText(locale, "replace")} triggerIcon={<svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M11.5 4.5 15.5 8.5M4 12l8.8-8.8a1.9 1.9 0 0 1 2.7 0l1.3 1.3a1.9 1.9 0 0 1 0 2.7L8 16l-4.8.8L4 12Z" /><path d="M11 17H17" /></svg>}
                     onChange={selected => {
                       const productId = selected[0];
                       if (!productId || productId === rule.productId || latest.current.items.some(item => item.ruleId !== rule.ruleId && item.productId === productId)) return;
@@ -328,7 +327,9 @@ export function OfferModulePanel({
                       onChange({...latest.current, items: latest.current.items.map(item => item.ruleId === rule.ruleId ? {...item, productId, allowedVariantIds: []} : item)});
                     }}
                     onPreviewProduct={product => setProducts(current => ({...current, [product.id]: product}))} />
-                  </div>
+                  </span>
+                </span></legend>
+                <div className={styles.ruleActions}>
                   <button type="button" className={styles.remove} data-offer-remove={rule.ruleId}
                     aria-label={`${text("remove")} ${product?.title ?? ""}`}
                     onClick={() => setRemoving({ruleId: rule.ruleId, title: product?.title ?? rule.productId})}>
@@ -456,6 +457,8 @@ export function OfferModulePanel({
               kind={kind}
               locale={locale}
               value={value.style[device]}
+              display={value.display}
+              onDisplayChange={display => onChange({...value, display})}
               onChange={(s) =>
                 onChange({ ...value, style: { ...value.style, [device]: s } })
               }
