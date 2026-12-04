@@ -1182,7 +1182,7 @@ test('market draft errors stay isolated and removed rules clear only owned error
  const mode=(i,id)=>rules()[i].querySelector(`[data-offer-market="${id}"] select`),amount=(i,id)=>rules()[i].querySelector(`[data-offer-market="${id}"] input`);
  await change(mode(0,'jp'),'specified_amount');await change(amount(0,'jp'),'1.1');await change(mode(0,'ca'),'specified_amount');await change(amount(0,'ca'),'2.25');assert.ok(error,'valid CA cannot clear invalid JP');
  await change(mode(1,'jp'),'specified_amount');await change(amount(1,'jp'),'3.5');
- await click(rules()[0].querySelector('button'));assert.equal(current.items.length,1);assert.ok(error,'removing A retains B market error');
+ await click(rules()[0].querySelector('[data-offer-remove]'));await click([...document.querySelectorAll('[role="dialog"] button')].find(button=>button.textContent==='Confirm'));assert.equal(current.items.length,1);assert.ok(error,'removing A retains B market error');
  await change(amount(0,'jp'),'300');assert.equal(error,'');assert.equal(current.items[0].marketOverrides.jp.amountMinor,300);
  await change(mode(0,'ca'),'specified_amount');assert.ok(error,'empty specified draft blocks saving');await change(mode(0,'ca'),'auto_convert');assert.equal(error,'');
 }));
@@ -1395,4 +1395,35 @@ test('large accessory catalogs cannot starve a small product and publish complet
  await render(Probe,{});await settle();
  assert.deepEqual(requests[0],[{productId:'b',variantIds:['bl','bs']}]);
  assert.equal(state.state,'loading');assert.ok(state.products.some(p=>p.id==='b'&&p.available));
+}));
+
+for(const kind of ['gifts','bundles'])test(`${kind} rule removal requires confirmation and cancel preserves configuration`,()=>harness(async({vite,render,click})=>{
+ const {OfferModulePanel}=await vite.ssrLoadModule('/src/prototype/OfferModulePanel.tsx');let current=moduleFor(kind,[rule('a'),rule('b')]);
+ function Form(){const[value,setValue]=React.useState(current);current=value;return React.createElement(OfferModulePanel,{kind,value,onChange:setValue,onDraftError:()=>{},tiers:base.tiers,locale:'zh-Hans',currencyCode:'USD',fetcher:async()=>json({products:pickerProducts(),missingIds:[]})});}
+ await render(Form,{});await click(document.querySelector('[aria-expanded]'));await settle();
+ const before=structuredClone(current);await click(document.querySelector('[data-offer-remove="a"]'));
+ assert.match(document.querySelector('[role="dialog"]').textContent,kind==='gifts'?/确定是否删除.*Product a.*这个赠品/:/确定是否删除.*Product a.*这个捆绑商品/);assert.deepEqual(current,before);
+ await click([...document.querySelectorAll('[role="dialog"] button')].find(b=>b.textContent==='取消'));assert.deepEqual(current,before);
+ await click(document.querySelector('[data-offer-remove="a"]'));await act(async()=>document.dispatchEvent(new window.KeyboardEvent('keydown',{key:'Escape',bubbles:true})));assert.ok(!document.querySelector('[role="dialog"]'));assert.deepEqual(current,before);
+ await click(document.querySelector('[data-offer-remove="a"]'));await click([...document.querySelectorAll('[role="dialog"] button')].find(b=>b.textContent==='确认'));assert.deepEqual(current.items.map(r=>r.ruleId),['b']);assert.equal(current.items[0].displayOrder,0);
+}));
+
+for(const kind of ['gifts','bundles'])test(`${kind} replacement retains rule settings and selects only new product variants`,()=>harness(async({vite,render,click})=>{
+ const {OfferModulePanel}=await vite.ssrLoadModule('/src/prototype/OfferModulePanel.tsx');let current=moduleFor(kind,[{...rule('a'),quantity:kind==='gifts'?3:1,label:'Keep label',discountType:kind==='gifts'?'fixed_price':'fixed_amount',discountValue:kind==='gifts'?0:200},rule('b')]);const fetcher=async()=>json({products:pickerProducts(),missingIds:[],nextPageInfo:null});
+ function Form(){const[value,setValue]=React.useState(current);current=value;return React.createElement(OfferModulePanel,{kind,value,onChange:setValue,onDraftError:()=>{},tiers:base.tiers,locale:'zh-Hans',currencyCode:'USD',fetcher});}
+ await render(Form,{});await click(document.querySelector('[aria-expanded]'));await settle();const original=structuredClone(current.items[0]);
+ await click(document.querySelector('[data-offer-replace="a"] button'));await settle();
+ const labels=[...document.querySelectorAll('[role="dialog"] li label')];assert.ok(labels.find(l=>l.textContent==='Product b').querySelector('input').disabled);
+ await click(labels.find(l=>l.textContent==='Product c').querySelector('input'));assert.equal(current.items[0].productId,'a');
+ await click([...document.querySelectorAll('[role="dialog"] button')].find(b=>b.textContent==='取消'));assert.deepEqual(current.items[0],original);
+ await click(document.querySelector('[data-offer-replace="a"] button'));await settle();await click([...document.querySelectorAll('[role="dialog"] li label')].find(l=>l.textContent==='Product c').querySelector('input'));
+ await click([...document.querySelectorAll('[role="dialog"] footer button')].at(-1));await settle();
+ assert.deepEqual(current.items[0],{...original,productId:'c',allowedVariantIds:['cs','cl']});assert.equal(current.items[1].productId,'b');
+}));
+
+test('replacement picker defers catalog requests until opened',()=>harness(async({vite,render,click})=>{
+ const {CampaignProductPicker}=await vite.ssrLoadModule('/src/prototype/CampaignProductPicker.tsx');let reads=0,changes=0;
+ await render(CampaignProductPicker,{mode:'dialog',lazy:true,selectionLimit:1,selectedIds:['a'],onChange:()=>changes++,locale:'en',fetcher:async()=>{reads++;return json({products:pickerProducts(),missingIds:[],nextPageInfo:null});}});
+ assert.equal(reads,0);await click(document.querySelector('button'));await settle();assert.ok(reads>0);
+ await click([...document.querySelectorAll('[role="dialog"] button')].find(b=>b.textContent==='Cancel'));assert.equal(changes,0);
 }));

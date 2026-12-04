@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Plus, X } from 'lucide-react';
 import styles from '../pages/quantity-breaks.module.css';
 import { SelectionDialog } from './SelectionDialog';
@@ -25,9 +25,9 @@ const previewLabels = {
 };
 
 export function productPickerLabels(locale: string) { return { ...(labels[locale] ?? labels.en), ...(previewLabels[locale as keyof typeof previewLabels] ?? previewLabels.en) }; }
-type Props = { fetcher: typeof fetch; selectedIds: string[]; onChange: (ids: string[]) => void; locale: string; onPreviewProduct?: (product: Product) => void; inputId?: string; pageSize?: number; autoPreviewFirst?: boolean; mode?: 'inline' | 'dialog'; selectionLimit?: number; triggerLabel?: string; compactTrigger?: boolean; showSelectedItems?: boolean };
+type Props = { fetcher: typeof fetch; selectedIds: string[]; onChange: (ids: string[]) => void; locale: string; onPreviewProduct?: (product: Product) => void; inputId?: string; pageSize?: number; autoPreviewFirst?: boolean; mode?: 'inline' | 'dialog'; selectionLimit?: number; triggerLabel?: string; compactTrigger?: boolean; showSelectedItems?: boolean; excludedIds?: string[]; lazy?: boolean; triggerIcon?: ReactNode };
 
-export function CampaignProductPicker({ fetcher, selectedIds, onChange, locale, onPreviewProduct, inputId = 'campaign-product-search', pageSize = 50, autoPreviewFirst = false, mode = 'inline', selectionLimit, triggerLabel, compactTrigger = false, showSelectedItems = true }: Props) {
+export function CampaignProductPicker({ fetcher, selectedIds, onChange, locale, onPreviewProduct, inputId = 'campaign-product-search', pageSize = 50, autoPreviewFirst = false, mode = 'inline', selectionLimit, triggerLabel, compactTrigger = false, showSelectedItems = true, excludedIds = [], lazy = false, triggerIcon }: Props) {
   const copy = productPickerLabels(locale);
   const productTitle = (item: Product) => item.title + (["draft", "archived"].includes(item.status ?? "") ? `（${unpublishedProductLabel(locale)}）` : "");
   const [query, setQuery] = useState('');
@@ -46,8 +46,10 @@ export function CampaignProductPicker({ fetcher, selectedIds, onChange, locale, 
   const [selecting, setSelecting] = useState(false);
   const [viewingSelected, setViewingSelected] = useState(false);
   const [draftIds, setDraftIds] = useState<string[]>([]);
+  const active = !lazy || mode !== 'dialog' || selecting;
 
   useEffect(() => {
+    if (!active) return;
     const controller = new AbortController();
     const ids = selectedIds.filter((id) => !selected[id]);
     if (!ids.length) return () => controller.abort();
@@ -61,9 +63,10 @@ export function CampaignProductPicker({ fetcher, selectedIds, onChange, locale, 
       })
       .catch(() => { if (!controller.signal.aborted) setSelectedLoadError(true); });
     return () => controller.abort();
-  }, [copy.unavailable, fetcher, selectedIds.join(','), selectedRetry]);
+  }, [copy.unavailable, fetcher, selectedIds.join(','), selectedRetry, active]);
 
   useEffect(() => {
+    if (!active) return;
     const controller = new AbortController();
     setState('loading');
     const url = new URL('/api/quantity-breaks/products', window.location.origin);
@@ -75,7 +78,7 @@ export function CampaignProductPicker({ fetcher, selectedIds, onChange, locale, 
       .then((page) => { if (!controller.signal.aborted) { setProducts(page.products.slice(0, pageSize)); setNextPageInfo(page.nextPageInfo); setState('ready'); } })
       .catch(() => { if (!controller.signal.aborted) setState('error'); });
     return () => controller.abort();
-  }, [fetcher, search, pageIndex, cursors, retry, pageSize]);
+  }, [fetcher, search, pageIndex, cursors, retry, pageSize, active]);
 
   useEffect(() => {
     if (autoPreviewFirst && !selectedIds.length && products[0]) onPreviewProduct?.(products[0]);
@@ -88,6 +91,7 @@ export function CampaignProductPicker({ fetcher, selectedIds, onChange, locale, 
     if (!composing.current) debounce.current = setTimeout(() => { setCursors([null]); setPageIndex(0); setSearch(value); }, 300);
   };
   const toggleDraft = (item: Product) => {
+    if (excludedIds.includes(item.id)) return;
     setSelected((current) => ({ ...current, [item.id]: item }));
     setDraftIds((current) => current.includes(item.id) ? current.filter((id) => id !== item.id) : selectionLimit === 1 ? [item.id] : [...current, item.id]);
   };
@@ -101,7 +105,7 @@ export function CampaignProductPicker({ fetcher, selectedIds, onChange, locale, 
   };
   const pagination = <div className={styles.productPickerPagination}><button type="button" disabled={state === 'loading' || pageIndex === 0} onClick={() => movePage(-1)}>{copy.previous}</button><button type="button" disabled={state === 'loading' || !nextPageInfo || nextPageInfo === cursors[pageIndex]} onClick={() => movePage(1)}>{copy.next}</button></div>;
   const resultList = mode === 'dialog'
-    ? <ul className={styles.selectorResults}>{products.map((item) => <li key={item.id}><label><input type="checkbox" checked={draftIds.includes(item.id)} onChange={() => toggleDraft(item)} />{item.imageUrl ? <img src={item.imageUrl} alt="" /> : <span className={styles.selectorImageFallback} aria-hidden="true" />}<span>{productTitle(item)}</span></label></li>)}</ul>
+    ? <ul className={styles.selectorResults}>{products.map((item) => <li key={item.id}><label><input type="checkbox" checked={draftIds.includes(item.id)} disabled={excludedIds.includes(item.id)} onChange={() => toggleDraft(item)} />{item.imageUrl ? <img src={item.imageUrl} alt="" /> : <span className={styles.selectorImageFallback} aria-hidden="true" />}<span>{productTitle(item)}</span></label></li>)}</ul>
     : <ul className={styles.productPickerResults}>{products.map((item) => <li key={item.id}><button type="button" aria-pressed={selectedIds.includes(item.id)} onClick={() => selectFromInline(item)}>{item.imageUrl && <img src={item.imageUrl} alt="" />}<span>{productTitle(item)}</span></button></li>)}</ul>;
   const listContent = <>{state === 'error' && <><p role="alert">{copy.failed}</p><button type="button" onClick={() => setRetry((count) => count + 1)}>{copy.retry}</button></>}{state === 'loading' && <p role="status">{copy.loading}</p>}{state === 'ready' && !products.length && <p role="status">{copy.empty}</p>}{products.length > 0 && resultList}{mode === 'inline' && (state === 'ready' || state === 'loading') && pagination}</>;
 
@@ -112,10 +116,10 @@ export function CampaignProductPicker({ fetcher, selectedIds, onChange, locale, 
   </div>;
 
   return <div className={styles.scopePicker}>
-    <button type="button" className={styles.scopePickerAdd} onClick={openSelector} aria-label={compactTrigger ? triggerLabel ?? copy.add : undefined} title={compactTrigger ? triggerLabel ?? copy.add : undefined}><Plus size={16} aria-hidden="true" />{compactTrigger ? <span className={styles.srOnly}>{triggerLabel ?? copy.add}</span> : triggerLabel ?? copy.add}</button>
+    <button type="button" className={styles.scopePickerAdd} onClick={openSelector} aria-label={compactTrigger ? triggerLabel ?? copy.add : undefined} title={compactTrigger ? triggerLabel ?? copy.add : undefined}>{triggerIcon ?? <Plus size={16} aria-hidden="true" />}{compactTrigger ? <span className={styles.srOnly}>{triggerLabel ?? copy.add}</span> : triggerLabel ?? copy.add}</button>
     {showSelectedItems && selectedIds.length > 0 && selectedIds.length <= 10 && <ul className={styles.scopePickerSelected}>{selectedItems.map((item) => <li key={item.id}>{item.imageUrl ? <img src={item.imageUrl} alt="" /> : <span className={styles.selectorImageFallback} aria-hidden="true" />}<span>{productTitle(item)}</span><button type="button" aria-label={`${copy.remove} ${item.title}`} title={`${copy.remove} ${item.title}`} onClick={() => remove(item.id)}><X size={16} aria-hidden="true" /></button></li>)}</ul>}
     {showSelectedItems && selectedIds.length > 10 && <button type="button" className={styles.scopePickerView} onClick={() => setViewingSelected(true)}>{copy.viewSelected} ({selectedIds.length})</button>}
-    {selecting && <SelectionDialog ariaLabel={copy.selectTitle} title={copy.selectTitle} closeLabel={copy.close} onClose={() => setSelecting(false)} footer={<>{(state === 'ready' || state === 'loading') && pagination}<span>{copy.selectedCount(draftIds.length)}</span><div><button type="button" onClick={() => setSelecting(false)}>{copy.cancel}</button><button type="button" className={styles.scopePickerConfirm} disabled={!draftIds.length} onClick={() => { onChange(draftIds); const preview = selected[draftIds[0]]; if (preview) onPreviewProduct?.(preview); setSelecting(false); }}>{copy.selectItems(draftIds.length)}</button></div></>}>
+    {selecting && <SelectionDialog ariaLabel={copy.selectTitle} title={copy.selectTitle} closeLabel={copy.close} onClose={() => setSelecting(false)} footer={<>{(state === 'ready' || state === 'loading') && pagination}<span>{copy.selectedCount(draftIds.length)}</span><div><button type="button" onClick={() => setSelecting(false)}>{copy.cancel}</button><button type="button" className={styles.scopePickerConfirm} disabled={!draftIds.length || draftIds.some(id => excludedIds.includes(id))} onClick={() => { onChange(draftIds); const preview = selected[draftIds[0]]; if (preview) onPreviewProduct?.(preview); setSelecting(false); }}>{copy.selectItems(draftIds.length)}</button></div></>}>
       <label className={styles.selectionDialogSearch}>{copy.search}<input data-dialog-autofocus type="search" value={query} onChange={(event) => updateSearch(event.target.value)} onCompositionStart={() => { composing.current = true; if (debounce.current) clearTimeout(debounce.current); }} onCompositionEnd={(event) => { composing.current = false; updateSearch((event.target as HTMLInputElement).value); }} /></label>{listContent}
     </SelectionDialog>}
     {viewingSelected && <SelectionDialog ariaLabel={copy.selectedTitle} title={copy.selectedTitle} closeLabel={copy.close} onClose={() => setViewingSelected(false)} footer={<button type="button" data-dialog-autofocus onClick={() => setViewingSelected(false)}>{copy.close}</button>}>

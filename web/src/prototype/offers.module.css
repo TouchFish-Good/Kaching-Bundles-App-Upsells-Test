@@ -464,3 +464,8 @@
 
 .group[data-offer-kind="bundles"] .card[data-offer-orientation="vertical"] > .productImage,
 .group[data-offer-kind="bundles"] .card[data-offer-orientation="vertical"] > .imageBlank { justify-self: center; }
+
+.ruleActions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-bottom: 8px; }
+.ruleActions > div > div { margin-top: 0; }
+.ruleActions .remove { position: static; flex-shrink: 0; }
+.fields[data-offer-rule-fields="gifts"] > .triggerEditor { grid-column: 1 / -1; }
