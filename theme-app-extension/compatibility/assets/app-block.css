@@ -284,10 +284,8 @@
 .quantity-breaks-app-block .qb-offer-list { position: relative; min-width: 0; }
 .quantity-breaks-app-block .qb-offer-nav { position: absolute; inset: 0; display: flex; align-items: center; justify-content: space-between; pointer-events: none; }
 .quantity-breaks-app-block .qb-offer-nav button { position: absolute; top: 50%; transform: translateY(-50%); pointer-events: auto; z-index: 4; font-size: 28px; }
-.quantity-breaks-app-block .qb-offer-nav button[aria-label="Next"]{right: -20px !important;}
-.quantity-breaks-app-block .qb-offer-nav button[aria-label="Previous"]{left: -20px !important;}
-.quantity-breaks-app-block .qb-offer-nav button:first-child { inset-inline-start: 0; }
-.quantity-breaks-app-block .qb-offer-nav button:last-child { inset-inline-end: 0; }
+.quantity-breaks-app-block .qb-offer-nav button:first-child { inset-inline-start: 0; left: -20px !important;}
+.quantity-breaks-app-block .qb-offer-nav button:last-child { inset-inline-end: 0; right: -20px !important;}
 .quantity-breaks-app-block .qb-offer-nav button[hidden] { display: none; }
 .quantity-breaks-app-block .qb-offer-nav button:disabled { border-color: #dedede; background: #f4f4f4; color: #a3a3a3; cursor: default; }
 .quantity-breaks-app-block .qb-offer-receipt { width: 100%; min-width: 0; flex-wrap: wrap; overflow-wrap: anywhere; font-size: 12px; }
