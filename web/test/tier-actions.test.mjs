@@ -34,3 +34,16 @@ test('delete leaves the last tier and unknown IDs untouched', async () => {
     assert.equal(removeTierById([tiers[0]], 'one').length, 1);
   } finally { await vite.close(); }
 });
+
+test('adding higher tiers extends existing from-tier presets without expanding only or sparse custom selections',async()=>{
+ const vite=await createServer({server:{middlewareMode:true,hmr:false,ws:false},appType:'custom'});try{
+ const {reconcileOfferTierPresets}=await vite.ssrLoadModule('/src/prototype/tier-actions.ts');const {offerEligible,defaultOfferModule}=await import('../../shared/offer-core.mjs');
+ const previous=[1,2,3,4].map(quantity=>({tierId:'t'+quantity,quantity})),next=[...previous,{tierId:'t5',quantity:5},{tierId:'t6',quantity:6}];
+ for(const kind of ['gifts','bundles'])for(const from of [2,3]){
+  const module={...defaultOfferModule(kind),items:[{ruleId:'from',trigger:{type:'tiers',tierIds:previous.slice(from-1).map(t=>t.tierId)}},{ruleId:'only',trigger:{type:'tiers',tierIds:['t2']}},{ruleId:'custom',trigger:{type:'tiers',tierIds:['t1','t3']}}]};
+  assert.equal(offerEligible(module.items[0],next,5),false,'reproduces snapshot locking newly added tiers');
+  const updated=reconcileOfferTierPresets(module,previous,next);assert.deepEqual(updated.items[0].trigger.tierIds,next.slice(from-1).map(t=>t.tierId));for(const qty of [5,6])assert.equal(offerEligible(updated.items[0],next,qty),true);assert.equal(offerEligible(updated.items[0],next,1),false);
+  assert.strictEqual(updated.items[1],module.items[1]);assert.strictEqual(updated.items[2],module.items[2]);assert.deepEqual(module.items[0].trigger.tierIds,previous.slice(from-1).map(t=>t.tierId));assert.strictEqual(reconcileOfferTierPresets(updated,next,next),updated);
+ }
+ }finally{await vite.close();}
+});

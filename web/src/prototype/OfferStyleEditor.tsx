@@ -74,16 +74,16 @@ export function OfferStyleEditor({ value, onChange, locale, kind = 'bundles', di
       </div>
       {!display?.showLockedProductInfo && /^#[0-9a-f]{6}(ff)?$/i.test(value.colors?.lockedBackground ?? '#eeeeee80') && <small>{offerLockText(locale, 'opaque')}</small>}
       <div className={`${styles.styleFieldGrid} ${local.dimensions}`}>
-        {(['columnGapPx', 'rowGapPx'] as const).map((key, i) => <label className={local.field} key={key}>{text(i ? 'rowGap' : 'columnGap')} <output>{value.layout[key]}px</output>
+        {(['columnGapPx', 'rowGapPx'] as const).map((key, i) => <label className={local.field} key={key}><span className={local.blurHeading}>{text(i ? 'rowGap' : 'columnGap')} <output>{value.layout[key]}px</output></span>
           <input aria-label={text(i ? 'rowGap' : 'columnGap')} type="range" min="0" max="128" value={value.layout[key]} onChange={(event) => changeLayout({ [key]: Number(event.target.value) })} />
         </label>)}
-        {(['sizePx', 'radiusPx'] as const).map((key, i) => <label className={local.field} key={key}>{text(i ? 'radius' : 'imageSize')} <output>{value.image[key]}px</output>
+        {(['sizePx', 'radiusPx'] as const).map((key, i) => <label className={local.field} key={key}><span className={local.blurHeading}>{text(i ? 'radius' : 'imageSize')} <output>{value.image[key]}px</output></span>
           <input aria-label={text(i ? 'radius' : 'imageSize')} type="range" min={i ? 0 : Math.min(10, value.image[key])} max={Math.max(i ? 64 : 400, value.image[key])} value={value.image[key]} onChange={(event) => onChange({ ...value, image: { ...value.image, [key]: Number(event.target.value) } })} />
         </label>)}
-        <label className={local.field}>{label('styleCardRadius')} <output>{value.card?.radiusPx ?? 8}px</output>
+        <label className={local.field}><span className={local.blurHeading}>{label('styleCardRadius')} <output>{value.card?.radiusPx ?? 8}px</output></span>
           <input data-offer-card-radius aria-label={label('styleCardRadius')} type="range" min="0" max={Math.max(64, value.card?.radiusPx ?? 8)} value={value.card?.radiusPx ?? 8} onChange={event => onChange({ ...value, card: { radiusPx: Number(event.target.value) } })} />
         </label>
-        <label className={local.field}>{offerBadgeRadiusTitle(locale)} <output>{value.badge?.radiusPx ?? 4}px</output>
+        <label className={local.field}><span className={local.blurHeading}>{offerBadgeRadiusTitle(locale)} <output>{value.badge?.radiusPx ?? 4}px</output></span>
           <input data-offer-badge-radius aria-label={offerBadgeRadiusTitle(locale)} type="range" min="0" max={Math.max(64, value.badge?.radiusPx ?? 4)} value={value.badge?.radiusPx ?? 4} onChange={event => onChange({ ...value, badge: { radiusPx: Number(event.target.value) } })} />
         </label>
       </div>

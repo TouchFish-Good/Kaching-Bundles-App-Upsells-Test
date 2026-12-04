@@ -1,0 +1,112 @@
+[
+  {
+    "width": 1280,
+    "row": {
+      "legend": "可选款式",
+      "buttonTop": 407.890625,
+      "legendTop": 407.890625
+    },
+    "sliders": [
+      {
+        "name": "背景模糊程度",
+        "heading": "背景模糊程度 5px",
+        "headingDisplay": "flex",
+        "output": "5px"
+      },
+      {
+        "name": "列间距",
+        "heading": "列间距 12px",
+        "headingDisplay": "flex",
+        "output": "12px"
+      },
+      {
+        "name": "行间距",
+        "heading": "行间距 12px",
+        "headingDisplay": "flex",
+        "output": "12px"
+      },
+      {
+        "name": "图片尺寸",
+        "heading": "图片尺寸 96px",
+        "headingDisplay": "flex",
+        "output": "96px"
+      },
+      {
+        "name": "图片圆角",
+        "heading": "图片圆角 6px",
+        "headingDisplay": "flex",
+        "output": "6px"
+      },
+      {
+        "name": "卡片圆角",
+        "heading": "卡片圆角 8px",
+        "headingDisplay": "flex",
+        "output": "8px"
+      },
+      {
+        "name": "标签圆角",
+        "heading": "标签圆角 4px",
+        "headingDisplay": "flex",
+        "output": "4px"
+      }
+    ],
+    "lockedFontWeight": "700",
+    "overflow": false,
+    "errors": []
+  },
+  {
+    "width": 390,
+    "row": {
+      "legend": "可选款式",
+      "buttonTop": 497.28125,
+      "legendTop": 497.28125
+    },
+    "sliders": [
+      {
+        "name": "背景模糊程度",
+        "heading": "背景模糊程度 5px",
+        "headingDisplay": "flex",
+        "output": "5px"
+      },
+      {
+        "name": "列间距",
+        "heading": "列间距 12px",
+        "headingDisplay": "flex",
+        "output": "12px"
+      },
+      {
+        "name": "行间距",
+        "heading": "行间距 12px",
+        "headingDisplay": "flex",
+        "output": "12px"
+      },
+      {
+        "name": "图片尺寸",
+        "heading": "图片尺寸 96px",
+        "headingDisplay": "flex",
+        "output": "96px"
+      },
+      {
+        "name": "图片圆角",
+        "heading": "图片圆角 6px",
+        "headingDisplay": "flex",
+        "output": "6px"
+      },
+      {
+        "name": "卡片圆角",
+        "heading": "卡片圆角 8px",
+        "headingDisplay": "flex",
+        "output": "8px"
+      },
+      {
+        "name": "标签圆角",
+        "heading": "标签圆角 4px",
+        "headingDisplay": "flex",
+        "output": "4px"
+      }
+    ],
+    "lockedFontWeight": "700",
+    "overflow": false,
+    "errors": []
+  }
+]

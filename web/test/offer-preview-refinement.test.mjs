@@ -370,3 +370,7 @@ test('retained stale preview metadata cannot authorize an offer quote',()=>harne
  const gifts=moduleFor('gifts',[rule('a')]);function Probe(){selection=useOfferSelection({gifts,preview:{state:'loading',products:[{...products[0],stale:true}]},tiers:base.tiers,mainProductId:'main',mainQuantity:2,currencyCode:'USD'});return null;}
  await render(Probe,{});assert.equal(selection.groups[0].cards[0].product.title,'Product a');assert.equal(selection.groups[0].cards[0].ready,false);assert.equal(selection.groups[0].cards[0].savings,0);assert.equal(selection.quoteReady,false);
 }));
+
+test('all offer sliders keep title and value in a single heading',()=>harness(async({vite,render})=>{
+ const {OfferStyleEditor}=await vite.ssrLoadModule('/src/prototype/OfferStyleEditor.tsx');for(const kind of ['gifts','bundles']){await render(OfferStyleEditor,{kind,locale:'en',value:moduleFor(kind,[]).style.desktop,onChange(){}});for(const range of document.querySelector('fieldset').querySelectorAll('input[type="range"]')){const label=range.closest('label');assert.ok(label.firstElementChild.querySelector('output'),range.getAttribute('aria-label'));assert.equal(label.firstElementChild.tagName,'SPAN');}}
+}));

@@ -1401,7 +1401,7 @@ for(const kind of ['gifts','bundles'])test(`${kind} rule removal requires confir
  const {OfferModulePanel}=await vite.ssrLoadModule('/src/prototype/OfferModulePanel.tsx');let current=moduleFor(kind,[rule('a'),rule('b')]);
  function Form(){const[value,setValue]=React.useState(current);current=value;return React.createElement(OfferModulePanel,{kind,value,onChange:setValue,onDraftError:()=>{},tiers:base.tiers,locale:'zh-Hans',currencyCode:'USD',fetcher:async()=>json({products:pickerProducts(),missingIds:[]})});}
  await render(Form,{});await click(document.querySelector('[aria-expanded]'));await settle();
- const before=structuredClone(current);await click(document.querySelector('[data-offer-remove="a"]'));
+ const before=structuredClone(current);const remove=document.querySelector('[data-offer-remove="a"]');assert.match(remove.closest('legend')?.textContent ?? '',/可选款式/);await click(remove);
  assert.match(document.querySelector('[role="dialog"]').textContent,kind==='gifts'?/确定是否删除.*Product a.*这个赠品/:/确定是否删除.*Product a.*这个捆绑商品/);assert.deepEqual(current,before);
  await click([...document.querySelectorAll('[role="dialog"] button')].find(b=>b.textContent==='取消'));assert.deepEqual(current,before);
  await click(document.querySelector('[data-offer-remove="a"]'));await act(async()=>document.dispatchEvent(new window.KeyboardEvent('keydown',{key:'Escape',bubbles:true})));assert.ok(!document.querySelector('[role="dialog"]'));assert.deepEqual(current,before);
@@ -1438,4 +1438,13 @@ test('TTL refresh keeps metadata but excludes expired prices and style changes d
   await act(async()=>resolve());await settle();assert.equal(state.products[0].stale,undefined);
   await render(Probe,{gifts,context:{locale:'en',marketId:'other'}});assert.deepEqual(state.products,[]);
  }finally{Date.now=now;globalThis.setTimeout=timeout;}
+}));
+
+test('adding tiers while accessory panels are closed preserves from-tier conditions through tier six',()=>harness(async({vite,render,click,change})=>{
+ const {CampaignEditor}=await vite.ssrLoadModule('/src/prototype/CampaignEditor.tsx');const initial=[1,2,3,4].map(quantity=>({tierId:'t'+quantity,quantity,label:'Tier '+quantity,discountPercent:0}));
+ const gifts=moduleFor('gifts',[{...rule('a'),trigger:{type:'tiers',tierIds:['t2','t3','t4']}}]),bundles=moduleFor('bundles',[{...rule('b'),trigger:{type:'tiers',tierIds:['t3','t4']}}]);
+ const fetcher=async(url,opts={})=>String(url).includes('/markets')?json({shopCurrencyCode:'USD',markets:[]}):String(url).includes('/products')?json({products:pickerProducts(),missingIds:[],nextPageInfo:null}):String(url).includes('/preview')?json({version:2,...JSON.parse(opts.body),products}):json({translations:{},state:'clear',conflicts:[]});
+ await render(CampaignEditor,{campaign:{id:'draft',name:'Draft',discountName:'Savings',status:'Draft',scope:{kind:'products',productIds:['main'],excludedProductIds:[]},tiers:initial,startsAt:'2026-11-25T00:00:00.000Z',neverExpires:true,gifts,bundles},campaigns:[],fetcher,notify(){},onCancel(){},onSave:async()=>{}});await settle();
+ const add=[...document.querySelectorAll('button')].find(el=>el.textContent==='Add tier');assert.ok(add);await click(add);await click(add);
+ for(const [kind,anchor,count]of [['gifts','t2',5],['bundles','t3',4]]){const panel=document.querySelector(`[data-offer-panel="${kind}"]`);await click(panel.querySelector('[aria-expanded]'));await settle();const select=panel.querySelector('[data-offer-trigger]');assert.equal(select.value,'from:'+anchor);await change(select,'custom');assert.equal(panel.querySelectorAll('[class*="triggerEditor"] input[type="checkbox"]:checked').length,count);}
 }));

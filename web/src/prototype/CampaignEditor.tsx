@@ -19,7 +19,7 @@ import { validateTierPricing } from "./tier-pricing";
 import { formatMoneyInput, parseMoney } from "./money";
 import { setMarketOverrideMode, validateMarketOverrides, type MarketsResponse } from "./market-config";
 import { reorderFromDragEnd } from "./tier-order";
-import { copyTierAfter, removeTierById } from './tier-actions';
+import { copyTierAfter, removeTierById, reconcileOfferTierPresets } from './tier-actions';
 import { TierDeleteDialog } from './TierDeleteDialog';
 import { CampaignProductPicker, productPickerLabels, type Product } from './CampaignProductPicker';
 import { CampaignCollectionPicker } from './CampaignCollectionPicker';
@@ -144,6 +144,13 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
   const [neverExpires, setNeverExpires] = useState(campaign?.neverExpires ?? !campaign?.endsAt);
   const [gifts, setGifts] = useState(() => campaign?.gifts ?? defaultOfferModule('gifts'));
   const [bundles, setBundles] = useState(() => campaign?.bundles ?? defaultOfferModule('bundles'));
+  const previousOfferTiers = useRef<Tier[]>(tiers);
+  useEffect(() => {
+    const previous = previousOfferTiers.current;
+    previousOfferTiers.current = tiers;
+    setGifts(current => reconcileOfferTierPresets(current, previous, tiers));
+    setBundles(current => reconcileOfferTierPresets(current, previous, tiers));
+  }, [tiers]);
   const [giftDraftError, setGiftDraftError] = useState('');
   const [bundleDraftError, setBundleDraftError] = useState('');
   const [widget, setWidget] = useState(() => campaign?.widget ? normalizeCampaignWidgetConfig(campaign.widget) : defaultCampaignWidgetConfig());

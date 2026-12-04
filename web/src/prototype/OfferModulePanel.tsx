@@ -12,7 +12,7 @@ import type {
 } from "../../../shared/offer-core.mjs";
 import type { Tier } from "./model";
 import { CampaignProductPicker, productPickerLabels, type Product } from "./CampaignProductPicker";
-import { SelectionDialog } from './SelectionDialog';
+import { TierDeleteDialog } from './TierDeleteDialog';
 import { offerRuleText } from './offer-rule-messages';
 import { Toggle } from "./ui";
 import { OfferVariantPicker } from "./OfferVariantPicker";
@@ -71,7 +71,7 @@ export function OfferModulePanel({
   const device = controlledDevice ?? localDevice;
   const setDevice = onDeviceChange ?? setLocalDevice;
   const [products, setProducts] = useState<Record<string, Product>>({});
-  const [removing, setRemoving] = useState<{ruleId: string; title: string} | null>(null);
+  const [removing, setRemoving] = useState<{ruleId: string; title: string; returnFocus: HTMLElement} | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [retry, setRetry] = useState(0);
   const [amounts, setAmounts] = useState<Record<string, string>>({});
@@ -329,14 +329,13 @@ export function OfferModulePanel({
                     onPreviewProduct={product => setProducts(current => ({...current, [product.id]: product}))} />
                   </span>
                 </span></legend>
-                <div className={styles.ruleActions}>
+                <OfferVariantPicker product={product} selected={rule.allowedVariantIds} onChange={ids => patch(rule.ruleId, {allowedVariantIds: ids})} locale={locale} action={
                   <button type="button" className={styles.remove} data-offer-remove={rule.ruleId}
                     aria-label={`${text("remove")} ${product?.title ?? ""}`}
-                    onClick={() => setRemoving({ruleId: rule.ruleId, title: product?.title ?? rule.productId})}>
+                    onClick={event => setRemoving({ruleId: rule.ruleId, title: product?.title ?? rule.productId, returnFocus: event.currentTarget})}>
                     <Trash2 size={16} aria-hidden="true" />
                   </button>
-                </div>
-                <OfferVariantPicker product={product} selected={rule.allowedVariantIds} onChange={ids => patch(rule.ruleId, {allowedVariantIds: ids})} locale={locale} />
+                } />
                 <div className={styles.fields} data-offer-rule-fields={kind}>
                   {kind === "gifts" && (
                   <label>
@@ -466,10 +465,8 @@ export function OfferModulePanel({
           </div>}
         </div>
       )}
-      {removing && <SelectionDialog ariaLabel={`${text("remove")} ${title}`} title={`${text("remove")} ${title}`} closeLabel={productPickerLabels(locale).close} onClose={() => setRemoving(null)}
-        footer={<div><button type="button" data-dialog-autofocus onClick={() => setRemoving(null)}>{productPickerLabels(locale).cancel}</button><button type="button" className={shared.scopePickerConfirm} onClick={() => { replaceItems(latest.current.items.filter(rule => rule.ruleId !== removing.ruleId)); setRemoving(null); }}>{offerRuleText(locale, "confirm")}</button></div>}>
-        <p>{offerRuleText(locale, kind === "gifts" ? "removeGift" : "removeBundle", removing.title)}</p>
-      </SelectionDialog>}
+      {removing && <TierDeleteDialog title={`${text("remove")} ${title}`} body={offerRuleText(locale, kind === "gifts" ? "removeGift" : "removeBundle", removing.title)} cancelLabel={productPickerLabels(locale).cancel} confirmLabel={offerRuleText(locale, "confirm")} onCancel={() => setRemoving(null)} onConfirm={() => { replaceItems(latest.current.items.filter(rule => rule.ruleId !== removing.ruleId)); setRemoving(null); }} returnFocus={removing.returnFocus} />}
+
     </section>
   );
 }
