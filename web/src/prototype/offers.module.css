@@ -482,3 +482,8 @@
 
 .variantList > legend { display: flex; align-items: center; justify-content: space-between; width: 100%; }
 .variantList > legend .remove { position: static; flex-shrink: 0; }
+
+.variantList > legend { gap: 8px; }
+.variantHeading { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
+.variantHeading > span { flex-shrink: 0; }
+.variantHeading > button { min-width: 0; max-width: 100%; }

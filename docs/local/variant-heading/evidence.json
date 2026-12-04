@@ -1,0 +1,28 @@
+[
+  {
+    "width": 900,
+    "layout": {
+      "legend": "可选款式查看已选择的款式 (96)",
+      "buttonMid": 111.5,
+      "captionMid": 111.5,
+      "removeMid": 111.5,
+      "overlap": false
+    },
+    "variantCount": 96,
+    "updatedCount": 95,
+    "errors": []
+  },
+  {
+    "width": 390,
+    "layout": {
+      "legend": "可选款式查看已选择的款式 (96)",
+      "buttonMid": 111.5,
+      "captionMid": 111.5,
+      "removeMid": 111.5,
+      "overlap": false
+    },
+    "variantCount": 96,
+    "updatedCount": 95,
+    "errors": []
+  }
+]
