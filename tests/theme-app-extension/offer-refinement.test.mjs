@@ -116,3 +116,24 @@ test('locked presentation hides only ineligible cards and retains independent de
  h.block.querySelector('[data-tier-id="t4"] .qb-tier-header').click();assert.equal(h.block.querySelector('[data-offer-rule="b"]').dataset.locked,'false');assert.notEqual(h.block.querySelector('[data-offer-rule="b"]').style.display,'none');
  }
 });
+
+test('hide-until-unlocked collapses empty offer sections and wrapper, then restores them at eligible tiers',async()=>{
+ for(const mobile of [false,true]){
+  const campaign=offerCampaign();campaign.tiers.forEach(t=>t.recommended=t.quantity===1);for(const kind of ['gifts','bundles'])campaign[kind].display.hideUntilUnlocked=true;
+  const h=setupOffers({campaign,mobile});await h.theme.mountBlock(h.block);
+  const section=kind=>h.block.querySelector(`[data-offer-module="${kind}"]`);
+  for(const kind of ['gifts','bundles']){assert.equal(section(kind).hidden,true);assert.equal(section(kind).style.display,'none');}
+  assert.equal(h.block.querySelector('.qb-offers').hidden,true);assert.ok(h.block.querySelector('[data-tier-id="t2"] .qb-tier-header'),'main tiers stay available');
+  h.block.querySelector('[data-tier-id="t2"] .qb-tier-header').click();for(const kind of ['gifts','bundles'])assert.equal(section(kind).hidden,false);assert.equal(h.block.querySelector('.qb-offers').hidden,false);
+  h.block.querySelector('[data-tier-id="t1"] .qb-tier-header').click();assert.equal(h.block.querySelector('.qb-offers').hidden,true);
+ }
+});
+test('hidden gift section does not hide a bundle section whose locked cards remain visible',async()=>{
+ const campaign=offerCampaign();campaign.tiers.forEach(t=>t.recommended=t.quantity===1);campaign.gifts.display.hideUntilUnlocked=true;
+ const h=setupOffers({campaign});await h.theme.mountBlock(h.block);assert.equal(h.block.querySelector('[data-offer-module="gifts"]').hidden,true);assert.equal(h.block.querySelector('[data-offer-module="bundles"]').hidden,false);assert.equal(h.block.querySelector('.qb-offers').hidden,false);
+});
+test('hide-until-unlocked also removes the section when catalog filtering leaves no cards',async()=>{
+ const campaign=offerCampaign();for(const kind of ['gifts','bundles'])campaign[kind].display.hideUntilUnlocked=true;
+ const h=setupOffers({campaign});await h.theme.mountBlock(h.block);for(const module of [campaign.gifts,campaign.bundles])for(const rule of module.items)for(const id of rule.allowedVariantIds)h.setNativeAvailability(rule.productId,id,false);
+ h.block.querySelector('[data-tier-id="t2"] .qb-tier-header').click();assert.equal(h.block.querySelectorAll('[data-offer-rule]').length,0);assert.equal(h.block.querySelector('.qb-offers').hidden,true);for(const section of h.block.querySelectorAll('[data-offer-module]'))assert.equal(section.hidden,true);
+});

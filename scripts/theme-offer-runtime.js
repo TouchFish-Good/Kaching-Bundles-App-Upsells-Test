@@ -254,6 +254,8 @@
           ready=ready && safeAmount(original) && safeAmount(savings) && safeAmount(original-savings) && safeAmount(displaySavings) && safeAmount(original-displaySavings);
           return {kind,module,rule,product,eligible,choice,count,options,selected,ready,original,savings,displaySavings,unlockTier,soldOut,included:ready && eligible && (kind==='gifts' || choice.selected)};
         }).filter(c=>!c.soldOut && !(trusted && !c.product && entry.refs.some(ref=>ref.id===c.rule.productId && native.unpublished.get(ref.id)===ref.handle)));
+        section.hidden=module.display?.hideUntilUnlocked===true && !cards.some(c=>c.eligible);
+        if(section.hidden)section.style.display='none';
         if(kind==='bundles' && module.selectionMode==='single') {
           const candidates=cards.filter(c=>c.choice.selected && c.ready && c.eligible);
           const picked=candidates.sort((a,b)=>b.savings-a.savings || a.rule.displayOrder-b.rule.displayOrder)[0];
@@ -373,6 +375,9 @@
         if(typeof scope.ResizeObserver==='function'){const observer=new scope.ResizeObserver(measureLayout);observer.observe(grid);for(const badge of grid.querySelectorAll('.qb-offer-label'))observer.observe(badge);disposeLayout.push(()=>observer.disconnect());}
         allCards.push(...cards);
       }
+      const sections=Array.from(container.querySelectorAll('[data-offer-module]'));
+      container.hidden=sections.length>0 && sections.every(section=>section.hidden);
+      container.style.display=container.hidden?'none':'';
       const included=allCards.filter(c=>c.included);
       const original=included.reduce((n,c)=>n+c.original,0),savings=included.reduce((n,c)=>n+c.savings,0),count=included.reduce((n,c)=>n+c.count,0);
       const safe=[original,savings,count,original-savings].every(safeAmount);

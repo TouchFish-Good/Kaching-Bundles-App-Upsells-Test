@@ -374,3 +374,10 @@ test('retained stale preview metadata cannot authorize an offer quote',()=>harne
 test('all offer sliders keep title and value in a single heading',()=>harness(async({vite,render})=>{
  const {OfferStyleEditor}=await vite.ssrLoadModule('/src/prototype/OfferStyleEditor.tsx');for(const kind of ['gifts','bundles']){await render(OfferStyleEditor,{kind,locale:'en',value:moduleFor(kind,[]).style.desktop,onChange(){}});for(const range of document.querySelector('fieldset').querySelectorAll('input[type="range"]')){const label=range.closest('label');assert.ok(label.firstElementChild.querySelector('output'),range.getAttribute('aria-label'));assert.equal(label.firstElementChild.tagName,'SPAN');}}
 }));
+test('hide-until-unlocked collapses the entire empty group and restores its heading with an eligible card',()=>harness(async({vite,render})=>{
+ const {OfferPreview}=await vite.ssrLoadModule('/src/prototype/OfferPreview.tsx');for(const kind of ['gifts','bundles']){
+ const m=moduleFor(kind,[rule('a'),rule('b')]);m.display.hideUntilUnlocked=true;const p=previewProps(m,kind);p.selection.groups[0].cards.forEach(c=>c.eligible=false);await render(OfferPreview,p);const section=()=>document.querySelector('[data-offer-kind]');assert.equal(section().hidden,true);assert.equal(section().style.display,'none');
+ p.selection.groups[0].cards[1].eligible=true;await render(OfferPreview,p);assert.equal(section().hidden,false);assert.notEqual(section().style.display,'none');
+ p.selection.groups[0].cards=[];await render(OfferPreview,p);assert.equal(section().hidden,true);m.display.hideUntilUnlocked=false;await render(OfferPreview,p);assert.equal(section().hidden,false);
+ }
+}));

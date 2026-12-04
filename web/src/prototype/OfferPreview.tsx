@@ -149,6 +149,7 @@ function OfferGroup({
       if (target.ownerDocument.activeElement === target) revealCard(target);
     }, 350);
   };
+  const hideEmpty = group.module.display?.hideUntilUnlocked === true && !group.cards.some(card => card.eligible);
   const css = {
     "--offer-columns": columns,
     "--offer-column-gap": `${style.layout.columnGapPx}px`,
@@ -186,10 +187,11 @@ function OfferGroup({
       ref={root}
       className={styles.group}
       data-offer-kind={group.kind}
+      hidden={hideEmpty}
       data-columns={columns}
       data-layout={style.layout.mode}
       data-card-layout={style.layout.cardLayout ?? (style.layout.columns === 1 ? "stacked" : style.layout.columns === 2 ? "grid" : "horizontal")}
-      style={css}
+      style={{...css, ...(hideEmpty ? {display: "none"} : {})}}
       aria-busy={preview?.state === "loading"}
     >
       {title.trim() && <div className={styles.groupHeading}>
