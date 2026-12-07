@@ -16,6 +16,31 @@ const corrections = {
   th: 'ใช้รูปแบบจำนวนเงินและสกุลเงินเดียวกันในตลาดนี้', vi: 'Dùng cùng chế độ số tiền và tiền tệ trong thị trường này.',
 };
 
+const otherRules = {
+  'zh-Hans': '其余金额规则使用{{mode}}。', 'zh-Hant': '其餘金額規則使用{{mode}}。',
+  en: 'Other monetary rules use {{mode}}.', fr: 'Les autres règles de montant utilisent {{mode}}.',
+  de: 'Die übrigen Betragsregeln verwenden {{mode}}.', es: 'Las demás reglas de importe usan {{mode}}.',
+  it: 'Le altre regole di importo usano {{mode}}.', nl: 'De overige bedragregels gebruiken {{mode}}.',
+  sv: 'Övriga beloppsregler använder {{mode}}.', tr: 'Diğer tutar kuralları {{mode}} kullanır.',
+  'pt-BR': 'As demais regras de valor usam {{mode}}.', ja: 'その他の金額ルールは{{mode}}を使用しています。',
+  ms: 'Peraturan amaun lain menggunakan {{mode}}.', id: 'Aturan nominal lainnya memakai {{mode}}.',
+  th: 'กฎจำนวนเงินอื่นใช้ {{mode}}', vi: 'Các quy tắc số tiền còn lại dùng {{mode}}.',
+};
+
+// Summarize a uniquely largest mode group once, retaining the exact identities
+// of every differing rule. A tie keeps both sides explicit without choosing one.
+function summarizeConflict(conflict: OfferMoneyConflict): OfferMoneyConflict & { remaining?: OfferMoneyRuleReference } {
+  const groups = new Map<string, OfferMoneyRuleReference[]>();
+  for (const rule of conflict.rules) {
+    const key = rule.mode === 'auto_convert' ? 'auto' : `specified:${rule.currencyCode}`;
+    groups.set(key, [...(groups.get(key) ?? []), rule]);
+  }
+  const ranked = [...groups.values()].sort((a, b) => b.length - a.length);
+  if (ranked.length < 2 || ranked[0].length === ranked[1].length) return conflict;
+  const summarized = new Set(ranked[0]);
+  return { ...conflict, rules: conflict.rules.filter(rule => !summarized.has(rule)), remaining: ranked[0][0] };
+}
+
 function validConflicts(value: unknown): value is OfferMoneyConflict[] {
   return Array.isArray(value) && value.length > 0 && value.every(c => c && typeof c.marketId === 'string' && Array.isArray(c.rules) && c.rules.length > 1 && c.rules.every((r: OfferMoneyRuleReference) =>
     r && ['tier', 'gift', 'bundle'].includes(r.kind) && typeof r.id === 'string' && Number.isSafeInteger(r.index) && r.index >= 0 &&
@@ -27,7 +52,7 @@ function validConflicts(value: unknown): value is OfferMoneyConflict[] {
 export async function campaignSaveErrorMessage(error: unknown, locale: string, fetcher: typeof fetch): Promise<string> {
   const fallback = offerValidationMessage(error instanceof Error ? error.message : String(error), locale);
   if (!(error instanceof CampaignApiError) || !validConflicts(error.moneyConflicts)) return fallback;
-  const conflicts = error.moneyConflicts;
+  const conflicts = error.moneyConflicts.map(summarizeConflict);
   const productIds = [...new Set(conflicts.flatMap(c => c.rules.flatMap(r => r.productId ? [r.productId] : [])))];
   const products = new Map<string, string>();
   const markets = new Map<string, string>();
@@ -51,13 +76,14 @@ export async function campaignSaveErrorMessage(error: unknown, locale: string, f
   try { await Promise.allSettled(requests); } finally { clearTimeout(deadline); }
   const language = APP_LOCALES.find(code => code.toLowerCase() === locale.toLowerCase()) ?? 'en';
   const chinese = language.startsWith('zh');
+  const modeLabel = (rule: OfferMoneyRuleReference) => `${campaignText(language, rule.mode === 'auto_convert' ? 'autoConvert' : 'specifyAmount')}${rule.mode === 'specified_amount' ? ` ${rule.currencyCode}` : ''}`;
   return conflicts.map(conflict => {
     const entries = conflict.rules.map(rule => {
       const role = rule.kind === 'tier' ? campaignText(language, 'offerBar') : offerText(language, rule.kind === 'bundle' ? 'bundles' : 'gifts');
       const title = rule.kind === 'tier' ? rule.label : products.get(rule.productId!) ?? rule.productId;
-      const mode = campaignText(language, rule.mode === 'auto_convert' ? 'autoConvert' : 'specifyAmount');
-      return `${role} #${rule.index + 1}${title ? `「${title}」` : ''}（${mode}${rule.mode === 'specified_amount' ? ` ${rule.currencyCode}` : ''}）`;
+      return `${role} #${rule.index + 1}${title ? `「${title}」` : ''}（${modeLabel(rule)}）`;
     }).join(chinese ? '；' : '; ');
-    return `${markets.get(conflict.marketId) ?? conflict.marketId}${chinese ? '：' : ': '}${entries}${chinese ? '。' : '. '}${corrections[language]}`;
+    const remaining = conflict.remaining ? otherRules[language].replace('{{mode}}', modeLabel(conflict.remaining)) : '';
+    return `${markets.get(conflict.marketId) ?? conflict.marketId}${chinese ? '：' : ': '}${entries}${chinese ? '。' : '. '}${remaining}${remaining && !chinese ? ' ' : ''}${corrections[language]}`;
   }).join('\n');
 }

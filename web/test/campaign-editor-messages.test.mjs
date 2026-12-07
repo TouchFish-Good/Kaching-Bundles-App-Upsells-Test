@@ -76,18 +76,23 @@ test('specified market notices list each selected discount type once in every ap
   try {
     const { campaignText } = await vite.ssrLoadModule('/src/prototype/campaign-editor-messages.ts');
     const notices = {
-      en: 'Because these tiers use specified market amounts, they do not combine with the following store discounts in those markets: {{types}}.',
-      fr: 'Comme ces paliers utilisent des montants spécifiques au marché, ils ne se cumulent pas avec les remises suivantes de la boutique sur ces marchés : {{types}}.',
-      de: 'Da diese Staffeln feste Marktbeträge verwenden, sind sie in diesen Märkten nicht mit den folgenden Shop-Rabatten kombinierbar: {{types}}.',
-      es: 'Como estos tramos usan importes específicos por mercado, no se combinan con los siguientes descuentos de la tienda en esos mercados: {{types}}.',
-      it: 'Poiché queste fasce usano importi specifici per mercato, non sono cumulabili con i seguenti sconti del negozio in tali mercati: {{types}}.',
-      nl: 'Omdat deze staffels vaste marktbedragen gebruiken, combineren ze in die markten niet met de volgende winkelkortingen: {{types}}.',
-      sv: 'Eftersom dessa nivåer använder angivna marknadsbelopp kombineras de inte med följande butiksrabatter på dessa marknader: {{types}}.',
-      tr: 'Bu kademeler belirli pazar tutarları kullandığından, bu pazarlarda mağazanın şu indirimleriyle birleştirilemez: {{types}}.',
-      'pt-BR': 'Como estas faixas usam valores específicos por mercado, elas não se combinam com os seguintes descontos da loja nesses mercados: {{types}}.',
-      'zh-Hans': '因当前档位设置了指定市场金额，以下档位在指定市场不与主站{{types}}叠加。',
-      'zh-Hant': '因目前檔位設定了指定市場金額，以下檔位在指定市場不與主站{{types}}疊加。',
-    };
+      "en": "When these tiers apply specified market discounts, products discounted by this campaign (including main products, gifts and bundles) cannot combine with these store discounts: {{types}}.",
+      "fr": "Lorsque ces paliers appliquent des remises propres au marché, les produits remisés par cette campagne (produits principaux, cadeaux et lots compris) ne se cumulent pas avec ces remises de la boutique : {{types}}.",
+      "de": "Wenn diese Staffeln marktspezifische Rabatte anwenden, sind die durch diese Aktion rabattierten Produkte (einschließlich Hauptprodukten, Geschenken und Bundles) nicht mit diesen Shop-Rabatten kombinierbar: {{types}}.",
+      "es": "Cuando estos tramos aplican descuentos específicos del mercado, los productos descontados por esta campaña (incluidos productos principales, regalos y paquetes) no se combinan con estos descuentos de la tienda: {{types}}.",
+      "it": "Quando queste fasce applicano sconti specifici per mercato, i prodotti scontati dalla campagna (inclusi prodotti principali, omaggi e bundle) non sono cumulabili con questi sconti del negozio: {{types}}.",
+      "nl": "Wanneer deze staffels marktspecifieke kortingen toepassen, combineren producten met campagnekorting (inclusief hoofdproducten, cadeaus en bundels) niet met deze winkelkortingen: {{types}}.",
+      "sv": "När dessa nivåer tillämpar marknadsspecifika rabatter kombineras kampanjens rabatterade produkter (inklusive huvudprodukter, gåvor och paket) inte med dessa butiksrabatter: {{types}}.",
+      "tr": "Bu kademelerde pazara özel indirim uygulandığında, ana ürünler, hediyeler ve paketler dahil kampanyadan indirim alan ürünler şu mağaza indirimleriyle birleştirilemez: {{types}}.",
+      "pt-BR": "Quando estas faixas aplicam descontos específicos do mercado, os produtos com desconto da campanha (incluindo produtos principais, brindes e pacotes) não acumulam estes descontos da loja: {{types}}.",
+      "zh-Hans": "以下档位的指定市场金额优惠生效时，本活动的优惠商品（含主商品、赠品及捆绑商品）不可叠加主站{{types}}。",
+      "zh-Hant": "以下檔位的指定市場金額優惠生效時，本活動的優惠商品（含主商品、贈品及捆綁商品）不可疊加主站{{types}}。",
+      "ja": "以下の段階で市場指定金額の割引が適用される場合、本キャンペーンの割引商品（主商品、ギフト、セット商品を含む）は、次のストア割引と併用できません：{{types}}。",
+      "id": "Saat tingkat ini menerapkan diskon khusus pasar, produk yang didiskon kampanye (termasuk produk utama, hadiah dan bundel) tidak digabungkan dengan diskon toko berikut: {{types}}.",
+      "ms": "Apabila peringkat ini menggunakan diskaun khusus pasaran, produk yang didiskaun oleh kempen (termasuk produk utama, hadiah dan bundle) tidak digabungkan dengan diskaun kedai berikut: {{types}}.",
+      "th": "เมื่อระดับต่อไปนี้ใช้ส่วนลดจำนวนเงินเฉพาะตลาด สินค้าที่ได้รับส่วนลดจากแคมเปญนี้ (รวมสินค้าหลัก ของขวัญ และชุดสินค้า) จะไม่สามารถรวมกับส่วนลดร้านค้าต่อไปนี้: {{types}}",
+      "vi": "Khi các bậc này áp dụng giảm giá riêng theo thị trường, sản phẩm được chiến dịch giảm giá (gồm sản phẩm chính, quà tặng và gói) không cộng dồn với các giảm giá cửa hàng sau: {{types}}."
+};
     for (const [locale, template] of Object.entries(notices)) {
       const separator = locale.startsWith('zh') ? '、' : ', ';
       const types = ['otherProductDiscounts', 'orderDiscounts', 'shippingDiscounts'].map((key) => campaignText(locale, key)).join(separator);

@@ -12,8 +12,11 @@ test('money conflict details identify market, tier and bundle titles with their 
   const calls=[];
   const fetcher=async url=>{calls.push(url);return Response.json(url.includes('/markets')?{markets:[{id:'cn',name:'中国'}]}:{products:[{id:'p1',title:'商品 A'},{id:'p2',title:'商品 B'}]});};
   const message=await campaignSaveErrorMessage(error,'zh-Hans',fetcher);
-  for(const value of ['中国','买三件','商品 A','商品 B','自动换算','指定市场金额','CNY'])assert.ok(message.includes(value),message);
-  assert.doesNotMatch(message,/Unsafe mixed|赠品/);assert.equal(calls.length,2);
+  for(const value of ['中国','商品 A','自动换算','指定市场金额','CNY'])assert.ok(message.includes(value),message);
+  assert.doesNotMatch(message,/Unsafe mixed|赠品|买三件|商品 B/);assert.equal(calls.length,2);
+  const tied=new CampaignApiError(400,error.message,undefined,[{marketId:'cn',rules:conflicts[0].rules.slice(1)}]);
+  const tiedMessage=await campaignSaveErrorMessage(tied,'zh-Hans',fetcher);
+  assert.match(tiedMessage,/商品 A/);assert.match(tiedMessage,/商品 B/);
   const fallback=await campaignSaveErrorMessage(error,'zh-Hans',async()=>{throw Error('unavailable')});
   assert.match(fallback,/cn/);assert.match(fallback,/p1/);assert.match(fallback,/#1/);
   let unrelatedCalls=0;assert.equal(await campaignSaveErrorMessage(Error('Other error'),'en',async()=>{unrelatedCalls++;}),'Other error');assert.equal(unrelatedCalls,0);

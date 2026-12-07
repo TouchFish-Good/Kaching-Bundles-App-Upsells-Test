@@ -1,3 +1,16 @@
+## 2026-12-07：档位市场提示明确赠品及捆绑范围（已获本批推送部署授权）
+
+- 按用户确认改为「以下档位的指定市场金额优惠生效时，本活动的优惠商品（含主商品、赠品及捆绑商品）不可叠加主站……」。仅描述实际获得本活动优惠的商品，不包含未获优惠的原价商品；折扣类型仍按已开启的叠加类型列出。
+- 16种后台语言同步覆盖此提示，保留此前待推送的重复冲突信息压缩。提示及既有市场组件7项测试、web生产构建、git diff检查通过；未改变折扣算法或保存校验。
+- 本次涉及本记录、web/src/prototype/campaign-editor-messages.ts、web/test/campaign-editor-messages.test.mjs；与待推送的错误精简共5个文件。建议提交：fix(editor): clarify market notices and simplify conflict details。用户已确认与重复冲突提示精简一并推送并部署，实际提交与Worker版本以发布回执为准。
+
+## 2026-12-07：压缩金额冲突中的重复规则（随档位提示一并获授权）
+
+- 金额冲突按模式／币种分组；某组数量唯一最多时只列其余不同设置的具体商品／档位，将该组概括为「其余金额规则使用指定市场金额 USD」等说明。相同数量的组保留双方，避免替商家判定应该修改哪种模式。后台仍保留完整冲突结构，金额校验及Function计算不变。商品名称只读取实际需要展示的商品。
+- 对应用户例子：四个USD档位及另一个USD捆绑合并描述，只单独显示自动换算的捆绑商品 #1。16种语言同步支持概括句。主商品正金额档位和捆绑仍共享同次Function输出，尚未实施独立Function执行；百分比和0金额仍不列入冲突。
+- 保存API及详细提示11项、web TypeScript、web生产构建与git diff检查通过；本地桌面／手机通知及关闭交互通过，页面异常0，截图/tmp/qb-concise-conflict-qa。未操作真实活动、未推送或部署。
+- 涉及本记录、web/src/prototype/offer-money-conflict-details.ts及web/test/offer-money-conflict-details.test.mjs；建议提交：fix(editor): summarize repeated money conflict settings。
+
 ## 2026-12-07：保存报错定位市场、商品及档位（已获本批推送部署授权）
 
 - 保留同市场金额兼容限制，将冲突检测提取为共享模块并返回具体 marketId、规则类型／序号／ID、商品ID／档位名称、自动换算或指定市场金额及币种。Worker 保留原技术错误字符串用于兼容，新增 OFFER_MONEY_CONFLICT 和 moneyConflicts，校验失败响应HTTP 400；未修改Function折扣计算或创建真实活动。
