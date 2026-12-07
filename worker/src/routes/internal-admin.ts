@@ -18,7 +18,8 @@ import { isTraceId, traceIdFromRequest } from '../observability/trace';
 import { type Campaign } from '../domain/campaign';
 import { resolveCampaignMarketMetadata } from '../services/storefront-market';
 import { changeCampaignStatus, reconcileCampaign } from './campaigns';
-import { storeSubscriptionSummary, storeSubscriptionFilterStates, storeSubscriptionStateSql } from '../domain/store-subscription';
+import { storeSubscriptionSummary, storeSubscriptionFilterStates, storeSubscriptionStateSql, storeSubscriptionSortSql } from '../domain/store-subscription';
+import { adminSortOrder, parseAdminListSort } from '../domain/admin-list-sorting';
 
 type App = Hono<{ Bindings: Env; Variables: { auth: AuthContext } }>;
 type AdminContext = Context<{ Bindings: Env; Variables: { auth: AuthContext } }>;
@@ -263,6 +264,8 @@ export function registerInternalAdminRoutes(app: App): void {
 
   app.get('/internal/admin-read/v1/stores', route(async (c) => {
     const page = pagination(c);
+    const sort = parseAdminListSort('stores', c.req.query('sortBy'), c.req.query('sortDirection'));
+    if (!sort) return c.json({ error: { code: 'INVALID_SORT' } }, 422);
     const status = c.req.query('status') ?? 'all';
     const query = (c.req.query('query') ?? '').trim();
     if (!page) return c.json({ error: { code: 'INVALID_PAGINATION' } }, 422);
@@ -276,19 +279,28 @@ export function registerInternalAdminRoutes(app: App): void {
     if (status !== 'all') { clauses.push('s.status = ?'); values.push(status); }
     if (query) { clauses.push('(s.store_id LIKE ? OR s.handle LIKE ?)'); values.push(`%${query}%`, `%${query}%`); }
     const where = clauses.length ? ` WHERE ${clauses.join(' AND ')}` : '';
-    const cte = `WITH store_rows AS (SELECT s.store_id, s.handle, s.scope, s.status, s.installed_at, s.updated_at,
+    const cte = `WITH campaign_counts AS (SELECT shop_handle, count(*) AS campaign_count FROM quantity_breaks_campaigns GROUP BY shop_handle),
+      store_rows AS (SELECT s.store_id, s.handle, s.scope, s.status, s.installed_at, s.updated_at, coalesce(cc.campaign_count, 0) AS campaign_count,
       ${subscriptionColumns}, clock.subscription_now
       FROM admin_stores s ${subscriptionJoins}
+      LEFT JOIN campaign_counts cc ON cc.shop_handle = s.handle
       CROSS JOIN (SELECT ? AS subscription_now) clock${where}),
       filtered_stores AS (SELECT *, ${storeSubscriptionStateSql()} AS subscription_filter_state FROM store_rows)`;
     const subscriptionWhere = subscriptionStatus === 'all' ? ''
       : subscriptionStatus === 'unverified' ? ' WHERE subscription_filter_state IS NULL' : ' WHERE subscription_filter_state = ?';
     if (subscriptionStatus !== 'all' && subscriptionStatus !== 'unverified') values.push(subscriptionStatus);
     const count = await c.env.DB.prepare(`${cte} SELECT count(*) AS total FROM filtered_stores${subscriptionWhere}`).bind(...values).first<{ total: number }>();
+    const subscriptionSort = storeSubscriptionSortSql();
+    const order = adminSortOrder(sort, {
+      handle: ['lower(handle)'], storeId: ["length(ltrim(store_id, '0'))", "ltrim(store_id, '0')"], campaignCount: ['campaign_count'],
+      status: ['status'], subscriptionState: ['subscription_filter_state'], plan: [`lower(${subscriptionSort.plan})`],
+      expiryAt: [subscriptionSort.expiryAt], nextStartsAt: [subscriptionSort.nextStartsAt],
+      installedAt: ['julianday(installed_at)'], updatedAt: ['julianday(updated_at)'],
+    }, 'store_id ASC');
     const rows = await c.env.DB.prepare(`${cte} SELECT * FROM filtered_stores${subscriptionWhere}
-      ORDER BY updated_at DESC, store_id LIMIT ? OFFSET ?`).bind(...values, page.limit, page.offset).all<Record<string, string | number | null>>();
+      ORDER BY ${order} LIMIT ? OFFSET ?`).bind(...values, page.limit, page.offset).all<Record<string, string | number | null>>();
     return c.json({ data: { total: count?.total ?? 0, items: rows.results.map((row) => ({
-      storeId: row.store_id, handle: row.handle, scope: row.scope, status: row.status, installedAt: row.installed_at, updatedAt: row.updated_at,
+      storeId: row.store_id, handle: row.handle, campaignCount: Number(row.campaign_count), scope: row.scope, status: row.status, installedAt: row.installed_at, updatedAt: row.updated_at,
       subscription: storeSubscriptionSummary(row, now),
     })) } });
   }));
@@ -304,6 +316,8 @@ export function registerInternalAdminRoutes(app: App): void {
   app.get('/internal/admin-read/v1/stores/:storeId/bundles', route(async (c) => c.json({ error: { code: 'SOURCE_UNAVAILABLE', source: 'bundles' } }, 503)));
   app.get('/internal/admin-read/v1/bundles', route(async (c) => c.json({ error: { code: 'SOURCE_UNAVAILABLE', source: 'bundles' } }, 503)));
   app.get('/internal/admin-read/v1/stores/:storeId/campaigns', route(async (c) => {
+    const sort = parseAdminListSort('campaigns', c.req.query('sortBy'), c.req.query('sortDirection'));
+    if (!sort) return c.json({ error: { code: 'INVALID_SORT' } }, 422);
     const storeId = c.req.param('storeId');
     if (!storeId) return c.json({ error: { code: 'NOT_FOUND' } }, 404);
     const store = await c.env.DB.prepare("SELECT handle FROM admin_stores WHERE store_id = ? AND status = 'installed'").bind(storeId).first<{ handle: string }>();
@@ -315,18 +329,20 @@ export function registerInternalAdminRoutes(app: App): void {
     if (query.length > 100) return c.json({ error: { code: 'INVALID_QUERY' } }, 422);
     if (status && !['draft', 'active', 'expired', 'scheduled', 'paused', 'ended'].includes(status)) return c.json({ error: { code: 'INVALID_STATUS' } }, 422);
     const repository = campaignRepository(c.env);
-    const result = await repository.listForAdmin({ storeId, query, status, ...page });
+    const result = await repository.listForAdmin({ storeId, query, status, ...page, ...sort });
     return c.json({ data: { total: result.total, items: result.items.map(({ campaign, publication, storeId, shopHandle }) => ({ ...campaignProjection(campaign, publication), storeId, shopHandle })) } });
   }));
 
   app.get('/internal/admin-read/v1/campaigns', route(async (c) => {
+    const sort = parseAdminListSort('campaigns', c.req.query('sortBy'), c.req.query('sortDirection'));
+    if (!sort) return c.json({ error: { code: 'INVALID_SORT' } }, 422);
     const page = pagination(c);
     const query = (c.req.query('query') ?? '').trim().toLocaleLowerCase();
     const status = c.req.query('status');
     if (!page) return c.json({ error: { code: 'INVALID_PAGINATION' } }, 422);
     if (query.length > 100) return c.json({ error: { code: 'INVALID_QUERY' } }, 422);
     if (status && !['draft', 'active', 'expired', 'scheduled', 'paused', 'ended'].includes(status)) return c.json({ error: { code: 'INVALID_STATUS' } }, 422);
-    const result = await campaignRepository(c.env).listForAdmin({ query, status, ...page });
+    const result = await campaignRepository(c.env).listForAdmin({ query, status, ...page, ...sort });
     return c.json({ data: { total: result.total, items: result.items.map(({ campaign, publication, storeId, shopHandle }) => ({ ...campaignProjection(campaign, publication), storeId, shopHandle })) } });
   }));
 

@@ -47,6 +47,55 @@ beforeEach(async () => {
 });
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
+it('counts every retained campaign once and sorts counts numerically before pagination', async () => {
+  const sessions = new D1SessionStore(testEnv.DB, '', () => new Date(now));
+  for (const [storeId, handle] of [['43', 'count-ten'], ['44', 'count-zero']]) {
+    await sessions.recordInstallation({ storeId, handle, scope: 'read_products', at: new Date(now).toISOString() });
+  }
+  await testEnv.DB.prepare("DELETE FROM quantity_breaks_campaigns WHERE shop_handle IN ('zhenghaonan', 'count-ten', 'count-zero')").run();
+  const rows = [['zhenghaonan', 2], ['count-ten', 10]] as const;
+  await testEnv.DB.batch(rows.flatMap(([handle, count]) => Array.from({ length: count }, (_, index) => testEnv.DB.prepare(
+    'INSERT INTO quantity_breaks_campaigns (shop_handle, id, campaign_json, revision, updated_at) VALUES (?, ?, ?, ?, ?)',
+  ).bind(handle, `count-${index}`, JSON.stringify({ id: `count-${index}`, status: ['draft', 'active', 'paused'][index % 3] }), 1, new Date(now).toISOString()))));
+  const read = async (query: string) => {
+    const response = await storeListResponse(query);
+    expect(response.status).toBe(200);
+    return (await response.json() as { data: { total: number; items: Array<{ storeId: string; campaignCount: number }> } }).data;
+  };
+  const asc = await read('sortBy=campaignCount&sortDirection=asc');
+  expect(asc.items.map(item => [item.storeId, item.campaignCount])).toEqual([['44', 0], ['42', 2], ['43', 10]]);
+  expect((await read('sortBy=campaignCount&sortDirection=desc&limit=1&offset=1')).items).toMatchObject([{ storeId: '42', campaignCount: 2 }]);
+  expect((await read('query=count-ten&sortBy=campaignCount&sortDirection=desc')).items).toMatchObject([{ storeId: '43', campaignCount: 10 }]);
+  await testEnv.DB.prepare("DELETE FROM quantity_breaks_campaigns WHERE shop_handle = 'count-ten' AND id = 'count-0'").run();
+  expect((await read('query=count-ten')).items).toMatchObject([{ campaignCount: 9 }]);
+});
+
+it('sorts stores before pagination with case-insensitive names and exact numeric IDs', async () => {
+  await testEnv.DB.batch([
+    testEnv.DB.prepare('INSERT INTO admin_stores VALUES (?, ?, ?, ?, ?, ?)').bind('9', 'alpha', '', 'installed', '2026-01-01', '2026-01-01'),
+    testEnv.DB.prepare('INSERT INTO admin_stores VALUES (?, ?, ?, ?, ?, ?)').bind('90071992547409931234', 'Bravo', '', 'installed', '2026-02-01', '2026-02-01'),
+  ]);
+  expect((await storeList('sortBy=handle&sortDirection=asc&limit=1&offset=1')).items.map(item => item.storeId)).toEqual(['90071992547409931234']);
+  expect((await storeList('sortBy=storeId&sortDirection=asc')).items.map(item => item.storeId)).toEqual(['9', '42', '90071992547409931234']);
+  expect((await storeList('sortBy=storeId&sortDirection=desc')).items.map(item => item.storeId)).toEqual(['90071992547409931234', '42', '9']);
+  for (const sortBy of ['status', 'subscriptionState', 'plan', 'expiryAt', 'nextStartsAt', 'installedAt', 'updatedAt']) {
+    expect((await storeList(`sortBy=${sortBy}&sortDirection=desc`)).total).toBe(3);
+  }
+  expect((await storeListResponse(new URLSearchParams({ sortBy: 'handle;DROP TABLE admin_stores', sortDirection: 'asc' }).toString())).status).toBe(422);
+  expect((await storeListResponse('sortBy=handle&sortDirection=invalid')).status).toBe(422);
+});
+
+it('sorts displayed subscription dates and plans with missing values last in both directions', async () => {
+  await new D1SessionStore(testEnv.DB, '', () => new Date(now)).recordInstallation({ storeId: '43', handle: 'later', scope: 'read_products', at: new Date(now).toISOString() });
+  await new D1SessionStore(testEnv.DB, '', () => new Date(now)).recordInstallation({ storeId: '44', handle: 'missing', scope: 'read_products', at: new Date(now).toISOString() });
+  await repository().writeSubscriptionSnapshot('app-a', 'zhenghaonan', [{ ...subscription, status: 'active', type: 'paid', isTrial: false, startAt: now - 1000, endAt: now + 1000, spuKey: 'alpha' }]);
+  await repository().writeEntitlement({ appKey: 'app-a', handle: 'later', state: 'grace', featureKeys: [], activeSubscriptionId: 'later', activeSpuKey: 'beta', validFrom: now - 5000, validUntil: now - 1000, graceUntil: now + 2000, autoRecurring: false, absenceConfirmations: 0 });
+  expect((await storeList('sortBy=expiryAt&sortDirection=asc')).items.map(item => item.storeId)).toEqual(['42', '43', '44']);
+  expect((await storeList('sortBy=expiryAt&sortDirection=desc')).items.map(item => item.storeId)).toEqual(['43', '42', '44']);
+  expect((await storeList('sortBy=plan&sortDirection=asc')).items.map(item => item.storeId)).toEqual(['42', '43', '44']);
+  expect((await storeList('sortBy=plan&sortDirection=desc')).items.map(item => item.storeId)).toEqual(['43', '42', '44']);
+});
+
 it('shows an ended unactive trial as expired while preserving its raw status and revoking application access', async () => {
   const service = new EntitlementService(repository(), {
     listSubscriptions: async () => ({ subscriptions: [subscription], lastPage: true }),

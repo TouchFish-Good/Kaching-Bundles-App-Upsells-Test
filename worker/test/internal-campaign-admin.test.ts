@@ -89,6 +89,21 @@ describe('developer-platform campaign operations', () => {
     expect(JSON.stringify(payload)).not.toContain('merchant-access-token');
   });
 
+  it('sorts every campaign data column before pagination and rejects unknown sorting', async () => {
+    await repository.save('merchant-alpha', { ...campaign, id: 'alpha', name: 'alpha', tiers: [campaign.tiers[0], { ...campaign.tiers[0], tierId: 'tier-2', displayOrder: 1, quantity: 3 }] }, 0);
+    await repository.save('merchant-alpha', { ...campaign, id: 'bravo', name: 'Bravo' }, 0);
+    for (const path of ['/internal/admin-read/v1/campaigns', '/internal/admin-read/v1/stores/42/campaigns']) {
+      const read = async (query: string) => worker.fetch(await signedRequest('GET', `${path}?${query}`), testEnv, createExecutionContext());
+      await expect((await read('sortBy=name&sortDirection=asc&limit=1&offset=1')).json()).resolves.toMatchObject({ data: { total: 3, items: [{ id: 'bravo' }] } });
+      await expect((await read('sortBy=tierCount&sortDirection=desc&limit=1')).json()).resolves.toMatchObject({ data: { items: [{ id: 'alpha' }] } });
+      for (const sortBy of ['shopHandle', 'status', 'platformDiscountState', 'scope', 'revision', 'updatedAt']) {
+        expect((await read(`sortBy=${sortBy}&sortDirection=asc`)).status, sortBy).toBe(200);
+      }
+      expect((await read('sortBy=invalid')).status).toBe(422);
+      expect((await read('sortBy=name&sortDirection=invalid')).status).toBe(422);
+    }
+  });
+
   it('lists campaigns across all installed stores with safe platform state', async () => {
     await new D1SessionStore(testEnv.DB, testEnv.TOKEN_ENCRYPTION_KEY, () => new Date(now)).upsert({
       handle: 'merchant-beta', storeId: '43', accessToken: 'merchant-beta-token', refreshToken: 'merchant-beta-refresh',

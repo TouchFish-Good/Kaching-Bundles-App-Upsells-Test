@@ -1,5 +1,6 @@
 import { normalizeOfferModules } from '../../../shared/offer-core.mjs';
 import { campaignForActivation, campaignWithConfirmedEnd, campaignsConflict, validateCampaign, type Campaign, type CampaignDraft, type CampaignScope, type CampaignStatus } from '../domain/campaign';
+import { adminSortOrder } from '../domain/admin-list-sorting';
 
 export class CampaignValidationError extends Error {}
 export class CampaignConflictError extends Error {}
@@ -54,7 +55,7 @@ export class D1CampaignRepository {
 
   async list(shopHandle: string): Promise<Campaign[]> { return this.rows(shopHandle); }
 
-  async listForAdmin(filters: { storeId?: string; query: string; status?: string; limit: number; offset: number }): Promise<{ total: number; items: Array<CampaignPublicationProjection & { storeId: string; shopHandle: string }> }> {
+  async listForAdmin(filters: { storeId?: string; query: string; status?: string; limit: number; offset: number; sortBy?: string; sortDirection?: 'asc' | 'desc' }): Promise<{ total: number; items: Array<CampaignPublicationProjection & { storeId: string; shopHandle: string }> }> {
     const clauses = ["s.status = 'installed'"];
     const values: string[] = [];
     if (filters.storeId) { clauses.push('s.store_id = ?'); values.push(filters.storeId); }
@@ -70,6 +71,15 @@ export class D1CampaignRepository {
       values.push(filters.status);
     }
     const from = `FROM quantity_breaks_campaigns c JOIN admin_stores s ON s.handle = c.shop_handle WHERE ${clauses.join(' AND ')}`;
+    const campaignStatus = "json_extract(c.campaign_json, '$.status')";
+    const platformState = `CASE WHEN p.state IS NULL OR ${campaignStatus} IN ('draft', 'ended') OR (coalesce(p.discount_id, '') = '' AND p.state != 'removed') THEN NULL WHEN p.state IN ('active', 'paused', 'removed') THEN p.state END`;
+    const scopeKind = "json_extract(c.campaign_json, '$.scope.kind')";
+    const order = filters.sortBy ? adminSortOrder({ sortBy: filters.sortBy, sortDirection: filters.sortDirection ?? 'asc' }, {
+      name: ["lower(json_extract(c.campaign_json, '$.name'))"], shopHandle: ['lower(s.handle)'],
+      status: [`CASE WHEN p.state IN ('publishing', 'activating', 'needs_reconciliation') THEN 3 WHEN ${campaignStatus} = 'draft' THEN 0 WHEN ${campaignStatus} = 'active' THEN 1 ELSE 2 END`],
+      platformDiscountState: [platformState], scope: [scopeKind, `CASE ${scopeKind} WHEN 'products' THEN json_array_length(c.campaign_json, '$.scope.productIds') WHEN 'collections' THEN json_array_length(c.campaign_json, '$.scope.collectionIds') ELSE 0 END`],
+      tierCount: ["json_array_length(c.campaign_json, '$.tiers')"], revision: ['c.revision'], updatedAt: ['julianday(c.updated_at)'],
+    }, 's.handle COLLATE NOCASE, s.store_id, c.updated_at DESC, c.id') : 's.handle COLLATE NOCASE, s.store_id, c.updated_at DESC, c.id';
     type AdminRow = Row & PublicationRow & { store_id: string; shop_handle: string; publication_state: PublicationState | null };
     const [count, page] = await this.database.batch([
       this.database.prepare(`SELECT count(*) AS total ${from}`).bind(...values),
@@ -77,7 +87,7 @@ export class D1CampaignRepository {
         p.state AS publication_state, p.discount_id, p.platform_node_id, p.owner, p.resume_status, p.last_verified_at, p.state_reason
         FROM quantity_breaks_campaigns c JOIN admin_stores s ON s.handle = c.shop_handle
         LEFT JOIN quantity_breaks_publications p ON p.shop_handle = c.shop_handle AND p.campaign_id = c.id
-        WHERE ${clauses.join(' AND ')} ORDER BY s.handle COLLATE NOCASE, s.store_id, c.updated_at DESC, c.id LIMIT ? OFFSET ?`)
+        WHERE ${clauses.join(' AND ')} ORDER BY ${order} LIMIT ? OFFSET ?`)
         .bind(...values, filters.limit, filters.offset),
     ]);
     return {

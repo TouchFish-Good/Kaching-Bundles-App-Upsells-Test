@@ -58,6 +58,22 @@ function storeSubscriptionSummaryCore(row: Record<string, string | number | null
 
 export const storeSubscriptionFilterStates = ['all', 'unknown', 'trial', 'active', 'grace', 'review_pending', 'inactive', 'unactive', 'pending', 'cancelled', 'expired', 'scheduled', 'unverified'] as const;
 
+// Sort the same summary fields displayed by the console, before SQL pagination.
+export function storeSubscriptionSortSql(): { plan: string; expiryAt: string; nextStartsAt: string } {
+  const field = (name: string) => `json_extract(CASE WHEN json_valid(subscription_json) THEN subscription_json ELSE 'null' END, '$.${name}')`;
+  const legacy = `(subscription_verified_at IS NULL
+    OR (subscription_json IS NOT NULL AND NOT json_valid(subscription_json))
+    OR (entitlement_last_verified_at > subscription_verified_at AND entitlement_state IN ('trial', 'active', 'grace')
+      AND (CASE WHEN entitlement_state = 'grace' THEN entitlement_grace_until ELSE entitlement_valid_until END IS NULL
+        OR CASE WHEN entitlement_state = 'grace' THEN entitlement_grace_until ELSE entitlement_valid_until END > subscription_now)))`;
+  return {
+    plan: `CASE WHEN ${legacy} THEN CASE WHEN entitlement_state IS NOT NULL THEN entitlement_plan END ELSE ${field('spuKey')} END`,
+    expiryAt: `CASE WHEN ${legacy} THEN CASE WHEN entitlement_state IS NOT NULL THEN coalesce(entitlement_grace_until, entitlement_valid_until) END
+      WHEN subscription_filter_state = 'grace' THEN entitlement_grace_until ELSE ${field('endAt')} END`,
+    nextStartsAt: `CASE WHEN (NOT ${legacy} OR entitlement_state IS NOT NULL) AND entitlement_next_display_from > subscription_now THEN entitlement_next_display_from END`,
+  };
+}
+
 // SQL counterpart of storeSubscriptionSummary, evaluated before counting/pagination.
 // JSON extraction is guarded so a damaged snapshot falls back to the entitlement.
 export function storeSubscriptionStateSql(): string {
