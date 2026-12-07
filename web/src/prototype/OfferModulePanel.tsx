@@ -1,3 +1,5 @@
+import type { OfferMoneyConflict, OfferMoneyRuleReference } from '../../../shared/offer-money-conflicts.mjs';
+import { MarketMoneyFeedback, getMarketMoneyIssue, marketMoneyRowId, focusMarketMoney, marketMoneyAmountRequired, type MarketMoneyFocus } from './MarketMoneyFeedback';
 import { offerMoneyText } from './offer-money-messages';
 import { MarketCombinationNotice } from './MarketCombinationNotice';
 import { getSpecifiedBundleMarketRows, type CombinationType } from './combination-policy';
@@ -28,7 +30,14 @@ import { campaignText } from "./campaign-editor-messages";
 import type { MarketsResponse } from "./market-config";
 import styles from "./offers.module.css";
 import controls from "./offer-module-controls.module.css";
+export type OfferMarketDraftTarget = { ruleId: string; marketId: string };
 type Props = {
+  moneyConflicts?: OfferMoneyConflict[];
+  moneyProductTitles?: Record<string, string>;
+  onMoneyProducts?: (products: Product[]) => void;
+  onLocateMoneyRule?: (rule: OfferMoneyRuleReference, marketId: string) => void;
+  moneyFocus?: MarketMoneyFocus;
+
   combinationTypes?: CombinationType[];
   device?: "desktop" | "mobile";
   onDeviceChange?: (device: "desktop" | "mobile") => void;
@@ -39,7 +48,7 @@ type Props = {
   locale: string;
   fetcher: typeof fetch;
   currencyCode: string;
-  onDraftError: (value: string) => void;
+  onDraftError: (value: string, target?: OfferMarketDraftTarget) => void;
   markets?: { state: "loading" | "ready" | "error"; data?: MarketsResponse };
   onRetryMarkets?: () => void;
 };
@@ -68,6 +77,7 @@ export function OfferModulePanel({
   markets,
   onRetryMarkets,
   combinationTypes = [],
+  moneyConflicts = [], moneyProductTitles = {}, onMoneyProducts, onLocateMoneyRule, moneyFocus,
 }: Props) {
   const dragSensor = useSensor(PointerSensor, { activationConstraint: { distance: 5 } });
   const [tab, setTab] = useState<"settings" | "style">("settings");
@@ -80,8 +90,10 @@ export function OfferModulePanel({
   const [loadError, setLoadError] = useState(false);
   const [retry, setRetry] = useState(0);
   const [amounts, setAmounts] = useState<Record<string, string>>({});
+  const [postApplyFocus, setPostApplyFocus] = useState<{ id: string; marketId: string; field: 'mode' | 'amount' }>();
   const [errors, setErrors] = useState<Record<string, string>>({});
   const pending = useRef(new Set<string>());
+  const handledMoneyFocus = useRef<number>();
   const latest = useRef(value);
   latest.current = value;
   const text = (key: Parameters<typeof offerText>[1]) => offerText(locale, key);
@@ -89,9 +101,10 @@ export function OfferModulePanel({
   const ct = (key: Parameters<typeof campaignText>[1]) => campaignText(locale, key);
   const ids = [...new Set(value.items.map((r) => r.productId))];
   const marketRows = kind === 'bundles' ? getSpecifiedBundleMarketRows(value, products, Object.fromEntries((markets?.data?.markets ?? []).map(market => [market.id, market.name]))) : [];
+  const loadMoneyNames = kind === 'bundles' && moneyConflicts.some(c => c.rules.some(r => r.kind === 'bundle'));
   const showMarketNotice = combinationTypes.length > 0 && marketRows.length > 0;
   useEffect(() => {
-    if ((!expanded && !showMarketNotice) || !ids.length) return;
+    if ((!expanded && !showMarketNotice && !loadMoneyNames) || !ids.length) return;
     const controller = new AbortController();
     setLoadError(false);
     void fetcher(
@@ -108,6 +121,7 @@ export function OfferModulePanel({
           ...current,
           ...Object.fromEntries(data.products.map((p) => [p.id, p])),
         }));
+        onMoneyProducts?.(data.products);
         let changed = false;
         const items = latest.current.items.map((rule) => {
           if (!pending.current.has(rule.ruleId)) return rule;
@@ -126,7 +140,16 @@ export function OfferModulePanel({
         if (!controller.signal.aborted) setLoadError(true);
       });
     return () => controller.abort();
-  }, [JSON.stringify([...ids].sort()), expanded, showMarketNotice, value.enabled, fetcher, retry]);
+  }, [JSON.stringify([...ids].sort()), expanded, showMarketNotice, loadMoneyNames, value.enabled, fetcher, retry, onMoneyProducts]);
+  useEffect(() => {
+    if (!moneyFocus || handledMoneyFocus.current === moneyFocus.revision || moneyFocus.kind !== (kind === 'bundles' ? 'bundle' : 'gift') || !value.items.some(r => r.ruleId === moneyFocus.id)) return;
+    setExpanded(true);
+    setTab('settings');
+    if (expanded && tab === 'settings' && markets?.state === 'ready') {
+      handledMoneyFocus.current = moneyFocus.revision;
+      window.requestAnimationFrame(() => focusMarketMoney(moneyFocus.kind, moneyFocus.id, moneyFocus.marketId, moneyFocus.field));
+    }
+  }, [moneyFocus, expanded, tab, markets?.state]);
   const patch = (id: string, change: Partial<OfferRule>) =>
     onChange({
       ...value,
@@ -134,6 +157,17 @@ export function OfferModulePanel({
         r.ruleId === id ? { ...r, ...change } : r,
       ),
     });
+  const reportDraftErrors = (next: Record<string, string>) => {
+    const first = Object.entries(next)[0];
+    const rule = first && value.items.find(r => first[0].startsWith(`${r.ruleId}:market:`));
+    const target = rule ? { ruleId: rule.ruleId, marketId: first[0].slice(`${rule.ruleId}:market:`.length) } : undefined;
+    onDraftError(first?.[1] ?? '', target);
+  };
+  useEffect(() => {
+    if (!postApplyFocus) return;
+    focusMarketMoney(kind === 'bundles' ? 'bundle' : 'gift', postApplyFocus.id, postApplyFocus.marketId, postApplyFocus.field);
+    setPostApplyFocus(undefined);
+  }, [postApplyFocus, value]);
   const replaceItems = (items: OfferRule[]) => {
     const retained = new Set(items.map((rule) => rule.ruleId));
     const retainDrafts = (drafts: Record<string, string>) =>
@@ -146,7 +180,7 @@ export function OfferModulePanel({
     for (const id of pending.current) {
       if (!retained.has(id)) pending.current.delete(id);
     }
-    onDraftError(Object.values(nextErrors)[0] ?? "");
+    reportDraftErrors(nextErrors);
     onChange({ ...value, items: items.map((rule, displayOrder) => ({ ...rule, displayOrder })) });
   };
   const selectProducts = (selected: string[]) => {
@@ -194,14 +228,14 @@ export function OfferModulePanel({
       next[rule.ruleId] = text("invalid");
     }
     setErrors(next);
-    onDraftError(Object.values(next)[0] ?? "");
+    reportDraftErrors(next);
   };
   const clearDraft = (key: string, allMarkets = false) => {
     const keep = ([id]: [string, string]) => id !== key && !(allMarkets && id.startsWith(`${key}:market:`));
     setAmounts(current => Object.fromEntries(Object.entries(current).filter(keep)));
     const next = Object.fromEntries(Object.entries(errors).filter(keep));
     setErrors(next);
-    onDraftError(Object.values(next)[0] ?? "");
+    reportDraftErrors(next);
   };
   const marketAmount = (rule: OfferRule, marketId: string, currency: string, input: string) => {
     const key = `${rule.ruleId}:market:${marketId}`;
@@ -213,7 +247,20 @@ export function OfferModulePanel({
       delete next[key];
     } catch { next[key] = text("invalid"); }
     setErrors(next);
-    onDraftError(Object.values(next)[0] ?? "");
+    reportDraftErrors(next);
+  };
+  const changeRuleMarketMode = (rule: OfferRule, marketId: string, currency: string, mode: 'auto_convert' | 'specified_amount') => {
+    const key = `${rule.ruleId}:market:${marketId}`;
+    if (mode === 'auto_convert') {
+      patch(rule.ruleId, { marketOverrides: { ...rule.marketOverrides, [marketId]: { mode: 'auto_convert' } } });
+      clearDraft(key);
+    } else {
+      patch(rule.ruleId, { marketOverrides: { ...rule.marketOverrides, [marketId]: { mode: 'specified_amount', currencyCode: currency, amountMinor: 0 } } });
+      setAmounts(current => ({ ...current, [key]: '' }));
+      const next = { ...errors, [key]: marketMoneyAmountRequired(locale) };
+      setErrors(next);
+      reportDraftErrors(next);
+    }
   };
   const labelPositionControl = (
             <div className={`${shared.styleBadgePosition} ${styles.badgePositions}`}><span>{text("labelPosition")}</span><div>
@@ -432,21 +479,13 @@ export function OfferModulePanel({
                       const override = rule.marketOverrides?.[market.id] ?? { mode: "auto_convert" as const };
                       const key = `${rule.ruleId}:market:${market.id}`;
                       const supported = market.enabled && market.specifiedAmountSupported && !!market.currencyCode;
-                      return <div key={market.id} data-offer-market={market.id} className={shared.tierMarketRow}>
+                      const issue = getMarketMoneyIssue(moneyConflicts, 'bundle', rule.ruleId, market.id);
+                      const rowId = marketMoneyRowId('bundle', rule.ruleId, market.id);
+                      return <div key={market.id} id={rowId} tabIndex={-1} data-offer-market={market.id} className={shared.tierMarketRow}>
                         <div><strong>{market.name}</strong><span>{market.currencyCode ?? (market.regionCurrencyCodes.join(" / ") || ct("currencyUnavailable"))}{market.enabled ? "" : ` · ${ct("disabled")}`}</span></div>
-                        <label>{ct("amountMode")}<select value={override.mode} disabled={!supported} onChange={event => {
-                          if (event.target.value === "auto_convert") {
-                            patch(rule.ruleId, { marketOverrides: { ...rule.marketOverrides, [market.id]: { mode: "auto_convert" } } });
-                            clearDraft(key);
-                          } else {
-                            // Keep an empty draft visibly invalid until an exact amount is entered.
-                            patch(rule.ruleId, { marketOverrides: { ...rule.marketOverrides, [market.id]: { mode: "specified_amount", currencyCode: market.currencyCode!, amountMinor: 0 } } });
-                            setAmounts(current => ({ ...current, [key]: "" }));
-                            const next = { ...errors, [key]: text("invalid") };
-                            setErrors(next);
-                            onDraftError(Object.values(next)[0] ?? "");
-                          }
-                        }}><option value="auto_convert">{ct("autoConvert")}</option><option value="specified_amount">{ct("specifyAmount")}</option></select></label>
+                        <div><label>{ct("amountMode")}<select value={override.mode} disabled={!supported} aria-invalid={!!issue} aria-describedby={issue ? `${rowId}-hint` : undefined} onChange={event => changeRuleMarketMode(rule, market.id, market.currencyCode!, event.target.value as 'auto_convert' | 'specified_amount')}><option value="auto_convert">{ct("autoConvert")}</option><option value="specified_amount">{ct("specifyAmount")}</option></select></label>
+                          <MarketMoneyFeedback id={`${rowId}-hint`} issue={issue} locale={locale} productTitles={{ ...moneyProductTitles, ...Object.fromEntries(Object.values(products).map(p => [p.id, p.title])) }} canApply={market.enabled && (issue?.source.mode === 'auto_convert' || supported && issue?.source.currencyCode === market.currencyCode)} onApply={() => { if (issue) { setPostApplyFocus({ id: rule.ruleId, marketId: market.id, field: issue.source.mode === 'specified_amount' ? 'amount' : 'mode' }); changeRuleMarketMode(rule, market.id, market.currencyCode!, issue.source.mode); } }} onLocate={() => { if (issue) onLocateMoneyRule?.(issue.source, market.id); }} />
+                        </div>
                         {override.mode === "specified_amount" && market.currencyCode && <label>{ct("marketAmount")} ({market.currencyCode})<input type="text" inputMode="decimal" disabled={!supported} value={amounts[key] ?? (override.amountMinor === undefined ? "" : formatMoneyInput(override.amountMinor, market.currencyCode))} aria-invalid={!!errors[key]} onChange={event => marketAmount(rule, market.id, market.currencyCode!, event.target.value)} />{errors[key] && <span role="alert">{errors[key]}</span>}</label>}
                         {!market.specifiedAmountSupported && <small>{ct("specifiedUnavailable")}</small>}
                       </div>;

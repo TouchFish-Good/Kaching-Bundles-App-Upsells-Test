@@ -1,3 +1,5 @@
+import { findOfferMoneyConflicts, type OfferMoneyRuleReference } from '../../../shared/offer-money-conflicts.mjs';
+import { MarketMoneyFeedback, getMarketMoneyIssue, marketMoneyRowId, focusMarketMoney, marketMoneySaveMessage, marketMoneyAmountRequired, type MarketMoneyFocus } from './MarketMoneyFeedback';
 import { MarketCombinationNotice } from './MarketCombinationNotice';
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -38,7 +40,7 @@ import { openEditorExitConfirmation } from './admin-feedback';
 import { editorSaveBarText } from './editor-save-bar-messages';
 import styles from "../pages/quantity-breaks.module.css";
 import { defaultOfferModule, validateOfferModule } from '../../../shared/offer-core.mjs';
-import { OfferModulePanel } from './OfferModulePanel';
+import { OfferModulePanel, type OfferMarketDraftTarget } from './OfferModulePanel';
 import { useOfferModulePreview } from './offer-preview-client';
 
 type Props = {
@@ -119,6 +121,12 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
   const newCampaignId = useRef(campaign?.id ?? `local-${crypto.randomUUID()}`);
   const styleRef = useRef<HTMLDetailsElement>(null);
   const tierPanelRefs = useRef<(HTMLDetailsElement | null)[]>([]);
+  const [moneyFocus, setMoneyFocus] = useState<MarketMoneyFocus>();
+  const moneyFocusRevision = useRef(0);
+  const [moneyProductTitles, setMoneyProductTitles] = useState<Record<string, string>>({});
+  const onMoneyProducts = useCallback((products: Product[]) => {
+    setMoneyProductTitles(current => products.some(p => current[p.id] !== p.title) ? { ...current, ...Object.fromEntries(products.map(p => [p.id, p.title])) } : current);
+  }, []);
   const [name, setName] = useState(campaign?.name ?? "");
   const [discountName, setDiscountName] = useState(campaign?.discountName ?? campaign?.name ?? "");
   const [saving, setSaving] = useState(false);
@@ -155,6 +163,16 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
   }, [tiers]);
   const [giftDraftError, setGiftDraftError] = useState('');
   const [bundleDraftError, setBundleDraftError] = useState('');
+  const [giftMarketErrorTarget, setGiftMarketErrorTarget] = useState<OfferMarketDraftTarget>();
+  const [bundleMarketErrorTarget, setBundleMarketErrorTarget] = useState<OfferMarketDraftTarget>();
+  const onGiftDraftError = useCallback((message: string, target?: OfferMarketDraftTarget) => { setGiftDraftError(message); setGiftMarketErrorTarget(target); }, []);
+  const onBundleDraftError = useCallback((message: string, target?: OfferMarketDraftTarget) => { setBundleDraftError(message); setBundleMarketErrorTarget(target); }, []);
+  const [postApplyTierFocus, setPostApplyTierFocus] = useState<{ id: string; marketId: string; field: 'mode' | 'amount' }>();
+  useEffect(() => {
+    if (!postApplyTierFocus) return;
+    focusMarketMoney('tier', postApplyTierFocus.id, postApplyTierFocus.marketId, postApplyTierFocus.field);
+    setPostApplyTierFocus(undefined);
+  }, [postApplyTierFocus, tiers]);
   const [widget, setWidget] = useState(() => campaign?.widget ? normalizeCampaignWidgetConfig(campaign.widget) : defaultCampaignWidgetConfig());
   const [activeStyleDevice, setActiveStyleDevice] = useState<'desktop' | 'mobile'>('desktop');
   const [previewMarketId, setPreviewMarketId] = useState('');
@@ -199,6 +217,18 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
   const giftPreview = useOfferModulePreview("gifts", gifts, offerPreviewContext, fetcher);
   const bundlePreview = useOfferModulePreview("bundles", bundles, offerPreviewContext, fetcher);
   const offerPreview = { gifts: giftPreview, bundles: bundlePreview };
+  const moneyConflicts = useMemo(() => gifts.enabled || bundles.enabled ? findOfferMoneyConflicts({ tiers, gifts, bundles }) : [], [tiers, gifts, bundles]);
+  const knownMoneyProducts = { ...Object.fromEntries([...giftPreview.products, ...bundlePreview.products].map(p => [p.id, p.title])), ...moneyProductTitles };
+  const locateMoneyRule = (rule: Pick<OfferMoneyRuleReference, 'kind' | 'id'>, marketId: string, field: 'mode' | 'amount' = 'mode') => {
+    if (rule.kind === 'tier') {
+      const index = tiers.findIndex(tier => tier.tierId === rule.id);
+      if (index < 0) return;
+      tierPanelRefs.current[index]?.setAttribute('open', '');
+      window.requestAnimationFrame(() => focusMarketMoney('tier', rule.id, marketId, field));
+    } else {
+      setMoneyFocus({ kind: rule.kind, id: rule.id, marketId, field, revision: ++moneyFocusRevision.current });
+    }
+  };
   const rawOfferValidation = giftDraftError || bundleDraftError || [...validateOfferModule(gifts, 'gifts', tiers), ...validateOfferModule(bundles, 'bundles', tiers)][0] || '';
   const offerValidation = offerValidationMessage(rawOfferValidation, i18n.language ?? 'en');
   const invalidOfferKind = giftDraftError ? 'gifts' : bundleDraftError ? 'bundles' : /^(?:Unknown )?gifts(?=[. ]|$)/.test(rawOfferValidation) ? 'gifts' : 'bundles';
@@ -348,8 +378,8 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
     const tier = tiers[index];
     updateTier(index, { marketOverrides: setMarketOverrideMode(tier.marketOverrides ?? {}, marketId, mode, currencyCode) });
     const key = `${tier.tierId}:${marketId}`;
-    setMarketAmountDrafts((current) => { const next = { ...current }; delete next[key]; return next; });
-    setMarketAmountErrors((current) => { const next = { ...current }; delete next[key]; return next; });
+    setMarketAmountDrafts((current) => { const next = { ...current }; if (mode === 'specified_amount') next[key] = ''; else delete next[key]; return next; });
+    setMarketAmountErrors((current) => { const next = { ...current }; if (mode === 'specified_amount') next[key] = marketMoneyAmountRequired(i18n.language ?? 'en'); else delete next[key]; return next; });
   };
   const changeMarketAmount = (index: number, marketId: string, currencyCode: string, value: string) => {
     const key = `${tiers[index].tierId}:${marketId}`;
@@ -405,11 +435,29 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
     if (saving) return;
     setSubmitted(true);
     if (validationError) {
+      if (marketAmountError && validationError === marketAmountError) {
+        const key = Object.keys(marketAmountErrors)[0];
+        const tier = tiers.find(t => key.startsWith(`${t.tierId}:`));
+        if (tier) { locateMoneyRule({ kind: 'tier', id: tier.tierId }, key.slice(`${tier.tierId}:`.length), 'amount'); notify(validationError, 'error'); return; }
+      }
+      const marketTarget = invalidOfferKind === 'gifts' ? giftMarketErrorTarget : bundleMarketErrorTarget;
+      if (validationError === offerValidation && marketTarget) {
+        locateMoneyRule({ kind: invalidOfferKind === 'gifts' ? 'gift' : 'bundle', id: marketTarget.ruleId }, marketTarget.marketId, 'amount');
+        notify(validationError, 'error');
+        return;
+      }
       if ((invalidDesktopColorKey || invalidMobileColorKey) && errorTarget.startsWith('widget-color-')) styleRef.current?.setAttribute("open", "");
       else if ((invalidTierIndex >= 0 || invalidPriceIndex >= 0 || invalidAmountIndex >= 0 || invalidMarketIndex >= 0) && name.trim()) tierPanelRefs.current[invalidTierIndex >= 0 ? invalidTierIndex : invalidAmountIndex >= 0 ? invalidAmountIndex : invalidMarketIndex >= 0 ? invalidMarketIndex : invalidPriceIndex]?.setAttribute("open", "");
       else settingsRef.current?.setAttribute("open", "");
       notify(validationError, "error");
       window.requestAnimationFrame(() => document.getElementById(errorTarget)?.focus());
+      return;
+    }
+    if (moneyConflicts.length) {
+      const conflict = moneyConflicts[0];
+      const target = conflict.rules.find(rule => getMarketMoneyIssue(moneyConflicts, rule.kind, rule.id, conflict.marketId)) ?? conflict.rules[0];
+      locateMoneyRule(target, conflict.marketId);
+      notify(marketMoneySaveMessage(i18n.language ?? 'en'), 'error');
       return;
     }
     if (!await checkOverlap()) { notify(ct('coverageBlocked'), "error"); return; }
@@ -506,8 +554,8 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
         <CampaignStyleEditor device={activeStyleDevice} value={activeStyle} onChange={changeActiveStyle} autoOpenColor={submitted ? invalidActiveColorKey : undefined} />
       </EditorPanel>
 
-      <OfferModulePanel device={activeStyleDevice} onDeviceChange={setActiveStyleDevice} kind="gifts" value={gifts} onChange={setGifts} tiers={tiers} locale={i18n.language ?? 'en'} fetcher={fetcher} currencyCode={shopCurrencyCode} markets={markets} onRetryMarkets={() => setMarketRefresh(count => count + 1)} onDraftError={setGiftDraftError} />
-      <OfferModulePanel device={activeStyleDevice} onDeviceChange={setActiveStyleDevice} kind="bundles" combinationTypes={enabledCombinationTypes} value={bundles} onChange={setBundles} tiers={tiers} locale={i18n.language ?? 'en'} fetcher={fetcher} currencyCode={shopCurrencyCode} markets={markets} onRetryMarkets={() => setMarketRefresh(count => count + 1)} onDraftError={setBundleDraftError} />
+      <OfferModulePanel device={activeStyleDevice} onDeviceChange={setActiveStyleDevice} kind="gifts" moneyConflicts={moneyConflicts} moneyProductTitles={knownMoneyProducts} onMoneyProducts={onMoneyProducts} onLocateMoneyRule={locateMoneyRule} moneyFocus={moneyFocus} value={gifts} onChange={setGifts} tiers={tiers} locale={i18n.language ?? 'en'} fetcher={fetcher} currencyCode={shopCurrencyCode} markets={markets} onRetryMarkets={() => setMarketRefresh(count => count + 1)} onDraftError={onGiftDraftError} />
+      <OfferModulePanel device={activeStyleDevice} onDeviceChange={setActiveStyleDevice} kind="bundles" moneyConflicts={moneyConflicts} moneyProductTitles={knownMoneyProducts} onMoneyProducts={onMoneyProducts} onLocateMoneyRule={locateMoneyRule} moneyFocus={moneyFocus} combinationTypes={enabledCombinationTypes} value={bundles} onChange={setBundles} tiers={tiers} locale={i18n.language ?? 'en'} fetcher={fetcher} currencyCode={shopCurrencyCode} markets={markets} onRetryMarkets={() => setMarketRefresh(count => count + 1)} onDraftError={onBundleDraftError} />
       {submitted && offerValidation && <p role="alert">{offerValidation}</p>}
       <DndContext sensors={[dragSensor]} collisionDetection={closestCenter} onDragEnd={handleTierDragEnd}><SortableContext items={tiers.map((tier) => tier.tierId)} strategy={verticalListSortingStrategy}><div className={styles.offerPanels}>{tiers.map((tier, index) => <SortableTierRow tier={tier} key={tier.tierId} label={tierDragText('reorderTier', tier)} hint={ct('reorderTierHint')} onKeyboardMove={(direction) => { const target = tiers[index + direction]; if (target) moveTier(tier.tierId, target.tierId); }}><div className={styles.tierPanelWithActions}><EditorPanel title={`${ct('offerBar')}#${index + 1}  ${tier.label || ct('untitledCampaign')}`} panelRef={(node) => { tierPanelRefs.current[index] = node; }}>
         <div className={styles.tierEditRow}>
@@ -528,9 +576,13 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
           {markets.state === "ready" && markets.data?.markets.map((market) => {
             const override = tier.marketOverrides?.[market.id] ?? { mode: "auto_convert" as const };
             const key = `${tier.tierId}:${market.id}`;
-            return <div key={market.id} className={styles.tierMarketRow}>
+            const issue = getMarketMoneyIssue(moneyConflicts, 'tier', tier.tierId, market.id);
+            const rowId = marketMoneyRowId('tier', tier.tierId, market.id);
+            return <div key={market.id} id={rowId} tabIndex={-1} className={styles.tierMarketRow}>
               <div><strong>{market.name}</strong><span>{market.currencyCode ?? (market.regionCurrencyCodes.join(" / ") || ct('currencyUnavailable'))}{market.enabled ? "" : ` · ${ct('disabled')}`}</span></div>
-              <label>{ct('amountMode')}<select value={override.mode} disabled={!market.enabled || !market.specifiedAmountSupported} onChange={(event) => changeMarketMode(index, market.id, event.target.value as MarketOverride["mode"], market.currencyCode!)}><option value="auto_convert">{ct('autoConvert')}</option><option value="specified_amount">{ct('specifyAmount')}</option></select></label>
+              <div><label>{ct('amountMode')}<select value={override.mode} disabled={!market.enabled || !market.specifiedAmountSupported} aria-invalid={!!issue} aria-describedby={issue ? `${rowId}-hint` : undefined} onChange={(event) => changeMarketMode(index, market.id, event.target.value as MarketOverride["mode"], market.currencyCode!)}><option value="auto_convert">{ct('autoConvert')}</option><option value="specified_amount">{ct('specifyAmount')}</option></select></label>
+                <MarketMoneyFeedback id={`${rowId}-hint`} issue={issue} locale={i18n.language ?? 'en'} productTitles={knownMoneyProducts} canApply={market.enabled && (issue?.source.mode === 'auto_convert' || market.specifiedAmountSupported && issue?.source.currencyCode === market.currencyCode)} onApply={() => { if (issue) { setPostApplyTierFocus({ id: tier.tierId, marketId: market.id, field: issue.source.mode === 'specified_amount' ? 'amount' : 'mode' }); changeMarketMode(index, market.id, issue.source.mode, market.currencyCode!); } }} onLocate={() => { if (issue) locateMoneyRule(issue.source, market.id); }} />
+              </div>
               {override.mode === "specified_amount" && market.currencyCode && <label>{ct('marketAmount')} ({market.currencyCode})<input type="text" inputMode="decimal" value={marketAmountDrafts[key] ?? (override.amountMinor === undefined ? "" : formatMoneyInput(override.amountMinor, market.currencyCode))} onChange={(event) => changeMarketAmount(index, market.id, market.currencyCode!, event.target.value)} aria-invalid={Boolean(marketAmountErrors[key])} />{marketAmountErrors[key] && <small role="alert">{marketAmountErrors[key]}</small>}</label>}
               {!market.specifiedAmountSupported && <small>{ct('specifiedUnavailable')}</small>}
             </div>;

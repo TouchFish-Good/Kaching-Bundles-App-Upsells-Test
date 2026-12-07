@@ -1275,3 +1275,9 @@ label:has(:global(input#schedule-never-expires)) input { cursor:pointer; }
 .translationRefreshButton[aria-busy="true"] svg { animation: listRefreshSpin .8s linear infinite; }
 @keyframes listRefreshSpin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .translationRefreshButton[aria-busy="true"] svg { animation: none; } }
+
+.marketMoneyHint { display:grid; gap:7px; padding:9px 10px; border-radius:6px; background:#fff7ed; color:#8a3f1f; font-size:12px; font-weight:400; line-height:1.45; overflow-wrap:anywhere; }
+.marketMoneyHint p { margin:0; }
+.marketMoneyActions { display:flex; flex-wrap:wrap; gap:6px; }
+.marketMoneyActions button { min-height:32px; border:1px solid #d8cabb; border-radius:4px; padding:4px 8px; color:inherit; background:#fff; font:inherit; cursor:pointer; }
+.marketMoneyActions button:disabled { opacity:.5; cursor:not-allowed; }
