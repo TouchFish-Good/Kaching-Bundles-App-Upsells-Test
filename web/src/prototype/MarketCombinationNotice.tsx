@@ -4,9 +4,9 @@ import styles from '../pages/quantity-breaks.module.css';
 
 // [product title, markets, actual specified-market discount limitation]
 const copy: Record<string, readonly [string, string, string]> = {
-  en: ['Product title', 'Markets', 'When these bundled products receive specified-market discounts, the Function-discounted lines do not combine with these store discounts in those markets: {{types}}.'],
-  'zh-hans': ['商品标题', '市场', '当以下捆绑商品命中指定市场金额优惠时，该次 Function 优惠商品行在对应市场不与以下主站折扣叠加：{{types}}。'],
-  'zh-hant': ['商品標題', '市場', '當以下捆綁商品命中指定市場金額優惠時，該次 Function 優惠商品行在對應市場不與以下主站折扣疊加：{{types}}。'],
+  en: ['Product title', 'Markets', 'Because the following bundled products have specified market amounts configured, they cannot combine with store product, order or shipping discounts in those markets.'],
+  'zh-hans': ['商品标题', '市场', '由于以下捆绑商品已配置指定市场金额，其在指定市场范围内不可与主站商品折扣、订单折扣及运费折扣叠加生效。'],
+  'zh-hant': ['商品標題', '市場', '由於以下捆綁商品已配置指定市場金額，其在指定市場範圍內不可與主站商品折扣、訂單折扣及運費折扣疊加生效。'],
   fr: ['Titre du produit', 'Marchés', 'Lorsque ces produits groupés bénéficient de remises propres au marché, les lignes remisées par Function ne se cumulent pas avec ces remises : {{types}}.'],
   de: ['Produkttitel', 'Märkte', 'Bei marktspezifischen Rabatten für diese Bundle-Produkte sind die durch Function rabattierten Positionen nicht mit diesen Rabatten kombinierbar: {{types}}.'],
   es: ['Título del producto', 'Mercados', 'Cuando estos productos de paquete reciben descuentos específicos del mercado, las líneas descontadas por Function no se combinan con estos descuentos: {{types}}.'],
@@ -22,6 +22,8 @@ const copy: Record<string, readonly [string, string, string]> = {
   vi: ['Tên sản phẩm', 'Thị trường', 'Khi các sản phẩm gói này nhận giảm giá riêng theo thị trường, các dòng được Function giảm giá không cộng dồn với các giảm giá sau: {{types}}.'],
 };
 
+const tierNames: Record<string, string> = {"en": "Tier name", "zh-hans": "档位名称", "zh-hant": "檔位名稱", "fr": "Nom du palier", "de": "Staffelname", "es": "Nombre del tramo", "it": "Nome della fascia", "nl": "Staffelnaam", "sv": "Nivånamn", "tr": "Kademe adı", "pt-br": "Nome da faixa", "ja": "段階名", "id": "Nama tingkatan", "ms": "Nama peringkat", "th": "ชื่อระดับ", "vi": "Tên bậc"};
+
 export function MarketCombinationNotice({ locale, rows, types, bundles = false }: { locale: string; rows: SpecifiedMarketCombinationRow[]; types: CombinationType[]; bundles?: boolean }) {
   if (!rows.length || !types.length) return null;
   const [title, markets, message] = copy[locale.toLowerCase()] ?? copy.en;
@@ -29,7 +31,7 @@ export function MarketCombinationNotice({ locale, rows, types, bundles = false }
   const names = types.map(type => campaignText(locale, type === 'product' ? 'otherProductDiscounts' : type === 'order' ? 'orderDiscounts' : 'shippingDiscounts')).join(separator);
   return <div className={styles.marketNotice} data-market-notice={bundles ? 'bundles' : 'tiers'}>
     <p>{bundles ? message.replace('{{types}}', names) : campaignText(locale, 'marketCombinationNotice', { types: names })}</p>
-    <table><thead><tr><th>{bundles ? title : campaignText(locale, 'tierLabel')}</th><th>{markets}</th></tr></thead>
+    <table><thead><tr><th>{bundles ? title : tierNames[locale.toLowerCase()] ?? tierNames.en}</th><th>{markets}</th></tr></thead>
       <tbody>{rows.map(row => <tr key={row.tierId}><td>{row.label}</td><td>{row.marketNames.join(separator)}</td></tr>)}</tbody>
     </table>
   </div>;
