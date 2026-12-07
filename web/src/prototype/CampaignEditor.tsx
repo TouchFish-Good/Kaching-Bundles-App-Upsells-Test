@@ -1,3 +1,4 @@
+import { MarketCombinationNotice } from './MarketCombinationNotice';
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { SaveBar } from "@shoplineos/app-bridge";
@@ -497,7 +498,7 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
         </div>
         <div className={styles.scheduleFields}><label className={styles.field}>{ct('startsAt')}<input id="schedule-starts-at" type="datetime-local" required value={startsAt} onChange={(event) => setStartsAt(event.target.value)} /></label><label className={styles.field}>{ct('endsAt')}<input id="schedule-ends-at" type="datetime-local" required={!neverExpires} disabled={neverExpires} value={endsAt} onChange={(event) => setEndsAt(event.target.value)} /></label><label><input id="schedule-never-expires" type="checkbox" checked={neverExpires} onChange={(event) => { setNeverExpires(event.target.checked); if (event.target.checked) setEndsAt(""); }} />{ct('neverExpires')}</label></div>
         <div className={styles.editorDivider} />
-        {enabledCombinationTypes.length > 0 && specifiedMarketRows.length > 0 && <div className={styles.marketNotice}><p>{ct('marketCombinationNotice', { types: enabledCombinationTypes.map((type) => type === 'product' ? ct('otherProductDiscounts') : type === 'order' ? ct('orderDiscounts') : ct('shippingDiscounts')).join(i18n.language?.toLowerCase().startsWith('zh') ? '、' : ', ') })}</p><table><thead><tr><th>{ct('tierLabel')}</th><th>{ct('marketAmounts')}</th></tr></thead><tbody>{specifiedMarketRows.map((row) => <tr key={row.tierId}><td>{row.label}</td><td>{row.marketNames.join(i18n.language?.toLowerCase().startsWith('zh') ? '、' : ', ')}</td></tr>)}</tbody></table></div>}
+        <MarketCombinationNotice locale={i18n.language ?? 'en'} rows={specifiedMarketRows} types={enabledCombinationTypes} />
         <div className={styles.combinationControls}><label><span>{ct('otherProductDiscounts')}</span><Toggle checked={combineProduct} onChange={() => setCombineProduct(!combineProduct)} label={ct('otherProductDiscounts')} /></label><label><span>{ct('orderDiscounts')}</span><Toggle checked={combineOrder} onChange={() => setCombineOrder(!combineOrder)} label={ct('orderDiscounts')} /></label><label><span>{ct('shippingDiscounts')}</span><Toggle checked={combineShipping} onChange={() => setCombineShipping(!combineShipping)} label={ct('shippingDiscounts')} /></label></div>
       </EditorPanel>
 
@@ -506,7 +507,7 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
       </EditorPanel>
 
       <OfferModulePanel device={activeStyleDevice} onDeviceChange={setActiveStyleDevice} kind="gifts" value={gifts} onChange={setGifts} tiers={tiers} locale={i18n.language ?? 'en'} fetcher={fetcher} currencyCode={shopCurrencyCode} markets={markets} onRetryMarkets={() => setMarketRefresh(count => count + 1)} onDraftError={setGiftDraftError} />
-      <OfferModulePanel device={activeStyleDevice} onDeviceChange={setActiveStyleDevice} kind="bundles" value={bundles} onChange={setBundles} tiers={tiers} locale={i18n.language ?? 'en'} fetcher={fetcher} currencyCode={shopCurrencyCode} markets={markets} onRetryMarkets={() => setMarketRefresh(count => count + 1)} onDraftError={setBundleDraftError} />
+      <OfferModulePanel device={activeStyleDevice} onDeviceChange={setActiveStyleDevice} kind="bundles" combinationTypes={enabledCombinationTypes} value={bundles} onChange={setBundles} tiers={tiers} locale={i18n.language ?? 'en'} fetcher={fetcher} currencyCode={shopCurrencyCode} markets={markets} onRetryMarkets={() => setMarketRefresh(count => count + 1)} onDraftError={setBundleDraftError} />
       {submitted && offerValidation && <p role="alert">{offerValidation}</p>}
       <DndContext sensors={[dragSensor]} collisionDetection={closestCenter} onDragEnd={handleTierDragEnd}><SortableContext items={tiers.map((tier) => tier.tierId)} strategy={verticalListSortingStrategy}><div className={styles.offerPanels}>{tiers.map((tier, index) => <SortableTierRow tier={tier} key={tier.tierId} label={tierDragText('reorderTier', tier)} hint={ct('reorderTierHint')} onKeyboardMove={(direction) => { const target = tiers[index + direction]; if (target) moveTier(tier.tierId, target.tierId); }}><div className={styles.tierPanelWithActions}><EditorPanel title={`${ct('offerBar')}#${index + 1}  ${tier.label || ct('untitledCampaign')}`} panelRef={(node) => { tierPanelRefs.current[index] = node; }}>
         <div className={styles.tierEditRow}>

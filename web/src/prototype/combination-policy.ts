@@ -41,3 +41,18 @@ export function getSpecifiedMarketCombinationRows(
       : [];
   });
 }
+
+export function getSpecifiedBundleMarketRows(
+  module: { enabled: boolean; items: { ruleId: string; productId: string; discountType: string; marketOverrides?: Record<string, { mode: string }> }[] },
+  products: Record<string, { title: string }>,
+  marketsById: Record<string, string>,
+): SpecifiedMarketCombinationRow[] {
+  if (!module.enabled) return [];
+  return module.items.flatMap((item) => {
+    if (item.discountType !== 'fixed_amount' && item.discountType !== 'fixed_price') return [];
+    const marketNames = Object.entries(item.marketOverrides ?? {})
+      .filter(([, override]) => override.mode === 'specified_amount')
+      .map(([id]) => marketsById[id] ?? id);
+    return marketNames.length ? [{ tierId: item.ruleId, label: products[item.productId]?.title ?? item.productId, marketNames }] : [];
+  });
+}

@@ -457,11 +457,11 @@ func TestV2NeutralMoneyFollowsMarketFixedAmounts(t *testing.T) {
 	r = strings.Replace(r, `{"tierId":"two","quantity":2,"discountType":"none"}`, `{"tierId":"two","quantity":2,"discountType":"percentage","discountValue":1000}`, 1)
 	r = strings.Replace(r, `{"tierId":"three","quantity":3,"discountType":"none"}`, `{"tierId":"three","quantity":3,"discountType":"fixed_amount","discountValue":1000,"marketOverrides":{"market-eu":{"mode":"specified_amount","amountMinor":200,"currencyCode":"EUR","currencyDecimals":2}}}`, 1)
 	for _, q := range []int64{2, 3} {
-		mainAmount := "3.60"
+		mainAmount, giftAmount, bundleAmount, mode := "4.00", "10.00", "2.50", "shop"
 		if q == 3 {
-			mainAmount = "6.00"
+			mainAmount, giftAmount, bundleAmount, mode = "6.00", "9.00", "2.25", "presentment"
 		}
-		assertTargets(t, serializedTargets(t, []string{r}, testLine("m", "p1", "20.00", "18.00", q), accessory("g", "ga", "gift", "a", "p1", 1), accessory("b", "bb", "bundle", "b", "p1", 1)), map[string]v2Target{"m": {q, mainAmount, "presentment", false}, "g": {1, "9.00", "presentment", false}, "b": {1, "2.25", "presentment", false}})
+		assertTargets(t, serializedTargets(t, []string{r}, testLine("m", "p1", "20.00", "18.00", q), accessory("g", "ga", "gift", "a", "p1", 1), accessory("b", "bb", "bundle", "b", "p1", 1)), map[string]v2Target{"m": {q, mainAmount, mode, false}, "g": {1, giftAmount, mode, false}, "b": {1, bundleAmount, mode, false}})
 	}
 }
 
@@ -469,11 +469,44 @@ func TestV2NeutralMoneyZeroDecimalMarket(t *testing.T) {
 	r := v2Rule(testOfferModule("all_eligible", offerItem("a", "ga", 2, 1, "fixed_price", 0)), testOfferModule("multiple", offerItem("b", "bb", 2, 1, "percentage", 2500)))
 	r = strings.Replace(r, `{"tierId":"two","quantity":2,"discountType":"none"}`, `{"tierId":"two","quantity":2,"discountType":"percentage","discountValue":1000}`, 1)
 	r = strings.Replace(r, `{"tierId":"three","quantity":3,"discountType":"none"}`, `{"tierId":"three","quantity":3,"discountType":"fixed_amount","discountValue":1000,"marketOverrides":{"market-eu":{"mode":"specified_amount","amountMinor":200,"currencyCode":"JPY","currencyDecimals":0}}}`, 1)
-	m, g, b := testLine("m", "p1", "20.00", "1800", 2), accessory("g", "ga", "gift", "a", "p1", 1), accessory("b", "bb", "bundle", "b", "p1", 1)
+	m, g, b := testLine("m", "p1", "20.00", "1800", 3), accessory("g", "ga", "gift", "a", "p1", 1), accessory("b", "bb", "bundle", "b", "p1", 1)
 	for _, l := range []*module.CartLineInput{m, g, b} {
 		l.Merchandise.ProductVariant.PriceSet.PresentmentMoney.CurrencyCode = "JPY"
 	}
 	g.Merchandise.ProductVariant.PriceSet.PresentmentMoney.Amount = "900"
 	b.Merchandise.ProductVariant.PriceSet.PresentmentMoney.Amount = "900"
-	assertTargets(t, serializedTargets(t, []string{r}, m, g, b), map[string]v2Target{"m": {2, "360", "presentment", false}, "g": {1, "900", "presentment", false}, "b": {1, "225", "presentment", false}})
+	assertTargets(t, serializedTargets(t, []string{r}, m, g, b), map[string]v2Target{"m": {3, "600", "presentment", false}, "g": {1, "900", "presentment", false}, "b": {1, "225", "presentment", false}})
+}
+
+func TestV2UnusedMarketBundleDoesNotChangeMainMoney(t *testing.T) {
+	item := offerItem("market-bundle", "bb", 2, 1, "fixed_price", 500)
+	item = strings.TrimSuffix(item, "}") + `,"marketOverrides":{"market-eu":{"mode":"specified_amount","amountMinor":400,"currencyCode":"EUR","currencyDecimals":2}}}`
+	rule := strings.Replace(v2Rule("", testOfferModule("multiple", item)), `"discountType":"none"`, `"discountType":"percentage","discountValue":1000`, 1)
+	for _, name := range []string{"absent", "unmatched", "locked", "no-saving"} {
+		t.Run(name, func(t *testing.T) {
+			r := rule
+			lines := []*module.CartLineInput{testLine("main", "p1", "20.00", "18.00", 2)}
+			if name != "absent" {
+				b := accessory("bundle", "bb", "bundle", "market-bundle", "p1", 1)
+				if name == "unmatched" {
+					setProperty(b, "_qb_rule", "another-rule")
+				}
+				if name == "locked" {
+					r = strings.Replace(r, `"operator":"gte","quantity":2`, `"operator":"gte","quantity":3`, 1)
+				}
+				if name == "no-saving" {
+					b.Merchandise.ProductVariant.PriceSet.PresentmentMoney.Amount = "3.00"
+				}
+				lines = append(lines, b)
+			}
+			assertTargets(t, serializedTargets(t, []string{r}, lines...), map[string]v2Target{"main": {2, "4.00", "shop", false}})
+		})
+	}
+	assertTargets(t, serializedTargets(t, []string{rule}, testLine("main", "p1", "20.00", "18.00", 2), accessory("bundle", "bb", "bundle", "market-bundle", "p1", 1)), map[string]v2Target{"main": {2, "3.60", "presentment", false}, "bundle": {1, "5.00", "presentment", false}})
+}
+
+func TestV2UnselectedMarketBundleDoesNotChooseMoney(t *testing.T) {
+	item := strings.TrimSuffix(offerItem("market", "bb", 2, 1, "fixed_price", 500), "}") + `,"marketOverrides":{"market-eu":{"mode":"specified_amount","amountMinor":400,"currencyCode":"EUR","currencyDecimals":2}}}`
+	r := strings.Replace(v2Rule("", testOfferModule("single", item, offerItem("free", "bc", 2, 1, "fixed_price", 0))), `"discountType":"none"`, `"discountType":"percentage","discountValue":1000`, 1)
+	assertTargets(t, serializedTargets(t, []string{r}, testLine("main", "p1", "20.00", "18.00", 2), accessory("market", "bb", "bundle", "market", "p1", 1), accessory("free", "bc", "bundle", "free", "p1", 1)), map[string]v2Target{"main": {2, "4.00", "shop", false}, "free": {1, "10.00", "shop", false}})
 }

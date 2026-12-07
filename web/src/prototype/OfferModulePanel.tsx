@@ -1,3 +1,5 @@
+import { MarketCombinationNotice } from './MarketCombinationNotice';
+import { getSpecifiedBundleMarketRows, type CombinationType } from './combination-policy';
 import shared from "../pages/quantity-breaks.module.css";
 import { useEffect, useRef, useState } from "react";
 import { DndContext, PointerSensor, closestCenter, useSensor } from "@dnd-kit/core";
@@ -26,6 +28,7 @@ import type { MarketsResponse } from "./market-config";
 import styles from "./offers.module.css";
 import controls from "./offer-module-controls.module.css";
 type Props = {
+  combinationTypes?: CombinationType[];
   device?: "desktop" | "mobile";
   onDeviceChange?: (device: "desktop" | "mobile") => void;
   kind: OfferModuleKind;
@@ -63,6 +66,7 @@ export function OfferModulePanel({
   onDraftError,
   markets,
   onRetryMarkets,
+  combinationTypes = [],
 }: Props) {
   const dragSensor = useSensor(PointerSensor, { activationConstraint: { distance: 5 } });
   const [tab, setTab] = useState<"settings" | "style">("settings");
@@ -83,8 +87,10 @@ export function OfferModulePanel({
   const title = text(kind);
   const ct = (key: Parameters<typeof campaignText>[1]) => campaignText(locale, key);
   const ids = [...new Set(value.items.map((r) => r.productId))];
+  const marketRows = kind === 'bundles' ? getSpecifiedBundleMarketRows(value, products, Object.fromEntries((markets?.data?.markets ?? []).map(market => [market.id, market.name]))) : [];
+  const showMarketNotice = combinationTypes.length > 0 && marketRows.length > 0;
   useEffect(() => {
-    if (!expanded || !ids.length) return;
+    if ((!expanded && !showMarketNotice) || !ids.length) return;
     const controller = new AbortController();
     setLoadError(false);
     void fetcher(
@@ -119,7 +125,7 @@ export function OfferModulePanel({
         if (!controller.signal.aborted) setLoadError(true);
       });
     return () => controller.abort();
-  }, [JSON.stringify([...ids].sort()), expanded, value.enabled, fetcher, retry]);
+  }, [JSON.stringify([...ids].sort()), expanded, showMarketNotice, value.enabled, fetcher, retry]);
   const patch = (id: string, change: Partial<OfferRule>) =>
     onChange({
       ...value,
@@ -264,6 +270,7 @@ export function OfferModulePanel({
           onChange={() => onChange({ ...value, enabled: !value.enabled })}
         />
       </header>
+      {showMarketNotice && <div className={styles.panelBody}><MarketCombinationNotice locale={locale} rows={marketRows} types={combinationTypes} bundles /></div>}
       {expanded && (
         <div id={`offer-config-${kind}`} className={styles.panelBody}>
           <div role="tablist" aria-label={title} className={controls.tabs}>

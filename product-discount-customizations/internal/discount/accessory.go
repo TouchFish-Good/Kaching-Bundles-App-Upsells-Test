@@ -214,35 +214,6 @@ func moneyFor(r discountRule, value *int64, overrides map[string]marketOverride,
 	return m
 }
 
-// Percentages and zero prices have no fixed currency of their own. Use the
-// campaign's monetary rules for the current market so all V2 line totals share
-// the same price set. Keep the original percentage/zero value unchanged.
-func moneyForDiscount(r discountRule, typ string, value *int64, overrides map[string]marketOverride, market string) offerMoney {
-	m := moneyFor(r, value, overrides, market)
-	if typ != "percentage" && m.amount != 0 {
-		return m
-	}
-	for _, tier := range r.Tiers {
-		context := moneyFor(r, tier.DiscountValue, tier.MarketOverrides, market)
-		if tier.DiscountType != "none" && tier.DiscountType != "percentage" && context.amount != 0 {
-			context.amount = m.amount
-			return context
-		}
-	}
-	for _, module := range []*offerModule{r.Gifts, r.Bundles} {
-		if !enabled(module) {
-			continue
-		}
-		for _, item := range module.Items {
-			context := moneyFor(r, item.DiscountValue, item.MarketOverrides, market)
-			if item.DiscountType != "percentage" && context.amount != 0 {
-				context.amount = m.amount
-				return context
-			}
-		}
-	}
-	return offerMoney{mode: "shop", currency: r.StoreCurrencyCode, decimals: r.StoreCurrencyDecimals, amount: m.amount}
-}
 func priceFor(l *module.CartLineInput, m offerMoney) (int64, bool) {
 	if l == nil || l.Merchandise == nil || l.Merchandise.ProductVariant == nil || l.Merchandise.ProductVariant.PriceSet == nil {
 		return 0, false
@@ -357,9 +328,12 @@ func ownsProduct(nodes []ruleNode, owner int, l *module.CartLineInput) bool {
 }
 
 type offerAllocation struct {
-	targets []*module.ProductDiscountTarget
-	money   offerMoney
-	total   int64
+	targets   []*module.ProductDiscountTarget
+	money     offerMoney
+	total     int64
+	neutral   bool
+	typ       string
+	accessory bool
 }
 
 func evaluateOffersV2(req *module.ProductDiscountCustomizationFunctionRequest, nodes []ruleNode) []candidate {
@@ -427,8 +401,8 @@ func evaluateOffersV2(req *module.ProductDiscountCustomizationFunctionRequest, n
 			if selected == nil || selected.DiscountType == "none" {
 				continue
 			}
-			money := moneyForDiscount(r, selected.DiscountType, selected.DiscountValue, selected.MarketOverrides, market)
-			group := offerAllocation{money: money}
+			money := moneyFor(r, selected.DiscountValue, selected.MarketOverrides, market)
+			group := offerAllocation{money: money, neutral: selected.DiscountType == "percentage" || money.amount == 0, typ: selected.DiscountType}
 			subtotal := int64(0)
 			bundle := selected.DiscountType == "bundle_fixed_amount" || selected.DiscountType == "bundle_fixed_price"
 			for _, l := range groups[id] {
@@ -524,8 +498,8 @@ func evaluateOffersV2(req *module.ProductDiscountCustomizationFunctionRequest, n
 				if m == r.Gifts {
 					role = "gift"
 				}
-				money := moneyForDiscount(r, item.DiscountType, item.DiscountValue, item.MarketOverrides, market)
-				a := offerAllocation{money: money}
+				money := moneyFor(r, item.DiscountValue, item.MarketOverrides, market)
+				a := offerAllocation{money: money, neutral: item.DiscountType == "percentage" || money.amount == 0, typ: item.DiscountType, accessory: true}
 				for _, l := range lines {
 					if remaining == 0 {
 						break
@@ -567,7 +541,7 @@ func evaluateOffersV2(req *module.ProductDiscountCustomizationFunctionRequest, n
 					options = append(options, a)
 				}
 			}
-			if invalid || !sameAllocationMoney(options) {
+			if invalid || !normalizeOfferMoney(options, append(append([]offerAllocation(nil), allocations...), options...), r, lines) || !sameAllocationMoney(options) {
 				invalid = true
 				break
 			}
@@ -595,7 +569,7 @@ func evaluateOffersV2(req *module.ProductDiscountCustomizationFunctionRequest, n
 		}
 		// A node cannot mix output money modes, currencies or precision. Conversion
 		// authority belongs to SHOPLINE; no rate is invented here.
-		if !sameAllocationMoney(allocations) {
+		if !normalizeOfferMoney(allocations, allocations, r, lines) || !sameAllocationMoney(allocations) {
 			continue
 		}
 		targets := []*module.ProductDiscountTarget{}
@@ -608,6 +582,62 @@ func evaluateOffersV2(req *module.ProductDiscountCustomizationFunctionRequest, n
 	}
 	return out
 }
+
+// Only monetary allocations that actually earned a discount choose the price
+// set. Percentage/free allocations follow that context to keep Function output
+// compatible, or retain shop money when no monetary allocation participates.
+func normalizeOfferMoney(allocations, participants []offerAllocation, r discountRule, lines []*module.CartLineInput) bool {
+	context := offerMoney{mode: "shop", currency: r.StoreCurrencyCode, decimals: r.StoreCurrencyDecimals}
+	found := false
+	for _, a := range participants {
+		if a.neutral || len(a.targets) == 0 {
+			continue
+		}
+		if found && moneyKey(context) != moneyKey(a.money) {
+			return false
+		}
+		context, found = a.money, true
+	}
+	byID := map[string]*module.CartLineInput{}
+	for _, l := range lines {
+		if l != nil && l.Id != nil {
+			byID[*l.Id] = l
+		}
+	}
+	for i := range allocations {
+		a := &allocations[i]
+		if !a.neutral {
+			continue
+		}
+		amount := a.money.amount
+		a.money = context
+		a.money.amount = amount
+		targets := []*module.ProductDiscountTarget{}
+		a.total = 0
+		typ := a.typ
+		if typ == "bundle_fixed_price" {
+			typ = "fixed_price"
+		}
+		for _, target := range a.targets {
+			line := byID[*target.CartLine.Id]
+			price, ok := priceFor(line, a.money)
+			if !ok {
+				return false
+			}
+			d, ok := multiply(reduction(price, amount, typ, a.accessory), *target.CartLine.Quantity)
+			if !ok || a.total > math.MaxInt64-d {
+				return false
+			}
+			if d > 0 {
+				a.total += d
+				targets = append(targets, lineTotal(line, *target.CartLine.Quantity, d, a.money))
+			}
+		}
+		a.targets = targets
+	}
+	return true
+}
+
 func sortedKeys[V any](values map[string]V) []string {
 	keys := make([]string, 0, len(values))
 	for k := range values {
