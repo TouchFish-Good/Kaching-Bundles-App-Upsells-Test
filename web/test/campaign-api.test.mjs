@@ -134,3 +134,14 @@ test('deletion polling preserves confirmed successes when a later result read fa
     assert.equal(result.operations[1].state, 'running');
   } finally { await vite.close(); }
 });
+
+test('campaign API preserves structured market money conflicts for merchant error details', async () => {
+ const vite = await createServer({server:{middlewareMode:true,hmr:false,ws:false},appType:'custom'});
+ try {
+  const {saveCampaign} = await vite.ssrLoadModule('/src/prototype/campaign-api.ts');
+  const moneyConflicts=[{marketId:'cn',rules:[{kind:'bundle',id:'a',index:0,productId:'p1',mode:'auto_convert'},{kind:'bundle',id:'b',index:1,productId:'p2',mode:'specified_amount',currencyCode:'CNY'}]}];
+  await assert.rejects(()=>saveCampaign({id:'c'},1,async()=>Response.json({error:'Unsafe mixed currency/money modes in gift/bundle publication.',code:'OFFER_MONEY_CONFLICT',moneyConflicts},{status:400})), error=>{
+   assert.equal(error.status,400); assert.deepEqual(error.moneyConflicts,moneyConflicts); return true;
+  });
+ } finally {await vite.close();}
+});

@@ -6,7 +6,7 @@ import { D1CampaignDiagnostics } from '../db/campaign-diagnostics';
 import { D1CampaignOperationRepository } from '../db/campaign-operations';
 import { requireShoplineSession, type AuthContext } from '../auth/session';
 import type { Env } from '../env';
-import { createAutomaticDiscount, deleteAutomaticDiscount, DiscountCreationPendingError, DiscountRejectedError, DiscountUncertainError, listAutomaticDiscountStates, pauseAutomaticDiscount, readAutomaticDiscountState, updateAutomaticDiscount, updateAutomaticDiscountSchedule, type AutomaticDiscountState } from '../services/discounts';
+import { createAutomaticDiscount, deleteAutomaticDiscount, OfferMoneyConflictError, DiscountCreationPendingError, DiscountRejectedError, DiscountUncertainError, listAutomaticDiscountStates, pauseAutomaticDiscount, readAutomaticDiscountState, updateAutomaticDiscount, updateAutomaticDiscountSchedule, type AutomaticDiscountState } from '../services/discounts';
 import { assertPublishedCollectionScopeUnchanged, fetchCollectionTitles, fetchShopCurrency, fetchStoreId, resolveCollectionMembers, writeCollectionVariables } from '../services/collection-publication';
 import { getCampaignProducts } from '../services/shopline-admin';
 import { refreshScopeHandleSnapshots } from '../services/scope-handle-snapshots';
@@ -18,6 +18,7 @@ type App = Hono<{ Bindings: Env; Variables: Variables }>;
 type BackgroundExecution = { waitUntil(promise: Promise<unknown>): void };
 
 function errorResponse(error: unknown): Response {
+  if (error instanceof OfferMoneyConflictError) return Response.json({ error: error.message, code: error.code, moneyConflicts: error.moneyConflicts }, { status: 400 });
   const message = error instanceof Error ? error.message : 'Campaign request failed.';
   const status = error instanceof SyntaxError || error instanceof CampaignValidationError ? 400 : error instanceof CampaignConflictError || error instanceof DiscountUncertainError ? 409 : error instanceof DiscountRejectedError ? 502 : 500;
   return Response.json({ error: message }, { status });

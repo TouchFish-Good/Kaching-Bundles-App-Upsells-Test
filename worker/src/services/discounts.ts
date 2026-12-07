@@ -1,3 +1,4 @@
+import { findOfferMoneyConflicts, type OfferMoneyConflict } from '../../../shared/offer-money-conflicts.mjs';
 import type { AuthContext } from '../auth/session';
 import type { Env } from '../env';
 import { resolvedDiscountName, validateCampaign, type CampaignDraft } from '../domain/campaign';
@@ -89,19 +90,16 @@ function compactOffer(module: OfferModuleConfig): Record<string, unknown> {
   };
 }
 
-function assertCompatibleOfferMoney(campaign: CampaignDraft): void {
-  const amounts = [...campaign.tiers.filter(tier => tier.discountType !== 'none'), ...[campaign.gifts, campaign.bundles].flatMap(module => module?.enabled ? module.items : [])];
-  const markets = new Set(amounts.flatMap(amount => Object.keys(amount.marketOverrides ?? {})));
-  for (const market of markets) {
-    const modes = new Set(amounts.flatMap(amount => {
-      const override = amount.marketOverrides?.[market];
-      const value = override?.mode === 'specified_amount' ? override.amountMinor : amount.discountValue;
-      // Percentages and zero amounts use the common market money context in V2.
-      if (amount.discountType === 'percentage' || value === 0) return [];
-      return [override?.mode === 'specified_amount' ? `${override.currencyCode}:${trustedCurrencyDecimals(override.currencyCode)}` : 'auto'];
-    }));
-    if (modes.size > 1) throw new Error('Unsafe mixed currency/money modes in gift/bundle publication.');
+export class OfferMoneyConflictError extends Error {
+  readonly code = 'OFFER_MONEY_CONFLICT';
+  constructor(readonly moneyConflicts: OfferMoneyConflict[]) {
+    super('Unsafe mixed currency/money modes in gift/bundle publication.');
   }
+}
+
+function assertCompatibleOfferMoney(campaign: CampaignDraft): void {
+  const conflicts = findOfferMoneyConflicts(campaign);
+  if (conflicts.length) throw new OfferMoneyConflictError(conflicts);
 }
 
 export function buildDiscountRule(campaign: CampaignDraft, currency: string): Record<string, unknown> {

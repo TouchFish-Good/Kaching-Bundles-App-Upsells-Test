@@ -1,3 +1,19 @@
+## 2026-12-07：保存报错定位市场、商品及档位（已获本批推送部署授权）
+
+- 保留同市场金额兼容限制，将冲突检测提取为共享模块并返回具体 marketId、规则类型／序号／ID、商品ID／档位名称、自动换算或指定市场金额及币种。Worker 保留原技术错误字符串用于兼容，新增 OFFER_MONEY_CONFLICT 和 moneyConflicts，校验失败响应HTTP 400；未修改Function折扣计算或创建真实活动。
+- 前端保存／发布失败时保留结构化信息，只在此类错误发生后读取认证商品及市场名称，显示「中国市场：捆绑商品 #1『商品 A』（自动换算）；捆绑商品 #2『商品 B』（指定金额 CNY）。请统一此市场的金额模式和币种」。名称读取失败仍显示序号／ID；不重试保存请求。原错误及其他接口失败继续使用原有提示。16种语言的名称／模式／修正建议均有对应文案，赠品固定0及百分比不进入金额冲突列表。
+- 验证：共享冲突定位2项、前端保存API／详细提示／既有文案和市场提示13项、Worker全部unit 34项通过；web及Worker TypeScript、web生产构建和git diff检查通过。Cloudflare集成测试（offer-publication、campaign-scope-update-routes）因既有本地运行器无法导入node:vm而未执行，不能标记通过。没有修改运行器配置或依赖。Playwright桌面／手机通知文字和关闭交互通过，页面异常0；本地截图/tmp/qb-money-conflict-qa，嵌入后台原生Toast及真实保存尚未实测。
+- 新增：shared/offer-money-conflicts.mjs、shared/offer-money-conflicts.d.mts、tests/offer-money-conflicts.test.mjs、web/src/prototype/offer-money-conflict-details.ts、web/test/offer-money-conflict-details.test.mjs。修改：worker/src/services/discounts.ts、worker/src/routes/campaigns.ts、worker/test/offer-money-context.unit.test.ts、web/src/prototype/campaign-api.ts、web/src/pages/quantity-breaks.tsx、web/test/campaign-api.test.mjs及本记录；同时保留上一批尚未推送的精简文案及测试。未删除文件。
+- 建议提交：fix(editor): identify conflicting markets and offer money rules。用户已确认推送并部署；实际提交与测试Worker版本以发布回执为准。
+
+## 2026-12-07：市场金额冲突及叠加提示澄清（随具体定位报错一并获授权）
+
+- 将 Unsafe mixed currency/money modes in gift/bundle publication. 在商家界面边界转换为16种语言的可操作说明：同一市场的非零固定金额规则须统一金额模式与币种，不再提示检查固定0元赠品；保持Worker技术错误及保存限制不变。
+- 捆绑 marketNotice 简化为购物车中的对应捆绑商品实际获得指定市场金额优惠时，本活动的优惠商品（含主商品）不能叠加所选折扣类型。自动换算说明仅保留店铺金额及平台汇率，不再重复冲突规则；16种语言同步精简，原有主档位提示未扩大修改。
+- 用户两份cart返回确认：原价捆绑B在两次均没有Function优惠，第一份获订单优惠48041.40 CNY，第二份折扣码status=unable、error_code=DISCOUNT_CODE_NOT_ALLOW_OVERLAY。第二份还改变了主商品数量及命中档位、新增了与B相同规格的赠品行，因此不是仅改变主商品金额模式的受控比较；尚不能唯一归因。不能把原价B解释为已获得市场金额优惠，或将错误归因于未达门槛。没有保存cart token／签名，没有操作真实购物车。
+- 本地验证：16语言技术错误泄漏回归及市场提示组件2项通过，TypeScript、web生产构建、git diff检查通过；Playwright桌面／手机渲染和捆绑启停通过，异常0，截图保留在/tmp/qb-market-notice-qa。Sparrow连接至合作伙伴后台，未能读取目标店铺请求。本批无Function算法变更、无推送部署。
+- 涉及文件：本记录、web/src/prototype/offer-money-messages.ts、offer-validation-messages.ts、MarketCombinationNotice.tsx、OfferModulePanel.tsx、web/test/offer-validation.test.mjs。建议提交：fix(editor): explain market money conflicts and discount stacking。
+
 ## 2026-12-07：市场提示文案及等宽列（本次已获推送部署授权）
 
 - 主档位 marketNotice 的「名称」改为「档位名称」，补齐16种后台语言对应表头；捆绑仍使用「商品标题」。按用户指定替换简繁中文捆绑提示，并同步英文，保留现有展示条件。

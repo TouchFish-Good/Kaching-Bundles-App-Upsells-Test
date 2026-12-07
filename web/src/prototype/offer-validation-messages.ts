@@ -1,3 +1,4 @@
+import { offerMoneyText } from './offer-money-messages';
 import type { AdminLocale } from './admin-locale';
 import { offerText } from './offer-messages';
 
@@ -35,6 +36,7 @@ const freeGift: Record<AdminLocale, string> = {
 
 /** Keep technical validation stable in the protocol; translate only at merchant-facing boundaries. */
 export function offerValidationMessage(error: string, locale: string): string {
+ if (error === 'Unsafe mixed currency/money modes in gift/bundle publication.') return offerMoneyText(locale, 'conflict');
  const match = /^(?:Unknown )?(gifts|bundles)(?=[. ]|$)/.exec(error);
  if (!match) return error;
  const module = match[1] as 'gifts' | 'bundles';

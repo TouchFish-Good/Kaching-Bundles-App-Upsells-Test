@@ -1,3 +1,4 @@
+import { offerMoneyText } from './offer-money-messages';
 import { MarketCombinationNotice } from './MarketCombinationNotice';
 import { getSpecifiedBundleMarketRows, type CombinationType } from './combination-policy';
 import shared from "../pages/quantity-breaks.module.css";
@@ -423,7 +424,7 @@ export function OfferModulePanel({
                     </>
                   )}
                   {kind === "bundles" && rule.discountType !== "percentage" && <div className={shared.tierMarkets}>
-                    <div className={shared.tierMarketsHeading}><b>{ct("marketAmounts")}</b><span>{ct("marketConversion")}</span></div>
+                    <div className={shared.tierMarketsHeading}><b>{ct("marketAmounts")}</b><span>{offerMoneyText(locale, "conversion")}</span></div>
                     {(!markets || markets.state === "loading") && <p role="status">{ct("loadingMarkets")}</p>}
                     {markets?.state === "error" && <p role="alert">{ct("marketUnavailable")} <button type="button" onClick={onRetryMarkets}>{text("retry")}</button></p>}
                     {markets?.state === "ready" && !markets.data?.markets.length && <p>{ct("noMarkets")}</p>}
