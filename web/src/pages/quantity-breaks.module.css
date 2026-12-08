@@ -1281,3 +1281,12 @@ label:has(:global(input#schedule-never-expires)) input { cursor:pointer; }
 .marketMoneyActions { display:flex; flex-wrap:wrap; gap:6px; }
 .marketMoneyActions button { min-height:32px; border:1px solid #d8cabb; border-radius:4px; padding:4px 8px; color:inherit; background:#fff; font:inherit; cursor:pointer; }
 .marketMoneyActions button:disabled { opacity:.5; cursor:not-allowed; }
+
+/* Product status remains visible beside an ellipsized title. */
+.marketNotice[data-market-notice="tiers"] table { table-layout:fixed; }
+.marketNotice[data-market-notice="tiers"] th:nth-child(1) { width:30%; }
+.marketNotice[data-market-notice="tiers"] th:nth-child(2) { width:20%; }
+.marketNotice[data-market-notice="tiers"] th:nth-child(3) { width:50%; }
+.productTitleWithStatus { display:inline-flex; align-items:center; gap:6px; min-width:0; max-width:100%; vertical-align:middle; }
+.productTitleWithStatus > span:first-child { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.productTitleWithStatus > .unpublishedBadge { display:inline-block; flex:none; overflow:visible; padding:3px 6px; border-radius:4px; background:linear-gradient(180deg, #fa6985, #fff8f9 199%); color:#bd002a; font-size:11px; font-weight:600; line-height:16px; white-space:nowrap; }

@@ -1,4 +1,5 @@
 import type { Tier } from './model';
+import { offerMarketOverrideForTier, type OfferRule } from '../../../shared/offer-core.mjs';
 
 export type CombinationType = 'product' | 'order' | 'shipping';
 export type CombinationSettings = {
@@ -10,7 +11,26 @@ export type SpecifiedMarketCombinationRow = {
   tierId: string;
   label: string;
   marketNames: string[];
+  sources?: Array<{ kind: 'tier' } | { kind: 'bundle'; productId: string }>;
+  allMarkets?: boolean;
 };
+type BundleMoney = Pick<OfferRule, 'ruleId' | 'productId' | 'discountType' | 'discountValue' | 'marketOverrides' | 'trigger'>;
+type BundleModule = { enabled: boolean; items: BundleMoney[] };
+
+function reachable(rule: BundleMoney, tiers: Tier[], tier: Tier): boolean {
+  if (rule.trigger.type === 'tiers') return rule.trigger.tierIds.includes(tier.tierId ?? '');
+  const min = tier.quantity;
+  const max = Math.min(Number.MAX_SAFE_INTEGER, ...tiers.filter(t => t.quantity > min).map(t => t.quantity - 1));
+  const { operator, quantity } = rule.trigger;
+  return operator === 'eq' ? min <= quantity && quantity <= max : operator === 'gt' ? max > quantity : max >= quantity;
+}
+
+function zeroDiscount(rule: BundleMoney, tier: Tier, marketId?: string): boolean {
+  if (rule.discountType === 'percentage') return rule.discountValue === 0;
+  if (rule.discountType !== 'fixed_amount') return false;
+  const override = offerMarketOverrideForTier(rule, tier, marketId);
+  return override !== null && (override?.mode === 'specified_amount' ? override.amountMinor : rule.discountValue) === 0;
+}
 
 const fixedDiscountTypes = new Set<Tier['discountType']>([
   'fixed_amount',
@@ -30,29 +50,41 @@ export function getEnabledCombinationTypes(settings: CombinationSettings): Combi
 export function getSpecifiedMarketCombinationRows(
   tiers: Tier[],
   marketsById: Record<string, string>,
+  bundles?: BundleModule,
+  activeMarketIds?: string[],
 ): SpecifiedMarketCombinationRow[] {
   return tiers.flatMap((tier) => {
-    if (!fixedDiscountTypes.has(tier.discountType)) return [];
-    const marketNames = Object.entries(tier.marketOverrides ?? {})
-      .filter(([, override]) => override.mode === 'specified_amount')
-      .map(([marketId]) => marketsById[marketId] ?? marketId);
-    return marketNames.length
-      ? [{ tierId: tier.tierId ?? '', label: tier.label || tier.tierId || '', marketNames }]
-      : [];
+    const items = bundles?.enabled ? bundles.items.filter(item => reachable(item, tiers, tier)) : [];
+    const marketIds = new Set([...Object.keys(tier.marketOverrides ?? {}), ...items.flatMap(item => Object.keys(item.marketOverrides ?? {}))]);
+    return [...marketIds].filter(id => !activeMarketIds || activeMarketIds.includes(id)).flatMap(marketId => {
+      const own = tier.marketOverrides?.[marketId];
+      const sources: NonNullable<SpecifiedMarketCombinationRow['sources']> = [];
+      if (fixedDiscountTypes.has(tier.discountType) && own?.mode === 'specified_amount' && (own.amountMinor ?? 0) > 0) sources.push({ kind: 'tier' });
+      for (const item of items) {
+        if (item.discountType === 'percentage') continue;
+        const override = offerMarketOverrideForTier(item, tier, marketId);
+        if (override?.mode === 'specified_amount' && override.amountMinor > 0 && !sources.some(source => source.kind === 'bundle' && source.productId === item.productId)) sources.push({ kind: 'bundle', productId: item.productId });
+      }
+      if (!sources.length) return [];
+      return [{ tierId: tier.tierId ?? '', label: tier.label || tier.tierId || '', marketNames: [marketsById[marketId] ?? marketId], sources }];
+    });
   });
 }
 
-export function getSpecifiedBundleMarketRows(
-  module: { enabled: boolean; items: { ruleId: string; productId: string; discountType: string; marketOverrides?: Record<string, { mode: string }> }[] },
-  products: Record<string, { title: string }>,
-  marketsById: Record<string, string>,
-): SpecifiedMarketCombinationRow[] {
-  if (!module.enabled) return [];
-  return module.items.flatMap((item) => {
-    if (item.discountType !== 'fixed_amount' && item.discountType !== 'fixed_price') return [];
-    const marketNames = Object.entries(item.marketOverrides ?? {})
-      .filter(([, override]) => override.mode === 'specified_amount')
-      .map(([id]) => marketsById[id] ?? id);
-    return marketNames.length ? [{ tierId: item.ruleId, label: products[item.productId]?.title ?? item.productId, marketNames }] : [];
+export function getZeroDiscountBundleMarketRows(module: BundleModule, tiers: Tier[], products: Record<string, { title: string }>, marketsById: Record<string, string>, locale = 'en', activeMarketIds?: string[]): SpecifiedMarketCombinationRow[] {
+  if (!module.enabled || activeMarketIds?.length === 0) return [];
+  return module.items.flatMap(item => {
+    const eligibleTiers = tiers.filter(tier => reachable(item, tiers, tier));
+    if (!eligibleTiers.length) return [];
+    const marketIds = activeMarketIds ?? [...new Set([...Object.keys(marketsById), ...Object.keys(item.marketOverrides ?? {}), ...eligibleTiers.flatMap(t => Object.keys(t.marketOverrides ?? {}))])];
+    const allMarkets = [undefined, ...marketIds].every(market => eligibleTiers.every(tier => zeroDiscount(item, tier, market)));
+    const marketNames = allMarkets ? [] : marketIds.flatMap(market => {
+      const zeroTiers = eligibleTiers.filter(tier => zeroDiscount(item, tier, market));
+      if (!zeroTiers.length) return [];
+      const name = marketsById[market] ?? market;
+      const labels = zeroTiers.map(t => t.label || t.tierId).join(/^(zh|ja)/i.test(locale) ? '、' : ', ');
+      return [zeroTiers.length === eligibleTiers.length ? name : /^(zh|ja)/i.test(locale) ? `${name}（${labels}）` : `${name} (${labels})`];
+    });
+    return allMarkets || marketNames.length ? [{ tierId: item.ruleId, label: products[item.productId]?.title ?? item.productId, marketNames, allMarkets }] : [];
   });
 }

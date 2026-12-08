@@ -31,7 +31,7 @@ type Props = { fetcher: typeof fetch; selectedIds: string[]; onChange: (ids: str
 
 export function CampaignProductPicker({ fetcher, selectedIds, onChange, locale, onPreviewProduct, inputId = 'campaign-product-search', pageSize = 50, autoPreviewFirst = false, mode = 'inline', selectionLimit, triggerLabel, compactTrigger = false, showSelectedItems = true, excludedIds = [], lazy = false, triggerIcon, inlineTrigger = false }: Props) {
   const copy = productPickerLabels(locale);
-  const productTitle = (item: Product) => item.title + (["draft", "archived"].includes(item.status ?? "") ? `（${unpublishedProductLabel(locale)}）` : "");
+  const productTitle = (item: Product) => <span className={styles.productTitleWithStatus}><span>{item.title}</span>{["draft", "archived"].includes(item.status ?? "") && <span data-product-unpublished className={styles.unpublishedBadge}>{locale === 'zh-Hans' ? '已下架' : locale === 'zh-Hant' ? '已下架' : unpublishedProductLabel(locale)}</span>}</span>;
   const [query, setQuery] = useState('');
   const [search, setSearch] = useState('');
   const composing = useRef(false);

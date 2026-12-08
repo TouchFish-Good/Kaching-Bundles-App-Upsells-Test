@@ -7,6 +7,24 @@ import { Simulate } from 'react-dom/test-utils';
 import { JSDOM } from 'jsdom';
 import { createServer } from 'vite';
 
+test('unpublished product status is a separate badge after the title in results and selected rows', async () => {
+  const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
+  const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost' });
+  const old = Object.fromEntries(['window','document','HTMLElement','IS_REACT_ACT_ENVIRONMENT'].map(k=>[k,globalThis[k]]));
+  Object.assign(globalThis,{window:dom.window,document:dom.window.document,HTMLElement:dom.window.HTMLElement,IS_REACT_ACT_ENVIRONMENT:true});
+  const root=createRoot(document.getElementById('root'));
+  try {
+    const {CampaignProductPicker}=await vite.ssrLoadModule('/src/prototype/CampaignProductPicker.tsx');
+    const fetcher=async()=>Response.json({products:[{id:'draft',title:'商品标题',status:'draft',imageUrl:null}],missingIds:[],nextPageInfo:null});
+    await act(async()=>root.render(React.createElement(CampaignProductPicker,{fetcher,selectedIds:['draft'],onChange(){},locale:'zh-Hans',mode:'dialog'})));
+    const badge=document.querySelector('[data-product-unpublished]');assert.ok(badge);assert.equal(badge.textContent,'已下架');assert.equal(badge.previousElementSibling.textContent,'商品标题');
+    await act(()=>[...document.querySelectorAll('button')].find(button=>button.textContent==='添加商品').click());
+    const result=document.querySelector('[role="dialog"] [data-product-unpublished]');
+    assert.equal(result.textContent,'已下架');assert.equal(result.previousElementSibling.textContent,'商品标题');
+    assert.equal(result.closest('label').querySelector('input').disabled,false);
+  } finally {await act(()=>root.unmount());Object.assign(globalThis,old);dom.window.close();await vite.close()}
+});
+
 test('product picker localizes the modal entry point outside Chinese and English', async () => {
   const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
   const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost' });

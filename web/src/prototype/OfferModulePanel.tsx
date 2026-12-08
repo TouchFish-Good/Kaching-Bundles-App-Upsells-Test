@@ -2,7 +2,7 @@ import type { OfferMoneyConflict, OfferMoneyRuleReference } from '../../../share
 import { MarketMoneyFeedback, getMarketMoneyIssue, marketMoneyRowId, focusMarketMoney, marketMoneyAmountRequired, type MarketMoneyFocus } from './MarketMoneyFeedback';
 import { offerMoneyText } from './offer-money-messages';
 import { MarketCombinationNotice } from './MarketCombinationNotice';
-import { getSpecifiedBundleMarketRows, type CombinationType } from './combination-policy';
+import { getZeroDiscountBundleMarketRows, type CombinationType } from './combination-policy';
 import shared from "../pages/quantity-breaks.module.css";
 import { useEffect, useRef, useState } from "react";
 import { DndContext, PointerSensor, closestCenter, useSensor } from "@dnd-kit/core";
@@ -100,8 +100,8 @@ export function OfferModulePanel({
   const title = text(kind);
   const ct = (key: Parameters<typeof campaignText>[1]) => campaignText(locale, key);
   const ids = [...new Set(value.items.map((r) => r.productId))];
-  const marketRows = kind === 'bundles' ? getSpecifiedBundleMarketRows(value, products, Object.fromEntries((markets?.data?.markets ?? []).map(market => [market.id, market.name]))) : [];
-  const loadMoneyNames = kind === 'bundles' && moneyConflicts.some(c => c.rules.some(r => r.kind === 'bundle'));
+  const marketRows = kind === 'bundles' ? getZeroDiscountBundleMarketRows(value, tiers, products, Object.fromEntries((markets?.data?.markets ?? []).filter(market => market.enabled).map(market => [market.id, market.name])), locale, markets?.state === 'ready' ? markets.data?.markets.filter(market => market.enabled).map(market => market.id) : undefined) : [];
+  const loadMoneyNames = kind === 'bundles' && value.enabled && (combinationTypes.length > 0 || moneyConflicts.some(c => c.rules.some(r => r.kind === 'bundle')));
   const showMarketNotice = combinationTypes.length > 0 && marketRows.length > 0;
   useEffect(() => {
     if ((!expanded && !showMarketNotice && !loadMoneyNames) || !ids.length) return;

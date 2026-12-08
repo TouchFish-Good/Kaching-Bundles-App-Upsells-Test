@@ -51,7 +51,8 @@ test('mixed market modes preserve editable combination settings, scoped notices 
     }
     const notice = document.querySelector('[class*="marketNotice"]');
     assert.ok(notice, 'the specified tier has a combination notice');
-    assert.deepEqual([...notice.querySelectorAll('tbody tr')].map((row) => [...row.cells].map((cell) => cell.textContent)), [['Specified tier', 'Japan']]);
+    assert.deepEqual([...notice.querySelectorAll('th')].map(cell => cell.textContent), ['Tier name', 'Markets', 'Source']);
+    assert.deepEqual([...notice.querySelectorAll('tbody tr')].map((row) => [...row.cells].map((cell) => cell.textContent)), [['Specified tier', 'Japan', 'Current tier discount settings']]);
     const name = document.getElementById('campaign-name');
     await act(() => Simulate.change(name, { target: { value: 'Mixed offer updated' } }));
     const save = [...document.querySelectorAll('button')].find((button) => button.textContent === 'Save');

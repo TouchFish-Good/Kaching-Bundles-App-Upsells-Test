@@ -96,3 +96,9 @@ Variant 选择进一步依赖 `ProductVariantCatalog`：它提供 `options`、`v
 共享保存校验仅返回所需市场补充金额缺失／币种不符的`bundle_market_amount_required`，不再报告触发档位之间的方式冲突。`MarketMoneyFeedback`仅提示捆绑市场行补填；`OfferModulePanel`将市场选择表达为补充金额设置。
 
 Go `bundleMoneyForSource`按实际主商品来源决定金额，保留中立规则归一化及配额池；同规则的不同有效金额分别分配，单选按规则合计选择，最终仍检查Function输出兼容。
+
+## 2026-12-08 预览来源与叠加说明
+
+`useCampaignPreviewProduct`统一管理活动范围首项和完整规格的只读加载，以范围键和AbortController隔离过期结果，也保护手动预览选择。`CampaignEditor`复用此状态，等待／缺失／失败时不显示无关模拟商品。
+
+`combination-policy`按触发数量区间及共享有效金额解析计算市场来源和零优惠行，`MarketCombinationNotice`展示三列来源或两列零优惠表；`combination-notice-messages`包含16种语言的简短提示。`CampaignProductPicker`统一在搜索结果、已选行和查看已选项中渲染独立下架标签。

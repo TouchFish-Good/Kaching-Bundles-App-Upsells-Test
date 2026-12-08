@@ -1365,7 +1365,8 @@ test('product selection dialog marks unpublished products without disabling sele
  await render(CampaignProductPicker,{mode:'dialog',selectedIds:[],onChange:()=>{},locale:'zh-Hans',fetcher:async()=>json({products:pickerProducts().map((p,i)=>({...p,status:i===0?'draft':'active'})),nextPageInfo:null})});
  await click(document.querySelector('button'));await settle();
  const rows=[...document.querySelectorAll('[role="dialog"] li label')];
- assert.match(rows[0].textContent,/Product a（下架）/);
+ assert.match(rows[0].textContent,/Product a/);
+ assert.equal(rows[0].querySelector('[data-product-unpublished]').textContent,'已下架');
  assert.ok(!rows[0].querySelector('input').disabled);
  assert.ok(!rows[1].textContent.includes('下架'));
 }));
