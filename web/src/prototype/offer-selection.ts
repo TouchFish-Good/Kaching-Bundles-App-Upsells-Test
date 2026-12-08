@@ -1,6 +1,8 @@
 import { useCallback, useState } from "react";
 import {
   offerEligible,
+  offerUnlockTier,
+  offerMarketOverrideForTier,
   offerDiscountMinor,
   offerQuota,
 } from "../../../shared/offer-core.mjs";
@@ -128,7 +130,11 @@ export function useOfferSelection({
           : offerEligible(rule, offerTiers, mainQuantity)
             ? count
             : 0;
-        let override = marketId ? rule.marketOverrides?.[marketId] : undefined;
+        const currentTier = [...offerTiers].sort((a, b) => b.quantity - a.quantity).find(tier => tier.quantity <= mainQuantity);
+        const moneyTier = eligible ? currentTier : offerUnlockTier(rule, offerTiers) ?? currentTier;
+        const resolvedOverride = kind === "bundles" ? offerMarketOverrideForTier(rule, moneyTier, marketId) : marketId ? rule.marketOverrides?.[marketId] : undefined;
+        const missingMarketAmount = resolvedOverride === null;
+        let override = resolvedOverride ?? undefined;
         const currencyIndependent = rule.discountType === "percentage" || rule.discountValue === 0;
         if (override?.mode === "auto_convert" && (currencyIndependent || pricingContext?.primary || (pricingContext?.shopCurrencyCode && pricingContext.shopCurrencyCode === currencyCode))) override = undefined;
         const needsConversion = !currencyIndependent && pricingContext && !pricingContext.primary && pricingContext.shopCurrencyCode !== currencyCode;
@@ -140,12 +146,12 @@ export function useOfferSelection({
           } else override = { mode: "auto_convert" };
         }
         // Unknown conversion / mismatching specified currency cannot produce a quoted discounted price.
-        const discountReady =
+        const discountReady = !missingMarketAmount && (
           !override ||
           (override.mode === "specified_amount" &&
             selected.every(
               (v) => v?.price?.currencyCode === override.currencyCode,
-            ));
+            )));
         const original = ready
           ? selected.reduce((n, v) => n + v!.price!.amountMinor, 0)
           : 0;

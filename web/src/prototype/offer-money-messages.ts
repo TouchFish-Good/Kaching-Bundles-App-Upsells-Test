@@ -1,90 +1,139 @@
 import { APP_LOCALES } from './admin-locale';
+import { offerText } from './offer-messages';
 
 // Merchant-facing explanations; technical protocol errors remain unchanged.
 const messages = {
   "zh-Hans": [
-    "市场金额设置冲突：同一市场的非零固定金额规则须使用一致的金额模式和币种。",
+    "市场金额设置冲突：同一市场中，可同时生效的非零固定金额优惠须使用相同金额模式和币种。",
     "购物车中的以下捆绑商品享受指定市场金额优惠时，本活动的优惠商品（含主商品）不可叠加{{types}}。",
-    "同一市场下，金额方式需与主商品的固定金额档位保持一致，优惠金额可单独设置。自动换算按店铺金额及 SHOPLINE 汇率计算。"
+    "{{discount}}跟随生效档位的市场设置。档位指定市场金额时，请填写本商品的对应市场金额；其余按店铺金额换算。",
+    "市场金额设置",
+    "不单独设置",
+    "设置市场金额"
   ],
   "zh-Hant": [
-    "市場金額設定衝突：同一市場的非零固定金額規則須使用一致的金額模式和幣別。",
+    "市場金額設定衝突：同一市場中，可同時生效的非零固定金額優惠須使用相同金額模式和幣別。",
     "購物車中的以下捆綁商品享有指定市場金額優惠時，本活動的優惠商品（含主商品）不可疊加{{types}}。",
-    "同一市場下，金額方式須與主商品的固定金額檔位保持一致，優惠金額可單獨設定。自動換算依商店金額及 SHOPLINE 匯率計算。"
+    "{{discount}}跟隨生效檔位的市場設定。檔位指定市場金額時，請填寫本商品的對應市場金額；其餘依商店金額換算。",
+    "市場金額設定",
+    "不另行設定",
+    "設定市場金額"
   ],
   "en": [
-    "Market amount conflict: nonzero fixed-amount rules within a market must use the same money mode and currency.",
+    "Market amount conflict: nonzero fixed discounts that can apply together in a market must use the same money mode and currency.",
     "When these bundled cart items receive specified market discounts, products discounted by this campaign, including the main product, cannot combine with {{types}}.",
-    "Within each market, use the same money mode as the main product’s fixed-amount tiers. Discount amounts can be set separately. Automatic conversion uses store amounts and SHOPLINE exchange rates."
+    "{{discount}} follows the active tier’s market settings. Enter this item’s market amount when the tier specifies one; other tiers use the store amount.",
+    "Market amount settings",
+    "No separate amount",
+    "Set market amount"
   ],
   "fr": [
-    "Conflit de montants : sur un même marché, les règles de montant fixe non nul doivent utiliser le même mode et la même devise.",
+    "Conflit de montants : les remises fixes non nulles pouvant s’appliquer ensemble sur un marché doivent utiliser le même mode et la même devise.",
     "Lorsque ces articles groupés du panier bénéficient de remises propres au marché, les produits remisés par cette campagne, dont le produit principal, ne se cumulent pas avec {{types}}.",
-    "Sur chaque marché, utilisez le même mode de montant que les paliers à montant fixe du produit principal. Les montants des remises se règlent séparément. La conversion utilise les montants de la boutique et les taux SHOPLINE."
+    "{{discount}} suit le marché du palier actif. Saisissez le montant de cet article si le palier en précise un ; sinon, le montant boutique est utilisé.",
+    "Montants par marché",
+    "Aucun montant distinct",
+    "Définir le montant"
   ],
   "de": [
-    "Konflikt bei Marktbeträgen: Feste Beträge über null müssen je Markt denselben Geldmodus und dieselbe Währung verwenden.",
+    "Konflikt bei Marktbeträgen: Gemeinsam mögliche feste Rabatte über null müssen je Markt denselben Geldmodus und dieselbe Währung verwenden.",
     "Erhalten diese Bundle-Artikel im Warenkorb marktspezifische Rabatte, sind die durch diese Aktion rabattierten Produkte einschließlich des Hauptprodukts nicht mit {{types}} kombinierbar.",
-    "Verwenden Sie je Markt denselben Geldmodus wie die Festbetragsstaffeln des Hauptprodukts. Rabattbeträge können separat eingestellt werden. Die Umrechnung nutzt Shop-Beträge und SHOPLINE-Wechselkurse."
+    "{{discount}} folgt den Markteinstellungen der aktiven Stufe. Geben Sie bei einer marktspezifischen Stufe den Betrag dieses Artikels ein; sonst gilt der Shop-Betrag.",
+    "Marktbetrag einstellen",
+    "Kein separater Betrag",
+    "Marktbetrag festlegen"
   ],
   "es": [
-    "Conflicto de importes: las reglas de importe fijo distinto de cero deben usar el mismo modo y moneda en cada mercado.",
+    "Conflicto de importes: los descuentos fijos distintos de cero que puedan aplicarse juntos en un mercado deben usar el mismo modo y moneda.",
     "Cuando estos artículos de paquete del carrito reciben descuentos específicos del mercado, los productos descontados por esta campaña, incluido el principal, no se combinan con {{types}}.",
-    "En cada mercado, usa el mismo modo de importe que los tramos de importe fijo del producto principal. Los importes de descuento se configuran por separado. La conversión usa importes de la tienda y tipos de cambio SHOPLINE."
+    "{{discount}} sigue el mercado del tramo activo. Introduce el importe de este artículo si el tramo especifica uno; los demás usan el importe de la tienda.",
+    "Importe por mercado",
+    "Sin importe separado",
+    "Fijar importe"
   ],
   "it": [
-    "Conflitto negli importi: le regole a importo fisso diverso da zero devono usare la stessa modalità e valuta in ogni mercato.",
+    "Conflitto negli importi: gli sconti fissi non nulli applicabili insieme in un mercato devono usare la stessa modalità e valuta.",
     "Quando questi articoli bundle nel carrello ricevono sconti specifici per mercato, i prodotti scontati da questa campagna, incluso il principale, non sono cumulabili con {{types}}.",
-    "In ogni mercato, usa la stessa modalità delle fasce a importo fisso del prodotto principale. Gli importi degli sconti si impostano separatamente. La conversione usa gli importi del negozio e i tassi SHOPLINE."
+    "{{discount}} segue il mercato del livello attivo. Inserisci l’importo di questo articolo se il livello lo specifica; altrimenti si usa quello del negozio.",
+    "Importi per mercato",
+    "Nessun importo separato",
+    "Imposta importo"
   ],
   "nl": [
-    "Conflict in marktbedragen: vaste bedragen boven nul moeten per markt dezelfde bedragmodus en valuta gebruiken.",
+    "Conflict in marktbedragen: vaste kortingen boven nul die samen kunnen gelden, moeten per markt dezelfde bedragmodus en valuta gebruiken.",
     "Als deze bundelartikelen in de winkelwagen marktspecifieke korting krijgen, combineren producten met campagnekorting, inclusief het hoofdproduct, niet met {{types}}.",
-    "Gebruik per markt dezelfde bedragmodus als de vastebedragstaffels van het hoofdproduct. Kortingsbedragen kunnen apart worden ingesteld. Omrekening gebruikt winkelbedragen en SHOPLINE-wisselkoersen."
+    "{{discount}} volgt de marktinstellingen van de actieve staffel. Vul het artikelbedrag in als de staffel een marktbedrag gebruikt; anders geldt het winkelbedrag.",
+    "Marktbedrag instellen",
+    "Geen apart bedrag",
+    "Marktbedrag instellen"
   ],
   "sv": [
-    "Konflikt i marknadsbelopp: fasta belopp över noll måste ha samma beloppsläge och valuta inom varje marknad.",
+    "Konflikt i marknadsbelopp: fasta rabatter över noll som kan gälla samtidigt måste ha samma beloppsläge och valuta inom marknaden.",
     "När dessa paketartiklar i varukorgen får marknadsspecifika rabatter kombineras kampanjens rabatterade produkter, inklusive huvudprodukten, inte med {{types}}.",
-    "Använd samma beloppsläge som huvudproduktens nivåer med fasta belopp på varje marknad. Rabattbelopp kan ställas in separat. Omräkning använder butikens belopp och SHOPLINE-växelkurser."
+    "{{discount}} följer den aktiva nivåns marknadsinställningar. Ange artikelns marknadsbelopp när nivån kräver det; annars används butikens belopp.",
+    "Marknadsbelopp",
+    "Inget separat belopp",
+    "Ange marknadsbelopp"
   ],
   "tr": [
-    "Pazar tutarı çakışması: sıfır olmayan sabit tutar kuralları aynı pazarda aynı tutar modunu ve para birimini kullanmalıdır.",
+    "Pazar tutarı çakışması: bir pazarda birlikte uygulanabilen sıfır olmayan sabit indirimler aynı tutar modunu ve para birimini kullanmalıdır.",
     "Sepetteki bu paket ürünlere pazara özel indirim uygulandığında, ana ürün dahil bu kampanyadan indirim alan ürünler {{types}} ile birleştirilemez.",
-    "Her pazarda ana ürünün sabit tutarlı kademeleriyle aynı tutar modunu kullanın. İndirim tutarları ayrı ayarlanabilir. Otomatik dönüşüm mağaza tutarlarını ve SHOPLINE kurlarını kullanır."
+    "{{discount}}, etkin kademenin pazar ayarlarını izler. Kademe pazar tutarı kullanıyorsa bu ürünün tutarını girin; diğer kademeler mağaza tutarını kullanır.",
+    "Pazar tutarı ayarları",
+    "Ayrı tutar yok",
+    "Pazar tutarı belirle"
   ],
   "pt-BR": [
-    "Conflito de valores: regras de valor fixo diferente de zero devem usar o mesmo modo e moeda em cada mercado.",
+    "Conflito de valores: descontos fixos diferentes de zero que possam ser aplicados juntos no mercado devem usar o mesmo modo e moeda.",
     "Quando estes itens de pacote no carrinho recebem descontos específicos do mercado, os produtos com desconto desta campanha, incluindo o principal, não acumulam {{types}}.",
-    "Em cada mercado, use o mesmo modo de valor das faixas de valor fixo do produto principal. Os valores dos descontos podem ser definidos separadamente. A conversão usa valores da loja e taxas SHOPLINE."
+    "{{discount}} segue o mercado da faixa ativa. Informe o valor deste item quando a faixa especificar um valor por mercado; as demais usam o valor da loja.",
+    "Valores por mercado",
+    "Sem valor separado",
+    "Definir valor"
   ],
   "ja": [
-    "市場金額の設定が競合しています。同じ市場のゼロ以外の固定金額ルールは、方式と通貨を統一してください。",
+    "市場金額の設定が競合しています。同じ市場で同時に適用される可能性があるゼロ以外の固定金額割引は、方式と通貨を統一してください。",
     "カート内の以下のセット商品に市場指定金額の割引が適用される場合、本キャンペーンの割引商品（主商品を含む）は{{types}}と併用できません。",
-    "同じ市場では、主商品の固定金額の段階と金額方式を統一してください。割引金額は個別に設定できます。自動換算には店舗金額とSHOPLINE為替レートを使用します。"
+    "{{discount}}は適用中の段階の市場設定に従います。段階に市場金額がある場合は、この商品の市場金額を入力してください。それ以外は店舗金額を使用します。",
+    "市場金額の設定",
+    "個別に設定しない",
+    "市場金額を設定"
   ],
   "id": [
-    "Konflik nominal pasar: aturan nominal tetap bukan nol dalam satu pasar harus memakai mode dan mata uang yang sama.",
+    "Konflik nominal pasar: diskon tetap bukan nol yang dapat berlaku bersama dalam satu pasar harus memakai mode dan mata uang yang sama.",
     "Saat item bundel ini dalam keranjang mendapat diskon khusus pasar, produk yang didiskon kampanye ini, termasuk produk utama, tidak digabungkan dengan {{types}}.",
-    "Di setiap pasar, gunakan mode nominal yang sama dengan tingkat nominal tetap produk utama. Nominal diskon dapat diatur terpisah. Konversi otomatis memakai nominal toko dan kurs SHOPLINE."
+    "{{discount}} mengikuti pasar tingkat aktif. Isi nominal item ini jika tingkat menetapkan nominal pasar; tingkat lain memakai nominal toko.",
+    "Pengaturan nominal pasar",
+    "Tanpa nominal terpisah",
+    "Atur nominal pasar"
   ],
   "ms": [
-    "Konflik amaun pasaran: peraturan amaun tetap bukan sifar dalam satu pasaran mesti menggunakan mod dan mata wang yang sama.",
+    "Konflik amaun pasaran: diskaun tetap bukan sifar yang boleh digunakan bersama dalam satu pasaran mesti menggunakan mod dan mata wang yang sama.",
     "Apabila item bundle ini dalam troli menerima diskaun khusus pasaran, produk yang didiskaun oleh kempen ini, termasuk produk utama, tidak digabungkan dengan {{types}}.",
-    "Dalam setiap pasaran, gunakan mod amaun yang sama dengan peringkat amaun tetap produk utama. Amaun diskaun boleh ditetapkan berasingan. Penukaran automatik menggunakan amaun kedai dan kadar SHOPLINE."
+    "{{discount}} mengikut tetapan pasaran peringkat aktif. Masukkan amaun item ini jika peringkat menetapkan amaun pasaran; selainnya menggunakan amaun kedai.",
+    "Tetapan amaun pasaran",
+    "Tiada amaun berasingan",
+    "Tetapkan amaun pasaran"
   ],
   "th": [
-    "การตั้งค่าจำนวนเงินขัดแย้งกัน กฎจำนวนเงินคงที่ที่ไม่ใช่ศูนย์ในตลาดเดียวกันต้องใช้รูปแบบและสกุลเงินเดียวกัน",
+    "การตั้งค่าจำนวนเงินขัดแย้งกัน ส่วนลดจำนวนเงินคงที่ที่ไม่ใช่ศูนย์ซึ่งอาจใช้พร้อมกันในตลาดเดียวกันต้องใช้รูปแบบและสกุลเงินเดียวกัน",
     "เมื่อสินค้าชุดต่อไปนี้ในรถเข็นได้รับส่วนลดจำนวนเงินเฉพาะตลาด สินค้าที่ได้รับส่วนลดจากแคมเปญนี้รวมถึงสินค้าหลักจะไม่สามารถรวมกับ{{types}}ได้",
-    "ในตลาดเดียวกัน ให้ใช้รูปแบบจำนวนเงินเดียวกับระดับจำนวนเงินคงที่ของสินค้าหลัก โดยกำหนดจำนวนส่วนลดแยกกันได้ การแปลงอัตโนมัติใช้จำนวนเงินร้านค้าและอัตรา SHOPLINE"
+    "{{discount}} จะใช้การตั้งค่าตลาดของระดับที่มีผล หากระดับกำหนดจำนวนเงินตลาด ให้ระบุจำนวนเงินของสินค้านี้ มิฉะนั้นจะใช้จำนวนเงินร้านค้า",
+    "ตั้งค่าจำนวนเงินตลาด",
+    "ไม่ตั้งค่าแยก",
+    "กำหนดจำนวนเงินตลาด"
   ],
   "vi": [
-    "Xung đột số tiền thị trường: quy tắc số tiền cố định khác không trong cùng thị trường phải dùng cùng chế độ và tiền tệ.",
+    "Xung đột số tiền thị trường: các giảm giá cố định khác không có thể áp dụng cùng nhau trong một thị trường phải dùng cùng chế độ và tiền tệ.",
     "Khi các sản phẩm gói này trong giỏ nhận giảm giá riêng theo thị trường, sản phẩm được chiến dịch giảm giá, gồm sản phẩm chính, không cộng dồn với {{types}}.",
-    "Trong mỗi thị trường, dùng cùng chế độ số tiền với các bậc số tiền cố định của sản phẩm chính. Số tiền giảm giá có thể đặt riêng. Quy đổi tự động dùng số tiền cửa hàng và tỷ giá SHOPLINE."
+    "{{discount}} theo thị trường của bậc đang áp dụng. Nhập số tiền của sản phẩm này nếu bậc chỉ định số tiền thị trường; các bậc khác dùng số tiền cửa hàng.",
+    "Cài đặt số tiền thị trường",
+    "Không đặt riêng",
+    "Đặt số tiền thị trường"
   ]
 } as const;
 
-export function offerMoneyText(locale: string, key: 'conflict' | 'notice' | 'conversion', types = ''): string {
-  const index = { conflict: 0, notice: 1, conversion: 2 }[key];
-  return messages[APP_LOCALES.find(code => code.toLowerCase() === locale.toLowerCase()) ?? 'en'][index].replace('{{types}}', types);
+export function offerMoneyText(locale: string, key: 'conflict' | 'notice' | 'conversion' | 'setting' | 'noMarketAmount' | 'setMarketAmount', types = '', discountType: 'fixed_price' | 'fixed_amount' = 'fixed_price'): string {
+  const index = { conflict: 0, notice: 1, conversion: 2, setting: 3, noMarketAmount: 4, setMarketAmount: 5 }[key];
+  return messages[APP_LOCALES.find(code => code.toLowerCase() === locale.toLowerCase()) ?? 'en'][index].replace('{{types}}', types).replace('{{discount}}', offerText(locale, discountType));
 }

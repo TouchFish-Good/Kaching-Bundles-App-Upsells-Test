@@ -240,8 +240,10 @@
             if(v)choice.slots[i]=v.id;
             return v;
           }):[];
-          const override=campaign.marketId?rule.marketOverrides?.[campaign.marketId]:undefined;
-          const converted=!override ? currency===shopCurrency || rule.discountType==='percentage' || (kind==='gifts' && rule.discountValue===0) : override.mode==='specified_amount' && override.currencyCode===currency;
+          const currentTier=campaign.tiers.filter(t=>t.quantity<=quantity).sort((a,b)=>b.quantity-a.quantity)[0];
+          const moneyTier=eligible?currentTier:OfferCore.offerUnlockTier(rule,campaign.tiers)||currentTier;
+          const override=kind==='bundles'?OfferCore.offerMarketOverrideForTier(rule,moneyTier,campaign.marketId):campaign.marketId?rule.marketOverrides?.[campaign.marketId]:undefined;
+          const converted=override===null?false:!override ? currency===shopCurrency || rule.discountType==='percentage' || rule.discountValue===0 : override.mode==='specified_amount' && override.currencyCode===currency;
           let ready=!!product && renderable && selected.every(sellable) && converted;
           const cap=OfferCore.offerQuota(rule,campaign.tiers,mainProducts(quantity));
           const original=ready?selected.reduce((sum,v)=>sum+v.priceMinor,0):0;
@@ -252,7 +254,7 @@
           const displayCap=eligible?cap:unlockTier?OfferCore.offerQuota(rule,campaign.tiers,mainProducts(unlockTier.quantity)):0;
           const displaySavings=ready?selected.reduce((sum,v,i)=>sum+(i<displayCap?OfferCore.offerDiscountMinor(v.priceMinor,rule,override):0),0):0;
           ready=ready && safeAmount(original) && safeAmount(savings) && safeAmount(original-savings) && safeAmount(displaySavings) && safeAmount(original-displaySavings);
-          return {kind,module,rule,product,eligible,choice,count,options,selected,ready,original,savings,displaySavings,unlockTier,soldOut,included:ready && eligible && (kind==='gifts' || choice.selected)};
+          return {kind,module,rule,override,product,eligible,choice,count,options,selected,ready,original,savings,displaySavings,unlockTier,soldOut,included:ready && eligible && (kind==='gifts' || choice.selected)};
         }).filter(c=>!c.soldOut && !(trusted && !c.product && entry.refs.some(ref=>ref.id===c.rule.productId && native.unpublished.get(ref.id)===ref.handle)));
         section.hidden=module.display?.hideUntilUnlocked===true && !cards.some(c=>c.eligible);
         if(section.hidden)section.style.display='none';
@@ -381,7 +383,7 @@
       const included=allCards.filter(c=>c.included);
       const original=included.reduce((n,c)=>n+c.original,0),savings=included.reduce((n,c)=>n+c.savings,0),count=included.reduce((n,c)=>n+c.count,0);
       const safe=[original,savings,count,original-savings].every(safeAmount);
-      quote={original:safe?original:0,savings:safe?savings:0,discounted:safe?original-savings:0,quantity:safe?count:0,safe,lines:safe?included.flatMap(c=>c.selected.map((v,i)=>({id:v.id,quantity:1,role:c.kind==='gifts'?'gift':'bundle',ruleId:c.rule.ruleId,showSavings:(c.module.display?.showSavings ?? c.rule.showSavings)!==false,productId:c.rule.productId,handle:c.product.handle,title:c.product.title,variantTitle:v.title,priceMinor:v.priceMinor,discountedMinor:v.priceMinor-(i<OfferCore.offerQuota(c.rule,campaign.tiers,mainProducts(quantity))?OfferCore.offerDiscountMinor(v.priceMinor,c.rule,campaign.marketId?c.rule.marketOverrides?.[campaign.marketId]:undefined):0)}))):[]};
+      quote={original:safe?original:0,savings:safe?savings:0,discounted:safe?original-savings:0,quantity:safe?count:0,safe,lines:safe?included.flatMap(c=>c.selected.map((v,i)=>({id:v.id,quantity:1,role:c.kind==='gifts'?'gift':'bundle',ruleId:c.rule.ruleId,showSavings:(c.module.display?.showSavings ?? c.rule.showSavings)!==false,productId:c.rule.productId,handle:c.product.handle,title:c.product.title,variantTitle:v.title,priceMinor:v.priceMinor,discountedMinor:v.priceMinor-(i<OfferCore.offerQuota(c.rule,campaign.tiers,mainProducts(quantity))?OfferCore.offerDiscountMinor(v.priceMinor,c.rule,c.override):0)}))):[]};
       if(!safe){invalidate();container.append(element(doc,'p','qb-offer-unavailable',copy('widget.offer_unavailable','Unavailable')));}
       if(focusedRule)for(const input of container.querySelectorAll('[data-offer-select],[data-offer-slot]'))if(input.closest('[data-offer-rule]')?.dataset.offerRule===focusedRule && (focusedSlot===undefined ? input.hasAttribute('data-offer-select') : input.dataset.offerSlot===focusedSlot))input.focus({preventScroll:true});
       return quote;

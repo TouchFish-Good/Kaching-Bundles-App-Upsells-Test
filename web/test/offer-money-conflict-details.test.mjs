@@ -19,6 +19,18 @@ test('money conflict details identify market, tier and bundle titles with their 
   assert.match(tiedMessage,/商品 A/);assert.match(tiedMessage,/商品 B/);
   const fallback=await campaignSaveErrorMessage(error,'zh-Hans',async()=>{throw Error('unavailable')});
   assert.match(fallback,/cn/);assert.match(fallback,/p1/);assert.match(fallback,/#1/);
+  const pairError=new CampaignApiError(400,error.message,undefined,[
+    {marketId:'cn',reason:'same_main_product',rules:conflicts[0].rules.slice(0,2)},
+    {marketId:'cn',reason:'different_main_products',rules:conflicts[0].rules.slice(1)},
+  ]);
+  const pairMessage=await campaignSaveErrorMessage(pairError,'zh-Hans',fetcher);
+  assert.match(pairMessage,/买三件/);assert.match(pairMessage,/商品 A/);assert.doesNotMatch(pairMessage,/商品 B|其余金额规则/);
+  const triggered=new CampaignApiError(400,error.message,undefined,[{marketId:'cn',reason:'bundle_trigger',rules:[conflicts[0].rules[1],conflicts[0].rules[0],{...conflicts[0].rules[0],id:'t4',index:2,label:'无关重复档位'}]}]);
+  const triggeredMessage=await campaignSaveErrorMessage(triggered,'zh-Hans',fetcher);
+  assert.match(triggeredMessage,/商品 A/);assert.match(triggeredMessage,/触发档位.*买三件/);assert.doesNotMatch(triggeredMessage,/无关重复档位|其余金额规则/);
+  triggered.moneyConflicts[0].rules[2].mode='auto_convert';
+  const mixedMessage=await campaignSaveErrorMessage(triggered,'zh-Hans',fetcher);
+  assert.match(mixedMessage,/买三件/);assert.match(mixedMessage,/无关重复档位/);assert.match(mixedMessage,/调整档位设置或触发条件/);
   let unrelatedCalls=0;assert.equal(await campaignSaveErrorMessage(Error('Other error'),'en',async()=>{unrelatedCalls++;}),'Other error');assert.equal(unrelatedCalls,0);
  }finally{await vite.close();}
 });

@@ -381,3 +381,23 @@ test('hide-until-unlocked collapses the entire empty group and restores its head
  p.selection.groups[0].cards=[];await render(OfferPreview,p);assert.equal(section().hidden,true);m.display.hideUntilUnlocked=false;await render(OfferPreview,p);assert.equal(section().hidden,false);
  }
 }));
+
+test('one bundle switches between its base and supplemental market price with the active fixed tier',()=>harness(async({vite,render,click})=>{
+ const {OfferPreview}=await vite.ssrLoadModule('/src/prototype/OfferPreview.tsx');
+ const {useOfferSelection}=await vite.ssrLoadModule('/src/prototype/offer-selection.ts');
+ const priced={...products[0],availability:'available',variants:products[0].variants.map(v=>({...v,availability:'available',price:{amountMinor:2000,currencyCode:'EUR',currencyDecimals:2}}))};
+ const tiers=[{tierId:'auto',quantity:2,label:'Auto',discountType:'fixed_price',discountValue:1000},{tierId:'market',quantity:3,label:'Market',discountType:'fixed_amount',discountValue:100,marketOverrides:{eu:{mode:'specified_amount',currencyCode:'EUR',amountMinor:200}}}];
+ const bundles=moduleFor('bundles',[{...rule('a'),discountType:'fixed_price',discountValue:500,marketOverrides:{eu:{mode:'specified_amount',currencyCode:'EUR',amountMinor:1200}}}]);
+ let latest;
+ function Form({quantity,discountType='fixed_price'}) {
+  latest=useOfferSelection({bundles:{...bundles,items:bundles.items.map(rule=>({...rule,discountType}))},preview:{state:'ready',products:[priced]},tiers,mainProductId:'main',mainQuantity:quantity,currencyCode:'EUR',marketId:'eu',pricingContext:{primary:false,shopCurrencyCode:'USD',autoExchangeRate:false,exchangeRate:2}});
+  return React.createElement(OfferPreview,{selection:latest,device:'desktop',locale:'en',translations:{},tiers,onUnlock(){},mainTotal:1000,mainReady:true,currencyCode:'EUR'});
+ }
+ await render(Form,{quantity:2});await click(document.querySelector('article'));
+ assert.equal(latest.savings,1000,'base USD 5 becomes EUR 10 using the verified fixed rate');
+ await render(Form,{quantity:3});assert.equal(latest.savings,800,'EUR 12 supplement applies only to the market tier');
+ await render(Form,{quantity:2});assert.equal(latest.savings,1000);
+ await render(Form,{quantity:3,discountType:'fixed_amount'});assert.equal(latest.savings,1200,'the market reduction is independent from the main discount');
+ await render(Form,{quantity:2,discountType:'fixed_amount'});assert.equal(latest.savings,1000,'automatic tier uses the converted base reduction');
+ assert.equal(bundles.items[0].marketOverrides.eu.amountMinor,1200);
+}));

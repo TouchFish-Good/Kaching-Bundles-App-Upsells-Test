@@ -4,16 +4,17 @@ import { CampaignApiError } from './campaign-api';
 import { campaignText } from './campaign-editor-messages';
 import { offerText } from './offer-messages';
 import { offerValidationMessage } from './offer-validation-messages';
+import { getMarketMoneyIssue, marketMoneyIssueText, marketMoneyRuleLabel } from './MarketMoneyFeedback';
 
 const corrections = {
-  'zh-Hans': '请统一此市场的金额模式和币种。', 'zh-Hant': '請統一此市場的金額模式和幣別。',
-  en: 'Use the same money mode and currency in this market.', fr: 'Utilisez le même mode de montant et la même devise sur ce marché.',
-  de: 'Verwenden Sie in diesem Markt denselben Geldmodus und dieselbe Währung.', es: 'Usa el mismo modo de importe y moneda en este mercado.',
-  it: 'Usa la stessa modalità e valuta in questo mercato.', nl: 'Gebruik dezelfde bedragmodus en valuta in deze markt.',
-  sv: 'Använd samma beloppsläge och valuta på denna marknad.', tr: 'Bu pazarda aynı tutar modunu ve para birimini kullanın.',
-  'pt-BR': 'Use o mesmo modo de valor e moeda neste mercado.', ja: 'この市場の金額方式と通貨を統一してください。',
-  ms: 'Gunakan mod amaun dan mata wang yang sama dalam pasaran ini.', id: 'Gunakan mode nominal dan mata uang yang sama di pasar ini.',
-  th: 'ใช้รูปแบบจำนวนเงินและสกุลเงินเดียวกันในตลาดนี้', vi: 'Dùng cùng chế độ số tiền và tiền tệ trong thị trường này.',
+  'zh-Hans': '同时生效的优惠需使用相同金额方式和币种。', 'zh-Hant': '同時生效的優惠須使用相同金額方式和幣別。',
+  en: 'Discounts that can apply together must use the same money mode and currency.', fr: 'Les remises pouvant s’appliquer ensemble doivent utiliser le même mode et la même devise.',
+  de: 'Gemeinsam mögliche Rabatte müssen denselben Geldmodus und dieselbe Währung verwenden.', es: 'Los descuentos que puedan aplicarse juntos deben usar el mismo modo y moneda.',
+  it: 'Gli sconti applicabili insieme devono usare la stessa modalità e valuta.', nl: 'Kortingen die samen kunnen gelden, moeten dezelfde bedragmodus en valuta gebruiken.',
+  sv: 'Rabatter som kan gälla samtidigt måste ha samma beloppsläge och valuta.', tr: 'Birlikte uygulanabilen indirimler aynı tutar modunu ve para birimini kullanmalıdır.',
+  'pt-BR': 'Descontos que possam ser aplicados juntos devem usar o mesmo modo e moeda.', ja: '同時に適用される可能性がある割引は金額方式と通貨を統一してください。',
+  ms: 'Diskaun yang boleh digunakan bersama mesti menggunakan mod amaun dan mata wang yang sama.', id: 'Diskon yang dapat berlaku bersama harus memakai mode nominal dan mata uang yang sama.',
+  th: 'ส่วนลดที่อาจใช้พร้อมกันต้องใช้รูปแบบจำนวนเงินและสกุลเงินเดียวกัน', vi: 'Các giảm giá có thể áp dụng cùng nhau phải dùng cùng chế độ số tiền và tiền tệ.',
 };
 
 const otherRules = {
@@ -52,7 +53,14 @@ function validConflicts(value: unknown): value is OfferMoneyConflict[] {
 export async function campaignSaveErrorMessage(error: unknown, locale: string, fetcher: typeof fetch): Promise<string> {
   const fallback = offerValidationMessage(error instanceof Error ? error.message : String(error), locale);
   if (!(error instanceof CampaignApiError) || !validConflicts(error.moneyConflicts)) return fallback;
-  const conflicts = error.moneyConflicts.map(summarizeConflict);
+  // One actionable pair per market keeps save failures short. The editor shows
+  // every affected field; older grouped responses retain their compact summary.
+  const seenMarkets = new Set<string>();
+  const conflicts = error.moneyConflicts.flatMap(conflict => {
+    if (conflict.reason && seenMarkets.has(conflict.marketId)) return [];
+    seenMarkets.add(conflict.marketId);
+    return [conflict.reason ? { ...conflict, remaining: undefined } : summarizeConflict(conflict)];
+  });
   const productIds = [...new Set(conflicts.flatMap(c => c.rules.flatMap(r => r.productId ? [r.productId] : [])))];
   const products = new Map<string, string>();
   const markets = new Map<string, string>();
@@ -78,6 +86,14 @@ export async function campaignSaveErrorMessage(error: unknown, locale: string, f
   const chinese = language.startsWith('zh');
   const modeLabel = (rule: OfferMoneyRuleReference) => `${campaignText(language, rule.mode === 'auto_convert' ? 'autoConvert' : 'specifyAmount')}${rule.mode === 'specified_amount' ? ` ${rule.currencyCode}` : ''}`;
   return conflicts.map(conflict => {
+    if (conflict.reason === 'bundle_trigger' || conflict.reason === 'bundle_market_amount_required') {
+      const bundle = conflict.rules.find(rule => rule.kind === 'bundle');
+      const issue = bundle && getMarketMoneyIssue([conflict], 'bundle', bundle.id, conflict.marketId);
+      if (bundle && issue) {
+        const titles = Object.fromEntries(products);
+        return `${markets.get(conflict.marketId) ?? conflict.marketId}${chinese ? '：' : ': '}${marketMoneyRuleLabel(bundle, language, titles)}${chinese ? '：' : ': '}${marketMoneyIssueText(issue, language, titles)}`;
+      }
+    }
     const entries = conflict.rules.map(rule => {
       const role = rule.kind === 'tier' ? campaignText(language, 'offerBar') : offerText(language, rule.kind === 'bundle' ? 'bundles' : 'gifts');
       const title = rule.kind === 'tier' ? rule.label : products.get(rule.productId!) ?? rule.productId;

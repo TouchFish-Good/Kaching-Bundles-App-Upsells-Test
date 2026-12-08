@@ -88,3 +88,11 @@ Variant 选择进一步依赖 `ProductVariantCatalog`：它提供 `options`、`v
 ## 最终独立审阅整合修复（2026-11-26）
 
 本地补齐已确认行为：设置/样式页签；捆绑固定减免/固定价的既有认证市场金额配置及精确金额草稿校验；公共V1/V2跨已发布有效活动统一排除启用附件Product，React/主题主档位价格与Go保持原价；仅Product/Variant和市场上下文变化请求附件价格；轮播真实边界禁用、原生嵌套控件键盘安全、焦点可见与RTL/手动浏览。捆绑固定1件/原生checkbox、赠品数量/自动累计及一次POST/不确定事务规则保持。详见 [交付审计](audits/2026-11-25-gifts-bundles-local-integration.md) 与最终修复截图。全分支审阅已完成并提出上述修复；一次定向复审及真实平台验收仍待完成，不代表整应用完成。
+
+## 2026-12-08 捆绑金额来源
+
+`offerMarketOverrideForTier`在共享核心解析固定档位的有效捆绑金额：自动档位返回基础来源，指定档位返回对应补充金额，缺少金额返回不可报价状态。React `useOfferSelection`与主题运行时／收据复用该结果，OS3和OS2.1仅同步JS。
+
+共享保存校验仅返回所需市场补充金额缺失／币种不符的`bundle_market_amount_required`，不再报告触发档位之间的方式冲突。`MarketMoneyFeedback`仅提示捆绑市场行补填；`OfferModulePanel`将市场选择表达为补充金额设置。
+
+Go `bundleMoneyForSource`按实际主商品来源决定金额，保留中立规则归一化及配额池；同规则的不同有效金额分别分配，单选按规则合计选择，最终仍检查Function输出兼容。

@@ -164,6 +164,20 @@ function offerQuota(rule, tiers, mainProducts) {
   const quota = count * rule.quantity;
   return integer(quota) ? quota : 0;
 }
+// A specified bundle amount is supplemental: fixed tiers decide which amount
+// applies. Percent/none tiers keep the existing independent bundle context.
+// null means a required amount is missing; undefined uses the shop base amount.
+function offerMarketOverrideForTier(rule, tier, marketId) {
+  const own = marketId ? rule.marketOverrides?.[marketId] : undefined;
+  if (!tier || !['fixed_amount','fixed_price','bundle_fixed_amount','bundle_fixed_price'].includes(tier.discountType)) return own;
+  const main = marketId ? tier.marketOverrides?.[marketId] : undefined;
+  if (main?.mode !== 'specified_amount') return undefined;
+  if (rule.discountType === 'percentage') return undefined;
+  if (own?.mode === 'specified_amount' && own.amountMinor === 0 || rule.discountValue === 0 && own?.mode !== 'specified_amount') return { mode: 'specified_amount', currencyCode: main.currencyCode, amountMinor: 0 };
+  return own?.mode === 'specified_amount' && own.currencyCode === main.currencyCode ? own : null;
+}
+export { offerMarketOverrideForTier };
+
 // Returns per-unit savings, not the resulting price. auto_convert requires the caller
 // to supply a trusted converted specified_amount; this pure core does no FX lookup.
 function offerDiscountMinor(unitPrice, rule, override) {

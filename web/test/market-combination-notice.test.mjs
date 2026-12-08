@@ -16,7 +16,7 @@ test('bundle market notice stays below the collapsed heading, loads titles and f
   try {
     const { OfferModulePanel } = await vite.ssrLoadModule('/src/prototype/OfferModulePanel.tsx');
     const value = { ...defaultOfferModule('bundles'), enabled: true, items: [{ ruleId: 'r', productId: 'p', displayOrder: 0, discountType: 'fixed_price', discountValue: 500, allowedVariantIds: ['v'], quantity: 1, trigger: { type: 'quantity', operator: 'gte', quantity: 2 }, marketOverrides: { us: { mode: 'specified_amount', amountMinor: 500, currencyCode: 'USD' } } }] };
-    const props = { kind: 'bundles', value, onChange() {}, onDraftError() {}, fetcher: async () => Response.json({ products: [{ id: 'p', title: 'Bundle product', variants: [] }] }), locale: 'zh-Hans', currencyCode: 'USD', tiers: [], markets: { state: 'ready', data: { markets: [{ id: 'us', name: 'United States' }] } }, combinationTypes: ['order'] };
+    const props = { kind: 'bundles', value, onChange() {}, onDraftError() {}, fetcher: async () => Response.json({ products: [{ id: 'p', title: 'Bundle product', imageUrl: null, optionNames: [], variants: [{ id: 'v', title: 'Default', price: 10, available: true, options: [] }] }], missingIds: [], nextPageInfo: null }), locale: 'zh-Hans', currencyCode: 'USD', tiers: [], markets: { state: 'ready', data: { markets: [{ id: 'us', name: 'United States', currencyCode: 'USD', enabled: true, specifiedAmountSupported: true, regionCurrencyCodes: ['USD'], regionCodes: ['US'], primary: true, defaultLocale: 'en', autoExchangeRate: true, exchangeRate: 1 }] } }, combinationTypes: ['order'] };
     await act(async () => { root.render(React.createElement(OfferModulePanel, props)); });
     const notice = document.querySelector('[data-market-notice="bundles"]');
     assert.ok(notice);
@@ -27,6 +27,12 @@ test('bundle market notice stays below the collapsed heading, loads titles and f
     assert.match(notice.textContent, /订单折扣/);
     await act(() => root.render(React.createElement(OfferModulePanel, { ...props, combinationTypes: [] })));
     assert.equal(document.querySelector('[data-market-notice]'), null);
+    await act(() => document.querySelector('[aria-expanded]').click());
+    const help = () => document.querySelector('[data-offer-market]').parentElement.querySelector('span').textContent;
+    assert.match(help(), /^固定价格跟随生效档位/);
+    const amountValue = { ...value, items: value.items.map(rule => ({ ...rule, discountType: 'fixed_amount' })) };
+    await act(() => root.render(React.createElement(OfferModulePanel, { ...props, value: amountValue, combinationTypes: [] })));
+    assert.match(help(), /^固定减免跟随生效档位/);
   } finally {
     await act(() => root.unmount());
     Object.assign(globalThis, old);

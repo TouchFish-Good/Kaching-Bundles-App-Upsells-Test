@@ -34,3 +34,6 @@ export function offerDiscountMinor(unitPrice: number, rule: Pick<OfferRule, 'dis
 export function effectiveOfferColumns(width: number, layout: OfferLayout): 1 | 2 | 3;
 
 export function formatOfferReceiptName(template: string, productTitle: string, variantName: string): string;
+
+/** Fixed tiers choose the bundle amount source; null means a required market amount is absent. */
+export function offerMarketOverrideForTier(rule: Pick<OfferRule, 'discountType' | 'discountValue' | 'marketOverrides'>, tier: { discountType?: string; marketOverrides?: Record<string, { mode: 'auto_convert' } | { mode: 'specified_amount'; currencyCode: string; amountMinor?: number }> } | undefined, marketId?: string): OfferMarketOverride | null | undefined;

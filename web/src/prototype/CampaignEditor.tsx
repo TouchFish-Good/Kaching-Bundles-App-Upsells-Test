@@ -217,7 +217,7 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
   const giftPreview = useOfferModulePreview("gifts", gifts, offerPreviewContext, fetcher);
   const bundlePreview = useOfferModulePreview("bundles", bundles, offerPreviewContext, fetcher);
   const offerPreview = { gifts: giftPreview, bundles: bundlePreview };
-  const moneyConflicts = useMemo(() => gifts.enabled || bundles.enabled ? findOfferMoneyConflicts({ tiers, gifts, bundles }) : [], [tiers, gifts, bundles]);
+  const moneyConflicts = useMemo(() => gifts.enabled || bundles.enabled ? findOfferMoneyConflicts({ tiers, gifts, bundles, scope: { kind: scope === 'Specific products' ? 'products' : 'collections', productIds: selectedProductIds } }) : [], [tiers, gifts, bundles, scope, selectedProductIds]);
   const knownMoneyProducts = { ...Object.fromEntries([...giftPreview.products, ...bundlePreview.products].map(p => [p.id, p.title])), ...moneyProductTitles };
   const locateMoneyRule = (rule: Pick<OfferMoneyRuleReference, 'kind' | 'id'>, marketId: string, field: 'mode' | 'amount' = 'mode') => {
     if (rule.kind === 'tier') {
