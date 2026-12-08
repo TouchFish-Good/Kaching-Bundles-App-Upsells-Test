@@ -32,6 +32,7 @@ import styles from "./offers.module.css";
 import controls from "./offer-module-controls.module.css";
 export type OfferMarketDraftTarget = { ruleId: string; marketId: string };
 type Props = {
+  sortControl?: ReactNode;
   moneyConflicts?: OfferMoneyConflict[];
   moneyProductTitles?: Record<string, string>;
   onMoneyProducts?: (products: Product[]) => void;
@@ -64,6 +65,7 @@ function SortableOfferRow({ id, label, children, onMove }: { id: string; label: 
   </div>;
 }
 export function OfferModulePanel({
+  sortControl,
   device: controlledDevice,
   onDeviceChange,
   kind,
@@ -289,6 +291,7 @@ export function OfferModulePanel({
   return (
     <section className={styles.panel} data-offer-panel={kind} id={`offer-${kind}-panel`} tabIndex={-1} onFocus={event => { if (event.target === event.currentTarget) setExpanded(true); }}>
       <header className={styles.panelHeader}>
+        {sortControl}
         <button
           type="button"
           className={styles.expand}

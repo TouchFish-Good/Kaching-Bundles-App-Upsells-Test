@@ -13,7 +13,7 @@ export function OfferVariantPicker({ product, selected, onChange, locale, action
   const variantLabel = (variant: NonNullable<Product['variants']>[number]) => {
     const name = variant.title || variant.options?.map(option => option.value).join(' / ') || variant.id;
     const soldOut = variant.inventoryTracker === true && variant.inventoryPolicy === 'deny' && Number.isFinite(variant.inventory) && variant.inventory <= 0;
-    return `${name}${soldOut ? ' (Sold out)' : ''}`;
+    return <span className={styles.variantNameWithBadge}><span>{name}</span>{soldOut && <span data-variant-sold-out className={styles.soldOutBadge}>Sold out</span>}</span>;
   };
   const labels = productPickerLabels(locale);
   const toggle = (id: string, checked: boolean) => onChange(checked ? [...selected.filter(v => v !== id), id] : selected.filter(v => v !== id));

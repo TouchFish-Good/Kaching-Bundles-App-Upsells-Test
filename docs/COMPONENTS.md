@@ -1,3 +1,7 @@
+## 2026-12-08：赠品／捆绑板块换位与单款式展示（本批本地更新）
+
+OfferModuleSorter通过DndContext与稳定kind键保留子面板状态，排序手柄作为OfferModulePanel的sortControl标题插槽；使用独立样式文件。共享offerModuleOrder处理默认顺序、模块序号与严格校验的公开排列；displayOrder为可选显示字段，不进入OfferFunctionModule。Worker公开投影移除模块displayOrder，另给campaign.offerModuleOrder数组，避免旧主题的严格模块校验拒绝配置。OfferPreview与两代生成主题读取对应顺序，OfferVariantPicker使用售罄标签；单规格卡片使用原规格字体变量和布局顺序。
+
 ## 2026-12-08：市场提示、捆绑编号与空分类反馈（本批本地更新）
 
 MarketCombinationNotice 按档位汇总市场和来源，捆绑来源包含ruleId与当前items索引；OfferModulePanel 的legend使用相同顺序编号。CampaignEditor与捆绑共享两列／三列市场行类。useCampaignPreviewProduct区分未选分类和首分类为空；collection-scope-feedback维护16语言反馈与非持久化保存上下文，父页在保存成功后发送空分类草稿提示。

@@ -344,3 +344,5 @@
 .quantity-breaks-app-block .qb-offer-heading { display: grid; grid-template-columns: minmax(18px, 1fr) auto minmax(18px, 1fr); align-items: center; gap: 8px; overflow-wrap: anywhere; }
 .quantity-breaks-app-block .qb-offer-heading::before,
 .quantity-breaks-app-block .qb-offer-heading::after { content: ""; display: block; height: 1px; background: var(--qb-offer-border-color, #dedede); }
+
+.quantity-breaks-app-block .qb-offer-variant-value { display: block; border: 0; border-radius: 0; padding: 0; background: transparent; font-family: inherit; overflow-wrap: anywhere; }

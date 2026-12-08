@@ -13,7 +13,7 @@ export type OfferDeviceStyle = {
   colors?: Record<string, string>; typography?: Record<string, { sizePx: number; weight: number }>;
 };
 export type OfferModuleConfig = {
-  version: 1; enabled: boolean; selectionMode: 'all_eligible' | 'single' | 'multiple';
+  version: 1; enabled: boolean; displayOrder?: 0 | 1; selectionMode: 'all_eligible' | 'single' | 'multiple';
   display?: { showImage: boolean; labelPosition: 'corner' | 'below_title'; showSavings?: boolean; hideUntilUnlocked?: boolean; showLockedProductInfo?: boolean };
   quantityMode: 'fixed'; quotaScope: 'main_product'; items: OfferRule[];
   style: { desktop: OfferDeviceStyle; mobile: OfferDeviceStyle };
@@ -21,7 +21,7 @@ export type OfferModuleConfig = {
 export type OfferTier = { tierId: string; quantity: number; displayOrder?: number };
 export type OfferMainProduct = { productId: string; quantity: number };
 export type OfferFunctionRule = Omit<OfferRule, 'label' | 'labelPosition' | 'showImage' | 'showSavings' | 'marketOverrides'> & { marketOverrides?: Record<string, { mode: 'auto_convert' } | { mode: 'specified_amount'; currencyCode: string; currencyDecimals: number; amountMinor: number }> };
-export type OfferFunctionModule = Omit<OfferModuleConfig, 'style' | 'items' | 'display'> & { items: OfferFunctionRule[] };
+export type OfferFunctionModule = Omit<OfferModuleConfig, 'style' | 'items' | 'display' | 'displayOrder'> & { items: OfferFunctionRule[] };
 export function defaultOfferModule(kind: OfferModuleKind): OfferModuleConfig;
 export function normalizeOfferModules<T extends { gifts?: OfferModuleConfig; bundles?: OfferModuleConfig }>(campaign: T): T;
 export function normalizeOfferModule(raw: unknown, kind: OfferModuleKind): OfferModuleConfig;
@@ -37,3 +37,6 @@ export function formatOfferReceiptName(template: string, productTitle: string, v
 
 /** Fixed tiers choose the bundle amount source; null means a required market amount is absent. */
 export function offerMarketOverrideForTier(rule: Pick<OfferRule, 'discountType' | 'discountValue' | 'marketOverrides'>, tier: { discountType?: string; marketOverrides?: Record<string, { mode: 'auto_convert' } | { mode: 'specified_amount'; currencyCode: string; amountMinor?: number }> } | undefined, marketId?: string): OfferMarketOverride | null | undefined;
+
+/** Visual module order; legacy campaigns keep gifts before bundles. */
+export function offerModuleOrder(gifts?: Pick<OfferModuleConfig, 'displayOrder'>, bundles?: Pick<OfferModuleConfig, 'displayOrder'>, publicOrder?: readonly OfferModuleKind[]): OfferModuleKind[];

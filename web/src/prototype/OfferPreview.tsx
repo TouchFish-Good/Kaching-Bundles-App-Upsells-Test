@@ -2,6 +2,7 @@ import { memo, useCallback, useEffect, useRef, useState, type CSSProperties } fr
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import {
   effectiveOfferColumns,
+  offerModuleOrder,
   formatOfferReceiptName,
   offerUnlockTier,
 } from "../../../shared/offer-core.mjs";
@@ -43,7 +44,7 @@ export function OfferPreview({
 }) {
   return (
     <>
-      {selection.groups.map((group) => (
+      {offerModuleOrder(selection.groups.find(group => group.kind === 'gifts')?.module, selection.groups.find(group => group.kind === 'bundles')?.module).flatMap(kind => selection.groups.filter(group => group.kind === kind)).map((group) => (
         <OfferGroup
           key={group.kind}
           {...{
@@ -356,8 +357,9 @@ const OfferCard = memo(function OfferCard({card, group, selection, columns, text
                 {!card.ready ? (
                   <span className={styles.availability} role="status">{preview?.state === "loading" ? text("loading") : preview?.state === "unavailable" ? offerUiText(locale, "failed") : card.product?.unavailableReason?.startsWith("unsupported_") || card.product?.reason === "unsupported_market" ? offerUiText(locale, "unsupportedMarket") : card.selected.some(v => v?.availability === "unknown") ? offerUiText(locale, "unknownStock") : offerUiText(locale, "unknownPrice")}</span>
                 ) : !bundle && displayedSavings > 0 && showSavings !== false && <span data-offer-savings className={styles.savings}>{renderStorefrontCopy("widget.tier_savings_badge", translations, { saving_amount: formatMinorMoney(displayedSavings, currencyCode, locale) })}</span>}
-                {card.options.length > 0 &&
-                  card.selected.map((variant, index) => (
+                {card.options.length > 0 && (card.rule.allowedVariantIds.length === 1
+                  ? <span className={styles.variantValue} data-offer-variant-value>{card.options[0].options?.map(option => option.value).join(" / ") || card.options[0].title || card.options[0].id}</span>
+                  : card.selected.map((variant, index) => (
                     <label key={index} className={`${tierStyles.dropdownLine} ${styles.variantDropdown}`}>
                       <select
                         aria-label={`${text(group.kind)} ${card.product?.title} ${renderStorefrontCopy("widget.choose_option", translations)} ${index + 1}`}
@@ -380,7 +382,7 @@ const OfferCard = memo(function OfferCard({card, group, selection, columns, text
                         ))}
                       </select>
                     </label>
-                  ))}
+                  )))}
 
                 </div>
                 {!card.eligible && <button type="button" className={styles.lockOverlay} data-offer-lock disabled={!unlock} aria-label={`${text("locked")} ${card.product?.title ?? text(group.kind)}`} onClick={() => {

@@ -1,3 +1,4 @@
+import { offerModuleOrder, type OfferModuleConfig } from '../../../shared/offer-core.mjs';
 import type { Hono } from 'hono';
 import { D1SessionStore } from '../db/sessions';
 import { resolveStorefrontCollections } from '../services/storefront-collections';
@@ -36,6 +37,13 @@ function includesProduct(scope: CampaignScope, productId: string, collections?: 
 
 function scopePriority(scope: CampaignScope): number {
   return scope.kind === 'products' ? 2 : scope.kind === 'collections' ? 1 : 0;
+}
+
+// Keep existing embedded theme validators compatible with newly saved positions.
+function publicOfferModule(module: OfferModuleConfig): OfferModuleConfig {
+  const result = {...module};
+  delete result.displayOrder;
+  return result;
 }
 
 function publicCampaign(campaign: Campaign) {
@@ -157,7 +165,8 @@ export function registerStorefrontRoutes(app: App): void {
         const currentNow = c.env.now?.() ?? Date.now();
         if (latest.status !== 'active' || (latest.startsAt && Date.parse(latest.startsAt) > currentNow) || (latest.endsAt && Date.parse(latest.endsAt) <= currentNow) || (await repository.getPublication(shop, selected.id)).state !== 'active' || !(await new D1SessionStore(c.env.DB, c.env.TOKEN_ENCRYPTION_KEY).getInstalledStoreId(shop)) || !hasSubscriptionAccess(await new D1SubscriptionRepository(c.env.DB).readEntitlement(c.env.SHOPLINE_APP_KEY, shop))) return c.json({ error: 'No published campaign for this product.' }, 404);
         return c.json({ version: 2, clientFeatures: 'gift-bundles-v1', campaign: { ...publicCampaign(selected), shopHandle:shop, revision: selected.revision, ...(marketId ? { marketId } : {}), widgetTitle: copy['widget.title']?.trim() ?? '', copy,
-          ...(selected.gifts?.enabled ? { gifts: selected.gifts } : {}), ...(selected.bundles?.enabled ? { bundles: selected.bundles } : {}),
+          ...(selected.gifts?.enabled ? { gifts: publicOfferModule(selected.gifts) } : {}), ...(selected.bundles?.enabled ? { bundles: publicOfferModule(selected.bundles) } : {}),
+          offerModuleOrder: offerModuleOrder(selected.gifts, selected.bundles),
           offerTitles: { gifts: copy['widget.gifts.title'] ?? '🎁 Free gifts with your order', bundles: copy['widget.bundles.title'] ?? 'Frequently Bought Together' },
           catalogSource: 'theme', catalogIndex: { namespace: OFFER_INDEX_NAMESPACE, key: OFFER_INDEX_KEY, version: 1, digest },
           offerCapability: { protocol: 'gift-bundles-v1', functionVerified: supportedOfferFunction(shop, c.env) },

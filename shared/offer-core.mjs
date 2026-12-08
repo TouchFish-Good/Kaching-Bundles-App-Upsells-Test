@@ -52,13 +52,14 @@ function validateOfferModule(raw, kind, tiers) {
   const errors = [];
   if (raw === undefined) return errors;
   if (!['gifts', 'bundles'].includes(kind)) return ['Unknown offer module kind.'];
-  if (!keys(raw, ['version','enabled','selectionMode','quantityMode','quotaScope','items','style','display'], kind, errors, ['display'])) return errors;
+  if (!keys(raw, ['version','enabled','selectionMode','quantityMode','quotaScope','items','style','display','displayOrder'], kind, errors, ['display','displayOrder'])) return errors;
   if (raw.display !== undefined && keys(raw.display, ['showImage','labelPosition','showSavings','hideUntilUnlocked','showLockedProductInfo'], `${kind}.display`, errors, ['showSavings','hideUntilUnlocked','showLockedProductInfo'])) {
     for (const key of ['hideUntilUnlocked','showLockedProductInfo']) if (raw.display[key] !== undefined && typeof raw.display[key] !== 'boolean') errors.push(`${kind}.display.${key} must be boolean.`);
     if (typeof raw.display.showImage !== 'boolean') errors.push(`${kind}.display.showImage must be boolean.`);
     if (!['corner','below_title'].includes(raw.display.labelPosition)) errors.push(`${kind}.display.labelPosition is invalid.`);
     if (raw.display.showSavings !== undefined && typeof raw.display.showSavings !== 'boolean') errors.push(`${kind}.display.showSavings must be boolean.`);
   }
+  if (raw.displayOrder !== undefined && !integer(raw.displayOrder, 0, 1)) errors.push(`${kind}.displayOrder must be 0 or 1.`);
   if (raw.version !== 1) errors.push(`${kind}.version must be 1.`);
   if (typeof raw.enabled !== 'boolean') errors.push(`${kind}.enabled must be boolean.`);
   if (!(kind === 'gifts' ? ['all_eligible'] : ['single','multiple']).includes(raw.selectionMode)) errors.push(`${kind}.selectionMode is invalid.`);
@@ -135,6 +136,12 @@ function validateOfferModule(raw, kind, tiers) {
   }
   return errors;
 }
+// Presentation order only; discount/eligibility projection remains independent.
+function offerModuleOrder(gifts, bundles, publicOrder) {
+  if (Array.isArray(publicOrder) && publicOrder.length === 2 && new Set(publicOrder).size === 2 && publicOrder.every(kind => kind === 'gifts' || kind === 'bundles')) return [...publicOrder];
+  return (bundles?.displayOrder ?? 1) < (gifts?.displayOrder ?? 0) ? ['bundles', 'gifts'] : ['gifts', 'bundles'];
+}
+export { offerModuleOrder };
 function offerEligible(rule, tiers, mainQuantity) {
   if (!object(rule?.trigger) || !integer(mainQuantity, 1)) return false;
   const trigger = rule.trigger;

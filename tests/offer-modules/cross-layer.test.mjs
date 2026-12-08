@@ -249,3 +249,28 @@ test('same Product and variant display in both modules and retain separate role 
   assert.equal(h.block.querySelector('[data-offer-rule="c"]').dataset.included,'false');
  }finally{local.database.close();}
 });
+
+test('module positions survive D1 save and public projection without entering Function money rules', async () => {
+ const local = await savedShop({mutate: campaign => {campaign.gifts.displayOrder = 1;campaign.bundles.displayOrder = 0;}});
+ try {
+  const response = await local.response();
+  assert.deepEqual(response.campaign.offerModuleOrder, ['bundles','gifts']);
+  assert.equal(Object.hasOwn(response.campaign.gifts, 'displayOrder'), false);
+  assert.equal(Object.hasOwn(response.campaign.bundles, 'displayOrder'), false);
+  assert.equal(local.saved.gifts.displayOrder, 1);
+  assert.equal(local.saved.bundles.displayOrder, 0);
+  assert.equal(Object.hasOwn(local.rule.gifts, 'displayOrder'), false);
+  assert.equal(Object.hasOwn(local.rule.bundles, 'displayOrder'), false);
+  const previous = structuredClone(local.saved); delete previous.gifts.displayOrder; delete previous.bundles.displayOrder;
+  assert.deepEqual(local.rule, modules[6].buildDiscountRule(previous, 'USD'), 'visual order cannot change the Function discount payload');
+ } finally {local.database.close();}
+});
+
+
+test('legacy and single-enabled module public responses keep compatible module shapes',async()=>{
+ for(const disabled of [false,true]){
+  const local=await savedShop({mutate:c=>{c.gifts.displayOrder=1;c.bundles.displayOrder=0;if(disabled)c.gifts.enabled=false;}});
+  try{const response=await local.response();assert.deepEqual(response.campaign.offerModuleOrder,['bundles','gifts']);assert.equal(Object.hasOwn(response.campaign.bundles,'displayOrder'),false);if(disabled)assert.equal(response.campaign.gifts,undefined);}finally{local.database.close()}
+ }
+ const local=await savedShop();try{const response=await local.response();assert.deepEqual(response.campaign.offerModuleOrder,['gifts','bundles']);}finally{local.database.close()}
+});

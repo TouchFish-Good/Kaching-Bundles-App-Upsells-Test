@@ -331,10 +331,10 @@ test("independent sibling switches retain config when off and roundtrip the orig
     const sw = (kind) => panel(kind).querySelector('[role="switch"]');
     assert.equal(
       sw("gifts").parentElement,
-      panel("gifts").querySelector("[aria-expanded]").parentElement,
+      panel("gifts").querySelector('[aria-controls="offer-config-gifts"]').parentElement,
       "switch and expansion are siblings",
     );
-    await click(panel("gifts").querySelector("[aria-expanded]"));
+    await click(panel("gifts").querySelector('[aria-controls="offer-config-gifts"]'));
     await settle();
     assert.ok(panel("gifts").querySelector("fieldset"));
     await click(sw("gifts"));
@@ -1448,12 +1448,32 @@ test('adding tiers while accessory panels are closed preserves from-tier conditi
  const fetcher=async(url,opts={})=>String(url).includes('/markets')?json({shopCurrencyCode:'USD',markets:[]}):String(url).includes('/products')?json({products:pickerProducts(),missingIds:[],nextPageInfo:null}):String(url).includes('/preview')?json({version:2,...JSON.parse(opts.body),products}):json({translations:{},state:'clear',conflicts:[]});
  await render(CampaignEditor,{campaign:{id:'draft',name:'Draft',discountName:'Savings',status:'Draft',scope:{kind:'products',productIds:['main'],excludedProductIds:[]},tiers:initial,startsAt:'2026-11-25T00:00:00.000Z',neverExpires:true,gifts,bundles},campaigns:[],fetcher,notify(){},onCancel(){},onSave:async()=>{}});await settle();
  const add=[...document.querySelectorAll('button')].find(el=>el.textContent==='Add tier');assert.ok(add);await click(add);await click(add);
- for(const [kind,anchor,count]of [['gifts','t2',5],['bundles','t3',4]]){const panel=document.querySelector(`[data-offer-panel="${kind}"]`);await click(panel.querySelector('[aria-expanded]'));await settle();const select=panel.querySelector('[data-offer-trigger]');assert.equal(select.value,'from:'+anchor);await change(select,'custom');assert.equal(panel.querySelectorAll('[class*="triggerEditor"] input[type="checkbox"]:checked').length,count);}
+ for(const [kind,anchor,count]of [['gifts','t2',5],['bundles','t3',4]]){const panel=document.querySelector(`[data-offer-panel="${kind}"]`);await click(panel.querySelector('[aria-controls^="offer-config-"]'));await settle();const select=panel.querySelector('[data-offer-trigger]');assert.equal(select.value,'from:'+anchor);await change(select,'custom');assert.equal(panel.querySelectorAll('[class*="triggerEditor"] input[type="checkbox"]:checked').length,count);}
 }));
 
 test('empty enabled offers show actionable validation and link to the module that needs attention',()=>harness(async({vite,render,click})=>{
  const {CampaignEditor}=await vite.ssrLoadModule('/src/prototype/CampaignEditor.tsx');let saves=0;const notices=[];window.requestAnimationFrame=callback=>window.setTimeout(callback,0);window.cancelAnimationFrame=id=>window.clearTimeout(id);
  const fetcher=async url=>String(url).includes('/markets')?json({shopCurrencyCode:'USD',markets:[]}):json({products:pickerProducts(),missingIds:[],translations:{},state:'clear',conflicts:[]});
  await render(CampaignEditor,{campaign:{id:'draft',name:'Draft',discountName:'Savings',status:'Draft',scope:{kind:'products',productIds:['main'],excludedProductIds:[]},tiers:base.tiers,startsAt:'2026-11-25T00:00:00.000Z',neverExpires:true,bundles:defaultOfferModule('bundles')},campaigns:[],fetcher,notify:message=>notices.push(message),onCancel(){},onSave:async()=>saves++});await settle();
- await click(document.querySelector('[data-offer-panel="bundles"] [role="switch"]'));await click(document.querySelector('[class*="editorSaveBar"] button:last-child'));await settle();assert.equal(saves,0);assert.match(notices.at(-1),/add at least one product/i);assert.doesNotMatch(document.body.textContent,/bundles\.items/);assert.equal(document.querySelector('[class*="errorSummary"] a').getAttribute('href'),'#offer-bundles-panel');assert.equal(document.querySelector('[data-offer-panel="bundles"] [aria-expanded]').getAttribute('aria-expanded'),'true');
+ await click(document.querySelector('[data-offer-panel="bundles"] [role="switch"]'));await click(document.querySelector('[class*="editorSaveBar"] button:last-child'));await settle();assert.equal(saves,0);assert.match(notices.at(-1),/add at least one product/i);assert.doesNotMatch(document.body.textContent,/bundles\.items/);assert.equal(document.querySelector('[class*="errorSummary"] a').getAttribute('href'),'#offer-bundles-panel');assert.equal(document.querySelector('[data-offer-panel="bundles"] [aria-controls="offer-config-bundles"]').getAttribute('aria-expanded'),'true');
+}));
+
+for(const kind of ['gifts','bundles'])test(`${kind} single configured variant shows its value once and keeps multi-variant controls`,()=>harness(async({vite,render})=>{
+ const {StorefrontWidget}=await vite.ssrLoadModule('/src/prototype/StorefrontWidget.tsx');
+ const single={...rule('a'),allowedVariantIds:['as'],quantity:kind==='gifts'?3:1};
+ await render(StorefrontWidget,{...base,[kind]:moduleFor(kind,[single,rule('b')]),offerPreview:{state:'ready',products}});
+ const card=document.querySelector('[data-rule-id="a"]');assert.ok(card);assert.equal(card.querySelectorAll('select').length,0);
+ assert.deepEqual([...card.querySelectorAll('[data-offer-variant-value]')].map(el=>el.textContent),['s']);
+ assert.ok(document.querySelector('[data-rule-id="b"] select'),'multiple configured variants retain a selector');
+}));
+
+test('variant dialog shows a sold-out badge only for confirmed sold-out stock and keeps it selectable',()=>harness(async({vite,render,click})=>{
+ const {OfferVariantPicker}=await vite.ssrLoadModule('/src/prototype/OfferVariantPicker.tsx');
+ const variants=Array.from({length:6},(_,i)=>({id:String(i),title:'Size '+i,options:[],price:10,available:i!==0,inventory:i===0?0:10,inventoryTracker:true,inventoryPolicy:'deny'}));
+ variants[1]={...variants[1],available:false,inventory:0,inventoryTracker:false};
+ await render(OfferVariantPicker,{product:{id:'p',title:'Product',variants},selected:['0'],onChange(){},locale:'en'});
+ await click(document.querySelector('button'));
+ const dialog=document.querySelector('[role="dialog"]');const badge=dialog.querySelector('[data-variant-sold-out]');assert.ok(badge);assert.equal(badge.textContent,'Sold out');
+ assert.equal(dialog.querySelectorAll('[data-variant-sold-out]').length,1);assert.doesNotMatch(dialog.textContent,/\(Sold out\)/);
+ assert.equal(badge.closest('label').querySelector('input').disabled,false);
 }));

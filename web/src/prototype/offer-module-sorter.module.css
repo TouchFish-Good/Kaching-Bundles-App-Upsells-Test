@@ -1,0 +1,14 @@
+.stack { display: grid; gap: 18px; min-width: 0; position: relative; }
+.item { position: relative; min-width: 0; }
+.item[data-drop-target="true"]::before { content: ""; position: absolute; left: 0; right: 0; top: -8px; height: 2px; border-radius: 2px; background: var(--sea, #171717); pointer-events: none; }
+.dragging { opacity: .35; outline: 1px dashed #a6a6a6; border-radius: 18px; }
+.dragPreview { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 0 20px; border: 1px solid #aaa; border-radius: 18px; background: #fff; color: #222; font-family: inherit; font-size: 14px; font-weight: 600; line-height: 1.4; box-shadow: 0 8px 24px #00000014; }
+.control { position: relative; display: flex; flex: 0 0 auto; align-items: center; }
+.handle { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 36px; padding: 0; border: 0; border-radius: 5px; background: transparent; color: #777; cursor: grab; touch-action: none; }
+.handle:hover { background: #f3f3f3; color: #222; }
+.dragging .handle { cursor: grabbing; }
+.menu { position: absolute; top: calc(100% + 4px); left: 0; z-index: 30; display: grid; min-width: 120px; padding: 4px; border: 1px solid #dedede; border-radius: 8px; background: #fff; box-shadow: 0 6px 20px #00000014; }
+.menu button { border: 0; border-radius: 4px; background: transparent; padding: 9px 12px; text-align: start; font: inherit; font-size: 13px; color: #222; cursor: pointer; white-space: nowrap; }
+.menu button:hover { background: #f4f4f4; }
+.menu button:disabled { color: #aaa; cursor: default; background: transparent; }
+.srOnly { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }

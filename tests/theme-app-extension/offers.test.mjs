@@ -268,7 +268,8 @@ test('revision resets only removed invalid rule slots and retains valid shopper 
   const next=offerCampaign();next.revision++;next.bundles.items[0].allowedVariantIds=['v-c-2'];
   await h.theme.mountBlock(h.block,async()=>({ok:true,json:async()=>({version:2,clientFeatures:'gift-bundles-v1',campaign:next})}));
   assert.equal(h.block.querySelector('[data-offer-rule="c"]').dataset.included,'true');
-  assert.equal(h.block.querySelector('[data-offer-rule="c"] select').value,'v-c-2');
+  assert.equal(h.block.querySelector('[data-offer-rule="c"] select'),null);
+  assert.equal(h.block.querySelector('[data-offer-rule="c"] [data-offer-variant-value]').textContent,'L');
 });
 test('unsafe aggregate accessories are visibly unavailable and huge main tier cannot allocate or silently change quantity',async()=>{
   const campaign=offerCampaign(),h=setupOffers({campaign,markup:offerMarkup(campaign).replaceAll('data-price="2000"','data-price="5000000000000000"')});

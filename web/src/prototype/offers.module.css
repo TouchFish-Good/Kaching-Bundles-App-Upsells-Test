@@ -451,7 +451,7 @@
 .group[data-offer-kind="bundles"] .card[data-offer-orientation="vertical"] .productDescription > .productTitle { order: 2; }
 .group[data-offer-kind="bundles"] .card[data-offer-orientation="vertical"] .productDescription > .inlineBadge { order: 3; align-self: center; }
 .group[data-offer-kind="bundles"] .card[data-offer-orientation="vertical"] .productDescription > .availability { order: 4; }
-.group[data-offer-kind="bundles"] .card[data-offer-orientation="vertical"] .productDescription > .variantDropdown { order: 6; width: 100%; }
+.group[data-offer-kind="bundles"] .card[data-offer-orientation="vertical"] .productDescription > :is(.variantDropdown, .variantValue) { order: 6; width: 100%; }
 
 .moduleSettings { display: grid; gap: 14px; margin: 14px 0; }
 .moduleSettingsRow { align-items: center; display: grid;grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -487,3 +487,9 @@
 .variantHeading { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
 .variantHeading > span { flex-shrink: 0; }
 .variantHeading > button { min-width: 0; max-width: 100%; }
+
+.variantNameWithBadge { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.variantNameWithBadge > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.soldOutBadge { display: inline-block; flex: none; padding: 3px 6px; border-radius: 4px; background: linear-gradient(180deg, #fa6985, #fff8f9 199%); color: #bd002a; font-size: 11px; font-weight: 600; line-height: 16px; white-space: nowrap; }
+.card .variantValue { display: block; min-width: 0; width: 100%; color: var(--offer-variant-color); font-family: inherit; font-size: var(--offer-variant-size); font-weight: var(--offer-variant-weight); line-height: 1.4; overflow-wrap: anywhere; }
+.card[data-offer-orientation="vertical"] .variantValue { text-align: center; }

@@ -590,13 +590,14 @@ function validateOfferModule(raw, kind, tiers) {
   const errors = [];
   if (raw === undefined) return errors;
   if (!['gifts', 'bundles'].includes(kind)) return ['Unknown offer module kind.'];
-  if (!keys(raw, ['version','enabled','selectionMode','quantityMode','quotaScope','items','style','display'], kind, errors, ['display'])) return errors;
+  if (!keys(raw, ['version','enabled','selectionMode','quantityMode','quotaScope','items','style','display','displayOrder'], kind, errors, ['display','displayOrder'])) return errors;
   if (raw.display !== undefined && keys(raw.display, ['showImage','labelPosition','showSavings','hideUntilUnlocked','showLockedProductInfo'], `${kind}.display`, errors, ['showSavings','hideUntilUnlocked','showLockedProductInfo'])) {
     for (const key of ['hideUntilUnlocked','showLockedProductInfo']) if (raw.display[key] !== undefined && typeof raw.display[key] !== 'boolean') errors.push(`${kind}.display.${key} must be boolean.`);
     if (typeof raw.display.showImage !== 'boolean') errors.push(`${kind}.display.showImage must be boolean.`);
     if (!['corner','below_title'].includes(raw.display.labelPosition)) errors.push(`${kind}.display.labelPosition is invalid.`);
     if (raw.display.showSavings !== undefined && typeof raw.display.showSavings !== 'boolean') errors.push(`${kind}.display.showSavings must be boolean.`);
   }
+  if (raw.displayOrder !== undefined && !integer(raw.displayOrder, 0, 1)) errors.push(`${kind}.displayOrder must be 0 or 1.`);
   if (raw.version !== 1) errors.push(`${kind}.version must be 1.`);
   if (typeof raw.enabled !== 'boolean') errors.push(`${kind}.enabled must be boolean.`);
   if (!(kind === 'gifts' ? ['all_eligible'] : ['single','multiple']).includes(raw.selectionMode)) errors.push(`${kind}.selectionMode is invalid.`);
@@ -673,6 +674,12 @@ function validateOfferModule(raw, kind, tiers) {
   }
   return errors;
 }
+// Presentation order only; discount/eligibility projection remains independent.
+function offerModuleOrder(gifts, bundles, publicOrder) {
+  if (Array.isArray(publicOrder) && publicOrder.length === 2 && new Set(publicOrder).size === 2 && publicOrder.every(kind => kind === 'gifts' || kind === 'bundles')) return [...publicOrder];
+  return (bundles?.displayOrder ?? 1) < (gifts?.displayOrder ?? 0) ? ['bundles', 'gifts'] : ['gifts', 'bundles'];
+}
+exports.offerModuleOrder = offerModuleOrder;
 function offerEligible(rule, tiers, mainQuantity) {
   if (!object(rule?.trigger) || !integer(mainQuantity, 1)) return false;
   const trigger = rule.trigger;
@@ -913,7 +920,7 @@ return exports; })();
     const trusted = offerId(campaign.id) && envelope?.version===2 && envelope.clientFeatures==='gift-bundles-v1' && Number.isSafeInteger(campaign.revision) && campaign.revision>=0 && campaign.catalogSource==='theme' && descriptor?.namespace==='qb_test_offers' && descriptor.key==='catalog_v1' && descriptor.version===1 && /^[a-f0-9]{64}$/.test(descriptor.digest) && campaign.offerCapability?.protocol==='gift-bundles-v1' && campaign.offerCapability.functionVerified===true && matches.length===1 && native.currency===currency && normalizeLocale(native.locale)===locale && native.country===(block.dataset.countryCode || '');
     const entry = matches[0];
     const groups = [];
-    for (const kind of ['gifts','bundles']) {
+    for (const kind of OfferCore.offerModuleOrder(campaign.gifts,campaign.bundles,campaign.offerModuleOrder)) {
       if (!campaign[kind]?.enabled) continue;
       try {
         const module=OfferCore.normalizeOfferModule(campaign[kind],kind);
@@ -1075,7 +1082,10 @@ return exports; })();
               topLine.append(prices);
             } else if(c.displaySavings>0 && (display.showSavings ?? rule.showSavings)!==false)content.append(element(doc,'span','qb-offer-savings',copy('widget.tier_savings_badge','Save {saving_amount}',{saving_amount:moneyMinor(c.displaySavings,currency,locale)})));
           }
-          if(c.selected.length && c.options.length)c.selected.forEach((v,i)=>{const select=element(doc,'select','qb-select qb-offer-variant');select.dataset.offerSlot=String(i);select.disabled=!c.eligible;select.setAttribute('aria-label',`${copy('widget.choose_option','Choose an option')} ${i+1}`);if(!v){const placeholder=element(doc,'option','',copy('widget.choose_option','Choose an option'));placeholder.value='';select.append(placeholder);}for(const option of c.options){const node=element(doc,'option','',option.title);node.value=option.id;node.selected=v?.id===option.id;node.disabled=!sellable(option);select.append(node);}select.addEventListener('change',()=>{choice.slots[i]=select.value;rerender();});description.append(select);});
+          if(c.selected.length && c.options.length && rule.allowedVariantIds.length===1) {
+            const value=element(doc,'span','qb-offer-variant qb-offer-variant-value',c.options[0].title);
+            value.dataset.offerVariantValue='';description.append(value);
+          } else if(c.selected.length && c.options.length)c.selected.forEach((v,i)=>{const select=element(doc,'select','qb-select qb-offer-variant');select.dataset.offerSlot=String(i);select.disabled=!c.eligible;select.setAttribute('aria-label',`${copy('widget.choose_option','Choose an option')} ${i+1}`);if(!v){const placeholder=element(doc,'option','',copy('widget.choose_option','Choose an option'));placeholder.value='';select.append(placeholder);}for(const option of c.options){const node=element(doc,'option','',option.title);node.value=option.id;node.selected=v?.id===option.id;node.disabled=!sellable(option);select.append(node);}select.addEventListener('change',()=>{choice.slots[i]=select.value;rerender();});description.append(select);});
           if(!c.eligible){
             const locked=copy('widget.offer_locked','Locked');
             const overlay=element(doc,'button','qb-offer-lock');overlay.type='button';overlay.disabled=!tier;
