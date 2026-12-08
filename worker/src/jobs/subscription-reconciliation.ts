@@ -1,3 +1,4 @@
+import { createShoplineFetch } from '../services/shopline-egress';
 import type { Env } from '../env';
 import { D1SubscriptionRepository } from '../db/subscriptions';
 import { EntitlementService } from '../services/entitlements';
@@ -12,7 +13,7 @@ export async function reconcileSubscriptionsDaily(env: Env, now = env.now?.() ??
   let failed = 0;
   for (const handle of handles) {
     try {
-      await new EntitlementService(repository, new PartnerSubscriptionClient(env.SHOPLINE_PARTNER_ACCESS_TOKEN), () => now)
+      await new EntitlementService(repository, new PartnerSubscriptionClient(env.SHOPLINE_PARTNER_ACCESS_TOKEN, createShoplineFetch(env)), () => now)
         .reconcileEntitlement({ appKey: env.SHOPLINE_APP_KEY, handle, sourceEventId: `cron:${now}` });
     } catch {
       failed += 1;

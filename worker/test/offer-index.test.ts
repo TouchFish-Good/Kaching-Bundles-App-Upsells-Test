@@ -117,3 +117,15 @@ it('unsafe numeric metafield identities are rejected before update rather than r
 it('requires explicit Function capability before any index mutation or catalog request',async()=>{
  const fetcher=vi.fn();vi.stubGlobal('fetch',fetcher);const repo=campaignRepository({...bindings,SHOPLINE_OFFER_FUNCTION_CAPABILITIES:undefined}),c=offerDraft();c.status='draft';await repo.save('demo',c,0);await expect(repo.beginPublication('demo',c.id,1,'publish')).rejects.toThrow(/capability/);expect(fetcher).not.toHaveBeenCalled();
 });
+it('fixed-egress aggregate publication uses transport even when its session came directly from D1',async()=>{
+ const config={...bindings,SHOPLINE_EGRESS_URL:'https://shopline-egress.vswwy.cn/v1/forward',SHOPLINE_EGRESS_CLIENT:'test',SHOPLINE_EGRESS_KEY:'a'.repeat(64),SHOPLINE_EGRESS_REQUIRED:'true'};
+ const original=upstream(),calls:string[]=[];
+ vi.stubGlobal('fetch',vi.fn(async(input:RequestInfo|URL,init?:RequestInit)=>{
+  calls.push(String(input));expect(String(input)).toBe(config.SHOPLINE_EGRESS_URL);
+  const sent=JSON.parse(String(init?.body));const r=await original(sent.url,{method:sent.method,headers:sent.headers,body:sent.bodyBase64===null?undefined:atob(sent.bodyBase64)});
+  return Response.json({version:1,status:r.status,statusText:'',headers:{'Content-Type':'application/json'},bodyBase64:btoa(await r.text())});
+ }));
+ const repo=campaignRepository(config),c=offerDraft();c.status='draft';await repo.save('demo',c,0);
+ const lease=await repo.beginPublication('demo',c.id,1,'publish');expect(stored.value.entries).toHaveLength(1);
+ expect(calls.length).toBeGreaterThan(1);await repo.finishPublication('demo',c.id,1,'publish','discount',lease.owner);
+});

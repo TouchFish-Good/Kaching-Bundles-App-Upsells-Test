@@ -1,3 +1,4 @@
+import { requestWithSession } from './shopline-egress';
 import { requestMarketPrice } from './market-price-request';
 import type { AuthContext } from '../auth/session';
 import { fetchShopCurrency, ShoplineAdminApiError } from './collection-publication';
@@ -28,7 +29,7 @@ async function resolvePriceContext(session: AuthContext, context: Context, signa
     signal?.throwIfAborted();
     const currency = await fetchShopCurrency(session, signal); trustedCurrencyDecimals(currency);
     signal?.throwIfAborted();
-    const response = await fetch(`https://${session.handle}.myshopline.com/admin/openapi/v20260901/markets.json?limit=100`, { headers: shoplineAdminHeaders(session.accessToken), signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(8_000)]) : AbortSignal.timeout(8_000) });
+    const response = await requestWithSession(session, `https://${session.handle}.myshopline.com/admin/openapi/v20260901/markets.json?limit=100`, { headers: shoplineAdminHeaders(session.accessToken), signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(8_000)]) : AbortSignal.timeout(8_000) });
     if (response.status === 429) { await response.body?.cancel(); return { reason: 'rate_limited', retryAfter: shoplineAdminRetryAfter(response.headers.get('Retry-After')) }; }
     if (!response.ok) { await response.body?.cancel(); return { reason: 'price_context_unavailable' }; }
     const payload: unknown = await response.json();
@@ -109,7 +110,7 @@ export async function resolveOfferPreview(session: AuthContext, selections: Offe
         // REST catalog identities stay unchanged in the app; Admin GraphQL requires typed SHOPLINE GIDs.
         const variantGid = `gid://shopline/ProductVariant/${variant.id}`;
         const productGid = `gid://shopline/Product/${product.id}`;
-        const response = await fetch(`https://${session.handle}.myshopline.com/admin/graph/v20260901/graphql.json`, { method: 'POST', headers: shoplineAdminHeaders(session.accessToken), body: JSON.stringify({ query: OPERATION, variables: { id: variantGid } }), signal: variantDeadline });
+        const response = await requestWithSession(session, `https://${session.handle}.myshopline.com/admin/graph/v20260901/graphql.json`, { method: 'POST', headers: shoplineAdminHeaders(session.accessToken), body: JSON.stringify({ query: OPERATION, variables: { id: variantGid } }), signal: variantDeadline });
         if (response.status === 429) { retry = Math.max(retry ?? 0, shoplineAdminRetryAfter(response.headers.get('Retry-After'))); variant.unavailableReason = 'rate_limited'; await response.body?.cancel(); continue; }
         if (!response.ok) { await response.body?.cancel(); continue; }
         const payload: unknown = await response.json();

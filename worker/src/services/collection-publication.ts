@@ -1,3 +1,4 @@
+import { requestWithSession } from './shopline-egress';
 import type { AuthContext } from '../auth/session';
 import { CampaignConflictError } from '../db/campaigns';
 import type { Campaign } from '../domain/campaign';
@@ -35,7 +36,7 @@ function nextCursor(link: string | null): string | null {
 }
 
 async function request(session: AuthContext, path: string, init: RequestInit = {}): Promise<Response> {
-  const response = await fetch(`${baseUrl(session)}${path}`, {
+  const response = await requestWithSession(session, `${baseUrl(session)}${path}`, {
     ...init,
     headers: shoplineAdminHeaders(session.accessToken, init.headers),
   });

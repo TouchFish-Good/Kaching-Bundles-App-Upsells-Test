@@ -1,3 +1,4 @@
+import { requestWithSession } from '../services/shopline-egress';
 import type { Context, Hono } from 'hono';
 
 import { requireShoplineSession, ShoplineTokenRefreshError, withFreshAccessToken, type AuthContext } from '../auth/session';
@@ -59,7 +60,7 @@ async function authenticated(c: Context<{ Bindings: Env; Variables: { auth: Auth
 }
 
 async function admin(session: AuthContext, path: string): Promise<Response> {
-  const response = await fetch(`https://${session.handle}.myshopline.com/admin/openapi/${VERSION}${path}`, { headers: shoplineAdminHeaders(session.accessToken) });
+  const response = await requestWithSession(session, `https://${session.handle}.myshopline.com/admin/openapi/${VERSION}${path}`, { headers: shoplineAdminHeaders(session.accessToken) });
   if (!response.ok) throw new Error(`SHOPLINE Admin API ${path.split('?')[0]} returned ${response.status}.`);
   return response;
 }

@@ -1,4 +1,8 @@
 export type Env = {
+  SHOPLINE_EGRESS_URL?: string;
+  SHOPLINE_EGRESS_CLIENT?: string;
+  SHOPLINE_EGRESS_KEY?: string;
+  SHOPLINE_EGRESS_REQUIRED?: string;
   DB: D1Database;
   ASSETS: Fetcher;
   DEVELOPER_ADMIN: Fetcher;

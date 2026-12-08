@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+clients.json
+*.sqlite
+*.sqlite-*
+release/

@@ -1,6 +1,6 @@
 import { shoplineAdminHeaders } from './shopline-admin-request-headers';
 
-type Session = { handle: string; accessToken: string };
+type Session = { handle: string; accessToken: string; shoplineFetch?: typeof fetch };
 type Lane = { tail: Promise<unknown>; nextAt: number; pending: number; touchedAt: number };
 
 function pause(ms: number, signal?: AbortSignal): Promise<void> {
@@ -40,7 +40,7 @@ export function createMarketPriceRequest(fetcher: typeof fetch = (...args) => fe
         const timer = setTimeout(() => controller.abort(new DOMException('SHOPLINE market price request timed out.', 'TimeoutError')), 8000);
         let response: Response;
         try {
-          response = await fetcher(`https://${session.handle}.myshopline.com/admin/openapi/v20260901${path}`, { headers: shoplineAdminHeaders(session.accessToken), signal: controller.signal });
+          response = await (session.shoplineFetch ?? fetcher)(`https://${session.handle}.myshopline.com/admin/openapi/v20260901${path}`, { headers: shoplineAdminHeaders(session.accessToken), signal: controller.signal });
         } finally {
           clearTimeout(timer);
           signal?.removeEventListener('abort', abort);

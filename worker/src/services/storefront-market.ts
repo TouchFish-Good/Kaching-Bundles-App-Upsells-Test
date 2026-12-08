@@ -1,3 +1,4 @@
+import { createShoplineFetch } from './shopline-egress';
 import { withFreshAccessToken } from '../auth/session';
 import { D1SessionStore } from '../db/sessions';
 import type { AuthContext } from '../auth/session';
@@ -41,7 +42,7 @@ async function loadMarkets(shopHandle: string, env: Env, readOnly = false): Prom
   if (existing && existing.expiresAt > now) return existing.markets;
   const session = readOnly ? await new D1SessionStore(env.DB, env.TOKEN_ENCRYPTION_KEY).get(shopHandle) : await withFreshAccessToken(shopHandle, env);
   if (!session || (readOnly && (!('installed' in session) || !session.installed || !('expiresAt' in session) || Date.parse(session.expiresAt as string) <= now))) throw new Error('Readonly market context unavailable.');
-  const response = await fetch(`https://${shopHandle}.myshopline.com/admin/openapi/${VERSION}/markets.json?limit=100`, {
+  const response = await createShoplineFetch(env)(`https://${shopHandle}.myshopline.com/admin/openapi/${VERSION}/markets.json?limit=100`, {
     headers: shoplineAdminHeaders(session.accessToken),
   });
   if (!response.ok) throw new Error(`SHOPLINE markets request failed: ${response.status}`);

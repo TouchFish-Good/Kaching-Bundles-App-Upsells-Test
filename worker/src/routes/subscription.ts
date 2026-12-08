@@ -1,3 +1,4 @@
+import { createShoplineFetch } from '../services/shopline-egress';
 import type { Context, Hono } from 'hono';
 import { requireShoplineSession, type AuthContext } from '../auth/session';
 import type { Env } from '../env';
@@ -8,7 +9,7 @@ import { processSubscriptionOperations } from '../jobs/subscription-operations';
 
 type App = Hono<{ Bindings: Env; Variables: { auth: AuthContext } }>;
 function partner(env: Env): PartnerSubscriptionClient {
-  return new PartnerSubscriptionClient(env.SHOPLINE_PARTNER_ACCESS_TOKEN);
+  return new PartnerSubscriptionClient(env.SHOPLINE_PARTNER_ACCESS_TOKEN, createShoplineFetch(env));
 }
 async function auth(c: Context<{ Bindings: Env; Variables: { auth: AuthContext } }>): Promise<AuthContext | Response> {
   const session = await requireShoplineSession(c.req.raw, c.env);

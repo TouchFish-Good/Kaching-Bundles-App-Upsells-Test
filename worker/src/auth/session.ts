@@ -1,10 +1,11 @@
+import { createShoplineFetch, withShoplineTransport, type ShoplineTransportContext } from '../services/shopline-egress';
 import { hmacHex, timingSafeEqual } from '../crypto';
 import { D1SessionStore, type ShoplineSession } from '../db/sessions';
 import { currentTime, type Env } from '../env';
 import { readTokenExpiry } from '../services/shopline-oauth';
 import { reauthorizationRequired } from './reauthorization';
 
-export type AuthContext = { handle: string; accessToken: string; scope: string };
+export type AuthContext = { handle: string; accessToken: string; scope: string } & ShoplineTransportContext;
 class InactiveInstallationError extends Error {
   constructor() { super('SHOPLINE installation is not active'); }
 }
@@ -56,7 +57,7 @@ async function verifyJwt(token: string, env: Env): Promise<{ handle: string; app
 
 async function refreshSession(session: ShoplineSession, env: Env): Promise<ShoplineSession> {
   const timestamp = String(currentTime(env));
-  const response = await fetch(`https://${session.handle}.myshopline.com/admin/oauth/token/refresh`, {
+  const response = await createShoplineFetch(env)(`https://${session.handle}.myshopline.com/admin/oauth/token/refresh`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', appkey: env.SHOPLINE_APP_KEY, timestamp, sign: await hmacHex(env.SHOPLINE_APP_SECRET, timestamp) },
     body: '',
@@ -78,7 +79,7 @@ export async function withFreshAccessToken(handle: string, env: Env, options: { 
   const store = new D1SessionStore(env.DB, env.TOKEN_ENCRYPTION_KEY);
   const session = await store.get(handle);
   if (!session || !session.installed) throw new InactiveInstallationError();
-  if (!options.force && Date.parse(session.expiresAt) > currentTime(env) + 5 * 60 * 1000) return { handle, accessToken: session.accessToken, scope: session.scope };
+  if (!options.force && Date.parse(session.expiresAt) > currentTime(env) + 5 * 60 * 1000) return withShoplineTransport({ handle, accessToken: session.accessToken, scope: session.scope }, env);
 
   const owner = crypto.randomUUID();
   const acquired = await env.DB.prepare(`INSERT INTO token_refresh_locks (shop_handle, owner, expires_at) VALUES (?, ?, ?) ON CONFLICT(shop_handle) DO UPDATE SET owner = excluded.owner, expires_at = excluded.expires_at WHERE token_refresh_locks.expires_at < ?`).bind(handle, owner, currentTime(env) + 30_000, currentTime(env)).run();
@@ -88,11 +89,11 @@ export async function withFreshAccessToken(handle: string, env: Env, options: { 
       const latest = await store.get(handle);
       if (!latest || !latest.installed) throw new InactiveInstallationError();
       if ((latest.accessToken !== session.accessToken || latest.expiresAt !== session.expiresAt) && Date.parse(latest.expiresAt) > currentTime(env)) {
-        return { handle, accessToken: latest.accessToken, scope: latest.scope };
+        return withShoplineTransport({ handle, accessToken: latest.accessToken, scope: latest.scope }, env);
       }
       const fresh = await refreshSession(latest, env);
       if (!(await store.updateRefreshed(latest, fresh))) throw new Error('SHOPLINE installation changed during token refresh');
-      return { handle, accessToken: fresh.accessToken, scope: fresh.scope };
+      return withShoplineTransport({ handle, accessToken: fresh.accessToken, scope: fresh.scope }, env);
     } finally {
       await env.DB.prepare('DELETE FROM token_refresh_locks WHERE shop_handle = ? AND owner = ?').bind(handle, owner).run();
     }
@@ -104,7 +105,7 @@ export async function withFreshAccessToken(handle: string, env: Env, options: { 
     const updated = await store.get(handle);
     if (!updated || !updated.installed) throw new InactiveInstallationError();
     const changed = updated.accessToken !== session.accessToken || updated.expiresAt !== session.expiresAt;
-    if (changed && Date.parse(updated.expiresAt) > currentTime(env)) return { handle, accessToken: updated.accessToken, scope: updated.scope };
+    if (changed && Date.parse(updated.expiresAt) > currentTime(env)) return withShoplineTransport({ handle, accessToken: updated.accessToken, scope: updated.scope }, env);
   }
   throw new Error('SHOPLINE token refresh is still in progress');
 }

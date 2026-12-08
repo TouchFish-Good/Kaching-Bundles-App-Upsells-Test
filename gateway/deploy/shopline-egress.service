@@ -1,0 +1,29 @@
+[Unit]
+Description=Authenticated SHOPLINE fixed IPv4 egress gateway
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=shopline-egress
+Group=shopline-egress
+WorkingDirectory=/opt/shopline-egress
+ExecStart=/usr/bin/node /opt/shopline-egress/src/server.mjs
+Environment=EGRESS_CLIENTS_FILE=/etc/shopline-egress/clients.json
+Environment=EGRESS_NONCE_DB=/var/lib/shopline-egress/nonces.sqlite
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=35
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/shopline-egress
+RestrictAddressFamilies=AF_INET AF_UNIX
+MemoryMax=768M
+TasksMax=64
+LimitNOFILE=1024
+
+[Install]
+WantedBy=multi-user.target

@@ -148,3 +148,32 @@ describe('SHOPLINE session authentication', () => {
     await expect(store.getActiveStoreIdentity('demo')).resolves.toBeNull();
   });
 });
+
+describe('fixed-egress authorization transport', () => {
+  const egress = { SHOPLINE_EGRESS_URL:'https://shopline-egress.vswwy.cn/v1/forward', SHOPLINE_EGRESS_CLIENT:'test', SHOPLINE_EGRESS_KEY:'a'.repeat(64), SHOPLINE_EGRESS_REQUIRED:'true' };
+  beforeEach(async () => { await applyMigrations(testEnv.DB); await testEnv.DB.prepare('DELETE FROM shopline_sessions').run(); });
+  it('refreshes through the gateway and retains egress on the returned session',async()=>{
+    const store=new D1SessionStore(testEnv.DB,key);
+    await store.upsert({handle:'demo',accessToken:'expired',refreshToken:'refresh',scope:'read_products',expiresAt:'2026-10-26T00:00:00.000Z',installed:true});
+    const urls:string[]=[];
+    vi.stubGlobal('fetch',vi.fn(async(input:RequestInfo|URL,init?:RequestInit)=>{
+      expect(String(input)).toBe(egress.SHOPLINE_EGRESS_URL);
+      const sent=JSON.parse(String(init?.body));urls.push(sent.url);
+      const data=sent.url.endsWith('/refresh')?{data:{accessToken:'fresh',expireTime:'2030-01-01T00:00:00.000Z'}}:{products:[]};
+      return Response.json({version:1,status:200,statusText:'',headers:{'Content-Type':'application/json'},bodyBase64:btoa(JSON.stringify(data))});
+    }));
+    const session=await withFreshAccessToken('demo',{...testEnv,...egress});
+    expect(session.accessToken).toBe('fresh');
+    const products=await session.shoplineFetch!('https://demo.myshopline.com/admin/openapi/v20260901/products/products.json');
+    expect(await products.json()).toEqual({products:[]});
+    expect(urls).toEqual(['https://demo.myshopline.com/admin/oauth/token/refresh','https://demo.myshopline.com/admin/openapi/v20260901/products/products.json']);
+    expect(Object.keys(session)).not.toContain('shoplineFetch');
+  });
+  it('a gateway authorization error is temporary infrastructure failure, not merchant reauthorization',async()=>{
+    await new D1SessionStore(testEnv.DB,key).upsert({handle:'demo',accessToken:'expired',refreshToken:'refresh',scope:'read_products',expiresAt:'2026-10-26T00:00:00.000Z',installed:true});
+    vi.stubGlobal('fetch',vi.fn(async()=>Response.json({error:'UNAUTHORIZED'},{status:401})));
+    const result=await requireShoplineSession(new Request('https://app-test.vswwy.cn/api/quantity-breaks/subscription',{headers:{Authorization:`Bearer ${await jwt({aud:'test-key',handle:'demo',exp:1900000000})}`}}),{...testEnv,...egress});
+    expect(result).toBeInstanceOf(Response);expect((result as Response).status).toBe(503);
+    expect((result as Response).headers.get('X-SHOPLINE-API-Request-Failure-Reauthorize')).toBeNull();
+  });
+});

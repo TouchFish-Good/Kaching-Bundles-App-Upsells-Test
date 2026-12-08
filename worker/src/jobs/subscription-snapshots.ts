@@ -1,3 +1,4 @@
+import { createShoplineFetch } from '../services/shopline-egress';
 import type { Env } from '../env';
 import { D1SubscriptionRepository } from '../db/subscriptions';
 import { PartnerSubscriptionClient, type SubscriptionRecord } from '../services/subscriptions';
@@ -15,7 +16,7 @@ export async function refreshSubscriptionSnapshots(env: Env, now = env.now?.() ?
         await repository.recordSubscriptionSnapshotAttempt(env.SHOPLINE_APP_KEY, handle);
         // Bound the whole paginated read, rather than giving every page a new timeout.
         const signal = AbortSignal.timeout(8_000);
-        const client = new PartnerSubscriptionClient(env.SHOPLINE_PARTNER_ACCESS_TOKEN, (input, init) => fetch(input, { ...init, signal }));
+        const client = new PartnerSubscriptionClient(env.SHOPLINE_PARTNER_ACCESS_TOKEN, (input, init) => createShoplineFetch(env)(input, { ...init, signal }));
         const subscriptions: SubscriptionRecord[] = [];
         for (let pageNum = 1; pageNum <= 100; pageNum++) {
           const page = await client.listSubscriptions({ appKey: env.SHOPLINE_APP_KEY, handle, pageNum, pageSize: 100 });

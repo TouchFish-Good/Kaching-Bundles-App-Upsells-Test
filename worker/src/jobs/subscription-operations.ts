@@ -1,3 +1,4 @@
+import { createShoplineFetch } from '../services/shopline-egress';
 import type { Env } from '../env';
 import { D1SubscriptionRepository, type SubscriptionOperation } from '../db/subscriptions';
 import { D1SessionStore } from '../db/sessions';
@@ -60,7 +61,7 @@ async function invalidateCampaign(operation: SubscriptionOperation, env: Env, re
     const entitlement = await locked.readEntitlement(operation.appKey, operation.handle);
     if (!currentOperation || hasSubscriptionAccess(entitlement, clock()) || !entitlement
       || entitlement.version !== currentOperation.entitlementVersion) return;
-    const verified = await new EntitlementService(locked, new PartnerSubscriptionClient(env.SHOPLINE_PARTNER_ACCESS_TOKEN), clock)
+    const verified = await new EntitlementService(locked, new PartnerSubscriptionClient(env.SHOPLINE_PARTNER_ACCESS_TOKEN, createShoplineFetch(env)), clock)
       .reconcileEntitlement({ appKey: operation.appKey, handle: operation.handle, requireFresh: true, sourceEventId: operation.operationKey });
     if (hasSubscriptionAccess(verified, clock())) return;
     if (!verified || !['unknown', 'inactive'].includes(verified.state)) throw new Error('Subscription invalidation awaits confirmation.');
@@ -81,7 +82,7 @@ export async function processSubscriptionOperations(env: Env, now = env.now?.() 
         const session = await new D1SessionStore(env.DB, env.TOKEN_ENCRYPTION_KEY).get(operation.handle);
         if (!session) throw new Error('SHOPLINE session is unavailable.');
         const isImmediate = immediate?.operationKey === operation.operationKey && immediate.handle === operation.handle;
-        await new EntitlementService(repository, new PartnerSubscriptionClient(env.SHOPLINE_PARTNER_ACCESS_TOKEN), () => env.now?.() ?? Date.now())
+        await new EntitlementService(repository, new PartnerSubscriptionClient(env.SHOPLINE_PARTNER_ACCESS_TOKEN, createShoplineFetch(env)), () => env.now?.() ?? Date.now())
           .reconcileEntitlement({
             appKey: operation.appKey,
             handle: operation.handle,

@@ -1,3 +1,4 @@
+import { requestWithSession, withShoplineTransport } from './shopline-egress';
 import type { AuthContext } from '../auth/session';
 import type { CampaignDraft } from '../domain/campaign';
 import { D1CampaignRepository } from '../db/campaigns';
@@ -15,7 +16,7 @@ const object = (value: unknown): value is Record<string, unknown> => value !== n
 export class OfferIndexError extends Error { constructor(message: string, readonly retryAfter?: number) { super(message); } }
 async function request(session: AuthContext, path: string, init: RequestInit = {}): Promise<unknown> {
   if (!/^[a-z0-9][a-z0-9-]{0,127}$/i.test(session.handle) || !session.accessToken) throw new OfferIndexError('Authenticated shop required.');
-  const response = await fetch(`https://${session.handle}.myshopline.com/admin/openapi/v20260901${path}`, { ...init, headers: shoplineAdminHeaders(session.accessToken), signal: init.signal ? AbortSignal.any([init.signal, AbortSignal.timeout(8_000)]) : AbortSignal.timeout(8_000) });
+  const response = await requestWithSession(session, `https://${session.handle}.myshopline.com/admin/openapi/v20260901${path}`, { ...init, headers: shoplineAdminHeaders(session.accessToken), signal: init.signal ? AbortSignal.any([init.signal, AbortSignal.timeout(8_000)]) : AbortSignal.timeout(8_000) });
   if (!response.ok) {
     throw new OfferIndexError(`Offer catalog Admin request returned ${response.status}.`, response.status === 429 ? shoplineAdminRetryAfter(response.headers.get('Retry-After')) : undefined);
   }
@@ -126,7 +127,8 @@ export function campaignRepository(env: Env, clock: () => number = Date.now): D1
   return new D1CampaignRepository(env.DB, clock, async (repository, handle, previous, candidate, owner) => {
     if (!previous.some(hasEnabledOffers) && !hasEnabledOffers(candidate)) return;
     if (hasEnabledOffers(candidate) && ['active', 'scheduled'].includes(candidate.status) && !supportedOfferFunction(handle, env)) throw new OfferIndexError('Verified gift/bundle Function capability is required for publication.');
-    const session = await new D1SessionStore(env.DB, env.TOKEN_ENCRYPTION_KEY).get(handle);
+    const storedSession = await new D1SessionStore(env.DB, env.TOKEN_ENCRYPTION_KEY).get(handle);
+    const session = storedSession ? withShoplineTransport(storedSession, env) : null;
     if (!session?.installed) throw new OfferIndexError('Installed shop catalog is unavailable.');
     const assertLease = () => repository.assertShopLease(handle, owner);
     await assertLease();

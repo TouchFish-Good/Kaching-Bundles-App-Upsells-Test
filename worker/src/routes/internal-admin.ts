@@ -1,3 +1,4 @@
+import { withShoplineTransport } from '../services/shopline-egress';
 import { campaignRepository } from '../services/offer-index';
 import type { Context, Hono } from 'hono';
 
@@ -157,7 +158,8 @@ async function campaignDetailProjection(campaign: Campaign, publication: Awaited
 async function installedStoreSession(c: AdminContext, storeId: string): Promise<AuthContext | null> {
   const store = await c.env.DB.prepare("SELECT handle FROM admin_stores WHERE store_id = ? AND status = 'installed'").bind(storeId).first<{ handle: string }>();
   if (!store) return null;
-  const session = await new D1SessionStore(c.env.DB, c.env.TOKEN_ENCRYPTION_KEY).get(store.handle);
+  const storedSession = await new D1SessionStore(c.env.DB, c.env.TOKEN_ENCRYPTION_KEY).get(store.handle);
+  const session = storedSession ? withShoplineTransport(storedSession, c.env) : null;
   return session?.installed ? session : null;
 }
 

@@ -1,3 +1,4 @@
+import { createShoplineFetch } from './shopline-egress';
 import { findOfferMoneyConflicts, type OfferMoneyConflict } from '../../../shared/offer-money-conflicts.mjs';
 import type { AuthContext } from '../auth/session';
 import type { Env } from '../env';
@@ -220,7 +221,7 @@ async function request(
   body?: unknown,
   apiSurface: 'api' | 'openapi' = 'openapi',
 ): Promise<{ data: Record<string, unknown>; metadata: ShoplineRequestMetadata }> {
-  const response = await fetch(`https://${session.handle}.myshopline.com/admin/${apiSurface}/${version}${path}`, {
+  const response = await createShoplineFetch(env)(`https://${session.handle}.myshopline.com/admin/${apiSurface}/${version}${path}`, {
     method,
     headers: shoplineAdminHeaders(session.accessToken),
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
@@ -240,10 +241,10 @@ async function request(
   return { data, metadata };
 }
 
-async function graphQL(session: AuthContext, operation: string, variables: Record<string, unknown>): Promise<{ data: Record<string, unknown>; metadata: ShoplineRequestMetadata }> {
+async function graphQL(session: AuthContext, env: Env, operation: string, variables: Record<string, unknown>): Promise<{ data: Record<string, unknown>; metadata: ShoplineRequestMetadata }> {
   let response: Response;
   try {
-    response = await fetch(`https://${session.handle}.myshopline.com/admin/graph/${ADMIN_VERSION}/graphql.json`, {
+    response = await createShoplineFetch(env)(`https://${session.handle}.myshopline.com/admin/graph/${ADMIN_VERSION}/graphql.json`, {
       method: 'POST',
       headers: shoplineAdminHeaders(session.accessToken),
       body: JSON.stringify({ query: operation, variables }),
@@ -377,7 +378,7 @@ async function collectAutomaticDiscountStates(session: AuthContext, env: Env, st
 export async function activateAutomaticDiscount(session: AuthContext, discountId: string, env: Env, knownNodeId?: string | null): Promise<string> {
   const current = await readAutomaticDiscountState(session, discountId, env, knownNodeId);
   if (current.state === 'missing' || !current.nodeId) throw new DiscountUncertainError('SHOPLINE activation target was not found.', current.metadata);
-  const { data, metadata } = await graphQL(session, `mutation ActivateAutomaticDiscount($id: ID!) {
+  const { data, metadata } = await graphQL(session, env, `mutation ActivateAutomaticDiscount($id: ID!) {
     discountAutomaticActivate(id: $id) {
       userErrors { field message }
     }
@@ -392,7 +393,7 @@ export async function deactivateAutomaticDiscount(session: AuthContext, discount
   const current = await readAutomaticDiscountState(session, discountId, env, knownNodeId);
   if (current.state === 'missing' || !current.nodeId) throw new DiscountUncertainError('SHOPLINE deactivation target was not found.', current.metadata);
   try {
-    const { data, metadata } = await graphQL(session, `mutation DeactivateAutomaticDiscount($id: ID!) {
+    const { data, metadata } = await graphQL(session, env, `mutation DeactivateAutomaticDiscount($id: ID!) {
       discountAutomaticDeactivate(id: $id) {
         userErrors { field message }
       }
@@ -535,7 +536,7 @@ async function deleteFunctionDiscountActivity(session: AuthContext, activityId: 
   const path = `/admin/openapi/${FUNCTION_DISCOUNT_VERSION}/sales/discount_apps/${encodeURIComponent(functionId(env))}/${encodeURIComponent(activityId)}.json`;
   let response: Response;
   try {
-    response = await fetch(`https://${session.handle}.myshopline.com${path}`, {
+    response = await createShoplineFetch(env)(`https://${session.handle}.myshopline.com${path}`, {
       method: 'DELETE', headers: shoplineAdminHeaders(session.accessToken),
     });
   } catch {

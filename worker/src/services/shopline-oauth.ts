@@ -1,3 +1,4 @@
+import { createShoplineFetch } from './shopline-egress';
 import { hmacHex } from '../crypto';
 import type { Env } from '../env';
 
@@ -39,7 +40,7 @@ export function readTokenExpiry(body: Record<string, unknown>): string {
 export async function exchangeCode(handle: string, code: string, env: Env): Promise<TokenResponse> {
   const timestamp = String(Date.now());
   const body = JSON.stringify({ code });
-  const response = await fetch(`https://${handle}.myshopline.com/admin/oauth/token/create`, {
+  const response = await createShoplineFetch(env)(`https://${handle}.myshopline.com/admin/oauth/token/create`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',

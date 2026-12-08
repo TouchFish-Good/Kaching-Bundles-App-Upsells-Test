@@ -1,3 +1,4 @@
+import { createShoplineFetch } from './shopline-egress';
 import { withFreshAccessToken } from '../auth/session';
 import { D1SessionStore } from '../db/sessions';
 import type { Env } from '../env';
@@ -37,7 +38,7 @@ async function collectionRequest(handle: string, url: string, headers: HeadersIn
     });
     signal.throwIfAborted();
     current.nextAt = Date.now() + 500;
-    const response = await fetch(url, { headers, signal });
+    const response = await createShoplineFetch(env)(url, { headers, signal });
     if (response.status === 429) {
       const header = response.headers.get('Retry-After');
       const seconds = header?.trim() ? Number(header) : NaN;

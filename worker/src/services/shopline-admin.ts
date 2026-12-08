@@ -77,7 +77,7 @@ function validatedUniqueProductIds(ids: string[]): string[] {
 export async function getCampaignProducts(
   session: AuthContext,
   ids: string[],
-  fetcher: typeof fetch = fetch,
+  fetcher: typeof fetch = session.shoplineFetch ?? fetch,
 ): Promise<{ products: CampaignProduct[]; missingIds: string[] }> {
   const requested = validatedUniqueProductIds(ids);
   const productsById = new Map<string, CampaignProduct>();
@@ -102,7 +102,7 @@ export async function getCampaignProducts(
 }
 
 export class ShoplineAdminClient {
-  constructor(private readonly session: AuthContext, private readonly fetcher: typeof fetch = fetch) {}
+  constructor(private readonly session: AuthContext, private readonly fetcher: typeof fetch = session.shoplineFetch ?? fetch) {}
 
   private request(path: string, init: RequestInit = {}): Promise<Response> {
     const normalizedPath = path.startsWith('/') ? path : `/${path}`;

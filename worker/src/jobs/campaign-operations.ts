@@ -1,3 +1,4 @@
+import { withShoplineTransport } from '../services/shopline-egress';
 import { campaignRepository } from '../services/offer-index';
 import { D1CampaignOperationRepository, type CampaignOperation } from '../db/campaign-operations';
 import { CampaignConflictError } from '../db/campaigns';
@@ -99,7 +100,8 @@ export async function processCampaignOperations(env: Env, now = env.now?.() ?? D
   let failed = 0;
   for (const operation of claimed) {
     try {
-      const session = await new D1SessionStore(env.DB, env.TOKEN_ENCRYPTION_KEY).get(operation.handle);
+      const storedSession = await new D1SessionStore(env.DB, env.TOKEN_ENCRYPTION_KEY).get(operation.handle);
+      const session = storedSession ? withShoplineTransport(storedSession, env) : null;
       if (!session) throw new Error('SHOPLINE session is unavailable.');
       if (operation.type === 'delete') {
         const outcome = await deleteOperation(operation, env, session);

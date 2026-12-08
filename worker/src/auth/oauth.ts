@@ -1,3 +1,4 @@
+import { withShoplineTransport } from '../services/shopline-egress';
 import { hmacHex, timingSafeEqual } from '../crypto';
 import { D1SessionStore } from '../db/sessions';
 import { currentTime, type Env } from '../env';
@@ -135,7 +136,7 @@ export async function finishOAuth(request: Request, env: Env): Promise<Response>
     return authorizationFailure(env, 'OAUTH_TOKEN_EXCHANGE_FAILED');
   }
 
-  const authenticated = { handle, accessToken: token.accessToken, scope: token.scope };
+  const authenticated = withShoplineTransport({ handle, accessToken: token.accessToken, scope: token.scope }, env);
   let storeId;
   try {
     storeId = await fetchStoreId(authenticated);

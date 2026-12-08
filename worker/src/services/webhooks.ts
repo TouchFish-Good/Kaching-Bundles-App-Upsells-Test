@@ -1,3 +1,4 @@
+import { createShoplineFetch } from './shopline-egress';
 import type { AuthContext } from '../auth/session';
 import type { Env } from '../env';
 import { shoplineAdminHeaders } from './shopline-admin-request-headers';
@@ -35,7 +36,7 @@ function webhookUrl(session: AuthContext): string {
 export async function registerInstallationWebhook(session: AuthContext, env: Env): Promise<RegistrationResult> {
   const callbackUrl = callbackUrlFor(env);
   const headers = shoplineAdminHeaders(session.accessToken);
-  const response = await fetch(webhookUrl(session), { method: 'GET', headers });
+  const response = await createShoplineFetch(env)(webhookUrl(session), { method: 'GET', headers });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error('SHOPLINE webhook listing failed.');
   const existing = new Set(registeredWebhooks(data)
@@ -45,7 +46,7 @@ export async function registerInstallationWebhook(session: AuthContext, env: Env
 
   for (const topic of REQUIRED_WEBHOOK_TOPICS) {
     if (existing.has(topic)) continue;
-    const registration = await fetch(webhookUrl(session), {
+    const registration = await createShoplineFetch(env)(webhookUrl(session), {
       method: 'POST',
       headers,
       body: JSON.stringify({ webhook: { topic, address: callbackUrl, api_version: ADMIN_API_VERSION, format: 'json' } }),

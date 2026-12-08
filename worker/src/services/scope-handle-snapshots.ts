@@ -47,7 +47,7 @@ async function collectionHandles(session: AuthContext, ids: string[], fetcher: t
   return result;
 }
 
-export async function refreshScopeHandleSnapshots(session: AuthContext, scope: CampaignScope, fetcher: typeof fetch = fetch): Promise<CampaignScope> {
+export async function refreshScopeHandleSnapshots(session: AuthContext, scope: CampaignScope, fetcher: typeof fetch = session.shoplineFetch ?? fetch): Promise<CampaignScope> {
   if (scope.kind === 'products') {
     const ids = scope.productIds ?? [];
     if (!ids.length || ids.some((id) => !validId(id))) throw new Error('Valid product IDs are required.');

@@ -1,3 +1,4 @@
+import { requestWithSession } from './shopline-egress';
 import type { AuthContext } from '../auth/session';
 import { diagnosticResponseBody } from '../observability/diagnostic-response';
 import { DiscountRejectedError, DiscountUncertainError, type ShoplineRequestMetadata } from './discounts';
@@ -21,7 +22,7 @@ async function request(session: AuthContext, path: string, init: RequestInit = {
   const upstreamPath = `/admin/openapi/${VERSION}${path.split('?')[0]}`;
   let response: Response;
   try {
-    response = await fetch(`https://${session.handle}.myshopline.com/admin/openapi/${VERSION}${path}`, {
+    response = await requestWithSession(session, `https://${session.handle}.myshopline.com/admin/openapi/${VERSION}${path}`, {
       ...init, headers: shoplineAdminHeaders(session.accessToken),
     });
   } catch {
