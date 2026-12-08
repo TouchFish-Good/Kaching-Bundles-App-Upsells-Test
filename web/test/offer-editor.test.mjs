@@ -811,7 +811,7 @@ test("offer picker retains paged choices and merchants edit real variant whiteli
     );
     await settle();
     await click(
-      document.querySelector('[role="dialog"] input[type="checkbox"]'),
+      document.querySelector('[role="dialog"] li input[type="checkbox"]'),
     );
     await click(
       [...document.querySelectorAll('[role="dialog"] button')].find(
@@ -820,7 +820,7 @@ test("offer picker retains paged choices and merchants edit real variant whiteli
     );
     await settle();
     await click(
-      document.querySelector('[role="dialog"] input[type="checkbox"]'),
+      document.querySelector('[role="dialog"] li input[type="checkbox"]'),
     );
     await click(
       [...document.querySelectorAll('[role="dialog"] button')].find(
@@ -1061,7 +1061,7 @@ test("picker deselection clears removed drafts and keeps retained rule errors", 
     const choose = async (index, count) => {
       await click([...document.querySelectorAll("button")].find(b => b.textContent === "Add products"));
       await settle();
-      await click(document.querySelectorAll('[role="dialog"] input[type="checkbox"]')[index]);
+      await click(document.querySelectorAll('[role="dialog"] li input[type="checkbox"]')[index]);
       await click([...document.querySelectorAll('[role="dialog"] button')].find(b => b.textContent === `Select ${count} item${count === 1 ? "" : "s"}`));
       await settle();
     };

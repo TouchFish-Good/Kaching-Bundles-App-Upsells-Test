@@ -9,6 +9,7 @@ import { getCampaignProducts } from '../services/shopline-admin';
 import { normalizeStorefrontLocale } from '../services/locales';
 import { shoplineAdminHeaders } from '../services/shopline-admin-request-headers';
 import { requestMarketPrice } from '../services/market-price-request';
+import { fetchCollectionPage, fetchCollectionDetail, normalizeCollectionId } from '../services/collection-catalog';
 import { D1SessionStore } from '../db/sessions';
 
 type App = Hono<{ Bindings: Env; Variables: { auth: AuthContext } }>;
@@ -288,9 +289,11 @@ export function registerCatalogRoutes(app: App): void {
   app.get('/api/quantity-breaks/collections/:id/products', async (c) => {
     const session = await authenticated(c);
     if (session instanceof Response) return session;
-    const id = c.req.param('id');
+    let id: string;
+    try { id = normalizeCollectionId(c.req.param('id')); }
+    catch { return c.json({ error: 'Invalid collection search parameters.' }, 400); }
     const cursor = c.req.query('page_info');
-    if (!/^[A-Za-z0-9_-]{1,64}$/.test(id) || (cursor && (cursor.length > 2048 || /\s/.test(cursor)))) return c.json({ error: 'Invalid collection search parameters.' }, 400);
+    if (cursor && (cursor.length > 2048 || /\s/.test(cursor))) return c.json({ error: 'Invalid collection search parameters.' }, 400);
     try {
       const query = new URLSearchParams({ fields: 'id,title,image', limit: '50', ...(cursor ? { page_info: cursor } : {}) });
       const response = await admin(session, `/products/collections/${encodeURIComponent(id)}/products.json?${query}`);
@@ -303,11 +306,12 @@ export function registerCatalogRoutes(app: App): void {
   app.get('/api/quantity-breaks/collections/:id', async (c) => {
     const session = await authenticated(c);
     if (session instanceof Response) return session;
-    const id = c.req.param('id');
-    if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) return c.json({ error: 'Invalid collection search parameters.' }, 400);
+    let id: string;
+    try { id = normalizeCollectionId(c.req.param('id')); }
+    catch { return c.json({ error: 'Invalid collection search parameters.' }, 400); }
     try {
-      const payload = await (await admin(session, `/products/collections/${encodeURIComponent(id)}.json?fields=id,title,collection_type,image`)).json() as { collection?: unknown };
-      return c.json({ collection: collection(payload.collection) });
+      const value = await fetchCollectionDetail(session, id, c.req.raw.signal);
+      return value ? c.json({ collection: value }) : c.json({ error: 'Collection not found.' }, 404);
     }
     catch (failure) { return error(failure); }
   });
@@ -318,8 +322,9 @@ export function registerCatalogRoutes(app: App): void {
     const kind = c.req.query('kind');
     const title = c.req.query('title') ?? '';
     const cursor = c.req.query('page_info');
-    if ((kind !== 'manual' && kind !== 'smart') || title.length > 255 || (cursor && (cursor.length > 2048 || /\s/.test(cursor)))) return c.json({ error: 'Invalid collection search parameters.' }, 400);
+    if ((kind !== undefined && kind !== 'manual' && kind !== 'smart') || title.length > 255 || (cursor && (cursor.length > 2048 || /\s/.test(cursor)))) return c.json({ error: 'Invalid collection search parameters.' }, 400);
     try {
+      if (kind === undefined) return c.json(await fetchCollectionPage(session, { title, cursor }, c.req.raw.signal));
       const query = new URLSearchParams({ fields: 'id,title,image', limit: '50', ...(title ? { title } : {}), ...(cursor ? { page_info: cursor } : {}) });
       const response = await admin(session, `${kind === 'manual' ? '/products/custom_collections.json' : '/products/smart_collections.json'}?${query}`);
       const payload = await response.json() as Record<string, unknown>;

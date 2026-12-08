@@ -57,8 +57,8 @@ test('product picker keeps modal selections as a draft until the merchant confir
     const add = [...document.querySelectorAll('button')].find((button) => button.textContent === 'Add products');
     await act(async () => add.click());
     assert.equal(document.querySelector('[role="dialog"]')?.getAttribute('aria-label'), 'Select products');
-    assert.equal(document.querySelectorAll('[role="dialog"] input[type="checkbox"]').length, 10);
-    await act(async () => document.querySelector('[role="dialog"] input[type="checkbox"]').click());
+    assert.equal(document.querySelectorAll('[role="dialog"] li input[type="checkbox"]').length, 10);
+    await act(async () => document.querySelector('[role="dialog"] li input[type="checkbox"]').click());
     assert.deepEqual(changes, []);
     await act(async () => [...document.querySelectorAll('[role="dialog"] button')].find((button) => button.textContent === 'Select 1 item').click());
     assert.deepEqual(changes, [['p1']]);

@@ -124,3 +124,13 @@
 - `/Users/SL/Desktop/Discount Function/Discount Function 支持市场币种优惠金额 DDL831.docx`
 - `/Users/SL/Desktop/Discount Function/SHOPLINE Product Discount Functions - Input & Output 接口.xlsx`
 - `/Users/SL/Desktop/Discount Function/【函数文档】快速入门 .pdf`
+## 2026-12-08 Admin GraphQL统一分类目录
+
+通过SHOPLINE AI Suite完整Admin v20260901文档核对：collections未指定collection_type时返回全部类型，支持first／after／query；Collection具有id、title、image.url、productsCount、ruleSet.appliedDisjunctively。以智能规则对象是否存在区分类型，不查询未证实的collectionType字段。schema检索最初返回Storefront同名类型，已改用完整Admin文档核验。
+
+- https://developer.shopline.com/docs/admin-graph-ql-api/products-and-collections/queries/collections.md
+- https://developer.shopline.com/docs/admin-graph-ql-api/products-and-collections/objects/collection.md
+- https://developer.shopline.com/docs/admin-graph-ql-api/products-and-collections/objects/collection-rule-set.md
+- https://developer.shopline.com/docs/admin-graph-ql-api/common-objects/objects/image.md
+
+Collection GID保持后缀字符串，不转Number；拒绝其他资源类型、身份错配及损坏分页。计数null与0区分，GraphQL错误不能伪装为空目录。已验证本地请求／响应合同，未读取真实店铺分类完成平台验收。

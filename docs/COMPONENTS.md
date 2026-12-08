@@ -102,3 +102,8 @@ Go `bundleMoneyForSource`按实际主商品来源决定金额，保留中立规�
 `useCampaignPreviewProduct`统一管理活动范围首项和完整规格的只读加载，以范围键和AbortController隔离过期结果，也保护手动预览选择。`CampaignEditor`复用此状态，等待／缺失／失败时不显示无关模拟商品。
 
 `combination-policy`按触发数量区间及共享有效金额解析计算市场来源和零优惠行，`MarketCombinationNotice`展示三列来源或两列零优惠表；`combination-notice-messages`包含16种语言的简短提示。`CampaignProductPicker`统一在搜索结果、已选行和查看已选项中渲染独立下架标签。
+## 2026-12-08 统一分类目录与共享选择表头
+
+Worker的collection-catalog使用Admin GraphQL、会话固定出口和shoplineAdminHeaders，验证GID、计数、类型、身份及分页。旧kind REST分支保留兼容；新分类选择不传kind。分类商品路由也接受类型核验后的Collection GID。
+
+SelectorListHeader复用表头、本页全选和部分选中。两类Picker批量选择时缓存当前页资料，跨页不丢标题；分类数量未知显示“—”，类型未知不伪装手动。0数量可选，全部选中分类均为0时显示启用前提。

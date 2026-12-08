@@ -1,0 +1,44 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import React,{act} from 'react';
+import {createRoot} from 'react-dom/client';
+import {JSDOM} from 'jsdom';
+import {createServer} from 'vite';
+
+async function harness(run){
+ const vite=await createServer({server:{middlewareMode:true,hmr:false,ws:false},appType:'custom'});
+ const dom=new JSDOM('<div id="root"></div>',{url:'http://localhost'});
+ const old=Object.fromEntries(['window','document','HTMLElement','IS_REACT_ACT_ENVIRONMENT'].map(k=>[k,globalThis[k]]));
+ Object.assign(globalThis,{window:dom.window,document:dom.window.document,HTMLElement:dom.window.HTMLElement,IS_REACT_ACT_ENVIRONMENT:true});
+ dom.window.HTMLElement.prototype.attachEvent=()=>{};dom.window.HTMLElement.prototype.detachEvent=()=>{};
+ const root=createRoot(document.getElementById('root'));
+ try{await run({vite,render:async Component=>act(async()=>root.render(React.createElement(Component))),click:async el=>act(async()=>el.click())})}
+ finally{await act(()=>root.unmount());Object.assign(globalThis,old);dom.window.close();await vite.close()}
+}
+
+test('unified collections show type badges and counts, allow empty collections and select only the current page',()=>harness(async({vite,render,click})=>{
+ const {CampaignCollectionPicker}=await vite.ssrLoadModule('/src/prototype/CampaignCollectionPicker.tsx');let saved;const urls=[];
+ const fetcher=async url=>{urls.push(url);const next=new URL(url,'http://localhost').searchParams.has('page_info');return Response.json({collections:next?[{id:'c',title:'第三类',kind:'smart',productsCount:8}]:[{id:'a',title:'空分类',kind:'manual',productsCount:0},{id:'b',title:'智能分类',kind:'smart',productsCount:12}],nextPageInfo:next?null:'next'})};
+ function App(){const[ids,setIds]=React.useState([]);return React.createElement(CampaignCollectionPicker,{fetcher,selectedIds:ids,onChange:next=>{saved=next;setIds(next)},locale:'zh-Hans',mode:'dialog'})}
+ await render(App);await click([...document.querySelectorAll('button')].find(b=>b.textContent==='添加商品分类'));
+ assert.equal(urls.some(url=>new URL(url,'http://localhost').searchParams.has('kind')),false);
+ assert.deepEqual([...document.querySelectorAll('[data-selector-header] [data-column-title]')].map(e=>e.textContent),['商品分类','商品数量']);
+ const rows=[...document.querySelectorAll('[role="dialog"] [data-collection-row]')];assert.equal(rows[0].querySelector('input').disabled,false);assert.equal(rows[0].querySelector('[data-collection-count]').textContent,'0');
+ assert.equal(rows[0].querySelector('[data-collection-kind]').textContent,'手动');assert.equal(rows[1].querySelector('[data-collection-kind]').textContent,'智能');
+ await click(rows[0].querySelector('input'));assert.match(document.querySelector('[data-empty-collection-selection]').textContent,/暂无商品/);const all=()=>document.querySelector('[data-select-page]');assert.equal(all().indeterminate,true);
+ await click(all());assert.equal(document.querySelectorAll('[data-collection-row] input:checked').length,2);assert.equal(document.querySelector('[data-empty-collection-selection]'),null);
+ await click([...document.querySelectorAll('button')].find(b=>b.textContent==='下一页'));await click(all());
+ await click([...document.querySelectorAll('button')].find(b=>b.textContent==='上一页'));await click(all());
+ await click([...document.querySelectorAll('button')].find(b=>b.textContent==='选择 1 项'));assert.deepEqual(saved,['c']);
+}));
+
+test('product page select-all excludes blocked rows and leaves preview selectors single-choice',()=>harness(async({vite,render,click})=>{
+ const {CampaignProductPicker}=await vite.ssrLoadModule('/src/prototype/CampaignProductPicker.tsx');let saved;
+ const fetcher=async()=>Response.json({products:[{id:'a',title:'A'},{id:'b',title:'B'},{id:'blocked',title:'Blocked'}],missingIds:[],nextPageInfo:null});
+ function App(){const[ids,setIds]=React.useState([]);return React.createElement(CampaignProductPicker,{fetcher,selectedIds:ids,onChange:next=>{saved=next;setIds(next)},locale:'zh-Hans',mode:'dialog',excludedIds:['blocked']})}
+ await render(App);await click([...document.querySelectorAll('button')].find(b=>b.textContent==='添加商品'));
+ assert.equal(document.querySelector('[data-column-title]').textContent,'商品信息');await click(document.querySelector('[data-select-page]'));
+ await click([...document.querySelectorAll('button')].find(b=>b.textContent==='选择 2 项'));assert.deepEqual(saved,['a','b']);
+ function Single(){return React.createElement(CampaignProductPicker,{fetcher,selectedIds:[],onChange(){},locale:'zh-Hans',mode:'dialog',selectionLimit:1})}
+ await render(Single);await click([...document.querySelectorAll('button')].find(b=>b.textContent==='添加商品'));assert.equal(document.querySelector('[data-select-page]'),null);
+}));

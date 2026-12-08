@@ -4,6 +4,7 @@ import { Plus, X } from 'lucide-react';
 import styles from '../pages/quantity-breaks.module.css';
 import offerStyles from './offers.module.css';
 import { SelectionDialog } from './SelectionDialog';
+import { SelectorListHeader } from './SelectorListHeader';
 import { unpublishedProductLabel } from './offer-messages';
 
 export type ProductVariant = { id: string; title: string; price: number; compareAtPrice: number | null; options: Array<{ name: string; value: string }>; imageUrl: string | null; inventory: number; inventoryPolicy: 'deny' | 'continue'; inventoryTracker?: boolean; available: boolean };
@@ -106,8 +107,12 @@ export function CampaignProductPicker({ fetcher, selectedIds, onChange, locale, 
     else if (nextPageInfo) { setCursors((current) => [...current.slice(0, pageIndex + 1), nextPageInfo]); setPageIndex((index) => index + 1); }
   };
   const pagination = <div className={styles.productPickerPagination}><button type="button" disabled={state === 'loading' || pageIndex === 0} onClick={() => movePage(-1)}>{copy.previous}</button><button type="button" disabled={state === 'loading' || !nextPageInfo || nextPageInfo === cursors[pageIndex]} onClick={() => movePage(1)}>{copy.next}</button></div>;
+  const selectPage = (ids: string[]) => {
+    setSelected(current => ({ ...current, ...Object.fromEntries(products.map(item => [item.id, item])) }));
+    setDraftIds(ids);
+  };
   const resultList = mode === 'dialog'
-    ? <ul className={styles.selectorResults}>{products.map((item) => <li key={item.id} className={excludedIds.includes(item.id) ? offerStyles.excludedProduct : undefined} data-picker-excluded={excludedIds.includes(item.id) || undefined}><label><input type="checkbox" checked={draftIds.includes(item.id)} disabled={excludedIds.includes(item.id)} onChange={() => toggleDraft(item)} />{item.imageUrl ? <img src={item.imageUrl} alt="" /> : <span className={styles.selectorImageFallback} aria-hidden="true" />}<span>{productTitle(item)}{excludedIds.includes(item.id) && <small className={offerStyles.selectorExisting}>{offerLockText(locale, "exists")}</small>}</span></label></li>)}</ul>
+    ? <><SelectorListHeader locale={locale} candidateIds={products.filter(item => !excludedIds.includes(item.id)).map(item => item.id)} selectedIds={draftIds} onChange={selectPage} single={selectionLimit === 1} disabled={state !== 'ready'} /><ul className={styles.selectorResults}>{products.map((item) => <li key={item.id} className={excludedIds.includes(item.id) ? offerStyles.excludedProduct : undefined} data-picker-excluded={excludedIds.includes(item.id) || undefined}><label><input type="checkbox" checked={draftIds.includes(item.id)} disabled={excludedIds.includes(item.id)} onChange={() => toggleDraft(item)} />{item.imageUrl ? <img src={item.imageUrl} alt="" /> : <span className={styles.selectorImageFallback} aria-hidden="true" />}<span>{productTitle(item)}{excludedIds.includes(item.id) && <small className={offerStyles.selectorExisting}>{offerLockText(locale, "exists")}</small>}</span></label></li>)}</ul></>
     : <ul className={styles.productPickerResults}>{products.map((item) => <li key={item.id}><button type="button" aria-pressed={selectedIds.includes(item.id)} onClick={() => selectFromInline(item)}>{item.imageUrl && <img src={item.imageUrl} alt="" />}<span>{productTitle(item)}</span></button></li>)}</ul>;
   const listContent = <>{state === 'error' && <><p role="alert">{copy.failed}</p><button type="button" onClick={() => setRetry((count) => count + 1)}>{copy.retry}</button></>}{state === 'loading' && <p role="status">{copy.loading}</p>}{state === 'ready' && !products.length && <p role="status">{copy.empty}</p>}{products.length > 0 && resultList}{mode === 'inline' && (state === 'ready' || state === 'loading') && pagination}</>;
 
@@ -127,7 +132,7 @@ export function CampaignProductPicker({ fetcher, selectedIds, onChange, locale, 
     </SelectionDialog>}
     {viewingSelected && <SelectionDialog portal={inlineTrigger} ariaLabel={copy.selectedTitle} title={copy.selectedTitle} closeLabel={copy.close} onClose={() => setViewingSelected(false)} footer={<button type="button" data-dialog-autofocus onClick={() => setViewingSelected(false)}>{copy.close}</button>}>
       {selectedLoadError && <p role="alert">{copy.failed} <button type="button" onClick={() => setSelectedRetry((count) => count + 1)}>{copy.retry}</button></p>}
-      <ul className={styles.selectorResults}>{selectedItems.map((item) => <li key={item.id}><div>{item.imageUrl ? <img src={item.imageUrl} alt="" /> : <span className={styles.selectorImageFallback} aria-hidden="true" />}<span>{productTitle(item)}</span></div><button type="button" aria-label={`${copy.remove} ${item.title}`} onClick={() => remove(item.id)}><X size={16} aria-hidden="true" /></button></li>)}</ul>
+      <SelectorListHeader locale={locale} single /><ul className={styles.selectorResults}>{selectedItems.map((item) => <li key={item.id}><div>{item.imageUrl ? <img src={item.imageUrl} alt="" /> : <span className={styles.selectorImageFallback} aria-hidden="true" />}<span>{productTitle(item)}</span></div><button type="button" aria-label={`${copy.remove} ${item.title}`} onClick={() => remove(item.id)}><X size={16} aria-hidden="true" /></button></li>)}</ul>
     </SelectionDialog>}
   </Container>;
 }
