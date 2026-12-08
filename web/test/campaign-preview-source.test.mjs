@@ -37,6 +37,7 @@ test('preview follows initial catalog, ordered selection and collection detail, 
   await act(()=>current.chooseProduct(product('manual')));
   await act(async()=>release());assert.equal(current.product.id,'manual','late automatic lookup cannot replace an explicit preview choice');
   await render({scope:'Product collections',collectionIds:['collection','other']});assert.equal(current.product.id,'member');assert.equal(current.product.variants[0].price,17);
-  await render({scope:'Product collections',collectionIds:['empty','collection']});assert.equal(current.product,undefined);assert.equal(current.state,'empty');
+  await render({scope:'Product collections',collectionIds:['empty','collection']});assert.equal(current.product,undefined);assert.equal(current.state,'empty');assert.equal(current.emptyReason,'empty-collection');
+  await render({scope:'Product collections',collectionIds:[]});assert.equal(current.product,undefined);assert.equal(current.emptyReason,'no-collection');
  }finally{await act(()=>root.unmount());Object.assign(globalThis,old);dom.window.close();await vite.close()}
 });

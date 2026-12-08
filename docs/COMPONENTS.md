@@ -1,3 +1,7 @@
+## 2026-12-08：市场提示、捆绑编号与空分类反馈（本批本地更新）
+
+MarketCombinationNotice 按档位汇总市场和来源，捆绑来源包含ruleId与当前items索引；OfferModulePanel 的legend使用相同顺序编号。CampaignEditor与捆绑共享两列／三列市场行类。useCampaignPreviewProduct区分未选分类和首分类为空；collection-scope-feedback维护16语言反馈与非持久化保存上下文，父页在保存成功后发送空分类草稿提示。
+
 # Component Inventory
 
 ## 2026-12-03 商品行身份与当前商品过滤（本批规则）

@@ -21,7 +21,7 @@ test('lists only fixed specified-market tiers and resolves their market names', 
       { tierId: 'three', label: 'three', quantity: 3, discountPercent: 0, discountType: 'fixed_amount', marketOverrides: { jp: { mode: 'specified_amount', currencyCode: 'JPY', amountMinor: 100 }, kr: { mode: 'specified_amount', currencyCode: 'KRW', amountMinor: 100 }, eu: { mode: 'auto_convert' } } },
       { tierId: 'four', label: 'four', quantity: 4, discountPercent: 0, discountType: 'fixed_price', discountValue: 1000, marketOverrides: { jp: { mode: 'auto_convert' } } },
     ], { jp: 'Japan', kr: 'Korea', eu: 'Europe' });
-    assert.deepEqual(rows, [{ tierId: 'three', label: 'three', marketNames: ['Japan'], sources: [{kind:'tier'}] }, { tierId: 'three', label: 'three', marketNames: ['Korea'], sources: [{kind:'tier'}] }]);
+    assert.deepEqual(rows, [{ tierId: 'three', label: 'three', marketNames: ['Japan', 'Korea'], sources: [{kind:'tier'}] }]);
   } finally { await vite.close(); }
 });
 

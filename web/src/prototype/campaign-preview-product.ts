@@ -7,7 +7,7 @@ type PreviewSource = {
   productIds: string[];
   collectionIds: string[];
 };
-type Result = { key: string; state: 'loading' | 'ready' | 'empty' | 'error'; product?: Product };
+type Result = { key: string; state: 'loading' | 'ready' | 'empty' | 'error'; product?: Product; emptyReason?: 'no-collection' | 'empty-collection' };
 
 // Scope selection owns the automatic preview. The key also hides stale content
 // during the render before effect cleanup, including fetchers that ignore abort.
@@ -26,6 +26,7 @@ export function useCampaignPreviewProduct({ fetcher, scope, productIds, collecti
     };
     setResult({ key, state: 'loading' });
     void (async () => {
+      if (scope === 'Product collections' && !collectionIds.length) return undefined;
       let id = scope === 'Specific products' ? productIds[0] : undefined;
       if (scope === 'Product collections' && collectionIds[0]) {
         const page = await read(`/api/quantity-breaks/collections/${encodeURIComponent(collectionIds[0])}/products`);
@@ -37,7 +38,7 @@ export function useCampaignPreviewProduct({ fetcher, scope, productIds, collecti
       if (!Array.isArray(page.products)) throw Error('Invalid preview products');
       return id ? page.products.find((product: Product) => product.id === id) : page.products[0];
     })().then(product => {
-      if (!controller.signal.aborted) setResult({ key, product, state: product ? 'ready' : 'empty' });
+      if (!controller.signal.aborted) setResult({ key, product, state: product ? 'ready' : 'empty', ...(!product && scope === 'Product collections' ? { emptyReason: collectionIds.length ? 'empty-collection' as const : 'no-collection' as const } : {}) });
     }).catch(() => {
       if (!controller.signal.aborted) setResult({ key, state: 'error' });
     });
@@ -48,5 +49,5 @@ export function useCampaignPreviewProduct({ fetcher, scope, productIds, collecti
     setResult({ key, product, state: 'ready' });
   }, [key]);
   const retry = useCallback(() => setRevision(value => value + 1), []);
-  return { ...(result.key === key ? result : { state: 'loading' as const, product: undefined }), chooseProduct, retry };
+  return { ...(result.key === key ? result : { state: 'loading' as const, product: undefined, emptyReason: undefined }), chooseProduct, retry };
 }

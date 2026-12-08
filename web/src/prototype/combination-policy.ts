@@ -7,11 +7,13 @@ export type CombinationSettings = {
   combineProduct?: boolean;
   combineShipping?: boolean;
 };
+export type CombinationSource = { kind: 'tier' } | { kind: 'bundle'; productId: string; ruleId: string; index: number };
 export type SpecifiedMarketCombinationRow = {
   tierId: string;
   label: string;
   marketNames: string[];
-  sources?: Array<{ kind: 'tier' } | { kind: 'bundle'; productId: string }>;
+  sources?: CombinationSource[];
+  marketSources?: Array<{ marketName: string; sources: CombinationSource[] }>;
   allMarkets?: boolean;
 };
 type BundleMoney = Pick<OfferRule, 'ruleId' | 'productId' | 'discountType' | 'discountValue' | 'marketOverrides' | 'trigger'>;
@@ -56,18 +58,26 @@ export function getSpecifiedMarketCombinationRows(
   return tiers.flatMap((tier) => {
     const items = bundles?.enabled ? bundles.items.filter(item => reachable(item, tiers, tier)) : [];
     const marketIds = new Set([...Object.keys(tier.marketOverrides ?? {}), ...items.flatMap(item => Object.keys(item.marketOverrides ?? {}))]);
-    return [...marketIds].filter(id => !activeMarketIds || activeMarketIds.includes(id)).flatMap(marketId => {
+    const marketRows = [...marketIds].filter(id => !activeMarketIds || activeMarketIds.includes(id)).flatMap(marketId => {
       const own = tier.marketOverrides?.[marketId];
       const sources: NonNullable<SpecifiedMarketCombinationRow['sources']> = [];
       if (fixedDiscountTypes.has(tier.discountType) && own?.mode === 'specified_amount' && (own.amountMinor ?? 0) > 0) sources.push({ kind: 'tier' });
       for (const item of items) {
         if (item.discountType === 'percentage') continue;
         const override = offerMarketOverrideForTier(item, tier, marketId);
-        if (override?.mode === 'specified_amount' && override.amountMinor > 0 && !sources.some(source => source.kind === 'bundle' && source.productId === item.productId)) sources.push({ kind: 'bundle', productId: item.productId });
+        if (override?.mode === 'specified_amount' && override.amountMinor > 0) sources.push({ kind: 'bundle', productId: item.productId, ruleId: item.ruleId, index: bundles!.items.indexOf(item) });
       }
       if (!sources.length) return [];
       return [{ tierId: tier.tierId ?? '', label: tier.label || tier.tierId || '', marketNames: [marketsById[marketId] ?? marketId], sources }];
     });
+    if (!marketRows.length) return [];
+    const sourceKey = (source: CombinationSource) => source.kind === 'tier' ? 'tier' : `bundle:${source.ruleId}`;
+    const sources = [...new Map(marketRows.flatMap(row => row.sources).map(source => [sourceKey(source), source])).values()]
+      .sort((a, b) => (a.kind === 'tier' ? -1 : a.index) - (b.kind === 'tier' ? -1 : b.index));
+    const differingSources = marketRows.some(row => row.sources.length !== sources.length || row.sources.some((source, i) => sourceKey(source) !== sourceKey(sources[i])));
+    return [{ tierId: tier.tierId ?? '', label: tier.label || tier.tierId || '', marketNames: marketRows.flatMap(row => row.marketNames), sources,
+      ...(differingSources ? { marketSources: marketRows.map(row => ({ marketName: row.marketNames[0], sources: row.sources })) } : {}),
+    }];
   });
 }
 

@@ -1,3 +1,4 @@
+import { collectionScopeText, type CampaignSaveContext } from '../prototype/collection-scope-feedback';
 import { campaignSaveErrorMessage } from '../prototype/offer-money-conflict-details';
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -373,7 +374,7 @@ export default function QuantityBreaksPrototype() {
     setEditorCampaign(campaign ?? null);
     navigate("editor", campaign?.id);
   };
-  const saveCampaign = async (draft: Campaign, intent: 'draft' | 'publish' | 'update') => {
+  const saveCampaign = async (draft: Campaign, intent: 'draft' | 'publish' | 'update', context?: CampaignSaveContext) => {
     const finishLoading = (intent === 'publish' || intent === 'update') && isEmbeddedAdmin() ? beginAdminLoading(app) : undefined;
     try {
       const original = serverCampaigns.find((campaign) => campaign.id === draft.id);
@@ -384,7 +385,8 @@ export default function QuantityBreaksPrototype() {
       const publishDraftAfterSave = intent === 'publish' || (intent === 'update' && !original?.platformDiscountId && draft.status === 'Draft');
       const published = publishDraftAfterSave ? await changeCampaignStatus(saved.id, 'active', saved.revision, fetcher) : saved;
       const pending = published.platformOperationState === 'needs_reconciliation' && published.platformStatus === 'unverified';
-      notify(pending ? wt('activationPending') : wt(intent === 'publish' ? 'published' : 'saved', { name: draft.name }), pending ? 'notice' : 'success');
+      const emptyDraft = intent === 'draft' && context?.emptyCollectionScope;
+      notify(emptyDraft ? collectionScopeText(i18n.language, 'draftSaved') : pending ? wt('activationPending') : wt(intent === 'publish' ? 'published' : 'saved', { name: draft.name }), emptyDraft || pending ? 'notice' : 'success');
       refreshCampaignsAfterWrite(pending);
       navigate("dashboard");
     } catch (error) {

@@ -24,7 +24,7 @@ test('bundle market notice stays below the collapsed heading, loads titles and f
     assert.deepEqual([...notice.querySelectorAll('th')].map(el => el.textContent), ['商品标题', '市场']);
     assert.match(notice.textContent, /Bundle product/);
     assert.match(notice.textContent, /全部市场/);
-    assert.match(notice.textContent, /无本活动优惠/);
+    assert.match(notice.textContent, /在本活动中的优惠金额为 0，可叠加主站订单折扣/);
     assert.match(notice.textContent, /订单折扣/);
     await act(() => root.render(React.createElement(OfferModulePanel, { ...props, combinationTypes: [] })));
     assert.equal(document.querySelector('[data-market-notice]'), null);

@@ -1343,6 +1343,7 @@ for(const kind of ['gifts','bundles'])test(`${kind} reordering renumbers display
  const handle=document.querySelector('[class*="tierDragHandle"]');assert.ok(handle);
  await act(async()=>handle.dispatchEvent(new window.KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true,cancelable:true})));
  assert.deepEqual(current.items.map(r=>[r.ruleId,r.displayOrder]),[['b',0],['a',1]]);
+ if(kind==='bundles') assert.deepEqual([...document.querySelectorAll('[data-offer-index]')].map(el=>el.parentElement.textContent.slice(0,12)),['#1 Product b','#2 Product a']);
 }));
 
 test('draft accessory products are hidden even with available priced variants',()=>harness(async({vite,render})=>{

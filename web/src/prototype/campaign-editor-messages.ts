@@ -534,7 +534,31 @@ const previewCountryMessages: Record<string, string> = {
   en: 'Country / region', fr: 'Pays / région', de: 'Land / Region', es: 'País / región', it: 'Paese / regione', nl: 'Land / regio', sv: 'Land / region', tr: 'Ülke / bölge', 'pt-br': 'País / região', 'zh-hans': '预览国家/地区', 'zh-hant': '預覽國家/地區', id: 'Negara / wilayah', ja: '国 / 地域', ms: 'Negara / wilayah', th: 'ประเทศ / ภูมิภาค', vi: 'Quốc gia / khu vực',
 };
 
+const marketConversionRestrictions: Record<string, string> = {
+  "en": "Specified market discounts cannot combine with store discounts in that market.",
+  "zh-hans": "指定市场金额优惠在对应市场不可叠加主站折扣活动。",
+  "zh-hant": "指定市場金額優惠在對應市場不可疊加主站折扣活動。",
+  "fr": "Les remises à montant de marché ne se cumulent pas avec les remises de la boutique sur ce marché.",
+  "de": "Marktspezifische Rabatte sind im jeweiligen Markt nicht mit Shop-Rabatten kombinierbar.",
+  "es": "Los descuentos con importe de mercado no se combinan con descuentos de la tienda en ese mercado.",
+  "it": "Gli sconti con importi per mercato non si cumulano con quelli del negozio in quel mercato.",
+  "nl": "Marktspecifieke kortingen combineren in die markt niet met winkelkortingen.",
+  "sv": "Marknadsspecifika rabatter kombineras inte med butikens rabatter på den marknaden.",
+  "tr": "Pazara özel tutar indirimleri o pazardaki mağaza indirimleriyle birleştirilemez.",
+  "pt-br": "Descontos com valor por mercado não acumulam descontos da loja nesse mercado.",
+  "ja": "市場指定金額の割引は、該当市場のストア割引と併用できません。",
+  "id": "Diskon nominal pasar tidak digabungkan dengan diskon toko di pasar tersebut.",
+  "ms": "Diskaun amaun pasaran tidak digabungkan dengan diskaun kedai di pasaran tersebut.",
+  "th": "ส่วนลดจำนวนเงินเฉพาะตลาดใช้ร่วมกับส่วนลดร้านค้าในตลาดนั้นไม่ได้",
+  "vi": "Giảm giá theo số tiền thị trường không cộng dồn với giảm giá cửa hàng tại thị trường đó."
+};
+
 export function campaignText(locale: string, key: CampaignEditorMessageKey, params: Record<string, string | number> = {}): string {
+  if (key === 'marketConversion') {
+    const language = Object.keys(campaignEditorMessages).find(code => code.toLowerCase() === locale.toLowerCase()) as keyof typeof values | undefined;
+    const base = language ? campaignEditorMessages[language].marketConversion : addedLocaleCampaignMessages[locale.toLowerCase()]?.marketConversion ?? campaignEditorMessages.en.marketConversion;
+    return `${base} ${marketConversionRestrictions[locale.toLowerCase()] ?? marketConversionRestrictions.en}`;
+  }
   if (key === 'previewCountry') return previewCountryMessages[locale.toLowerCase()] ?? previewCountryMessages.en;
   const override = styleLabelOverrides[locale.toLowerCase()]?.[key];
   if (override) return override;

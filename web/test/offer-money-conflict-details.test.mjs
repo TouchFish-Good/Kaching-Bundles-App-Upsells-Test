@@ -31,6 +31,7 @@ test('money conflict details identify market, tier and bundle titles with their 
   triggered.moneyConflicts[0].rules[2].mode='auto_convert';
   const mixedMessage=await campaignSaveErrorMessage(triggered,'zh-Hans',fetcher);
   assert.match(mixedMessage,/买三件/);assert.match(mixedMessage,/无关重复档位/);assert.match(mixedMessage,/调整档位设置或触发条件/);
+  assert.match(await campaignSaveErrorMessage(new CampaignApiError(409,'Collection membership verification found no current products.'),'zh-Hans',async()=>{throw Error('must not request names')}),/所选分类暂无商品，无法启用活动/);
   let unrelatedCalls=0;assert.equal(await campaignSaveErrorMessage(Error('Other error'),'en',async()=>{unrelatedCalls++;}),'Other error');assert.equal(unrelatedCalls,0);
  }finally{await vite.close();}
 });
