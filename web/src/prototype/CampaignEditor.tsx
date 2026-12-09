@@ -393,7 +393,7 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
       setMarketAmountErrors((current) => { const next = { ...current }; delete next[key]; return next; });
     } catch (error) { setMarketAmountErrors((current) => ({ ...current, [key]: value.trim() ? (error as Error).message : marketMoneyAmountRequired(i18n.language) })); }
   };
-  const makeRecommended = (index: number) => setTiers((current) => current.map((tier, item) => ({ ...tier, recommended: item === index })));
+  const toggleRecommended = (index: number) => setTiers((current) => current.map((tier, item) => ({ ...tier, recommended: item === index && !current[index]?.recommended })));
   const checkOverlap = async (): Promise<'clear' | 'empty' | 'blocked'> => {
     setCheckState("checking");
     setPriorityNotices([]);
@@ -584,7 +584,7 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
           {(tier.discountType ?? (tier.discountPercent ? "percentage" : "none")) === "percentage" && <label>{ct('discountValue')}<input type="number" min="0" max="100" step="1" value={tier.discountValue ?? tier.discountPercent} onChange={(event) => updateTier(index, { discountValue: Number(event.target.value), discountPercent: Number(event.target.value) })} /></label>}
           {['fixed_amount', 'fixed_price', 'bundle_fixed_amount', 'bundle_fixed_price'].includes(tier.discountType ?? '') && <label>{ct(tier.discountType === 'fixed_amount' ? 'amountOffEach' : tier.discountType === 'fixed_price' ? 'fixedPriceEach' : tier.discountType === 'bundle_fixed_amount' ? 'amountOffTotal' : 'fixedPriceTotal')} ({shopCurrencyCode}{markets.state === "ready" ? "" : " demo"})<input id={`tier-amount-${index}`} type="text" inputMode="decimal" value={amountDrafts[tier.tierId] ?? (tier.discountValue === undefined ? "" : formatMoneyInput(tier.discountValue, shopCurrencyCode))} onChange={(event) => changeAmount(index, event.target.value, tier.discountType)} aria-invalid={Boolean(amountErrors[tier.tierId])} />{amountErrors[tier.tierId] && <small role="alert">{amountErrors[tier.tierId]}</small>}</label>}
           <label>{ct('badgeText')}<input value={tier.tag ?? ""} placeholder="e.g. Most popular" onChange={(event) => updateTier(index, { tag: event.target.value })} /></label>
-              <button type="button" onClick={() => makeRecommended(index)} className={`${styles.recommendButton} ${tier.recommended ? styles.recommendSelected : ""}`} aria-pressed={Boolean(tier.recommended)}>{ct('defaultSelected')}</button>
+          <div className={styles.tierDefaultSelection}><span>{ct('defaultSelected')}</span><Toggle checked={Boolean(tier.recommended)} onChange={() => toggleRecommended(index)} label={ct('defaultSelected')} /></div>
         </div>
         {['fixed_amount', 'fixed_price', 'bundle_fixed_amount', 'bundle_fixed_price'].includes(tier.discountType ?? '') && <div className={styles.tierMarkets}>
           <div className={styles.tierMarketsHeading}><b>{ct('marketAmounts')}</b><span>{ct('marketConversion')}</span></div>

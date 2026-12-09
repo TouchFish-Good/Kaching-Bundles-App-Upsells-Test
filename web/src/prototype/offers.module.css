@@ -1,6 +1,6 @@
 .panel {
   border: 1px solid var(--offer-border, #dedede);
-  border-radius: 18px;
+  border-radius: 8px;
   background: var(--surface, #fff);
   min-width: 0;
   overflow: visible;
