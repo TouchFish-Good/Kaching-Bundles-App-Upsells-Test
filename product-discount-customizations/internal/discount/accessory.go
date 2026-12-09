@@ -214,6 +214,42 @@ func moneyFor(r discountRule, value *int64, overrides map[string]marketOverride,
 	return m
 }
 
+// Fixed main tiers choose the bundle's amount source. A stored market amount
+// supplements the base amount; it must not override an auto-converted tier.
+func bundleMoneyForSource(r discountRule, item offerRule, quantity int64, market string) (offerMoney, bool) {
+	var selected *discountTier
+	for i := range r.Tiers {
+		tier := &r.Tiers[i]
+		if tier.Quantity <= quantity && (selected == nil || tier.Quantity > selected.Quantity) {
+			selected = tier
+		}
+	}
+	money := moneyFor(r, item.DiscountValue, item.MarketOverrides, market)
+	if selected != nil && selected.DiscountType != "none" && selected.DiscountType != "percentage" {
+		context := moneyFor(r, selected.DiscountValue, selected.MarketOverrides, market)
+		if context.mode == "shop" {
+			money = moneyFor(r, item.DiscountValue, nil, market)
+		} else {
+			override := item.MarketOverrides[market]
+			if override.Mode == "specified_amount" && *override.AmountMinor == 0 {
+				context.amount = 0
+				money = context
+			} else if item.DiscountType == "percentage" || *item.DiscountValue == 0 && override.Mode != "specified_amount" {
+				context.amount = *item.DiscountValue
+				money = context
+			} else if override.Mode != "specified_amount" || override.CurrencyCode != context.currency {
+				return offerMoney{}, false
+			}
+		}
+	}
+	// Neutral reductions are recalculated in the final shared context. Their
+	// candidate collection must not depend on an unused presentment price.
+	if item.DiscountType == "percentage" || money.amount == 0 {
+		money.mode, money.currency, money.decimals = "shop", r.StoreCurrencyCode, r.StoreCurrencyDecimals
+	}
+	return money, true
+}
+
 func priceFor(l *module.CartLineInput, m offerMoney) (int64, bool) {
 	if l == nil || l.Merchandise == nil || l.Merchandise.ProductVariant == nil || l.Merchandise.ProductVariant.PriceSet == nil {
 		return 0, false
@@ -328,6 +364,7 @@ func ownsProduct(nodes []ruleNode, owner int, l *module.CartLineInput) bool {
 }
 
 type offerAllocation struct {
+	ruleID    string
 	targets   []*module.ProductDiscountTarget
 	money     offerMoney
 	total     int64
@@ -477,9 +514,19 @@ func evaluateOffersV2(req *module.ProductDiscountCustomizationFunctionRequest, n
 			var options []offerAllocation
 			for _, item := range items {
 				sources := map[string]bool{}
+				sourceMoney := map[string]offerMoney{}
+				remainingByMoney := map[string]int64{}
 				for productID, quantity := range quantities {
 					if productID != item.ProductID && eligible(item, r.Tiers, quantity) {
 						sources[productID] = true
+						money := moneyFor(r, item.DiscountValue, item.MarketOverrides, market)
+						ok := true
+						if m == r.Bundles {
+							money, ok = bundleMoneyForSource(r, item, quantity, market)
+						}
+						if ok {
+							sourceMoney[productID] = money
+						}
 					}
 				}
 				if len(sources) == 0 {
@@ -494,16 +541,21 @@ func evaluateOffersV2(req *module.ProductDiscountCustomizationFunctionRequest, n
 					invalid = true
 					break
 				}
+				quotaKey := func(money offerMoney) string {
+					if item.DiscountType == "percentage" || money.amount == 0 {
+						return "neutral"
+					}
+					return moneyKey(money)
+				}
+				for _, money := range sourceMoney {
+					remainingByMoney[quotaKey(money)] += perProduct
+				}
 				role := "bundle"
 				if m == r.Gifts {
 					role = "gift"
 				}
-				money := moneyFor(r, item.DiscountValue, item.MarketOverrides, market)
-				a := offerAllocation{money: money, neutral: item.DiscountType == "percentage" || money.amount == 0, typ: item.DiscountType, accessory: true}
+				byMoney := map[string]*offerAllocation{}
 				for _, l := range lines {
-					if remaining == 0 {
-						break
-					}
 					p := protocol(l)
 					if !p.valid || p.main || p.values["_qb_role"] != role || p.values["_qb_campaign"] != r.CampaignID || p.values["_qb_rule"] != item.RuleID || !sources[p.values["_qb_source_product"]] || actualProduct(l) != item.ProductID || l.Id == nil || *l.Id == "" || ids[*l.Id] != 1 || used[*l.Id] || l.Quantity == nil || *l.Quantity <= 0 || *l.Quantity > maxSafeInteger {
 						continue
@@ -518,6 +570,15 @@ func evaluateOffersV2(req *module.ProductDiscountCustomizationFunctionRequest, n
 					if !allowed {
 						continue
 					}
+					money, moneyOK := sourceMoney[p.values["_qb_source_product"]]
+					if !moneyOK {
+						invalid = true
+						break
+					}
+					remaining = remainingByMoney[quotaKey(money)]
+					if remaining == 0 {
+						continue
+					}
 					price, ok := priceFor(l, money)
 					if !ok {
 						continue
@@ -526,19 +587,27 @@ func evaluateOffersV2(req *module.ProductDiscountCustomizationFunctionRequest, n
 					if q > remaining {
 						q = remaining
 					}
+					key := quotaKey(money)
+					a := byMoney[key]
+					if a == nil {
+						a = &offerAllocation{ruleID: item.RuleID, money: money, neutral: item.DiscountType == "percentage" || money.amount == 0, typ: item.DiscountType, accessory: true}
+						byMoney[key] = a
+					}
 					d, ok := multiply(reduction(price, money.amount, item.DiscountType, true), q)
 					if !ok || a.total > math.MaxInt64-d {
 						continue
 					}
-					remaining -= q
+					remainingByMoney[quotaKey(money)] -= q
 					if d == 0 {
 						continue
 					}
 					a.total += d
 					a.targets = append(a.targets, lineTotal(l, q, d, money))
 				}
-				if len(a.targets) > 0 {
-					options = append(options, a)
+				for _, key := range sortedKeys(byMoney) {
+					if a := byMoney[key]; len(a.targets) > 0 {
+						options = append(options, *a)
+					}
 				}
 			}
 			if invalid || !normalizeOfferMoney(options, append(append([]offerAllocation(nil), allocations...), options...), r, lines) || !sameAllocationMoney(options) {
@@ -548,13 +617,34 @@ func evaluateOffersV2(req *module.ProductDiscountCustomizationFunctionRequest, n
 			// Single limits rule kinds for the entire module; each option already
 			// contains all legal source lines under its pooled Product quota.
 			if m.SelectionMode == "single" && len(options) > 1 {
-				best := 0
-				for i := 1; i < len(options); i++ {
-					if options[i].total > options[best].total {
-						best = i
+				totals := map[string]int64{}
+				order := []string{}
+				for _, option := range options {
+					if _, exists := totals[option.ruleID]; !exists {
+						order = append(order, option.ruleID)
+					}
+					if totals[option.ruleID] > math.MaxInt64-option.total {
+						invalid = true
+						break
+					}
+					totals[option.ruleID] += option.total
+				}
+				if invalid {
+					break
+				}
+				best := order[0]
+				for _, id := range order[1:] {
+					if totals[id] > totals[best] {
+						best = id
 					}
 				}
-				options = []offerAllocation{options[best]}
+				picked := []offerAllocation{}
+				for _, option := range options {
+					if option.ruleID == best {
+						picked = append(picked, option)
+					}
+				}
+				options = picked
 			}
 			for _, a := range options {
 				for _, target := range a.targets {
