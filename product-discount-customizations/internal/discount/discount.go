@@ -135,13 +135,13 @@ func evaluateDiscounts(req *module.ProductDiscountCustomizationFunctionRequest, 
 		if entry.rule.SchemaVersion == 2 {
 			continue
 		}
-		candidate, valid := applyRule(entry.rule, entry.node, legacyReq, productMatches)
+		ruleCandidate, valid := applyRule(entry.rule, entry.node, legacyReq, productMatches)
 		if !valid {
 			trace("quantity-breaks: evaluate invalid candidate")
 			return result
 		}
-		if len(candidate.discounts) > 0 {
-			candidates = append(candidates, candidate)
+		if len(ruleCandidate.discounts) > 0 {
+			candidates = append(candidates, ruleCandidate)
 		}
 	}
 	v2 := evaluateOffersV2(req, validNodes)
