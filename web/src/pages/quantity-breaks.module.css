@@ -548,7 +548,7 @@ label:has(:global(input#schedule-never-expires)) input { cursor:pointer; }
 .homeShell .adminLanguage { display:flex; align-items:center; gap:8px; margin:0; white-space:nowrap; color:#454545; font-size:12px; }
 .homeShell .adminLanguage select { width:132px; min-height:32px; color:#303030; background:#fff; border-color:#bfbfbf; }
 .homePageHeader h1 { margin:0; color:#242424; font-size:20px; line-height:26px; font-weight:650; }
-.homePageHeader p { margin:2px 0 0; color:#666; font-size:12px; line-height:18px; }
+.homePageHeader p:not(.feedbackContact) { margin:2px 0 0; color:#666; font-size:12px; line-height:18px; }
 .overviewSurface,.campaignSurface { min-width:0; border-radius:8px; background:#fff; box-shadow:0 1px 2px rgba(0,0,0,.04); }
 .overviewSurface { padding:16px 0; }
 .homeShell .metricGrid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; border:0; border-radius:0; background:transparent; overflow:visible; }
@@ -761,7 +761,7 @@ label:has(:global(input#schedule-never-expires)) input { cursor:pointer; }
   .themeSetupGuideBody { padding:16px; gap:18px; }
   .homePageHeader .headerButtons { justify-content:flex-end; flex-wrap:wrap; width:100%; }
   .homePageHeader h1 { font-size:18px; line-height:24px; }
-  .homePageHeader p { max-width:175px; }
+  .homePageHeader p:not(.feedbackContact) { max-width:175px; }
   .homePageHeader .button { flex:0 0 auto; margin:0; }
   .overviewSurface { padding:12px 0; }
   .homeShell .metric { min-height:116px; padding:13px; }

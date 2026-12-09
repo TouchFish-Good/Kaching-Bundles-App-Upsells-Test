@@ -1,3 +1,10 @@
+## 2026-12-09：多件优惠与前台文案标题下添加联系信息（已获本批推送部署授权）
+
+- 两页标题下增加现有多语言联系文案与 mailto:appideasbox@gmail.com 链接，使用 feedbackContact 样式；多件优惠页移除「概览与折扣活动」副标题，翻译页身份加载期间同样显示联系信息。
+- 排除旧首页副标题 CSS 对联系段落的覆盖，保留 feedbackContact 的 12px 字号、#71717a 文字、7px 上间距与邮箱链接字重；未修改焦点伪类或语言字典。
+- 现有首页布局及翻译保存栏检查 8／8、加载态服务端渲染、web TypeScript 与生产构建通过。真实 React 浏览器夹具已验两页 1440×1050／390×844 的联系文案、邮件链接、样式、无横向溢出与创建入口，控制台错误 0；参考及结果截图、JSON 保留在 /tmp/qb-header-contact-ui/。Browser plugin not available，使用现有 Playwright；未写入真实店铺数据。
+- 涉及 quantity-breaks.tsx、Translations.tsx、quantity-breaks.module.css 和本记录；开发隧道配置留在本地。用户已明确要求本批推送并部署测试环境，提交信息为 feat(ui): add support contact below page titles；实际提交与部署结果以发布回执为准。
+
 ## 2026-12-09：同步用户最新编辑器 CSS（已获本批推送部署授权）
 
 - 原样同步开关关闭底色 #d4d4d4、默认选中文案 12px 及紧凑排列、预览标题下内边距与预览区域上间距调整；未新增或修改焦点伪类，无业务逻辑改动。
