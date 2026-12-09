@@ -1,3 +1,10 @@
+## 2026-12-09：翻译页加购结果移入预览工具栏（已获本批推送部署授权）
+
+- 将「预览加购结果」移到 previewToolbar 内、指定商品预览之后，复用 previewControl／previewControlLabel；桌面两项并排，标签与控件顶部对齐，控件同为 34px 高。手机两项各占满一行，移除原独立区域的内边距和横向排列。
+- 下拉框沿用共享边框、圆角及背景，文字与指定商品预览一致为 12px；不修改加购结果状态、四种模拟结果、真实购物车行为或焦点伪类。
+- 翻译预览与保存栏检查 9／9、web TypeScript、生产构建和 diff 检查通过。真实 React 浏览器夹具验证 1440×1050／390×844 的对齐、等高／等宽、四种加购反馈和无横向溢出，控制台错误及真实购物车写入均为 0；参考／结果截图与 JSON 保留在 /tmp/qb-translation-toolbar-ui/。Browser plugin not available，使用现有 Playwright；没有写入真实商家数据。
+- 本批仅修改 Translations.tsx、quantity-breaks.module.css 与本进度记录；开发隧道配置留在本地。用户已明确授权本批推送并部署测试环境，提交信息为 style(translations): align cart result control in preview toolbar；实际提交和部署结果以发布回执为准。
+
 ## 2026-12-09：多件优惠与前台文案标题下添加联系信息（已获本批推送部署授权）
 
 - 两页标题下增加现有多语言联系文案与 mailto:appideasbox@gmail.com 链接，使用 feedbackContact 样式；多件优惠页移除「概览与折扣活动」副标题，翻译页身份加载期间同样显示联系信息。
