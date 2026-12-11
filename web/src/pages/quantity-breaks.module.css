@@ -1295,3 +1295,9 @@ label:has(:global(input#schedule-never-expires)) input { cursor:pointer; }
 .selectorListHeaderCount { grid-template-columns:18px minmax(0,1fr) 72px; }
 .selectorListHeader + .selectorResults { margin-top:0; border-top:0; }
 .selectionDialog .selectorResults > li > label.collectionResultLabel { grid-template-columns:18px 32px minmax(0,1fr) 72px; }
+
+/* Source navigation in the market combination notice. */
+.marketSourceLink { display:inline; padding:0; border:0; background:none; color:inherit; font:inherit; text-decoration:underline; text-underline-offset:2px; cursor:pointer; }
+.marketSourceLink:hover { text-decoration-thickness:2px; }
+.discountSourceTarget { scroll-margin-block:96px 24px; }
+.discountSourceTarget[data-source-highlight] { border-radius:6px; box-shadow:0 0 0 2px var(--sea); }

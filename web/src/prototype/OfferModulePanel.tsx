@@ -1,3 +1,4 @@
+import { discountSourceId, focusDiscountSource, type DiscountSourceFocus } from './discount-source-navigation';
 import type { OfferMoneyConflict, OfferMoneyRuleReference } from '../../../shared/offer-money-conflicts.mjs';
 import { MarketMoneyFeedback, getMarketMoneyIssue, marketMoneyRowId, focusMarketMoney, marketMoneyAmountRequired, type MarketMoneyFocus } from './MarketMoneyFeedback';
 import { offerMoneyText } from './offer-money-messages';
@@ -38,6 +39,7 @@ type Props = {
   onMoneyProducts?: (products: Product[]) => void;
   onLocateMoneyRule?: (rule: OfferMoneyRuleReference, marketId: string) => void;
   moneyFocus?: MarketMoneyFocus;
+  sourceFocus?: DiscountSourceFocus;
 
   combinationTypes?: CombinationType[];
   device?: "desktop" | "mobile";
@@ -79,7 +81,7 @@ export function OfferModulePanel({
   markets,
   onRetryMarkets,
   combinationTypes = [],
-  moneyConflicts = [], moneyProductTitles = {}, onMoneyProducts, onLocateMoneyRule, moneyFocus,
+  moneyConflicts = [], moneyProductTitles = {}, onMoneyProducts, onLocateMoneyRule, moneyFocus, sourceFocus,
 }: Props) {
   const dragSensor = useSensor(PointerSensor, { activationConstraint: { distance: 5 } });
   const [tab, setTab] = useState<"settings" | "style">("settings");
@@ -96,6 +98,8 @@ export function OfferModulePanel({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const pending = useRef(new Set<string>());
   const handledMoneyFocus = useRef<number>();
+  const handledSourceFocus = useRef<number>();
+  const [pendingSourceId, setPendingSourceId] = useState<string>();
   const latest = useRef(value);
   latest.current = value;
   const text = (key: Parameters<typeof offerText>[1]) => offerText(locale, key);
@@ -152,6 +156,25 @@ export function OfferModulePanel({
       window.requestAnimationFrame(() => focusMarketMoney(moneyFocus.kind, moneyFocus.id, moneyFocus.marketId, moneyFocus.field));
     }
   }, [moneyFocus, expanded, tab, markets?.state]);
+  const locateBundleSource = (ruleId: string) => {
+    if (kind !== 'bundles' || !value.items.some(rule => rule.ruleId === ruleId)) return;
+    setExpanded(true);
+    setTab('settings');
+    setPendingSourceId(ruleId);
+  };
+  useEffect(() => {
+    if (!sourceFocus || handledSourceFocus.current === sourceFocus.revision) return;
+    handledSourceFocus.current = sourceFocus.revision;
+    locateBundleSource(sourceFocus.ruleId);
+  }, [sourceFocus, kind, value.items]);
+  useEffect(() => {
+    if (!pendingSourceId || !expanded || tab !== 'settings') return;
+    const frame = window.requestAnimationFrame(() => {
+      focusDiscountSource('bundle', pendingSourceId);
+      setPendingSourceId(undefined);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [pendingSourceId, expanded, tab]);
   const patch = (id: string, change: Partial<OfferRule>) =>
     onChange({
       ...value,
@@ -321,7 +344,7 @@ export function OfferModulePanel({
           onChange={() => onChange({ ...value, enabled: !value.enabled })}
         />
       </header>
-      {showMarketNotice && <div className={styles.panelBody}><MarketCombinationNotice locale={locale} rows={marketRows} types={combinationTypes} bundles /></div>}
+      {showMarketNotice && <div className={styles.panelBody}><MarketCombinationNotice locale={locale} rows={marketRows} types={combinationTypes} bundles onLocateRow={locateBundleSource} /></div>}
       {expanded && (
         <div id={`offer-config-${kind}`} className={styles.panelBody}>
           <div role="tablist" aria-label={title} className={controls.tabs}>
@@ -368,7 +391,7 @@ export function OfferModulePanel({
                 const to = index + direction;
                 if (to >= 0 && to < value.items.length) replaceItems(arrayMove(value.items, index, to));
               }}>
-              <fieldset className={styles.rule} style={{ minWidth: 0, flex: 1 }}>
+              <fieldset id={discountSourceId(kind === 'bundles' ? 'bundle' : 'gift', rule.ruleId)} tabIndex={-1} className={`${styles.rule} ${shared.discountSourceTarget}`} style={{ minWidth: 0, flex: 1 }}>
                 <legend>
                   {kind === "bundles" && <span data-offer-index={index + 1}>#{index + 1} </span>}
                   {product?.title ??

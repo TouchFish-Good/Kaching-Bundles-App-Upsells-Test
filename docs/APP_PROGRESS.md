@@ -1883,3 +1883,18 @@ Removed theme refresh after merchant-only source updates. Successful response st
 - 前端19项、共享配件选择消费者68项、Worker合同6项通过。双端类型检查、web构建与Worker dry-run通过；1440／390浏览器验证无pageerror，独立审阅无重要问题。
 - 本次按用户同一条推送部署指令及所列范围发布测试环境，文件和版本见[交付记录](local/unified-collection-selector/README.md)。正式环境、Function交接文件和真实活动发布／结账未修改。
 - 测试部署活动版本`d2bebdd8-c2c8-4a60-a83a-b54754168106`回读100%；health200、未认证分类401，线上入口及业务JS与本批构建SHA-256一致。
+
+## 2026-12-11 市场叠加来源跳转（本地更新）
+
+- 来源列的“当前档位优惠配置”与捆绑商品各个 #序号独立可点击；按稳定 tierId／ruleId 定位，排序后的序号与目标保持一致。
+- 点击自动展开对应档位或捆绑模块，捆绑模块切回设置页签；滚动到配置、移动焦点并高亮1.8秒，尊重减少动态效果设置。不改变优惠计算或保存数据，不新增或修改焦点伪类。
+- 本地真实 React 编辑器夹具已实测1440×1000、390×844：来源点击、展开、样式切回、排序后定位、重复点击、键盘Enter、减少动态效果、手机无横向溢出及顶部栏避让。7项相关回归、前端类型检查与生产构建通过；构建保留既有语言分包／大包提醒。
+- Browser插件未提供，使用现有Playwright与Chrome回退验证。基准、桌面、手机及目标截图和检查结果保留在 /tmp/qb-source-navigation/evidence/；未操作真实活动保存或店铺购物车，尚未提交、推送或部署。仅本项编辑器交互验收，不代表整个应用验收。
+
+### 2026-12-11 来源跳转补充与发布准备
+
+- 根据用户新增要求，市场提示表的档位名称、右侧 ruleSummaryTiers 的档位名称，以及捆绑零优惠提示表内的商品标题均可点击定位对应配置；复用稳定ID、展开／设置页签、滚动与高亮交互。
+- 用户已明确授权本批代码推送并部署测试环境；验证与实际发布结果以本次交付回执为准。
+
+- 补充实测：提示表档位名称、汇总档位名称、零优惠商品标题均可正确展开／定位；桌面与手机截图、13项浏览器交互结果保留于 /tmp/qb-source-navigation/evidence/。前端类型检查、生产构建和测试Worker部署dry-run通过，7项市场相关回归通过。
+- 扩展编辑器结构与汇总检查29项中26项通过；3项失败已在 Git HEAD 基准复现且结果相同：campaign editor separates the internal and checkout discount names and renders coverage detail rows（旧冲突底色断言）；duplicate quantities in an unsaved draft keep preview radio IDs unique（原预览单选ID断言）；style editor exposes badge placement and separate variant, cart, savings and button controls（旧Variant price标签断言）。本批不修改这些既有结构或业务规则。
