@@ -56,7 +56,7 @@ test('shows the store-time expiry warning and renewal action when no next period
     await render('renewing');
     assert.doesNotMatch(document.body.textContent, new RegExp(warning));
     assert.match(document.body.textContent, /下一期套餐将于/);
-    assert.doesNotMatch(document.body.textContent, /到期后对应折扣将直接失效/);
+    assert.doesNotMatch(document.body.textContent, /到期后对应折扣和前台效果将直接失效/);
     const notice = document.querySelector('[role="status"]');
     assert.ok(notice);
     assert.equal(notice.querySelector('br'), null, 'Subscription dates must flow inline without a forced line break');

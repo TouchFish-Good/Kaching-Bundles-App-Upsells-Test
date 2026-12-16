@@ -1898,3 +1898,9 @@ Removed theme refresh after merchant-only source updates. Successful response st
 
 - 补充实测：提示表档位名称、汇总档位名称、零优惠商品标题均可正确展开／定位；桌面与手机截图、13项浏览器交互结果保留于 /tmp/qb-source-navigation/evidence/。前端类型检查、生产构建和测试Worker部署dry-run通过，7项市场相关回归通过。
 - 扩展编辑器结构与汇总检查29项中26项通过；3项失败已在 Git HEAD 基准复现且结果相同：campaign editor separates the internal and checkout discount names and renders coverage detail rows（旧冲突底色断言）；duplicate quantities in an unsaved draft keep preview radio IDs unique（原预览单选ID断言）；style editor exposes badge placement and separate variant, cart, savings and button controls（旧Variant price标签断言）。本批不修改这些既有结构或业务规则。
+
+## 2026-12-16 套餐到期提示文案与重点样式（本地更新）
+
+- 提示更新为“当前套餐将于[实际到期时间]到期，到期后对应折扣和前台效果将直接失效。”；“折扣”“前台效果”“直接失效”分别使用strong、#e11d48、700字重，日期仍按店铺时区和实际套餐渲染。16种后台语言同步文案与对应强调片段，不使用HTML字符串注入。
+- 沿用原有紧急提醒／下一期连续生效分支与续费按钮，不调整套餐授权、折扣或前台效果的实际失效流程，不修改焦点伪类。更新两项现有测试的文案期望。
+- 两项订阅提示回归、前端类型检查与生产构建通过；本地真实React页面夹具实测1440×900、390×844、16种语言、三个关键词实际颜色／字重、紧急提醒和连续续期，无pageerror、手机无横向溢出。基准与更新后截图、检查结果保留在 /tmp/qb-subscription-notice-20261216/。仅验证提示条；未验证或修改真实商家订阅及到期执行。尚未提交、推送或部署。

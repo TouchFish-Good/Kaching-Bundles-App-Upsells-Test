@@ -27,7 +27,7 @@ import QuantityBreaksPlan from "./quantity-breaks/plan";
 import { readSubscription, startSubscriptionCheckout, type SubscriptionResponse } from "../prototype/subscription-api";
 import { openNativePackagePurchase } from "../prototype/subscription-navigation";
 import { subscriptionText } from "../prototype/subscription-messages";
-import { subscriptionNotice } from "../prototype/subscription-notice";
+import { subscriptionNotice, subscriptionNoticeParts } from "../prototype/subscription-notice";
 import { readBootstrap } from "../prototype/bootstrap-api";
 import { markStartup } from "../prototype/startup-performance";
 import { browserStorage } from "../prototype/browser-storage";
@@ -511,7 +511,7 @@ export default function QuantityBreaksPrototype() {
   return <div className={`${styles.appShell} ${styles.homeShell}`}>
     <main className={styles.main}>
       {notice && <div className={`${styles.collectionConflictNotice} ${notice.urgent ? styles.subscriptionNoticeUrgent : ''}`} role={notice.urgent ? 'alert' : 'status'}>
-        <div className={styles.subscriptionNoticeCopy}><span>{notice.current}{notice.next && <> {notice.next}</>}</span></div>
+        <div className={styles.subscriptionNoticeCopy}><span>{subscriptionNoticeParts(notice.current, i18n.language ?? "en").map((part, index) => part.emphasized ? <strong key={index}>{part.text}</strong> : part.text)}{notice.next && <> {notice.next}</>}</span></div>
         <Button variant="secondary" onClick={() => { void renewPlan(); }}>{subscriptionText(i18n.language, 'renew')}</Button>
       </div>}
       {isHome && <Dashboard key={shop?.storeId ?? "unverified"} campaigns={identityReady ? campaigns.map((campaign) => activationConfirmations?.storeId === shop?.storeId && activationConfirmations?.ids.includes(campaign.id) ? { ...campaign, listStatus: 'Starting' } : campaign) : []} onCreate={() => openEditor()} onEdit={openEditor} onBatchAction={batchCampaignAction} onStatusAction={toggleCampaign} languageControl={languageControl} refreshing={campaignRefreshing} onRefresh={() => { setCampaignRefreshing(true); setCampaignRefresh((value) => value + 1); }}
