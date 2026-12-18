@@ -22,9 +22,9 @@ test('unified collections show type badges and counts, allow empty collections a
  function App(){const[ids,setIds]=React.useState([]);return React.createElement(CampaignCollectionPicker,{fetcher,selectedIds:ids,onChange:next=>{saved=next;setIds(next)},locale:'zh-Hans',mode:'dialog'})}
  await render(App);await click([...document.querySelectorAll('button')].find(b=>b.textContent==='添加商品分类'));
  assert.equal(urls.some(url=>new URL(url,'http://localhost').searchParams.has('kind')),false);
- assert.deepEqual([...document.querySelectorAll('[data-selector-header] [data-column-title]')].map(e=>e.textContent),['商品分类','商品数量']);
+ assert.deepEqual([...document.querySelectorAll('[data-selector-header] [data-column-title]')].map(e=>e.textContent),['商品分类','类型','商品数量']);
  const rows=[...document.querySelectorAll('[role="dialog"] [data-collection-row]')];assert.equal(rows[0].querySelector('input').disabled,false);assert.equal(rows[0].querySelector('[data-collection-count]').textContent,'0');
- assert.equal(rows[0].querySelector('[data-collection-kind]').textContent,'手动');assert.equal(rows[1].querySelector('[data-collection-kind]').textContent,'智能');
+ assert.equal(rows[0].querySelector('[data-collection-empty]').textContent,'0');assert.match(rows[0].querySelector('[data-collection-empty]').className,/collectionEmptyBadge/);assert.equal(rows[1].querySelector('[data-collection-empty]'),null);assert.equal(rows[0].querySelector('[data-collection-kind]').textContent,'手动');assert.equal(rows[0].querySelector('[class*=collectionTitleWithBadge] [data-collection-kind]'),null);assert.equal(rows[1].querySelector('[data-collection-kind]').textContent,'智能');
  await click(rows[0].querySelector('input'));assert.match(document.querySelector('[data-empty-collection-selection]').textContent,/暂无商品/);const all=()=>document.querySelector('[data-select-page]');assert.equal(all().indeterminate,true);
  await click(all());assert.equal(document.querySelectorAll('[data-collection-row] input:checked').length,2);assert.equal(document.querySelector('[data-empty-collection-selection]'),null);
  await click([...document.querySelectorAll('button')].find(b=>b.textContent==='下一页'));await click(all());
@@ -43,7 +43,7 @@ test('product page select-all excludes blocked rows and leaves preview selectors
  await render(Single);await click([...document.querySelectorAll('button')].find(b=>b.textContent==='添加商品'));assert.equal(document.querySelector('[data-select-page]'),null);
 }));
 
-test('selected collection chips mark a known zero count and leave unknown counts unmarked', () => harness(async ({vite, render}) => {
+test('selected collection chips show counts instead of kinds and mark only a known zero', () => harness(async ({vite, render}) => {
   const {CampaignCollectionPicker} = await vite.ssrLoadModule('/src/prototype/CampaignCollectionPicker.tsx');
   const collections = [
     {id:'zero', title:'橙子', kind:'manual', imageUrl:null, productsCount:0},
@@ -67,7 +67,30 @@ test('selected collection chips mark a known zero count and leave unknown counts
   const chips = document.querySelector('[class*="scopePickerSelected"]');
   assert.equal(chips.querySelectorAll('[data-collection-empty]').length, 1);
   const badge = chips.querySelector('[data-collection-empty]');
-  assert.equal(badge.textContent, '0商品');
+  assert.equal(badge.textContent, '0');
+  assert.equal(chips.querySelector('[data-collection-kind]'),null);
+  assert.deepEqual([...chips.querySelectorAll('[data-collection-count]')].map(el=>el.textContent), ['0','3','—']);
   assert.match(badge.closest('li').textContent, /橙子/);
   assert.ok(badge.closest('li').querySelector('button[aria-label="移除 橙子"]'));
+}));
+
+
+test('selected collections dialog keeps types and counts in separate columns', () => harness(async ({vite, render, click}) => {
+  const {CampaignCollectionPicker} = await vite.ssrLoadModule('/src/prototype/CampaignCollectionPicker.tsx');
+  const collections = Array.from({length:11}, (_,index)=>({id:String(index),title:'分类'+index,kind:index%2?'smart':'manual',imageUrl:null,productsCount:index}));
+  const fetcher = async input => {
+    const id = new URL(input,'http://localhost').pathname.split('/').at(-1);
+    return Response.json(id==='collections'?{collections,nextPageInfo:null}:{collection:collections.find(item=>item.id===id)});
+  };
+  function App(){const [ids,setIds]=React.useState(collections.map(item=>item.id));return React.createElement(CampaignCollectionPicker,{fetcher,selectedIds:ids,onChange:setIds,locale:'zh-Hans',mode:'dialog'})}
+  await render(App);
+  await click([...document.querySelectorAll('button')].find(button=>button.textContent==='查看已选项 (11)'));
+  assert.deepEqual([...document.querySelectorAll('[data-column-title]')].map(el=>el.textContent),['商品分类','类型','商品数量']);
+  const row=document.querySelector('[role="dialog"] [data-collection-row]');
+  assert.equal(row.querySelector('[data-collection-kind]').textContent,'手动');
+  assert.equal(row.querySelector('[data-collection-count]').textContent,'0');
+  assert.equal(row.querySelector('[data-collection-empty]').textContent,'0');
+  assert.equal(row.querySelector('[class*=collectionTitleWithBadge] [data-collection-kind]'),null);
+  await click(row.querySelector('button[aria-label="移除 分类0"]'));
+  assert.equal(document.querySelector('[role="dialog"] button[aria-label="移除 分类0"]'),null);
 }));

@@ -1294,9 +1294,16 @@ label:has(:global(input#schedule-never-expires)) input { cursor:pointer; }
 .collectionProductCount { display:block; text-align:center; white-space:nowrap; font-variant-numeric:tabular-nums; }
 .selectorListHeader { display:grid; grid-template-columns:18px minmax(0,1fr); gap:10px; align-items:center; padding:10px 4px; margin-top:12px; border-bottom:1px solid #e5ece8; color:#65736e; font-size:12px; line-height:18px; }
 .selectorListHeader input { width:16px; height:16px; margin:0; accent-color:var(--sea); cursor:pointer; }
-.selectorListHeaderCount { grid-template-columns:18px minmax(0,1fr) 72px; }
+.selectorListHeaderCount { grid-template-columns:18px minmax(0,1fr) 64px 72px; }
+.selectedCollectionHeader { grid-template-columns:minmax(0,1fr) 64px 72px 30px; }
 .selectorListHeader + .selectorResults { margin-top:0; border-top:0; }
-.selectionDialog .selectorResults > li > label.collectionResultLabel { grid-template-columns:18px 32px minmax(0,1fr) 72px; }
+.selectionDialog .selectorResults > li > label.collectionResultLabel { grid-template-columns:18px 32px minmax(0,1fr) 64px 72px; }
+.selectorResults > li.selectedCollectionRow { display:grid; grid-template-columns:minmax(0,1fr) 64px 72px 30px; gap:10px; padding:0 4px; }
+.selectorResults > li.selectedCollectionRow > div { padding-right:0; padding-left:0; }
+.collectionTypeCell { text-align:center; }
+.collectionManualBadge,.collectionSmartBadge { display:inline-block; padding:3px 6px; border-radius:4px; font-size:11px; font-weight:600; line-height:16px; }
+.collectionManualBadge { color:#625d91; background:#f5f3ff; }
+.collectionSmartBadge { color:#29705b; background:#ecfdf5; }
 
 /* Source navigation in the market combination notice. */
 .marketSourceLink { display:inline; padding:0; border:0; background:none; color:inherit; font:inherit; text-decoration:underline; text-underline-offset:2px; cursor:pointer; }
@@ -1304,5 +1311,6 @@ label:has(:global(input#schedule-never-expires)) input { cursor:pointer; }
 .discountSourceTarget { scroll-margin-block:96px 24px; }
 .discountSourceTarget[data-source-highlight] { border-radius:6px; box-shadow:0 0 0 2px var(--sea); }
 
-.collectionTitleWithBadge { display:inline-flex; align-items:center; flex-wrap:wrap; gap:3px 6px; min-width:0; max-width:100%; }
+.collectionTitleWithBadge { display:inline-flex; align-items:center; gap:6px; min-width:0; max-width:100%; }
 .collectionTitleWithBadge > span:first-child { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.collectionTitleWithBadge > .collectionProductCount { flex:none; overflow:visible; }

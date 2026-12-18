@@ -3,7 +3,6 @@ import { Plus, X } from 'lucide-react';
 import styles from '../pages/quantity-breaks.module.css';
 import { SelectionDialog } from './SelectionDialog';
 import { SelectorListHeader, emptyCollectionSelectionText } from './SelectorListHeader';
-import { collectionScopeText } from './collection-scope-feedback';
 
 type Collection = { id: string; title: string; kind: 'manual' | 'smart' | null; imageUrl: string | null; productsCount?: number | null };
 type Copy = { search: string; manual: string; smart: string; previous: string; next: string; retry: string; empty: string; failed: string; remove: string; add: string; selectTitle: string; selectedTitle: string; viewSelected: string; cancel: string; close: string; selectedCount: (count: number) => string; selectItems: (count: number) => string };
@@ -82,11 +81,12 @@ export function CampaignCollectionPicker({ fetcher, selectedIds, onChange, local
   };
   const pagination = <div className={styles.productPickerPagination}><button type="button" disabled={state === 'loading' || pageIndex === 0} onClick={() => page(-1)}>{copy.previous}</button><button type="button" disabled={state === 'loading' || !next || next === cursors[pageIndex]} onClick={() => page(1)}>{copy.next}</button></div>;
   const kindLabel = (item: Collection) => item.kind ? /^zh/i.test(locale) ? copy[item.kind].replace(/分类|分類/g, '') : copy[item.kind] : '';
-  const title = (item: Collection) => (
+  const count = (item: Collection) => <span data-collection-count className={styles.collectionProductCount}><span data-collection-empty={item.productsCount === 0 || undefined} className={item.productsCount === 0 ? styles.collectionEmptyBadge : undefined}>{item.productsCount ?? '—'}</span></span>;
+  const kind = (item: Collection) => <span className={styles.collectionTypeCell}>{item.kind ? <span data-collection-kind className={item.kind === 'smart' ? styles.collectionSmartBadge : styles.collectionManualBadge}>{kindLabel(item)}</span> : '—'}</span>;
+  const title = (item: Collection, withCount = false) => (
     <span className={styles.collectionTitleWithBadge}>
       <span>{item.title}</span>
-      {item.kind && <span data-collection-kind className={item.kind === 'smart' ? styles.collectionSmartBadge : styles.collectionManualBadge}>{kindLabel(item)}</span>}
-      {item.productsCount === 0 && <span data-collection-empty className={styles.collectionEmptyBadge}>{collectionScopeText(locale, 'zeroProducts')}</span>}
+      {withCount && count(item)}
     </span>
   );
   const selectPage = (ids: string[]) => {
@@ -94,19 +94,19 @@ export function CampaignCollectionPicker({ fetcher, selectedIds, onChange, local
     setDraftIds(ids);
   };
   const results = mode === 'dialog'
-    ? <><SelectorListHeader locale={locale} kind="collections" candidateIds={rows.map(item => item.id)} selectedIds={draftIds} onChange={selectPage} disabled={state !== 'ready'} /><ul className={styles.selectorResults}>{rows.map((item) => <li key={item.id} data-collection-row><label className={styles.collectionResultLabel}><input type="checkbox" checked={draftIds.includes(item.id)} onChange={() => toggleDraft(item)} />{item.imageUrl ? <img src={item.imageUrl} alt="" /> : <span className={styles.selectorImageFallback} aria-hidden="true" />}{title(item)}<span data-collection-count className={styles.collectionProductCount}>{item.productsCount ?? '—'}</span></label></li>)}</ul></>
+    ? <><SelectorListHeader locale={locale} kind="collections" candidateIds={rows.map(item => item.id)} selectedIds={draftIds} onChange={selectPage} disabled={state !== 'ready'} /><ul className={styles.selectorResults}>{rows.map((item) => <li key={item.id} data-collection-row><label className={styles.collectionResultLabel}><input type="checkbox" checked={draftIds.includes(item.id)} onChange={() => toggleDraft(item)} />{item.imageUrl ? <img src={item.imageUrl} alt="" /> : <span className={styles.selectorImageFallback} aria-hidden="true" />}{title(item)}{kind(item)}{count(item)}</label></li>)}</ul></>
     : <ul className={styles.productPickerResults}>{rows.map((item) => <li key={item.id}><button type="button" aria-pressed={selectedIds.includes(item.id)} onClick={() => { setSelected((current) => ({ ...current, [item.id]: item })); if (!selectedIds.includes(item.id)) onChange([...selectedIds, item.id]); }}>{item.title}</button></li>)}</ul>;
   const listContent = <>{state === 'error' && <p role="alert">{copy.failed} <button type="button" onClick={() => setRetry((value) => value + 1)}>{copy.retry}</button></p>}{state === 'loading' && <p role="status">{copy.search}...</p>}{state === 'ready' && !rows.length && <p role="status">{copy.empty}</p>}{rows.length > 0 && results}{mode === 'inline' && (state === 'ready' || state === 'loading') && pagination}</>;
 
   if (mode === 'inline') return <div className={styles.productPicker}>
     <label className={styles.field}>{copy.search}<input id="campaign-collection-search" type="search" value={input} onChange={(event) => changeInput(event.target.value)} onCompositionStart={() => { composing.current = true; if (timer.current) clearTimeout(timer.current); }} onCompositionEnd={(event) => { composing.current = false; changeInput((event.target as HTMLInputElement).value); }} /></label>
-    {selectedIds.length > 0 && <ul className={styles.productPickerSelected}>{selectedItems.map((item) => <li key={item.id}>{title(item)}<button type="button" aria-label={`${copy.remove} ${item.title}`} onClick={() => remove(item.id)}><X size={16} aria-hidden="true" /></button></li>)}</ul>}
+    {selectedIds.length > 0 && <ul className={styles.productPickerSelected}>{selectedItems.map((item) => <li key={item.id}>{title(item, true)}<button type="button" aria-label={`${copy.remove} ${item.title}`} onClick={() => remove(item.id)}><X size={16} aria-hidden="true" /></button></li>)}</ul>}
     {listContent}
   </div>;
 
   return <div className={styles.scopePicker}>
     <button type="button" className={styles.scopePickerAdd} onClick={() => { setDraftIds([...selectedIds]); setSelecting(true); }}><Plus size={16} aria-hidden="true" />{copy.add}</button>
-    {selectedIds.length > 0 && selectedIds.length <= 10 && <ul className={styles.scopePickerSelected}>{selectedItems.map((item) => <li key={item.id}>{item.imageUrl ? <img src={item.imageUrl} alt="" /> : <span className={styles.selectorImageFallback} aria-hidden="true" />}{title(item)}<button type="button" aria-label={`${copy.remove} ${item.title}`} onClick={() => remove(item.id)}><X size={16} aria-hidden="true" /></button></li>)}</ul>}
+    {selectedIds.length > 0 && selectedIds.length <= 10 && <ul className={styles.scopePickerSelected}>{selectedItems.map((item) => <li key={item.id}>{item.imageUrl ? <img src={item.imageUrl} alt="" /> : <span className={styles.selectorImageFallback} aria-hidden="true" />}{title(item, true)}<button type="button" aria-label={`${copy.remove} ${item.title}`} onClick={() => remove(item.id)}><X size={16} aria-hidden="true" /></button></li>)}</ul>}
     {selectedIds.length > 10 && <button type="button" className={styles.scopePickerView} onClick={() => setViewingSelected(true)}>{copy.viewSelected} ({selectedIds.length})</button>}
     {selecting && <SelectionDialog ariaLabel={copy.selectTitle} title={copy.selectTitle} closeLabel={copy.close} onClose={() => setSelecting(false)} footer={<>{(state === 'ready' || state === 'loading') && pagination}<span>{copy.selectedCount(draftIds.length)}</span><div><button type="button" onClick={() => setSelecting(false)}>{copy.cancel}</button><button type="button" className={styles.scopePickerConfirm} disabled={!draftIds.length} onClick={() => { onChange(draftIds); setSelecting(false); }}>{copy.selectItems(draftIds.length)}</button></div></>}>
       <label className={styles.selectionDialogSearch}>{copy.search}<input data-dialog-autofocus type="search" value={input} onChange={(event) => changeInput(event.target.value)} onCompositionStart={() => { composing.current = true; if (timer.current) clearTimeout(timer.current); }} onCompositionEnd={(event) => { composing.current = false; changeInput((event.target as HTMLInputElement).value); }} /></label>
@@ -114,7 +114,7 @@ export function CampaignCollectionPicker({ fetcher, selectedIds, onChange, local
       {listContent}
     </SelectionDialog>}
     {viewingSelected && <SelectionDialog ariaLabel={copy.selectedTitle} title={copy.selectedTitle} closeLabel={copy.close} onClose={() => setViewingSelected(false)} footer={<button type="button" data-dialog-autofocus onClick={() => setViewingSelected(false)}>{copy.close}</button>}>
-      <SelectorListHeader locale={locale} kind="collections" single /><ul className={styles.selectorResults}>{selectedItems.map((item) => <li key={item.id}><div>{item.imageUrl ? <img src={item.imageUrl} alt="" /> : <span className={styles.selectorImageFallback} aria-hidden="true" />}{title(item)}</div><span className={styles.collectionProductCount}>{item.productsCount ?? '—'}</span><button type="button" aria-label={`${copy.remove} ${item.title}`} onClick={() => remove(item.id)}><X size={16} aria-hidden="true" /></button></li>)}</ul>
+      <SelectorListHeader locale={locale} kind="collections" single /><ul className={styles.selectorResults}>{selectedItems.map((item) => <li key={item.id} className={styles.selectedCollectionRow} data-collection-row><div>{item.imageUrl ? <img src={item.imageUrl} alt="" /> : <span className={styles.selectorImageFallback} aria-hidden="true" />}{title(item)}</div>{kind(item)}{count(item)}<button type="button" aria-label={`${copy.remove} ${item.title}`} onClick={() => remove(item.id)}><X size={16} aria-hidden="true" /></button></li>)}</ul>
     </SelectionDialog>}
   </div>;
 }
