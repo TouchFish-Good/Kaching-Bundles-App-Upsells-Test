@@ -61,6 +61,7 @@ export function OfferPreview({
       const eligible = selection.mainQualifies && offerEligible(card.rule, offerTiers, tierQuantity);
       return {...card, eligible, included: eligible && card.ready, chosen: eligible, savings: eligible ? card.potentialSavings : 0};
     })};
+    if (tierQuantity !== undefined && !group.cards.some(card => card.eligible)) return null;
     return <OfferGroup key={group.kind} {...{
       group, selection, device, locale, translations, tiers, onUnlock, currencyCode, tierQuantity,
       preview: preview && "gifts" in preview ? preview[group.kind] : preview,

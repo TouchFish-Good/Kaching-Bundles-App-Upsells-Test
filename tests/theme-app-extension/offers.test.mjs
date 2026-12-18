@@ -465,7 +465,7 @@ test('tier gift layout projects each tier without multiplying the active quote o
  const campaign=offerCampaign();campaign.gifts.style.desktop.layout.cardLayout='tiered';
  const h=setupOffers({campaign});await h.theme.mountBlock(h.block);
  const tier=id=>h.block.querySelector(`[data-tier-id="${id}"]`);
- assert.equal(h.block.querySelectorAll('.qb-tier [data-tier-gifts]').length,3);
+ assert.equal(h.block.querySelectorAll('.qb-tier [data-tier-gifts]').length,2);
  assert.equal(tier('t2').querySelector('[data-offer-rule="a"]').dataset.locked,'false');
  assert.equal(tier('t2').querySelector('[data-offer-rule="b"]').dataset.locked,'true');
  assert.equal(tier('t4').querySelector('[data-offer-rule="b"]').dataset.locked,'false');
@@ -491,11 +491,22 @@ test('OS2.1 native gift tier layout uses minor-unit prices and a single selected
  context.all_products={'gift-handle':{id:'p-a',handle:'gift-handle',title:'Native gift',featured_image:'//cdn.example.com/gift.jpg',variants:[{id:'v-a',title:'S',price:2000,available:true},{id:'v-a-2',title:'L',price:4000,available:true}]}};
  context.shop.metafields={qb_test_offers:{catalog_v1:{value:{version:1,entries:[{campaignId:'offers',digest,scope:{kind:'products',productIds:['main'],excludedProductIds:[]},products:[{id:'p-a',handle:'gift-handle',variantIds:['v-a','v-a-2']}]}]}}}};
  const h=setupOffers({campaign,markup:renderOs21(context)});await h.theme.mountBlock(h.block);
- assert.equal(h.block.querySelectorAll('.qb-tier [data-tier-gifts]').length,3);
+ assert.equal(h.block.querySelectorAll('.qb-tier [data-tier-gifts]').length,2);
  assert.match(h.block.querySelector('[data-tier-id="t2"] [data-tier-gift-prices]').textContent,/\$20\.00/);
  assert.equal(h.block.querySelectorAll('.qb-offer-receipt[data-offer-role="gift"]').length,1);
  h.block.querySelector('[data-tier-id="t1"] .qb-tier-header').click();assert.equal(h.block.querySelectorAll('.qb-offer-receipt[data-offer-role="gift"]').length,0);
- h.block.querySelector('[data-tier-id="t1"] .qb-offer-lock').click();assert.ok(h.block.querySelector('[data-tier-id="t2"]').classList.contains('qb-tier-selected'));
- h.resize();assert.equal(h.block.querySelectorAll('.qb-tier [data-tier-gifts]').length,3);
+ assert.ok(!h.block.querySelector('[data-tier-id="t1"] [data-tier-gifts]'));
+ h.block.querySelector('[data-tier-id="t2"] .qb-tier-header').click();assert.ok(h.block.querySelector('[data-tier-id="t2"]').classList.contains('qb-tier-selected'));
+ h.resize();assert.equal(h.block.querySelectorAll('.qb-tier [data-tier-gifts]').length,2);
  assert.equal(h.block.querySelectorAll('.qb-offer-receipt[data-offer-role="gift"]').length,1);
+});
+
+test('tier gift section is omitted when none of that tier gifts qualify or remain visible',async()=>{
+ const campaign=offerCampaign();campaign.gifts.style.desktop.layout.cardLayout='tiered';
+ const h=setupOffers({campaign});await h.theme.mountBlock(h.block);
+ assert.ok(!h.block.querySelector('[data-tier-id="t1"] [data-tier-gifts]'),'tier without eligible gifts has no section');
+ assert.ok(h.block.querySelector('[data-tier-id="t2"] [data-tier-gifts]'));
+ const soldOut=offerMarkup(campaign).replaceAll('data-available="true"','data-available="false"');
+ const noStock=setupOffers({campaign,markup:soldOut});await noStock.theme.mountBlock(noStock.block);
+ assert.ok(!noStock.block.querySelector('[data-tier-gifts]'),'all filtered gifts leave no section');
 });

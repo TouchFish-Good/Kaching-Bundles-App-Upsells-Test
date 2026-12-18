@@ -123,10 +123,10 @@ export function OfferStyleEditor({ value, onChange, locale, kind = 'bundles', di
 // Decoded from the merchant-supplied 70×28 SVG layout reference.
 function TierGiftLayoutIcon() {
   return <svg width="70" height="28" viewBox="0 0 70 28" fill="none" aria-hidden="true">
-    <path d="M.5 12.5V.5H69.5V12.5" fill="white" stroke="#008060" />
-    <rect x="4" y="4" width="16" height="2" rx="1" fill="#008060" />
-    <rect x="4" y="8" width="16" height="1" rx=".5" fill="#BFDFD7" />
-    <rect x="58" y="4" width="8" height="2" rx="1" fill="#008060" />
-    {[13,18,23].map(y=><g key={y}><rect y={y} width="70" height="5" fill="#008060" /><rect x="4" y={y+2} width="16" height="1" rx=".5" fill="white" /><rect x="58" y={y+2} width="8" height="1" rx=".5" fill="white" /></g>)}
+    <path d="M.5 12.5V.5H69.5V12.5" fill="white" stroke="#303030" />
+    <rect x="4" y="4" width="16" height="2" rx="1" fill="#303030" />
+    <rect x="4" y="8" width="16" height="1" rx=".5" fill="#bdbdbd" />
+    <rect x="58" y="4" width="8" height="2" rx="1" fill="#303030" />
+    {[13,18,23].map(y=><g key={y}><rect y={y} width="70" height="5" fill="#303030" /><rect x="4" y={y+2} width="16" height="1" rx=".5" fill="white" /><rect x="58" y={y+2} width="8" height="1" rx=".5" fill="white" /></g>)}
   </svg>;
 }

@@ -1998,3 +1998,16 @@ Removed theme refresh after merchant-only source updates. Successful response st
 拟提交：feat: add tier-attached gift layout and simplify offer layouts。
 
 - 用户已明确批准上述23个文件推送至测试仓库codex/gifts-bundles-test，并部署测试Worker及前端；主题扩展代码一并提交，SHOPLINE组件沿用用户自行发布流程。实际Git提交、发布版本及线上校验结果以本次交付回执为准。
+
+
+### 2026-12-18 档位无赠品时移除区块、图标灰阶（已授权推送与部署测试环境）
+
+- 档位内布局投影后检查该档可领取的赠品，数量为0时直接不渲染section；包含全部被缺货／下架过滤的情况。有可领取赠品时继续显示其他锁定赠品，沿用原隐藏配置，不改变选中档位的明细、金额及加购逻辑。
+- React预览和两代原生主题同步；第四种布局SVG的绿色替换为#303030／#bdbdbd／白色，结构与名称不变。无CSS或焦点伪类修改。
+- 3项React布局／预览回归、4项原生主题／D1公开投影／Go跨层相关回归通过；新增断言先确认旧实现失败，再验证修复。前端类型检查、web生产构建及theme:check通过（以本轮实际检查回执为准）。
+- Chrome／Playwright在1440px与390px验证编辑预览、图标灰阶、无赠品档位无区块、有赠品档位保留锁定项、2.1／3.0主题无空区块及无页面横向溢出。参考／结果截图和日志保留在 /tmp/qb-tier-gift-empty-20261218/；使用模拟商品及接口，未修改真实商家活动。Browser插件／browser技能未提供。
+- 本批仅测试仓库本地更新，尚未提交、推送或部署，正式环境未改动。新主题逻辑需发布对应组件才能在店铺前台生效。
+- 修改文件：web/src/prototype/OfferPreview.tsx、web/src/prototype/OfferStyleEditor.tsx、scripts/theme-offer-runtime.js、theme-app-extension/public/app-block.js、theme-app-extension/compatibility/assets/app-block.js、web/test/offer-editor.test.mjs、tests/theme-app-extension/offers.test.mjs、tests/offer-modules/cross-layer.test.mjs、docs/DESIGN_SPEC.md、docs/APP_PROGRESS.md；无新增或删除文件。
+- 拟提交：fix: hide giftless tier sections and use a grayscale layout icon。
+
+- 用户已明确授权上述10个文件推送至测试仓库codex/gifts-bundles-test并部署测试前端／Worker；2.1／3.0主题代码一并提交，由用户自行发布组件。实际提交、发布版本及线上资源一致性校验以交付回执为准。

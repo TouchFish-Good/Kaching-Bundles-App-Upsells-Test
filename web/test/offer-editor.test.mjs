@@ -1624,3 +1624,21 @@ test('tier gift preview evaluates each tier and includes only the selected tier 
   assert.equal(card(2,'a').querySelector('select').value,'al');assert.equal(card(4,'a').querySelector('select').value,'al');
   await render(StorefrontWidget,{...props,device:'mobile'});assert.equal(tiers().length,0);assert.equal(document.querySelectorAll('[data-offer-kind="gifts"]').length,1);
 }));
+
+test('tier gift blocks are absent when that tier has no eligible gifts and the layout icon is monochrome', () => harness(async ({vite,render})=>{
+ const {StorefrontWidget}=await vite.ssrLoadModule('/src/prototype/StorefrontWidget.tsx');
+ const gifts=moduleFor('gifts',[rule('a',3)]);gifts.style.desktop.layout.cardLayout='tiered';
+ await render(StorefrontWidget,{...base,gifts,offerPreview:{state:'ready',products}});
+ assert.ok(!document.querySelector('[data-tier-gifts="2"]'),'tier without eligible gifts has no section');
+ assert.ok(document.querySelector('[data-tier-gifts="4"]'));
+ const unavailable={...products[0],variants:products[0].variants.map(v=>({...v,availability:'sold_out',available:false}))};
+ await render(StorefrontWidget,{...base,gifts,offerPreview:{state:'ready',products:[unavailable]}});
+ assert.ok(!document.querySelector('[data-tier-gifts]'),'all filtered gifts leave no section');
+ const {OfferStyleEditor}=await vite.ssrLoadModule('/src/prototype/OfferStyleEditor.tsx');
+ await render(OfferStyleEditor,{kind:'gifts',locale:'en',value:gifts.style.desktop,onChange(){}});
+ const icon=document.querySelector('input[value="tiered"]').closest('label').querySelector('svg');
+ for(const node of icon.querySelectorAll('[fill], [stroke]'))for(const attribute of ['fill','stroke']){
+  const color=node.getAttribute(attribute);if(!color?.startsWith('#'))continue;
+  assert.match(color,/^#[\da-f]{6}$/i);assert.equal(color.slice(1,3),color.slice(3,5));assert.equal(color.slice(3,5),color.slice(5,7));
+ }
+}));

@@ -286,7 +286,7 @@ test('tier gift layout persists through D1 and public projection without duplica
   assert.equal(Object.hasOwn(local.rule.gifts,'style'),false);
   for(const quantity of [2,4]){
    const {h,batch}=await cartFromPublic(response,quantity);
-   assert.equal(h.block.querySelectorAll('.qb-tier [data-tier-gifts]').length,3);
+   assert.equal(h.block.querySelectorAll('.qb-tier [data-tier-gifts]').length,2);
    const gifts=batch.filter(item=>item.properties.some(p=>p.name==='_qb_role' && p.value==='gift'));
    assert.equal(gifts.length,quantity===2?1:2);
    assert.ok(gifts.every(item=>item.quantity===1));
