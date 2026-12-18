@@ -1,4 +1,6 @@
+import { useTranslation } from 'react-i18next';
 import type { Product, ProductVariant } from './CampaignProductPicker';
+import { offerUiText } from './offer-ui-copy';
 import styles from './offers.module.css';
 
 export function isVariantSoldOut(variant: ProductVariant): boolean {
@@ -9,7 +11,8 @@ export function isVariantSoldOut(variant: ProductVariant): boolean {
 }
 
 export function SoldOutBadge() {
-  return <span data-variant-sold-out="true" className={styles.soldOutBadge}>Sold out</span>;
+  const { i18n } = useTranslation();
+  return <span data-variant-sold-out="true" className={styles.soldOutBadge}>{offerUiText(i18n.language, 'soldOut')}</span>;
 }
 
 export function ProductSoldOutBadge({ product }: { product?: Product }) {

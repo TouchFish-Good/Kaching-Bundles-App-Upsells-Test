@@ -1570,3 +1570,26 @@ test("product picker marks fully sold-out products in results, chips, and the se
     assert.match(badges(selectedDialog)[0].closest("li").textContent, /Product 0/);
     assert.ok(badges(selectedDialog)[0].closest("li").querySelector('button[aria-label="Remove Product 0"]'));
   }));
+
+test("editor sold-out badges follow all application languages and react to language changes", () =>
+  harness(async ({ vite, render }) => {
+    const { ProductSoldOutBadge } = await vite.ssrLoadModule("/src/prototype/ProductSoldOutBadge.tsx");
+    const product = { variants: [{ inventoryTracker: true, inventoryPolicy: "deny", inventory: 0 }] };
+    const previousLanguage = i18n.language;
+    try {
+      await render(ProductSoldOutBadge, { product });
+      const badge = document.querySelector("[data-variant-sold-out]");
+      for (const [language, text] of Object.entries({
+        "zh-Hans": "缺货", en: "Sold out", "zh-Hant": "缺貨", fr: "Épuisé",
+        de: "Ausverkauft", es: "Agotado", it: "Esaurito", nl: "Uitverkocht",
+        sv: "Slutsåld", tr: "Tükendi", "pt-BR": "Esgotado", id: "Habis",
+        ms: "Kehabisan stok", th: "สินค้าหมด", vi: "Hết hàng", ja: "売り切れ",
+      })) {
+        await act(async () => { await i18n.changeLanguage(language); });
+        assert.equal(document.querySelector("[data-variant-sold-out]"), badge, "language switches preserve the badge element");
+        assert.equal(badge.textContent, text, language);
+      }
+    } finally {
+      await act(async () => { await i18n.changeLanguage(previousLanguage); });
+    }
+  }));
