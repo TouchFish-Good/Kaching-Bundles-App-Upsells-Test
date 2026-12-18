@@ -441,7 +441,7 @@ export function OfferReceipt({
                   )}{group.kind === 'bundles' ? ` × ${[...variants.values()].reduce((sum, v) => sum + v.quantity, 0)}` : ''}
                 </span>
                 {group.kind === 'bundles' ? <b className={styles.receiptPrices} data-offer-receipt-amount>
-                  <strong data-offer-receipt-sale className={tierStyles.summarySalePrice}>{formatMinorMoney(card.original - card.savings, currencyCode, locale)}</strong>
+                  <strong data-offer-receipt-sale className={tierStyles.summarySalePrice} style={{ color: group.module.style[device].colors?.receiptSavings ?? '#171717' }}>{formatMinorMoney(card.original - card.savings, currencyCode, locale)}</strong>
                   {card.savings > 0 && <del data-offer-receipt-original className={tierStyles.summaryOriginalPrice}>{formatMinorMoney(card.original, currencyCode, locale)}</del>}
                 </b> : card.savings > 0 && (group.module.display?.showSavings ?? card.rule.showSavings) !== false && <strong data-offer-receipt-amount className={styles.receiptGiftSavings} style={{
                   '--offer-receipt-savings-color': group.module.style[device].colors?.receiptSavings ?? '#171717',

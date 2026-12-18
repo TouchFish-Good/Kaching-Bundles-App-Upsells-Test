@@ -13,9 +13,8 @@ const layoutColumns = { stacked: 1, horizontal: 3, grid: 2, list: 1 } as const;
 const baseColorFields = [
   { key: 'sectionTitle', label: 'styleColorsectionTitle', fallback: '#171717' },
   { key: 'title', label: null, fallback: '#171717' },
-  { key: 'eligibleBackground', label: null, fallback: '#ecfdf5' },
-  { key: 'badgeText', label: 'styleColorbadgeText', fallback: '#ffffff' },
   { key: 'badgeBackground', label: 'styleColorbadgeBackground', fallback: '#171717' },
+  { key: 'badgeText', label: 'styleColorbadgeText', fallback: '#ffffff' },
 ] as const;
 const baseFonts = [
   { key: 'sectionTitle', label: 'styleTypesectionTitle', sizePx: 16, weight: 600 },
@@ -28,17 +27,21 @@ export function OfferStyleEditor({ value, onChange, locale, kind = 'bundles', di
   kind?: OfferModuleKind; value: OfferDeviceStyle; onChange: (value: OfferDeviceStyle) => void; locale: string;
 }) {
   const colorFields = [...baseColorFields,
-    ...(kind === 'gifts' ? [{ key: 'variant', label: 'styleColorvariantValue', fallback: '#171717' }] : [
+    ...(kind === 'gifts' ? [
+      { key: 'savings', label: 'styleColorsavingsPrice', fallback: '#171717' },
+      { key: 'variant', label: 'styleColorvariantValue', fallback: '#171717' },
+    ] : [
       { key: 'price', label: 'styleColorprice', fallback: '#171717' },
+      { key: 'savings', label: 'styleColorsavingsPrice', fallback: '#171717' },
       { key: 'comparePrice', label: 'styleColorcomparePrice', fallback: '#777777' },
     ]),
-    { key: 'savings', label: 'styleColorsavingsPrice', fallback: '#171717' },
-    ...(kind === 'gifts' ? [{ key: 'receiptSavings', label: null, fallback: '#171717' }] : []),
     { key: 'border', label: 'styleColorcardBorder', fallback: '#dedede' },
     { key: 'selectedBorder', label: 'styleColorborder', fallback: '#171717' },
+    { key: 'eligibleBackground', label: null, fallback: '#ecfdf5' },
     { key: 'lockedBackground', label: null, fallback: '#eeeeee80' },
     { key: 'lockedText', label: null, fallback: '#667085' },
     { key: 'lockedIcon', label: null, fallback: '#667085' },
+    { key: 'receiptSavings', label: null, fallback: '#171717' },
   ];
   const fonts = [...baseFonts,
     ...(kind === 'gifts' ? [{ key: 'variant', label: 'styleTypevariantValue', sizePx: 13, weight: 400 }] : [

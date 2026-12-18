@@ -181,6 +181,14 @@ test('offer color controls keep only the last opened picker expanded',()=>harnes
  await click(first);assert.equal(first.closest('details').hasAttribute('open'),true);
  await click(second);assert.equal(first.closest('details').hasAttribute('open'),false);assert.equal(second.closest('details').hasAttribute('open'),true);
 }));
+test('gift and bundle color controls follow their configured presentation order',()=>harness(async({vite,render})=>{
+ const {OfferStyleEditor}=await vite.ssrLoadModule('/src/prototype/OfferStyleEditor.tsx');
+ const labels=()=>[...document.querySelectorAll('[class*="styleColorField"] summary')].map(element=>element.getAttribute('aria-label'));
+ await render(OfferStyleEditor,{kind:'gifts',locale:'en',value:moduleFor('gifts',[]).style.desktop,onChange(){}});
+ assert.deepEqual(labels(),['Section title color','Product title color','Badge background color','Badge text color','Savings price color','Variant value color','Card border color','Selected card border color','Eligible card background color','Locked background color','Locked text color','Locked icon color','Cart details savings amount color']);
+ await render(OfferStyleEditor,{kind:'bundles',locale:'en',value:moduleFor('bundles',[]).style.desktop,onChange(){}});
+ assert.deepEqual(labels(),['Section title color','Product title color','Badge background color','Badge text color','Sale price color','Savings price color','Original price color','Card border color','Selected card border color','Eligible card background color','Locked background color','Locked text color','Locked icon color','Cart details savings amount color']);
+}));
 test('carousel arrows sit beside card track and hide at boundaries',()=>harness(async({vite,render})=>{
  const{OfferPreview:StorefrontWidget,OfferReceipt}=await vite.ssrLoadModule('/src/prototype/OfferPreview.tsx');const gifts=moduleFor('gifts',[rule('a'),rule('b'),rule('c')]);gifts.style.desktop={...gifts.style.desktop,layout:{...gifts.style.desktop.layout,mode:'carousel'}};await render(StorefrontWidget,{...previewProps(gifts,'gifts')});const group=document.querySelector('[data-offer-kind="gifts"]'),track=group.querySelector('[role="region"]'),previous=group.querySelector('button[aria-label^="Previous"]'),next=group.querySelector('button[aria-label^="Next"]');assert.equal(previous.hidden,true);assert.equal(next.hidden,true);assert.equal(previous.closest('[class*="groupHeading"]'),null);assert.equal(previous.parentElement.parentElement,track.parentElement);Object.defineProperties(track,{clientWidth:{value:200,configurable:true},scrollWidth:{value:600,configurable:true}});track.scrollLeft=0;await act(()=>track.dispatchEvent(new window.Event('scroll',{bubbles:true})));assert.equal(previous.hidden,true);assert.equal(next.hidden,false);track.scrollLeft=400;await act(()=>track.dispatchEvent(new window.Event('scroll',{bubbles:true})));assert.equal(previous.hidden,false);assert.equal(next.hidden,true);
 }));
@@ -347,9 +355,11 @@ test('receipt savings use independent gift styles per device and bundle lines sh
   assert.equal(amount.style.getPropertyValue('--offer-receipt-savings-weight'),weight);
  }
  const bundle=previewProps(moduleFor('bundles',[rule('a')]),'bundles');
+ bundle.selection.groups[0].module.style.desktop.colors={receiptSavings:'#123456'};
  bundle.selection.groups[0].cards[0].savings=250;
  await render(OfferReceipt,bundle);
  assert.equal(document.querySelector('[data-offer-receipt-sale]').textContent,'$7.50');
+ assert.equal(document.querySelector('[data-offer-receipt-sale]').style.color,'rgb(18, 52, 86)');
  assert.equal(document.querySelector('[data-offer-receipt-original]').textContent,'$10.00');
  bundle.selection.groups[0].cards[0].savings=0;await render(OfferReceipt,bundle);
  assert.equal(document.querySelector('[data-offer-receipt-original]'),null);
