@@ -288,7 +288,8 @@ export function OfferModulePanel({
       reportDraftErrors(next);
     }
   };
-  const labelPositionControl = (
+  const tieredGifts = kind === "gifts" && value.style[device].layout.cardLayout === "tiered";
+  const labelPositionControl = tieredGifts ? null : (
             <div className={`${shared.styleBadgePosition} ${styles.badgePositions}`}><span>{text("labelPosition")}</span><div>
               {(["corner", "below_title"] as const).map(position => <label key={position}><input type="radio" name={`${kind}-badge-position`} checked={(value.display?.labelPosition ?? "corner") === position} onChange={() => onChange({ ...value, display: { showImage: true, ...value.display, labelPosition: position } })} />{offerRefinementText(locale, position === "below_title" ? "belowTitle" : kind === "gifts" ? "giftBorder" : "bundleCorner")}</label>)}
             </div></div>
@@ -535,7 +536,7 @@ export function OfferModulePanel({
               display={value.display}
               onDisplayChange={display => onChange({...value, display})}
               onChange={(s) =>
-                onChange({ ...value, style: { ...value.style, [device]: s } })
+                onChange({ ...value, style: { ...value.style, [device]: s }, ...(kind === "gifts" && s.layout.cardLayout === "tiered" ? { display: { showImage: true, ...value.display, labelPosition: "below_title" } } : {}) })
               }
             />
           </div>}

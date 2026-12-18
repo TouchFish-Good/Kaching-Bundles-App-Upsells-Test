@@ -2023,3 +2023,18 @@ Removed theme refresh after merchant-only source updates. Successful response st
 - 拟提交：fix: restrict tier gift rows to configured tiers。仅测试仓库本地修改，未提交、推送、部署或发布组件。
 
 - 用户已明确授权本批10个文件推送至测试仓库codex/gifts-bundles-test并部署测试Worker／前端；主题2.1／3.0代码一并提交，组件仍由用户发布。实际提交、发布版本和线上文件校验结果以本次交付回执为准。
+
+
+### 2026-12-18 第四布局锁定展示、颜色、标签与规则宽度（已授权推送与部署测试环境）
+
+- 第四布局移除赠品折后价／原价DOM及对应价格列；每卡片直接使用已达／未达条件背景配置，移除按父档位选中状态覆盖的黑灰背景。透明锁定背景只叠加一次，PC／移动独立，预计节省、明细及真实优惠计算不变。
+- 显示锁定商品信息时，使用与其他布局一致的完整锁定遮罩、图标和文案；关闭时保留紧凑行，原商品资料参与背景模糊。恢复第四布局模糊滑块（信息隐藏时可调，显示信息时不模糊且隐藏控件），滑块9px已实测影响两代主题和预览的实际backdrop-filter。
+- 简体中文统一为“商品标题下面”。选择第四布局自动设置模块标签位置below_title且隐藏当前位置控件；React及原生主题对历史corner配置也强制在标题下显示赠品标签。
+- 多语言已逐一实测现有全部16种应用语言：赠品与捆绑两个真实设置入口均显示对应的“商品标题下面”译文，共32处检查通过，无pageerror。其余15种语言原本已使用商品标题语义，保留正确译文。语言截图、locale-results.json和日志保留在 /tmp/qb-tier-info-style-20261218/admin/。
+- 赠品／捆绑触发条件下拉框改为max-content并限制最大宽度；桌面实测赠品206px／可用706px、捆绑206px／可用347px，390px窄屏捆绑限制为125px，无页面横向溢出。未修改焦点CSS伪类。
+- 101项React编辑器／预览回归和82项原生主题／D1投影／Go跨层回归通过；前端类型检查、web生产构建、theme:check通过。新缺陷先通过失败测试复现；完整主题套件沿用此前3项既有断言失败记录，本批未改动相关测试。
+- Chrome／Playwright使用1440px与390px验证桌面／移动样式、锁定信息开关、完整遮罩与其他布局计算样式一致、透明及不透明背景、无价格DOM、标签强制位置及隐藏控件、模糊实时改变、触发条件下拉框宽度、两代主题。参考／结果截图及日志保留在 /tmp/qb-tier-info-style-20261218/（含admin目录）。Browser插件／browser技能未提供；使用模拟目录及接口，未修改真实商家活动。
+- 修改文件：web/src/prototype/OfferPreview.tsx、OfferModulePanel.tsx、OfferStyleEditor.tsx、offer-ui-copy.ts、offers.module.css；scripts/theme-offer-runtime.js；theme-app-extension/public/app-block.js、app-block.css及compatibility/assets对应两份文件；web/test/offer-editor.test.mjs、tests/theme-app-extension/offers.test.mjs；docs/DESIGN_SPEC.md、docs/APP_PROGRESS.md。均为已有文件修改，无新增／删除文件。
+- 拟提交：fix: align tier gift styles and editor controls。仅测试仓库本地更新，尚未提交、推送、部署或发布主题组件。
+
+- 用户已明确授权本批14个文件连同16语言文案核验一起推送至测试仓库codex/gifts-bundles-test，并部署测试前端及Worker。2.1／3.0主题代码一并提交，仍由用户发布组件。实际提交、发布版本与线上资源核验以本次交付回执为准。

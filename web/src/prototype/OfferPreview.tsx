@@ -159,8 +159,6 @@ function OfferGroup({
   const hideEmpty = group.module.display?.hideUntilUnlocked === true && !group.cards.some(card => card.eligible);
   const css = {
     "--offer-tier-variant-color": style.colors?.variant ?? style.colors?.text ?? "currentColor",
-    "--offer-tier-locked-background": style.colors?.lockedBackground ?? "#adadad",
-    "--offer-tier-selected-background": style.colors?.eligibleBackground ?? "#171717",
     "--offer-columns": columns,
     "--offer-column-gap": `${style.layout.columnGapPx}px`,
     "--offer-row-gap": `${style.layout.rowGapPx}px`,
@@ -306,7 +304,7 @@ const OfferCard = memo(function OfferCard({card, group, inline, selection, colum
             ) : undefined;
             const displayedSavings = card.eligible ? card.savings : card.potentialSavings;
             const showImage = group.module.display?.showImage ?? card.rule.showImage;
-            const labelPosition = group.module.display?.labelPosition ?? card.rule.labelPosition;
+            const labelPosition = inline ? "below_title" : group.module.display?.labelPosition ?? card.rule.labelPosition;
             const showSavings = group.module.display?.showSavings ?? card.rule.showSavings;
             const image = card.selected[0]?.imageUrl || card.product?.imageUrl;
             const bundle = group.kind === "bundles";
@@ -401,7 +399,6 @@ const OfferCard = memo(function OfferCard({card, group, inline, selection, colum
                   )))}
 
                 </div>
-                {inline && card.ready && <span className={styles.tierGiftPrices} data-tier-gift-prices><span>{formatMinorMoney(card.original - displayedSavings, currencyCode, locale)}</span>{displayedSavings > 0 && <del>{formatMinorMoney(card.original, currencyCode, locale)}</del>}</span>}
                 {!card.eligible && <button type="button" className={styles.lockOverlay} data-offer-lock disabled={!unlock} aria-label={`${text("locked")} ${card.product?.title ?? text(group.kind)}`} onClick={() => {
                   if (!unlock) return;
                   onUnlock(unlock.quantity);

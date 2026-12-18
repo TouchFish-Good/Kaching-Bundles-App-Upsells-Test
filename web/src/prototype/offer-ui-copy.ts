@@ -30,7 +30,7 @@ export function offerUiText(locale: string, key: keyof typeof copy.en | 'product
 
 const refinementCopy: Record<string, readonly string[]> = {
  en: ['Show savings amount', 'On border (top center)', 'Top right', 'Below product title'],
- 'zh-hans': ['显示优惠金额', '边框居中', '右上角', '商品标签下面'],
+ 'zh-hans': ['显示优惠金额', '边框居中', '右上角', '商品标题下面'],
  'zh-hant': ['顯示優惠金額', '邊框上（邊框正中間）', '右上角', '商品標題下方'],
  fr: ['Afficher le montant économisé', 'Sur la bordure (en haut au centre)', 'En haut à droite', 'Sous le titre du produit'],
  de: ['Ersparnis anzeigen', 'Auf dem Rand (oben mittig)', 'Oben rechts', 'Unter dem Produkttitel'],

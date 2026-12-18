@@ -1661,3 +1661,44 @@ test('tier gifts filter each rule by its allowed tiers and lock against the actu
  await click(card(1,'b').querySelector('[data-offer-lock]'));
  assert.equal(document.querySelector('[data-tier-selected="true"] [data-tier-gifts]').dataset.tierGifts,'1');
 }));
+
+test('tier gift information uses shared state colors and never renders gift price pairs',()=>harness(async({vite,render})=>{
+ const {StorefrontWidget}=await vite.ssrLoadModule('/src/prototype/StorefrontWidget.tsx');
+ const gifts=moduleFor('gifts',[rule('a',2),rule('b',3)]);gifts.style.desktop.layout.cardLayout='tiered';gifts.style.mobile.layout.cardLayout='tiered';
+ gifts.display={...gifts.display,showLockedProductInfo:true};
+ gifts.style.desktop.colors={eligibleBackground:'#d7f4d2',lockedBackground:'#ffc9cf'};
+ gifts.style.mobile.colors={eligibleBackground:'#c7e7ff',lockedBackground:'#ffe6b3'};
+ const tiers=base.tiers.map(t=>({...t,recommended:t.quantity===2}));
+ for(const device of ['desktop','mobile']){
+  await render(StorefrontWidget,{...base,tiers,device,gifts,offerPreview:{state:'ready',products}});
+  assert.ok(!document.querySelector('[data-tier-gifts] [data-tier-gift-prices]'),'tier gifts omit sale and original prices');
+  const group=document.querySelector('[data-tier-gifts="4"]');assert.equal(group.dataset.showLockedInfo,'true');
+  assert.equal(group.style.getPropertyValue('--offer-eligible-background'),gifts.style[device].colors.eligibleBackground);
+  assert.equal(group.style.getPropertyValue('--offer-locked-background'),gifts.style[device].colors.lockedBackground);
+  assert.equal(group.style.getPropertyValue('--offer-lock-filter'),'none');
+  assert.equal(document.querySelectorAll('[data-offer-receipt-kind="gifts"]').length,1);
+ }
+}));
+
+test('tier gift layout fixes labels below titles and exposes the shared blur control',()=>harness(async({vite,render,click,change})=>{
+ const {OfferModulePanel}=await vite.ssrLoadModule('/src/prototype/OfferModulePanel.tsx');
+ const {offerRefinementText}=await vite.ssrLoadModule('/src/prototype/offer-ui-copy.ts');
+ let current=moduleFor('gifts',[rule('a')]);
+ function Form(){const [value,setValue]=React.useState(current);current=value;return React.createElement(OfferModulePanel,{kind:'gifts',value,onChange:setValue,tiers:base.tiers,locale:'en',fetcher:async()=>json({products:pickerProducts(),missingIds:[]}),currencyCode:'USD',onDraftError(){}});}
+ await render(Form,{});await click(document.querySelector('[aria-expanded]'));await settle();
+ await click(document.getElementById('offer-gifts-style-tab'));await click(document.querySelector('input[value="tiered"]'));
+ assert.equal(current.display.labelPosition,'below_title');
+ const blur=document.querySelector('[data-offer-lock-blur]');assert.ok(blur,'tiered layouts expose the blur control while info is hidden');
+ await change(blur,'9');assert.equal(current.style.desktop.lock.blurPx,9);
+ await click(document.querySelector('[data-offer-show-locked-info]'));assert.ok(!document.querySelector('[data-offer-lock-blur]'));
+ await click(document.getElementById('offer-gifts-settings-tab'));assert.equal(document.querySelectorAll('input[name="gifts-badge-position"]').length,0);
+ assert.equal(offerRefinementText('zh-Hans','belowTitle'),'商品标题下面');
+}));
+
+test('tier gift badges render below product titles even for a historical corner setting',()=>harness(async({vite,render})=>{
+ const {StorefrontWidget}=await vite.ssrLoadModule('/src/prototype/StorefrontWidget.tsx');
+ const gifts=moduleFor('gifts',[{...rule('a'),label:'Gift badge',labelPosition:'corner'}]);gifts.display={...gifts.display,labelPosition:'corner'};gifts.style.desktop.layout.cardLayout='tiered';
+ await render(StorefrontWidget,{...base,gifts,offerPreview:{state:'ready',products}});
+ const card=document.querySelector('[data-tier-gifts] [data-rule-id="a"]'),title=card.querySelector('strong');
+ assert.equal(title.nextElementSibling?.textContent,'Gift badge');assert.equal(title.nextElementSibling?.parentElement,title.parentElement);
+}));

@@ -492,7 +492,8 @@ test('OS2.1 native gift tier layout uses minor-unit prices and a single selected
  context.shop.metafields={qb_test_offers:{catalog_v1:{value:{version:1,entries:[{campaignId:'offers',digest,scope:{kind:'products',productIds:['main'],excludedProductIds:[]},products:[{id:'p-a',handle:'gift-handle',variantIds:['v-a','v-a-2']}]}]}}}};
  const h=setupOffers({campaign,markup:renderOs21(context)});await h.theme.mountBlock(h.block);
  assert.equal(h.block.querySelectorAll('.qb-tier [data-tier-gifts]').length,2);
- assert.match(h.block.querySelector('[data-tier-id="t2"] [data-tier-gift-prices]').textContent,/\$20\.00/);
+ assert.ok(!h.block.querySelector('[data-tier-id="t2"] [data-tier-gift-prices]'));
+ assert.match(h.block.querySelector('.qb-offer-receipt[data-offer-role="gift"]').textContent,/\$20\.00/);
  assert.equal(h.block.querySelectorAll('.qb-offer-receipt[data-offer-role="gift"]').length,1);
  h.block.querySelector('[data-tier-id="t1"] .qb-tier-header').click();assert.equal(h.block.querySelectorAll('.qb-offer-receipt[data-offer-role="gift"]').length,0);
  assert.ok(!h.block.querySelector('[data-tier-id="t1"] [data-tier-gifts]'));
@@ -523,4 +524,26 @@ test('tier gifts only show on applicable tier IDs and unlock the clicked tier',a
  assert.equal(row('t2','a').dataset.locked,'false');assert.equal(row('t1','b').dataset.locked,'true');
  assert.equal(h.block.querySelectorAll('.qb-offer-receipt[data-offer-role="gift"]').length,1);
  row('t1','b').querySelector('.qb-offer-lock').click();assert.ok(h.block.querySelector('[data-tier-id="t1"]').classList.contains('qb-tier-selected'));
+});
+
+test('tier gift styling uses eligible and locked colors on each device without gift price markup',async()=>{
+ const campaign=offerCampaign();campaign.gifts.display={...campaign.gifts.display,showLockedProductInfo:true};
+ for(const [device,eligible,locked]of [['desktop','#d7f4d2','#ffc9cf'],['mobile','#c7e7ff','#ffe6b3']]){campaign.gifts.style[device].layout.cardLayout='tiered';campaign.gifts.style[device].colors={eligibleBackground:eligible,lockedBackground:locked};}
+ for(const mobile of [false,true]){
+ const h=setupOffers({campaign,mobile});await h.theme.mountBlock(h.block);h.block.querySelector('[data-tier-id="t2"] .qb-tier-header').click();
+ assert.ok(!h.block.querySelector('[data-tier-gifts] [data-tier-gift-prices]'),'tier gifts omit sale and original prices');
+ const section=h.block.querySelector('[data-tier-id="t4"] [data-tier-gifts]');
+ assert.equal(section.style.getPropertyValue('--qb-offer-eligible-background'),mobile?'#c7e7ff':'#d7f4d2');
+ assert.equal(section.style.getPropertyValue('--qb-offer-lockedBackground'),mobile?'#ffe6b3':'#ffc9cf');
+ assert.equal(section.dataset.showLockedInfo,'true');assert.equal(section.style.getPropertyValue('--qb-offer-lock-filter'),'none');
+ assert.equal(h.block.querySelectorAll('.qb-offer-receipt[data-offer-role="gift"]').length,1);
+ }
+});
+
+test('tier gift labels always follow product titles and retain configured blur',async()=>{
+ const campaign=offerCampaign();campaign.gifts.style.desktop.layout.cardLayout='tiered';campaign.gifts.display={...campaign.gifts.display,labelPosition:'corner',showLockedProductInfo:false};campaign.gifts.items[0].label='Gift badge';campaign.gifts.style.desktop.lock={blurPx:9};
+ const h=setupOffers({campaign});await h.theme.mountBlock(h.block);
+ const card=h.block.querySelector('[data-tier-gifts] [data-offer-rule="a"]'),title=card.querySelector('.qb-offer-title');
+ assert.equal(title.nextElementSibling?.textContent,'Gift badge');assert.ok(card.querySelector('.qb-offer-label-below'));assert.ok(!card.querySelector('.qb-offer-label'));
+ assert.equal(card.closest('[data-tier-gifts]').style.getPropertyValue('--qb-offer-lock-filter'),'blur(9px)');
 });
