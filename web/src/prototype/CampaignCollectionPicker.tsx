@@ -3,6 +3,7 @@ import { Plus, X } from 'lucide-react';
 import styles from '../pages/quantity-breaks.module.css';
 import { SelectionDialog } from './SelectionDialog';
 import { SelectorListHeader, emptyCollectionSelectionText } from './SelectorListHeader';
+import { collectionScopeText } from './collection-scope-feedback';
 
 type Collection = { id: string; title: string; kind: 'manual' | 'smart' | null; imageUrl: string | null; productsCount?: number | null };
 type Copy = { search: string; manual: string; smart: string; previous: string; next: string; retry: string; empty: string; failed: string; remove: string; add: string; selectTitle: string; selectedTitle: string; viewSelected: string; cancel: string; close: string; selectedCount: (count: number) => string; selectItems: (count: number) => string };
@@ -81,7 +82,13 @@ export function CampaignCollectionPicker({ fetcher, selectedIds, onChange, local
   };
   const pagination = <div className={styles.productPickerPagination}><button type="button" disabled={state === 'loading' || pageIndex === 0} onClick={() => page(-1)}>{copy.previous}</button><button type="button" disabled={state === 'loading' || !next || next === cursors[pageIndex]} onClick={() => page(1)}>{copy.next}</button></div>;
   const kindLabel = (item: Collection) => item.kind ? /^zh/i.test(locale) ? copy[item.kind].replace(/分类|分類/g, '') : copy[item.kind] : '';
-  const title = (item: Collection) => <span className={styles.collectionTitleWithBadge}><span>{item.title}</span>{item.kind && <span data-collection-kind className={item.kind === 'smart' ? styles.collectionSmartBadge : styles.collectionManualBadge}>{kindLabel(item)}</span>}</span>;
+  const title = (item: Collection) => (
+    <span className={styles.collectionTitleWithBadge}>
+      <span>{item.title}</span>
+      {item.kind && <span data-collection-kind className={item.kind === 'smart' ? styles.collectionSmartBadge : styles.collectionManualBadge}>{kindLabel(item)}</span>}
+      {item.productsCount === 0 && <span data-collection-empty className={styles.collectionEmptyBadge}>{collectionScopeText(locale, 'zeroProducts')}</span>}
+    </span>
+  );
   const selectPage = (ids: string[]) => {
     setSelected(current => ({ ...current, ...Object.fromEntries(rows.map(item => [item.id, item])) }));
     setDraftIds(ids);

@@ -37,7 +37,79 @@ test('preview follows initial catalog, ordered selection and collection detail, 
   await act(()=>current.chooseProduct(product('manual')));
   await act(async()=>release());assert.equal(current.product.id,'manual','late automatic lookup cannot replace an explicit preview choice');
   await render({scope:'Product collections',collectionIds:['collection','other']});assert.equal(current.product.id,'member');assert.equal(current.product.variants[0].price,17);
-  await render({scope:'Product collections',collectionIds:['empty','collection']});assert.equal(current.product,undefined);assert.equal(current.state,'empty');assert.equal(current.emptyReason,'empty-collection');
+  await render({scope:'Product collections',collectionIds:['empty','collection']});assert.equal(current.product.id,'member');assert.equal(current.state,'ready');
   await render({scope:'Product collections',collectionIds:[]});assert.equal(current.product,undefined);assert.equal(current.emptyReason,'no-collection');
  }finally{await act(()=>root.unmount());Object.assign(globalThis,old);dom.window.close();await vite.close()}
+});
+
+test('collection previews search ordered products and pages before falling back to the first sold-out product', async () => {
+  const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
+  const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost' });
+  const keys = ['window', 'document', 'HTMLElement', 'IS_REACT_ACT_ENVIRONMENT'];
+  const previous = Object.fromEntries(keys.map(key => [key, globalThis[key]]));
+  Object.assign(globalThis, {
+    window: dom.window, document: dom.window.document,
+    HTMLElement: dom.window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true,
+  });
+  const root = createRoot(document.getElementById('root'));
+  const products = Object.fromEntries(['sold', 'sold-later', 'stock', 'later-stock'].map(id => [id, {
+    id, title: id, variants: [
+      { id: id + '-s', inventoryTracker: true, inventoryPolicy: 'deny', inventory: 0, available: false },
+      { id: id + '-l', inventoryTracker: true, inventoryPolicy: 'deny', inventory: id.includes('stock') ? 3 : 0, available: id.includes('stock') },
+    ],
+  }]));
+  const calls = [];
+  let current;
+  const fetcher = async input => {
+    const url = new URL(input, 'http://localhost');
+    calls.push(url.pathname + url.search);
+    const match = url.pathname.match(/collections\/([^/]+)\/products$/);
+    if (match) {
+      const id = match[1];
+      if (id === 'failed') throw Error('offline');
+      let members = [];
+      if (id === 'mixed') members = ['sold', 'stock'];
+      if (id === 'sold') members = ['sold'];
+      if (id === 'sold-later') members = ['sold-later'];
+      if (id === 'later') members = ['later-stock'];
+      if (id === 'paged') members = url.searchParams.has('page_info') ? ['stock'] : ['sold'];
+      return Response.json({
+        products: members.map(id => ({ id })),
+        nextPageInfo: id === 'paged' && !url.searchParams.has('page_info') ? 'page-two' : null,
+      });
+    }
+    const ids = url.searchParams.get('ids').split(',');
+    return Response.json({ products: ids.map(id => products[id]).filter(Boolean).reverse(), missingIds: [] });
+  };
+
+  try {
+    const { useCampaignPreviewProduct } = await vite.ssrLoadModule('/src/prototype/campaign-preview-product.ts');
+    function Probe({ collectionIds }) {
+      current = useCampaignPreviewProduct({ fetcher, scope: 'Product collections', productIds: [], collectionIds });
+      return React.createElement('span', null, current.product?.id ?? current.state);
+    }
+    const render = collectionIds => act(async () => root.render(React.createElement(Probe, { collectionIds })));
+    await render(['empty', 'mixed', 'later']);
+    assert.equal(current.product?.id, 'stock');
+    assert.equal(calls.some(url => url.includes('/later/')), false, 'the first eligible collection wins');
+    await render(['empty', 'sold', 'later']);
+    assert.equal(current.product?.id, 'later-stock');
+    await render(['empty', 'sold', 'sold-later']);
+    assert.equal(current.product?.id, 'sold');
+    await render(['empty', 'empty-too']);
+    assert.equal(current.state, 'empty');
+    assert.equal(current.emptyReason, 'empty-collection');
+    calls.length = 0;
+    await render(['paged', 'later']);
+    assert.equal(current.product?.id, 'stock');
+    assert.ok(calls.some(url => url.includes('page_info=page-two')));
+    assert.equal(calls.some(url => url.includes('/later/')), false);
+    await render(['sold', 'failed']);
+    assert.equal(current.state, 'error', 'a failed lookup must not imply all products are sold out');
+  } finally {
+    await act(() => root.unmount());
+    Object.assign(globalThis, previous);
+    dom.window.close();
+    await vite.close();
+  }
 });

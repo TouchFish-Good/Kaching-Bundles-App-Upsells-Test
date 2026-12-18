@@ -22,11 +22,12 @@ test('empty collections distinguish preview, draft, activation, mixed membership
    if(url.includes('/collections/')&&url.includes('/products')){if(url.includes('/failed/'))throw Error('offline');return Response.json({products:url.includes('/populated/')?[{id:'p',title:'商品'}]:[],nextPageInfo:null})}
    if(url.split('?')[0].endsWith('/collections'))return Response.json({collections:[{id:'empty',title:'空分类',kind:'manual',productsCount:0}],nextPageInfo:null});
    if(url.includes('/collections/'))return Response.json({collection:{id:'empty',title:'空分类',kind:'manual',productsCount:0}});
+   if(url.includes('/products?ids='))return Response.json({products:[{id:'p',title:'商品',variants:[{id:'pv',price:10,inventory:1,available:true,options:[]}]}],missingIds:[]});
    return Response.json({products:[],translations:{},state:'clear',conflicts:[]});};
   const render=async(ids,key,isNew=false)=>act(async()=>root.render(React.createElement(I18nextProvider,{i18n},React.createElement(CampaignEditor,{key,campaign:isNew?null:{id:'c',name:'活动',discountName:'优惠',status:'Draft',scope:{kind:'collections',collectionIds:ids,excludedProductIds:[]},startsAt:'2026-01-01T00:00:00.000Z',neverExpires:true,tiers:[{tierId:'t',quantity:2,label:'两件',discountType:'percentage',discountValue:10}]},campaigns:[],fetcher,onCancel(){},onSave:async(...args)=>saves.push(args),notify:m=>messages.push(m)}))));
-  await render(['empty'],'empty');assert.match(document.querySelector('[data-preview-product-title]').textContent,/首个已选分类暂无商品/);
+  await render(['empty'],'empty');assert.match(document.querySelector('[data-preview-product-title]').textContent,/已选分类暂无商品/);
   await act(async()=>Simulate.submit(document.querySelector('form')));assert.equal(saves.length,0);assert.match(messages.at(-1),/所选分类暂无商品，无法启用活动/);
-  await render(['empty','populated'],'mixed');await act(async()=>Simulate.submit(document.querySelector('form')));assert.equal(saves.length,1);assert.equal(saves[0][2].emptyCollectionScope,false);assert.match(document.querySelector('[data-preview-product-title]').textContent,/首个已选分类暂无商品/);
+  await render(['empty','populated'],'mixed');await act(async()=>Simulate.submit(document.querySelector('form')));assert.equal(saves.length,1);assert.equal(saves[0][2].emptyCollectionScope,false);assert.equal(document.querySelector('[data-preview-product-title]').textContent,'商品');
   await render(['failed'],'failed');await act(async()=>Simulate.submit(document.querySelector('form')));assert.equal(saves.length,1);assert.doesNotMatch(messages.at(-1),/暂无商品/);
   await render([],'none');assert.match(document.querySelector('[data-preview-product-title]').textContent,/请选择商品分类/);
   await act(async()=>[...document.querySelectorAll('button')].find(b=>b.textContent==='检查商品覆盖范围').click());assert.equal(messages.at(-1),'请选择商品分类。');

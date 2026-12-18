@@ -77,6 +77,7 @@ type WidgetProps = {
   translations?: StorefrontTranslations;
   campaignConfig?: CampaignWidgetStyleConfig;
   previewOnly?: boolean;
+  autoSelectPreviewVariant?: boolean;
   previewCartOutcome?: CartPreviewOutcome;
   campaignProduct?: { id: string; title: string; imageUrl?: string | null; optionNames?: string[]; variants?: ProductVariant[] };
   previewPricing?: { state: 'loading' | 'ready' | 'unavailable'; amountsByVariant?: Record<string, number>; unavailableVariantIds?: string[]; currencyCode?: string; isPrimaryMarket?: boolean; shopCurrencyCode?: string; autoExchangeRate?: boolean; exchangeRate?: number | null };
@@ -88,7 +89,7 @@ type WidgetProps = {
 
 const safeColor = (value: string, fallback: string) => /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/.test(value) ? value : fallback;
 
-export function StorefrontWidget({ device, accent, locale, config, notify, tiers, compact = false, translations = {}, campaignConfig, previewOnly = false, previewCartOutcome, campaignProduct, previewPricing, previewMarketId, previewMessages, onPreviewPriceDemand, onRetryPreviewPrices, gifts, bundles, offerPreview, offerCurrencyCode }: WidgetProps) {
+export function StorefrontWidget({ device, accent, locale, config, notify, tiers, compact = false, translations = {}, campaignConfig, previewOnly = false, autoSelectPreviewVariant = false, previewCartOutcome, campaignProduct, previewPricing, previewMarketId, previewMessages, onPreviewPriceDemand, onRetryPreviewPrices, gifts, bundles, offerPreview, offerCurrencyCode }: WidgetProps) {
   const tierChoicesRef = useRef<HTMLFieldSetElement>(null);
   const copy = (key: StorefrontCopyKey, variables?: Record<string, string | number>) => renderStorefrontCopy(key, translations, variables);
   const activeTiers = useMemo(() => {
@@ -124,10 +125,11 @@ export function StorefrontWidget({ device, accent, locale, config, notify, tiers
   const previewFallback = previewOnly && campaignProduct && catalog.length > 0 && catalog.every(isVariantSoldOut)
     ? catalog[0]
     : undefined;
-  const manuallySelectSlots = campaignConfig?.variants.defaultSelection === 'none' && !previewFallback;
+  const autoSelectPreview = previewOnly && autoSelectPreviewVariant;
+  const manuallySelectSlots = campaignConfig?.variants.defaultSelection === 'none' && !previewFallback && !autoSelectPreview;
   const slotsProductId = useRef(campaignProduct?.id);
   const [quantity, setQuantity] = useState(() => activeTiers.find((option) => option.recommended)?.quantity ?? activeTiers.at(-1)?.quantity ?? 1);
-  const [slots, setSlots] = useState<(SlotSelection | null)[]>(() => manuallySelectSlots ? Array(quantity).fill(null) : normalizeSlots(previewFallback ? [] : firstSlots, quantity, catalog, previewFallback));
+  const [slots, setSlots] = useState<(SlotSelection | null)[]>(() => manuallySelectSlots ? Array(quantity).fill(null) : normalizeSlots(previewFallback || autoSelectPreview ? [] : firstSlots, quantity, catalog, previewFallback));
   const [adding, setAdding] = useState(false);
   const [cartFailure, setCartFailure] = useState(false);
   const [cartFeedback, setCartFeedback] = useState<{ outcome: CartPreviewOutcome; quantity: number; lines: number } | null>(null);
@@ -193,15 +195,15 @@ export function StorefrontWidget({ device, accent, locale, config, notify, tiers
   useEffect(() => {
     const next = activeTiers.some((option) => option.quantity === quantity) ? quantity : (activeTiers.find((option) => option.recommended)?.quantity ?? activeTiers[0]?.quantity ?? 1);
     setQuantity(next);
-    const resetSoldOutSelection = previewFallback && slotsProductId.current !== campaignProduct?.id;
+    const resetPreviewSelection = (previewFallback || autoSelectPreview) && slotsProductId.current !== campaignProduct?.id;
     slotsProductId.current = campaignProduct?.id;
     setSlots((selections) => {
-      const retained = resetSoldOutSelection ? [] : selections;
+      const retained = resetPreviewSelection ? [] : selections;
       return manuallySelectSlots
         ? Array.from({ length: next }, (_, index) => retained[index] ?? null)
         : normalizeSlots(retained, next, catalog, previewFallback);
     });
-  }, [activeTiers, manuallySelectSlots, catalog, previewFallback, campaignProduct?.id]);
+  }, [activeTiers, manuallySelectSlots, catalog, previewFallback, autoSelectPreview, campaignProduct?.id]);
 
   const updateSlot = (index: number, patch: Partial<SlotSelection>) => setSlots((current) => {
     const next = chooseAvailableVariant(current[index], patch, catalog);

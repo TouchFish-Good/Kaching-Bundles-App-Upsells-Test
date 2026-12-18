@@ -42,3 +42,32 @@ test('product page select-all excludes blocked rows and leaves preview selectors
  function Single(){return React.createElement(CampaignProductPicker,{fetcher,selectedIds:[],onChange(){},locale:'zh-Hans',mode:'dialog',selectionLimit:1})}
  await render(Single);await click([...document.querySelectorAll('button')].find(b=>b.textContent==='添加商品'));assert.equal(document.querySelector('[data-select-page]'),null);
 }));
+
+test('selected collection chips mark a known zero count and leave unknown counts unmarked', () => harness(async ({vite, render}) => {
+  const {CampaignCollectionPicker} = await vite.ssrLoadModule('/src/prototype/CampaignCollectionPicker.tsx');
+  const collections = [
+    {id:'zero', title:'橙子', kind:'manual', imageUrl:null, productsCount:0},
+    {id:'populated', title:'有商品分类', kind:'smart', imageUrl:null, productsCount:3},
+    {id:'unknown', title:'未知数量', kind:'manual', imageUrl:null},
+  ];
+  const fetcher = async input => {
+    const url = new URL(input, 'http://localhost');
+    const id = url.pathname.split('/').at(-1);
+    return Response.json(id === 'collections'
+      ? {collections, nextPageInfo:null}
+      : {collection:collections.find(collection=>collection.id===id)});
+  };
+  function App() {
+    return React.createElement(CampaignCollectionPicker, {
+      fetcher, selectedIds:collections.map(collection=>collection.id),
+      onChange(){}, locale:'zh-Hans', mode:'dialog',
+    });
+  }
+  await render(App);
+  const chips = document.querySelector('[class*="scopePickerSelected"]');
+  assert.equal(chips.querySelectorAll('[data-collection-empty]').length, 1);
+  const badge = chips.querySelector('[data-collection-empty]');
+  assert.equal(badge.textContent, '0商品');
+  assert.match(badge.closest('li').textContent, /橙子/);
+  assert.ok(badge.closest('li').querySelector('button[aria-label="移除 橙子"]'));
+}));

@@ -20,23 +20,51 @@ export function useCampaignPreviewProduct({ fetcher, scope, productIds, collecti
     const controller = new AbortController();
     request.current = controller;
     const read = async (url: string) => {
+      controller.signal.throwIfAborted();
       const response = await fetcher(url, { credentials: 'same-origin', signal: controller.signal });
       if (!response.ok) throw Error('Preview product unavailable');
       return response.json();
     };
     setResult({ key, state: 'loading' });
     void (async () => {
-      if (scope === 'Product collections' && !collectionIds.length) return undefined;
-      let id = scope === 'Specific products' ? productIds[0] : undefined;
-      if (scope === 'Product collections' && collectionIds[0]) {
-        const page = await read(`/api/quantity-breaks/collections/${encodeURIComponent(collectionIds[0])}/products`);
-        if (!Array.isArray(page.products)) throw Error('Invalid collection products');
-        id = page.products[0]?.id;
-        if (!id) return undefined;
+      if (scope !== 'Product collections') {
+        const id = scope === 'Specific products' ? productIds[0] : undefined;
+        const page = await read(id ? `/api/quantity-breaks/products?ids=${encodeURIComponent(id)}` : '/api/quantity-breaks/products?limit=1');
+        if (!Array.isArray(page.products)) throw Error('Invalid preview products');
+        return id ? page.products.find((product: Product) => product.id === id) : page.products[0];
       }
-      const page = await read(id ? `/api/quantity-breaks/products?ids=${encodeURIComponent(id)}` : '/api/quantity-breaks/products?limit=1');
-      if (!Array.isArray(page.products)) throw Error('Invalid preview products');
-      return id ? page.products.find((product: Product) => product.id === id) : page.products[0];
+
+      const productsById = new Map<string, Product>();
+      let firstProduct: Product | undefined;
+      for (const collectionId of collectionIds) {
+        let cursor: string | null = null;
+        const seenCursors = new Set<string>();
+        do {
+          const query = cursor ? `?page_info=${encodeURIComponent(cursor)}` : '';
+          const page = await read(`/api/quantity-breaks/collections/${encodeURIComponent(collectionId)}/products${query}`);
+          if (!Array.isArray(page.products)) throw Error('Invalid collection products');
+          const ids: string[] = page.products.map((product: { id: string }) => product.id);
+          const missingIds = [...new Set(ids.filter(id => !productsById.has(id)))];
+          if (missingIds.length) {
+            const details = await read(`/api/quantity-breaks/products?ids=${encodeURIComponent(missingIds.join(','))}`);
+            if (!Array.isArray(details.products)) throw Error('Invalid preview products');
+            for (const product of details.products as Product[]) productsById.set(product.id, product);
+          }
+          for (const id of ids) {
+            const product = productsById.get(id);
+            if (!product) continue;
+            firstProduct ??= product;
+            if (product.variants?.some(variant => variant.available === true)) return product;
+          }
+          const next = page.nextPageInfo;
+          if (next != null && (typeof next !== 'string' || !next || seenCursors.has(next))) {
+            throw Error('Invalid collection pagination');
+          }
+          cursor = next ?? null;
+          if (cursor) seenCursors.add(cursor);
+        } while (cursor);
+      }
+      return firstProduct;
     })().then(product => {
       if (!controller.signal.aborted) setResult({ key, product, state: product ? 'ready' : 'empty', ...(!product && scope === 'Product collections' ? { emptyReason: collectionIds.length ? 'empty-collection' as const : 'no-collection' as const } : {}) });
     }).catch(() => {

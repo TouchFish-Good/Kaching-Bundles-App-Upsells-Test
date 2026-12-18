@@ -34,6 +34,11 @@ test('unselected preview dropdown uses the saved choose-option translation or it
       assert.equal(placeholder.textContent, expected);
       assert.ok(placeholder.disabled);
       assert.ok(placeholder.selected);
+      const automatic = new JSDOM(renderToStaticMarkup(React.createElement(StorefrontWidget, {
+        ...props, campaignConfig, translations, autoSelectPreviewVariant: true,
+      })));
+      assert.equal(automatic.window.document.querySelector('select option[selected]').value, 'S');
+      automatic.window.close();
     }
   } finally { await vite.close(); }
 });
