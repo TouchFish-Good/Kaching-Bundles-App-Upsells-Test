@@ -491,5 +491,6 @@
 .variantNameWithBadge { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
 .variantNameWithBadge > span:first-child { min-width: 0; overflow-wrap: anywhere; }
 .soldOutBadge { display: inline-block; flex: none; padding: 3px 6px; border-radius: 4px; background: linear-gradient(180deg, #fa6985, #fff8f9 199%); color: #bd002a; font-size: 11px; font-weight: 600; line-height: 16px; white-space: nowrap; }
+.rule > legend > .soldOutBadge { margin-inline-start: 6px; vertical-align: middle; }
 .card .variantValue { display: block; min-width: 0; width: 100%; color: var(--offer-variant-color); font-family: inherit; font-size: var(--offer-variant-size); font-weight: var(--offer-variant-weight); line-height: 1.4; overflow-wrap: anywhere; }
 .card[data-offer-orientation="vertical"] .variantValue { text-align: center; }

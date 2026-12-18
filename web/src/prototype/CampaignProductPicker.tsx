@@ -5,6 +5,7 @@ import styles from '../pages/quantity-breaks.module.css';
 import offerStyles from './offers.module.css';
 import { SelectionDialog } from './SelectionDialog';
 import { SelectorListHeader } from './SelectorListHeader';
+import { ProductSoldOutBadge } from './ProductSoldOutBadge';
 import { unpublishedProductLabel } from './offer-messages';
 
 export type ProductVariant = { id: string; title: string; price: number; compareAtPrice: number | null; options: Array<{ name: string; value: string }>; imageUrl: string | null; inventory: number; inventoryPolicy: 'deny' | 'continue'; inventoryTracker?: boolean; available: boolean };
@@ -32,7 +33,17 @@ type Props = { fetcher: typeof fetch; selectedIds: string[]; onChange: (ids: str
 
 export function CampaignProductPicker({ fetcher, selectedIds, onChange, locale, onPreviewProduct, inputId = 'campaign-product-search', pageSize = 50, autoPreviewFirst = false, mode = 'inline', selectionLimit, triggerLabel, compactTrigger = false, showSelectedItems = true, excludedIds = [], lazy = false, triggerIcon, inlineTrigger = false }: Props) {
   const copy = productPickerLabels(locale);
-  const productTitle = (item: Product) => <span className={styles.productTitleWithStatus}><span>{item.title}</span>{["draft", "archived"].includes(item.status ?? "") && <span data-product-unpublished className={styles.unpublishedBadge}>{locale === 'zh-Hans' ? '已下架' : locale === 'zh-Hant' ? '已下架' : unpublishedProductLabel(locale)}</span>}</span>;
+  const productTitle = (item: Product) => (
+    <span className={styles.productTitleWithStatus}>
+      <span>{item.title}</span>
+      {["draft", "archived"].includes(item.status ?? "") && (
+        <span data-product-unpublished className={styles.unpublishedBadge}>
+          {locale === 'zh-Hans' || locale === 'zh-Hant' ? '已下架' : unpublishedProductLabel(locale)}
+        </span>
+      )}
+      <ProductSoldOutBadge product={item} />
+    </span>
+  );
   const [query, setQuery] = useState('');
   const [search, setSearch] = useState('');
   const composing = useRef(false);

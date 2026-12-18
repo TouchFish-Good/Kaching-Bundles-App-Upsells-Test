@@ -1477,3 +1477,96 @@ test('variant dialog shows a sold-out badge only for confirmed sold-out stock an
  assert.equal(dialog.querySelectorAll('[data-variant-sold-out]').length,1);assert.doesNotMatch(dialog.textContent,/\(Sold out\)/);
  assert.equal(badge.closest('label').querySelector('input').disabled,false);
 }));
+
+test("gift and bundle titles show Sold out only when every product variant is confirmed sold out", () =>
+  harness(async ({ vite, render, click }) => {
+    const { OfferModulePanel } = await vite.ssrLoadModule("/src/prototype/OfferModulePanel.tsx");
+    const soldOut = { inventory: 0, inventoryTracker: true, inventoryPolicy: "deny", available: false };
+    const cases = [
+      ["all", [{}, {}]],
+      ["partial", [{}, { inventory: 1, available: true }]],
+      ["unknown", [{}, { inventoryTracker: undefined }]],
+      ["oversell", [{}, { inventoryPolicy: "continue" }]],
+      ["empty", []],
+    ];
+    const products = cases.map(([id, variants]) => ({
+      id,
+      title: id,
+      variants: variants.map((stock, index) => ({
+        id: id + (index === 0 ? "s" : "l"),
+        title: "Size " + index,
+        options: [],
+        ...soldOut,
+        ...stock,
+      })),
+    }));
+    const fetcher = async () => json({ products, missingIds: [] });
+
+    for (const kind of ["gifts", "bundles"]) {
+      const items = cases.map(([id]) => ({ ...rule(id), allowedVariantIds: [id + "s"] }));
+      await render(OfferModulePanel, {
+        key: kind,
+        kind,
+        value: moduleFor(kind, items),
+        onChange() {},
+        tiers: base.tiers,
+        locale: "en",
+        fetcher,
+        currencyCode: "USD",
+        onDraftError() {},
+      });
+      await click(document.querySelector('[aria-controls^="offer-config-"]'));
+      await settle();
+      const headings = [...document.querySelectorAll('fieldset[id^="discount-source-"] > legend')];
+      assert.equal(headings.length, cases.length);
+      assert.deepEqual(
+        headings.map(heading => heading.querySelector("[data-variant-sold-out]")?.textContent),
+        ["Sold out", undefined, undefined, undefined, undefined],
+      );
+    }
+  }));
+
+test("product picker marks fully sold-out products in results, chips, and the selected-products dialog", () =>
+  harness(async ({ vite, render, click }) => {
+    const { CampaignProductPicker } = await vite.ssrLoadModule("/src/prototype/CampaignProductPicker.tsx");
+    const unavailable = { inventory: 0, inventoryTracker: true, inventoryPolicy: "deny" };
+    const products = Array.from({ length: 11 }, (_, index) => ({
+      id: String(index),
+      title: "Product " + index,
+      imageUrl: null,
+      variants: [
+        { ...unavailable, id: index + "s" },
+        { ...unavailable, id: index + "l", inventory: index === 0 ? 0 : 5 },
+      ],
+    }));
+    const props = {
+      mode: "dialog",
+      locale: "en",
+      onChange() {},
+      fetcher: async () => json({ products, missingIds: [], nextPageInfo: null }),
+    };
+    const button = text => [...document.querySelectorAll("button")].find(el => el.textContent === text);
+    const badges = root => [...root.querySelectorAll("[data-variant-sold-out]")];
+    const chips = () => document.querySelector('[class*="scopePickerSelected"]');
+
+    await render(CampaignProductPicker, { ...props, selectedIds: ["0", "1"] });
+    await settle();
+    assert.equal(badges(chips()).length, 1);
+    assert.match(badges(chips())[0].closest("li").textContent, /Product 0/);
+    assert.equal(chips().querySelectorAll("li").length, 2);
+
+    await click(button("Add products"));
+    const results = document.querySelector('[role="dialog"]');
+    assert.equal(badges(results).length, 1);
+    assert.match(badges(results)[0].closest("li").textContent, /Product 0/);
+    assert.equal(badges(results)[0].closest("li").querySelector("input").disabled, false);
+    await click(button("Cancel"));
+
+    await render(CampaignProductPicker, { ...props, selectedIds: products.map(product => product.id) });
+    await settle();
+    await click(button("View selected items (11)"));
+    const selectedDialog = document.querySelector('[role="dialog"]');
+    assert.equal(badges(selectedDialog).length, 1);
+    assert.match(badges(selectedDialog)[0].closest("li").textContent, /Product 0/);
+    assert.ok(badges(selectedDialog)[0].closest("li").querySelector('button[aria-label="Remove Product 0"]'));
+  }));

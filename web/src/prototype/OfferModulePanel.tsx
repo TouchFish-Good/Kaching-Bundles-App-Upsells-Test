@@ -22,6 +22,7 @@ import { TierDeleteDialog } from './TierDeleteDialog';
 import { offerRuleText } from './offer-rule-messages';
 import { Toggle } from "./ui";
 import { OfferVariantPicker } from "./OfferVariantPicker";
+import { ProductSoldOutBadge } from "./ProductSoldOutBadge";
 import { OfferTriggerEditor } from "./OfferTriggerEditor";
 import { OfferStyleEditor } from "./OfferStyleEditor";
 import { offerText, unpublishedProductLabel } from "./offer-messages";
@@ -397,6 +398,7 @@ export function OfferModulePanel({
                   {product?.title ??
                     text(loadError ? "unavailable" : "loading")}
                   {["draft", "archived"].includes(product?.status ?? "") && `（${unpublishedProductLabel(locale)}）`}
+                  <ProductSoldOutBadge product={product} />
                 <span className={styles.legendAction}>
                   <span data-offer-replace={rule.ruleId}><CampaignProductPicker fetcher={fetcher} selectedIds={[rule.productId]} locale={locale} mode="dialog" lazy inlineTrigger compactTrigger selectionLimit={1} showSelectedItems={false}
                     excludedIds={value.items.filter(item => item.ruleId !== rule.ruleId).map(item => item.productId)}
