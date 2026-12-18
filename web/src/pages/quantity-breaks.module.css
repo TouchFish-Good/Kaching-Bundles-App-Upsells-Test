@@ -712,7 +712,7 @@ label:has(:global(input#schedule-never-expires)) input { cursor:pointer; }
 .addOfferRow .button { min-height:32px; }
 .referenceEditor .formHint { margin:4px 0 10px 36px; }
 .referenceEditor .ruleSummary { position:static; order:initial;}
-.previewDeviceStage { min-width:0; background:#f7f8f7; }
+.previewDeviceStage { min-width:0; padding: 15px 16px; }
 .previewDeviceToggle { display:flex; gap:4px; padding:3px; border:1px solid #d6d6d6; border-radius:6px; background:#f4f4f4; }
 .previewDeviceToggle button { width:50%; min-height:28px; padding:0 9px; border:0; border-radius:4px; background:transparent; color:#555; font-weight:600; font-size:11px; line-height:1; font-family:inherit; cursor:pointer; }
 .previewDeviceToggle button[aria-pressed="true"] { color:#111; background:#fff; box-shadow:0 1px 2px #0002; }
