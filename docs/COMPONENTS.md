@@ -2,7 +2,7 @@
 
 `OfferStyleEditor`移除赠品／捆绑的list选项，赠品额外提供tiered图标及16语言名称。共享`OfferLayout.cardLayout`新增`tiered`，严格校验仅允许gifts使用；默认值、历史list兼容及Function投影保持既有规则。后台／D1与公开接口沿用原`gifts.style.desktop.layout.cardLayout`、`gifts.style.mobile.layout.cardLayout`字段，无数据库迁移、额外API请求或新Function金额字段。
 
-`StorefrontWidget`在每档内传入候选数量，`OfferPreview`只投影候选解锁和展示价格，原`useOfferSelection`仍是明细与合计来源。原生`createOffers`复用可信目录校验与已有规则，档位视图共享款式选择但不参与主控制器的quote累加。渲染及卸载清理各视图观察器／定时器，重建后恢复当前赠品款式下拉框的键盘焦点。
+`StorefrontWidget`在每档内传入候选数量，`OfferPreview`先按候选档位过滤每条规则，锁定状态与展示价格沿用实际选中数量，原`useOfferSelection`仍是明细与合计来源。原生`createOffers`复用可信目录校验与已有规则，档位视图共享款式选择但不参与主控制器的quote累加。渲染及卸载清理各视图观察器／定时器，重建后恢复当前赠品款式下拉框的键盘焦点。
 
 2.1与3.0共用生成后的运行时与样式；保留2.1独有轮播箭头外观。新配置需配合新版主题运行时，不能用本地模拟验证替代商家主题发布后的实际验收。
 

@@ -467,13 +467,13 @@ test('tier gift layout projects each tier without multiplying the active quote o
  const tier=id=>h.block.querySelector(`[data-tier-id="${id}"]`);
  assert.equal(h.block.querySelectorAll('.qb-tier [data-tier-gifts]').length,2);
  assert.equal(tier('t2').querySelector('[data-offer-rule="a"]').dataset.locked,'false');
- assert.equal(tier('t2').querySelector('[data-offer-rule="b"]').dataset.locked,'true');
+ assert.ok(!tier('t2').querySelector('[data-offer-rule="b"]'),'b does not apply to tier 2');
  assert.equal(tier('t4').querySelector('[data-offer-rule="b"]').dataset.locked,'false');
  assert.equal(h.block.querySelector('.qb-tiers + .qb-offers [data-offer-module="gifts"]').hidden,true);
  tier('t2').querySelector('.qb-tier-header').click();
  assert.equal(h.block.querySelectorAll('.qb-offer-receipt[data-offer-role="gift"]').length,1);
  assert.equal(h.block.querySelector('[data-bundle-total]').textContent,'$20.00');
- tier('t2').querySelector('[data-offer-rule="b"] .qb-offer-lock').click();
+ tier('t4').querySelector('[data-offer-rule="b"] .qb-offer-lock').click();
  assert.ok(tier('t4').classList.contains('qb-tier-selected'));
  assert.equal(h.block.querySelectorAll('.qb-offer-receipt[data-offer-role="gift"]').length,2);
  assert.equal(h.block.querySelector('[data-bundle-total]').textContent,'$40.00');
@@ -509,4 +509,18 @@ test('tier gift section is omitted when none of that tier gifts qualify or remai
  const soldOut=offerMarkup(campaign).replaceAll('data-available="true"','data-available="false"');
  const noStock=setupOffers({campaign,markup:soldOut});await noStock.theme.mountBlock(noStock.block);
  assert.ok(!noStock.block.querySelector('[data-tier-gifts]'),'all filtered gifts leave no section');
+});
+
+test('tier gifts only show on applicable tier IDs and unlock the clicked tier',async()=>{
+ const campaign=offerCampaign();campaign.gifts.style.desktop.layout.cardLayout='tiered';
+ campaign.tiers.forEach(t=>{t.recommended=t.quantity===1;});
+ campaign.gifts.items=[{...rule('a'),trigger:{type:'tiers',tierIds:['t2','t4']}},{...rule('b'),trigger:{type:'tiers',tierIds:['t1']}}];
+ const h=setupOffers({campaign});await h.theme.mountBlock(h.block);
+ const row=(tier,id)=>h.block.querySelector(`[data-tier-id="${tier}"] [data-tier-gifts] [data-offer-rule="${id}"]`);
+ assert.ok(!row('t1','a'),'inapplicable rows do not become locked placeholders');assert.ok(!row('t2','b'));assert.ok(!row('t4','b'));
+ assert.equal(row('t2','a')?.dataset.locked,'true');assert.equal(row('t4','a')?.dataset.locked,'true');
+ row('t4','a').querySelector('.qb-offer-lock').click();assert.ok(h.block.querySelector('[data-tier-id="t4"]').classList.contains('qb-tier-selected'));
+ assert.equal(row('t2','a').dataset.locked,'false');assert.equal(row('t1','b').dataset.locked,'true');
+ assert.equal(h.block.querySelectorAll('.qb-offer-receipt[data-offer-role="gift"]').length,1);
+ row('t1','b').querySelector('.qb-offer-lock').click();assert.ok(h.block.querySelector('[data-tier-id="t1"]').classList.contains('qb-tier-selected'));
 });

@@ -54,14 +54,13 @@ export function OfferPreview({
     return tierQuantity === undefined ? !attached : attached;
   });
   return <>{groups.map(source => {
-    // These copies describe the candidate tier only. Receipt/cart totals always
-    // use the original selection calculated for the selected main quantity.
-    const group = tierQuantity === undefined ? source : {...source, cards: source.cards.map(card => {
-      const offerTiers = tiers.filter((tier): tier is Tier & {tierId: string} => typeof tier.tierId === 'string');
-      const eligible = selection.mainQualifies && offerEligible(card.rule, offerTiers, tierQuantity);
-      return {...card, eligible, included: eligible && card.ready, chosen: eligible, savings: eligible ? card.potentialSavings : 0};
-    })};
-    if (tierQuantity !== undefined && !group.cards.some(card => card.eligible)) return null;
+    // Placement follows the candidate tier; lock state and cart inclusion keep
+    // following the actual selected quantity from the original selection.
+    const offerTiers = tiers.filter((tier): tier is Tier & {tierId: string} => typeof tier.tierId === 'string');
+    const group = tierQuantity === undefined ? source : {...source, cards: source.cards.filter(card =>
+      offerEligible(card.rule, offerTiers, tierQuantity),
+    )};
+    if (tierQuantity !== undefined && group.cards.length === 0) return null;
     return <OfferGroup key={group.kind} {...{
       group, selection, device, locale, translations, tiers, onUnlock, currencyCode, tierQuantity,
       preview: preview && "gifts" in preview ? preview[group.kind] : preview,
@@ -92,11 +91,11 @@ function OfferGroup({
   onUnlock: (quantity: number) => void;
   currencyCode: string;
 }) {
-  const latest = useRef({selection, onUnlock});
-  latest.current = {selection, onUnlock};
+  const latest = useRef({selection, onUnlock, tierQuantity});
+  latest.current = {selection, onUnlock, tierQuantity};
   const select = useCallback<OfferSelection["select"]>((...args) => latest.current.selection.select(...args), []);
   const selectVariant = useCallback<OfferSelection["selectVariant"]>((...args) => latest.current.selection.selectVariant(...args), []);
-  const unlockLatest = useCallback((quantity: number) => latest.current.onUnlock(quantity), []);
+  const unlockLatest = useCallback((quantity: number) => latest.current.onUnlock(latest.current.tierQuantity ?? quantity), []);
   const cardSelection = {mainQualifies: selection.mainQualifies, select, selectVariant};
   const root = useRef<HTMLElement>(null);
   const track = useRef<HTMLDivElement>(null);

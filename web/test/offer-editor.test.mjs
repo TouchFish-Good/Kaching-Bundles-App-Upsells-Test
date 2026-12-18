@@ -1613,11 +1613,11 @@ test('tier gift preview evaluates each tier and includes only the selected tier 
   const props={...base,gifts,offerPreview:{state:'ready',products}};await render(StorefrontWidget,props);
   const tiers=()=>[...document.querySelectorAll('[data-tier-gifts]')];assert.equal(tiers().length,2);
   const card=(tier,id)=>tiers().find(el=>el.dataset.tierGifts===String(tier)).querySelector(`[data-rule-id="${id}"]`);
-  assert.equal(card(2,'a').dataset.locked,'false');assert.equal(card(2,'b').dataset.locked,'true');assert.equal(card(4,'b').dataset.locked,'false');
+  assert.equal(card(2,'a').dataset.locked,'false');assert.ok(!card(2,'b'),'b does not apply to tier 2');assert.equal(card(4,'b').dataset.locked,'false');
   assert.equal(document.querySelectorAll('[data-offer-receipt-kind="gifts"]').length,2);
   await click(document.querySelector('button[aria-pressed="false"][class*="tierOption"]'));
   assert.equal(document.querySelectorAll('[data-offer-receipt-kind="gifts"]').length,1);
-  await click(card(2,'b').querySelector('[data-offer-lock]'));
+  await click(card(4,'b').querySelector('[data-offer-lock]'));
   assert.equal(document.querySelectorAll('[data-offer-receipt-kind="gifts"]').length,2);
   await change(card(2,'a').querySelector('select'),'al');
   assert.equal(document.querySelectorAll('[data-offer-receipt-kind="gifts"]').length,1);
@@ -1641,4 +1641,23 @@ test('tier gift blocks are absent when that tier has no eligible gifts and the l
   const color=node.getAttribute(attribute);if(!color?.startsWith('#'))continue;
   assert.match(color,/^#[\da-f]{6}$/i);assert.equal(color.slice(1,3),color.slice(3,5));assert.equal(color.slice(3,5),color.slice(5,7));
  }
+}));
+
+test('tier gifts filter each rule by its allowed tiers and lock against the actual selected tier',()=>harness(async({vite,render,click})=>{
+ const {StorefrontWidget}=await vite.ssrLoadModule('/src/prototype/StorefrontWidget.tsx');
+ const tiers=[1,2,4].map(q=>({tierId:'t'+q,quantity:q,label:'Tier '+q,discountPercent:0,recommended:q===1}));
+ const gift=(id,ids)=>({...rule(id),trigger:{type:'tiers',tierIds:ids}});
+ const gifts=moduleFor('gifts',[gift('a',['t2','t4']),gift('b',['t1']),gift('c',['t1','t4'])]);gifts.style.desktop.layout.cardLayout='tiered';
+ await render(StorefrontWidget,{...base,tiers,gifts,offerPreview:{state:'ready',products}});
+ const card=(q,id)=>document.querySelector(`[data-tier-gifts="${q}"] [data-rule-id="${id}"]`);
+ assert.ok(!card(1,'a'),'a never appears in a non-applicable tier even alongside other gifts');
+ assert.ok(!card(2,'b'));assert.ok(!card(4,'b'));assert.ok(!card(2,'c'),'custom tier gaps stay hidden');
+ assert.equal(card(2,'a')?.dataset.locked,'true');assert.equal(card(4,'a')?.dataset.locked,'true');
+ await click(card(4,'a').querySelector('[data-offer-lock]'));
+ assert.equal(document.querySelector('[data-tier-selected="true"] [data-tier-gifts]').dataset.tierGifts,'4');
+ assert.equal(card(2,'a').dataset.locked,'false');assert.equal(card(4,'a').dataset.locked,'false');
+ assert.equal(document.querySelectorAll('[data-offer-receipt-kind="gifts"]').length,2);
+ assert.equal(card(1,'b').dataset.locked,'true','only-tier gift locks when selected tier is outside its scope');
+ await click(card(1,'b').querySelector('[data-offer-lock]'));
+ assert.equal(document.querySelector('[data-tier-selected="true"] [data-tier-gifts]').dataset.tierGifts,'1');
 }));

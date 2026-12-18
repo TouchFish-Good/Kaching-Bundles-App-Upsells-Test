@@ -2011,3 +2011,15 @@ Removed theme refresh after merchant-only source updates. Successful response st
 - 拟提交：fix: hide giftless tier sections and use a grayscale layout icon。
 
 - 用户已明确授权上述10个文件推送至测试仓库codex/gifts-bundles-test并部署测试前端／Worker；2.1／3.0主题代码一并提交，由用户自行发布组件。实际提交、发布版本及线上资源一致性校验以交付回执为准。
+
+
+### 2026-12-18 赠品适用档位与锁定状态分开判断（已授权推送与部署测试环境）
+
+- 档位内布局逐条筛选赠品的适用位置，不再只检查整个区域是否有可领取赠品。档位2及以上、仅某档、自定义不连续档位与原数量条件均复用原offerEligible判断；不适用的赠品连锁定占位也不显示，无适用行时不生成区块。
+- React锁定状态保留原useOfferSelection的实际选中数量结果；两代原生视图分别传入候选数量与实际选中数量。点击锁定行直接选择所点击的适用档位，普通独立赠品／捆绑区域仍按原可达档位解锁。明细、合计、购物车与Function优惠规则不变。
+- 4项React相关回归和80项原生主题／D1公开投影／真实Go codec等回归通过；新反例先在旧代码确认失败。前端类型检查、web生产构建及theme:check通过。
+- Chrome／Playwright于1440px与390px验证编辑预览及2.1／3.0原生运行时：同一区域存在其他赠品时，不适用行仍不显示；自定义档位空档隐藏，锁定按实际选择同步，点击高档锁定行选中高档，明细无重复，无页面横向溢出或pageerror。参考／更新截图和日志位于 /tmp/qb-tier-applicability-20261218/。Browser插件／browser技能未提供，使用模拟商品与接口，未修改真实店铺活动。
+- 修改文件：web/src/prototype/OfferPreview.tsx、scripts/theme-offer-runtime.js、theme-app-extension/public/app-block.js、theme-app-extension/compatibility/assets/app-block.js、web/test/offer-editor.test.mjs、tests/theme-app-extension/offers.test.mjs、docs/REQUIREMENTS.md、docs/DESIGN_SPEC.md、docs/COMPONENTS.md、docs/APP_PROGRESS.md。均为已有文件修改，无新增或删除文件，无CSS焦点伪类改动。
+- 拟提交：fix: restrict tier gift rows to configured tiers。仅测试仓库本地修改，未提交、推送、部署或发布组件。
+
+- 用户已明确授权本批10个文件推送至测试仓库codex/gifts-bundles-test并部署测试Worker／前端；主题2.1／3.0代码一并提交，组件仍由用户发布。实际提交、发布版本和线上文件校验结果以本次交付回执为准。
