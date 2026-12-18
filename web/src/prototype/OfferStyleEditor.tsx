@@ -3,7 +3,7 @@ import { useId, useState } from 'react';
 import type { OfferDeviceStyle, OfferLayout, OfferModuleKind, OfferModuleConfig } from '../../../shared/offer-core.mjs';
 import { campaignText, type CampaignEditorMessageKey } from './campaign-editor-messages';
 import { offerText } from './offer-messages';
-import { offerUiText, offerPriceTitle, offerBadgeRadiusTitle, offerReceiptSavingsTitle } from './offer-ui-copy';
+import { offerUiText, offerPriceTitle, offerBadgeRadiusTitle, offerReceiptSavingsTitle, offerEligibleBackgroundTitle } from './offer-ui-copy';
 import { OfferColorPicker } from './OfferColorPicker';
 import styles from '../pages/quantity-breaks.module.css';
 import local from './offer-style-editor.module.css';
@@ -13,6 +13,7 @@ const layoutColumns = { stacked: 1, horizontal: 3, grid: 2, list: 1 } as const;
 const baseColorFields = [
   { key: 'sectionTitle', label: 'styleColorsectionTitle', fallback: '#171717' },
   { key: 'title', label: null, fallback: '#171717' },
+  { key: 'eligibleBackground', label: null, fallback: '#ecfdf5' },
   { key: 'badgeText', label: 'styleColorbadgeText', fallback: '#ffffff' },
   { key: 'badgeBackground', label: 'styleColorbadgeBackground', fallback: '#171717' },
 ] as const;
@@ -51,7 +52,7 @@ export function OfferStyleEditor({ value, onChange, locale, kind = 'bundles', di
   const [openColor, setOpenColor] = useState<string | null>(null);
   const text = (key: Parameters<typeof offerText>[1]) => offerText(locale, key);
   const label = (key: CampaignEditorMessageKey) => campaignText(locale, key);
-  const fieldLabel = (key: string, message: string | null) => key.startsWith('locked') ? offerLockText(locale, key === 'lockedBackground' ? 'background' : key === 'lockedText' ? 'text' : 'icon') : key === 'receiptSavings' ? offerReceiptSavingsTitle(locale) : key === 'price' || key === 'comparePrice' ? offerPriceTitle(locale, key === 'comparePrice') : message ? label(message as CampaignEditorMessageKey) : key === 'title' ? offerUiText(locale, 'productTitle') : text(key === 'text' ? 'textColor' : 'background');
+  const fieldLabel = (key: string, message: string | null) => key === 'eligibleBackground' ? offerEligibleBackgroundTitle(locale) : key.startsWith('locked') ? offerLockText(locale, key === 'lockedBackground' ? 'background' : key === 'lockedText' ? 'text' : 'icon') : key === 'receiptSavings' ? offerReceiptSavingsTitle(locale) : key === 'price' || key === 'comparePrice' ? offerPriceTitle(locale, key === 'comparePrice') : message ? label(message as CampaignEditorMessageKey) : key === 'title' ? offerUiText(locale, 'productTitle') : text(key === 'text' ? 'textColor' : 'background');
   const cardLayout = value.layout.cardLayout ?? (value.layout.columns === 3 ? 'horizontal' : value.layout.columns === 2 ? 'grid' : 'stacked');
   const changeLayout = (patch: Partial<OfferLayout>) => onChange({ ...value, layout: { ...value.layout, ...patch } });
   return <div className={`${styles.campaignStyleEditor} ${local.editor}`}>
@@ -94,7 +95,7 @@ export function OfferStyleEditor({ value, onChange, locale, kind = 'bundles', di
         {colorFields.map(({ key, label: message, fallback }) => <OfferColorPicker key={key}
           name={fieldLabel(key, message)}
           value={value.colors?.[key] ?? ((key === "sectionTitle" || key === "title") ? value.colors?.text ?? fallback : fallback)} fallback={fallback} locale={locale} open={openColor === key}
-          onOpen={(open) => setOpenColor(open ? key : null)}
+          onOpen={(open) => setOpenColor(current => open ? key : current === key ? null : current)}
           onChange={(color) => onChange({ ...value, colors: { ...value.colors, [key]: color } })} />)}
       </div>
     </fieldset>

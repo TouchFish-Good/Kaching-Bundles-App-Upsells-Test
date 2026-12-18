@@ -223,6 +223,9 @@
   background: var(--offer-background);
   overflow-wrap: anywhere;
 }
+.card[data-eligible="true"] {
+  background: var(--offer-eligible-background, var(--offer-background));
+}
 .included {
   border-color: var(--offer-selected-border, var(--offer-text));
   box-shadow: inset 0 0 0 1px var(--offer-selected-border, var(--offer-text));

@@ -77,6 +77,19 @@ export function offerBadgeRadiusTitle(locale: string): string {
  return badgeRadiusTitles[language] ?? badgeRadiusTitles.en;
 }
 
+const eligibleBackgroundTitles: Record<string, string> = {
+  en: 'Eligible card background', 'zh-hans': '已达条件卡片背景色', 'zh-hant': '已達條件卡片背景色',
+  fr: 'Arrière-plan de carte éligible', de: 'Hintergrund berechtigter Karten', es: 'Fondo de tarjeta elegible',
+  it: 'Sfondo della scheda idonea', nl: 'Achtergrond van geschikte kaart', sv: 'Bakgrund för berättigat kort',
+  tr: 'Koşulu sağlayan kart arka planı', 'pt-br': 'Fundo do cartão elegível', ja: '条件達成カードの背景',
+  id: 'Latar kartu yang memenuhi syarat', ms: 'Latar kad yang layak', th: 'พื้นหลังการ์ดที่ตรงตามเงื่อนไข', vi: 'Nền thẻ đủ điều kiện',
+};
+export function offerEligibleBackgroundTitle(locale: string): string {
+  const lower = locale.toLowerCase();
+  const language = lower.startsWith('zh-hant') || lower === 'zh-tw' ? 'zh-hant' : lower.startsWith('zh') ? 'zh-hans' : lower.startsWith('pt') ? 'pt-br' : lower.split('-')[0];
+  return eligibleBackgroundTitles[language] ?? eligibleBackgroundTitles.en;
+}
+
 
 const receiptSavingsTitles: Record<string, string> = {
  en: 'Cart details savings amount', 'zh-hans': '购物车明细优惠金额', 'zh-hant': '購物車明細優惠金額',

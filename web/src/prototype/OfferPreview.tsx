@@ -170,6 +170,7 @@ function OfferGroup({
     "--offer-lock-filter": group.module.display?.showLockedProductInfo ? "none" : `blur(${style.lock?.blurPx ?? 5}px)`,
     "--offer-locked-content-opacity": group.module.display?.showLockedProductInfo ? 1 : .5,
     "--offer-background": style.colors?.background ?? "#ffffff",
+    "--offer-eligible-background": style.colors?.eligibleBackground ?? "#ecfdf5",
     "--offer-text": style.colors?.text ?? "#171717",
     "--offer-title-size": `${style.typography?.title?.sizePx ?? 14}px`,
     "--offer-title-weight": style.typography?.title?.weight ?? 600,
@@ -306,6 +307,7 @@ const OfferCard = memo(function OfferCard({card, group, selection, columns, text
                 data-rule-id={card.rule.ruleId}
                 data-included={card.included}
                 data-locked={!card.eligible}
+                data-eligible={card.eligible}
                 style={{display: !card.eligible && group.module.display?.hideUntilUnlocked ? "none" : undefined}}
                 data-checked={bundle ? card.checked : undefined}
                 data-has-image={showImage}

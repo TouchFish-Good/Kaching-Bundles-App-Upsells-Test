@@ -157,6 +157,30 @@ test('gift savings-only presentation honors switch and omits card and receipt qu
 test('device-specific price and selected border values reach preview',()=>harness(async({vite,render})=>{
  const{OfferPreview:StorefrontWidget,OfferReceipt}=await vite.ssrLoadModule('/src/prototype/OfferPreview.tsx');const bundles=moduleFor('bundles',[rule('a')]);bundles.style.desktop={...bundles.style.desktop,card:{radiusPx:19},colors:{price:'#112233',comparePrice:'#223344',savings:'#334455',variant:'#445566',selectedBorder:'#556677'},typography:{price:{sizePx:21,weight:700},variant:{sizePx:17,weight:500}}};await render(StorefrontWidget,{...previewProps(bundles,'bundles')});const group=document.querySelector('[data-offer-kind="bundles"]');for(const[name,value]of Object.entries({'card-radius':'19px','price-color':'#112233','compare-price-color':'#223344','savings-color':'#334455','variant-color':'#445566','selected-border':'#556677','price-size':'21px','price-weight':'700','variant-size':'17px'}))assert.equal(group.style.getPropertyValue('--offer-'+name),value,name);
 }));
+test('eligible offer cards use the configurable qualified background and expose it in the style editor',()=>harness(async({vite,render,change})=>{
+ const {OfferPreview}=await vite.ssrLoadModule('/src/prototype/OfferPreview.tsx');
+ const {OfferStyleEditor}=await vite.ssrLoadModule('/src/prototype/OfferStyleEditor.tsx');
+ const bundles=moduleFor('bundles',[rule('a')]);bundles.style.desktop.colors={eligibleBackground:'#123456'};
+ await render(OfferPreview,{...previewProps(bundles,'bundles')});
+ const card=document.querySelector('[data-offer-kind="bundles"] article');
+ assert.equal(card.dataset.eligible,'true');
+ assert.equal(document.querySelector('[data-offer-kind="bundles"]').style.getPropertyValue('--offer-eligible-background'),'#123456');
+ let current=bundles.style.desktop;
+ await render(OfferStyleEditor,{kind:'bundles',locale:'en',value:current,onChange:next=>{current=next;}});
+ const field=[...document.querySelectorAll('[class*="styleColorField"]')].find(element=>element.textContent.includes('Eligible card background'));
+ assert.ok(field);
+ await change(field.querySelector('input[aria-label$="hex"]'),'#abcdef');
+ assert.equal(current.colors.eligibleBackground,'#ABCDEF');
+}));
+test('offer color controls keep only the last opened picker expanded',()=>harness(async({vite,render,click})=>{
+ const {OfferStyleEditor}=await vite.ssrLoadModule('/src/prototype/OfferStyleEditor.tsx');
+ await render(OfferStyleEditor,{kind:'bundles',locale:'en',value:moduleFor('bundles',[]).style.desktop,onChange(){}});
+ const first=document.querySelector('summary[aria-label="Eligible card background color"]');
+ const second=document.querySelector('summary[aria-label="Product title color"]');
+ assert.ok(first);assert.ok(second);
+ await click(first);assert.equal(first.closest('details').hasAttribute('open'),true);
+ await click(second);assert.equal(first.closest('details').hasAttribute('open'),false);assert.equal(second.closest('details').hasAttribute('open'),true);
+}));
 test('carousel arrows sit beside card track and hide at boundaries',()=>harness(async({vite,render})=>{
  const{OfferPreview:StorefrontWidget,OfferReceipt}=await vite.ssrLoadModule('/src/prototype/OfferPreview.tsx');const gifts=moduleFor('gifts',[rule('a'),rule('b'),rule('c')]);gifts.style.desktop={...gifts.style.desktop,layout:{...gifts.style.desktop.layout,mode:'carousel'}};await render(StorefrontWidget,{...previewProps(gifts,'gifts')});const group=document.querySelector('[data-offer-kind="gifts"]'),track=group.querySelector('[role="region"]'),previous=group.querySelector('button[aria-label^="Previous"]'),next=group.querySelector('button[aria-label^="Next"]');assert.equal(previous.hidden,true);assert.equal(next.hidden,true);assert.equal(previous.closest('[class*="groupHeading"]'),null);assert.equal(previous.parentElement.parentElement,track.parentElement);Object.defineProperties(track,{clientWidth:{value:200,configurable:true},scrollWidth:{value:600,configurable:true}});track.scrollLeft=0;await act(()=>track.dispatchEvent(new window.Event('scroll',{bubbles:true})));assert.equal(previous.hidden,true);assert.equal(next.hidden,false);track.scrollLeft=400;await act(()=>track.dispatchEvent(new window.Event('scroll',{bubbles:true})));assert.equal(previous.hidden,false);assert.equal(next.hidden,true);
 }));
