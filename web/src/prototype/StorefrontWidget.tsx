@@ -22,11 +22,16 @@ const firstSlots: SlotSelection[] = [
 
 const money = (value: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(value);
 const selectedVariant = (slot: SlotSelection | null, catalog: Variant[]) => slot && catalog.find((variant) => Object.keys(variant.options).length === Object.keys(slot).length && Object.entries(variant.options).every(([name, value]) => slot[name] === value));
-const normalizeSlots = (current: (SlotSelection | null)[], quantity: number, catalog: Variant[]) => extendSlotsWithInventory(
-  current.filter((slot): slot is SlotSelection => Boolean(selectedVariant(slot, catalog))),
-  quantity,
-  catalog,
-);
+function normalizeSlots(current: (SlotSelection | null)[], quantity: number, catalog: Variant[], previewFallback?: Variant) {
+  const selections = extendSlotsWithInventory(
+    current.filter((slot): slot is SlotSelection => Boolean(selectedVariant(slot, catalog))),
+    quantity,
+    catalog,
+  );
+  return previewFallback
+    ? selections.map(slot => slot ?? { ...previewFallback.options })
+    : selections;
+}
 
 function selectedTier(tiers: Tier[], quantity: number) {
   return [...tiers].filter((tier) => tier.quantity <= quantity).sort((a, b) => b.quantity - a.quantity)[0] ?? tiers[0];
@@ -116,8 +121,13 @@ export function StorefrontWidget({ device, accent, locale, config, notify, tiers
   }, [campaignProduct]);
   const hasVariantChoices = optionLabels.length > 0;
   const optionValues = useMemo(() => optionLabels.map((option) => [...new Set(catalog.map((item) => item.options[option.name]).filter((value): value is string => Boolean(value)))]), [catalog, optionLabels]);
+  const previewFallback = previewOnly && campaignProduct && catalog.length > 0 && catalog.every(isVariantSoldOut)
+    ? catalog[0]
+    : undefined;
+  const manuallySelectSlots = campaignConfig?.variants.defaultSelection === 'none' && !previewFallback;
+  const slotsProductId = useRef(campaignProduct?.id);
   const [quantity, setQuantity] = useState(() => activeTiers.find((option) => option.recommended)?.quantity ?? activeTiers.at(-1)?.quantity ?? 1);
-  const [slots, setSlots] = useState<(SlotSelection | null)[]>(() => campaignConfig?.variants.defaultSelection === 'none' ? Array(quantity).fill(null) : normalizeSlots(firstSlots, quantity, catalog));
+  const [slots, setSlots] = useState<(SlotSelection | null)[]>(() => manuallySelectSlots ? Array(quantity).fill(null) : normalizeSlots(previewFallback ? [] : firstSlots, quantity, catalog, previewFallback));
   const [adding, setAdding] = useState(false);
   const [cartFailure, setCartFailure] = useState(false);
   const [cartFeedback, setCartFeedback] = useState<{ outcome: CartPreviewOutcome; quantity: number; lines: number } | null>(null);
@@ -137,7 +147,7 @@ export function StorefrontWidget({ device, accent, locale, config, notify, tiers
     return result;
   }, {}), [selected]);
   // Price every variant actually used by a displayed tier, not the entire catalog.
-  const neededVariantIds = [...new Set(activeTiers.flatMap(option => normalizeSlots(slots, option.quantity, catalog).slice(0, option.quantity)
+  const neededVariantIds = [...new Set(activeTiers.flatMap(option => normalizeSlots(slots, option.quantity, catalog, previewFallback).slice(0, option.quantity)
     .flatMap(slot => { const variant = selectedVariant(slot, catalog); return variant ? [variant.id] : []; })).concat(selected.map(variant => variant.id)))].sort();
   const priceDemandKey = neededVariantIds.join(',');
   useEffect(() => {
@@ -183,10 +193,15 @@ export function StorefrontWidget({ device, accent, locale, config, notify, tiers
   useEffect(() => {
     const next = activeTiers.some((option) => option.quantity === quantity) ? quantity : (activeTiers.find((option) => option.recommended)?.quantity ?? activeTiers[0]?.quantity ?? 1);
     setQuantity(next);
-    setSlots((selections) => campaignConfig?.variants.defaultSelection === 'none'
-      ? Array.from({ length: next }, (_, index) => selections[index] ?? null)
-      : normalizeSlots(selections, next, catalog));
-  }, [activeTiers, campaignConfig?.variants.defaultSelection, catalog]);
+    const resetSoldOutSelection = previewFallback && slotsProductId.current !== campaignProduct?.id;
+    slotsProductId.current = campaignProduct?.id;
+    setSlots((selections) => {
+      const retained = resetSoldOutSelection ? [] : selections;
+      return manuallySelectSlots
+        ? Array.from({ length: next }, (_, index) => retained[index] ?? null)
+        : normalizeSlots(retained, next, catalog, previewFallback);
+    });
+  }, [activeTiers, manuallySelectSlots, catalog, previewFallback, campaignProduct?.id]);
 
   const updateSlot = (index: number, patch: Partial<SlotSelection>) => setSlots((current) => {
     const next = chooseAvailableVariant(current[index], patch, catalog);
@@ -194,14 +209,14 @@ export function StorefrontWidget({ device, accent, locale, config, notify, tiers
   });
   const chooseTier = (next: number) => {
     setQuantity(next);
-    setSlots((current) => campaignConfig?.variants.defaultSelection === 'none'
+    setSlots((current) => manuallySelectSlots
       ? Array.from({ length: next }, (_, index) => current[index] ?? null)
-      : normalizeSlots(current, next, catalog));
+      : normalizeSlots(current, next, catalog, previewFallback));
   };
   const changeExpandedTierSlot = (tierQuantity: number, index: number, patch: Partial<SlotSelection>) => {
     setQuantity(tierQuantity);
     setSlots((current) => {
-      const expanded = normalizeSlots(current, tierQuantity, catalog).slice(0, tierQuantity);
+      const expanded = normalizeSlots(current, tierQuantity, catalog, previewFallback).slice(0, tierQuantity);
       const next = chooseAvailableVariant(expanded[index] ?? null, patch, catalog);
       return expanded.map((slot, slotIndex) => slotIndex === index ? next : slot);
     });
@@ -341,7 +356,7 @@ export function StorefrontWidget({ device, accent, locale, config, notify, tiers
             <legend className={styles.srOnly}>Quantity tier</legend>
             {activeTiers.map((option, index) => {
               const isSelectedTier = quantity === option.quantity && activeTiers.findIndex((candidate) => candidate.quantity === quantity) === index;
-              const tierSlots = normalizeSlots(slots, option.quantity, catalog).slice(0, option.quantity);
+              const tierSlots = normalizeSlots(slots, option.quantity, catalog, previewFallback).slice(0, option.quantity);
               const optionPriceReady = !previewPricing || (marketCurrencyReady && tierSlots.every(slot => { const variant = selectedVariant(slot, catalog); return !variant || marketPriceFor(variant) !== undefined; }));
               const optionPriceFailed = tierSlots.some(slot => { const variant = selectedVariant(slot, catalog); return variant && previewPricing?.unavailableVariantIds?.includes(variant.id); });
               const optionTier = marketCurrencyReady && previewMarketId ? resolveMarketPreviewTier(option, previewMarketId, previewMarket) : { status: 'ready' as const, tier: option };
