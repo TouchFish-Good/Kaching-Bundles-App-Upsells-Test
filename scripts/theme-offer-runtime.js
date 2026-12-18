@@ -153,7 +153,7 @@
   function offerContext(block) {
     return JSON.stringify([block.dataset.shop,block.dataset.shopId,block.dataset.productId,block.dataset.currency,block.dataset.shopCurrency,block.dataset.countryCode,normalizeLocale(block.dataset.locale)]);
   }
-  function createOffers(block,campaign,envelope,native,state,doc,copy,currency,shopCurrency,locale,mediaQuery,chooseTier,rerender) {
+  function createOffers(block,campaign,envelope,native,state,doc,copy,currency,shopCurrency,locale,mediaQuery,chooseTier,rerender,inline = false) {
     const container = element(doc,'div','qb-offers');
     const descriptor = campaign.catalogIndex;
     const matches = native?.entries.filter(entry=>entry.id===campaign.id && entry.digest===descriptor?.digest) || [];
@@ -193,14 +193,17 @@
       container.replaceChildren();
       const allCards=[];
       for (const {kind,module} of groups) {
-        const section=element(doc,'section','qb-offer-section'); section.dataset.offerModule=kind;
-        const title=campaign.offerTitles?.[kind];
-        if (typeof title==='string' && title.trim()) section.append(element(doc,'h4','qb-offer-heading',title));
         const device=module.style[mediaQuery.matches?'mobile':'desktop'];
-        const grid=element(doc,'div',`qb-offer-grid${device.layout.mode==='carousel'?' qb-offer-carousel':''}`);
+        const tiered=kind==='gifts' && device.layout.cardLayout==='tiered';
+        if(inline && !tiered)continue;
+        const section=element(doc,'section','qb-offer-section'); section.dataset.offerModule=kind;
+        if(inline){section.dataset.tierGifts=String(quantity);section.dataset.showLockedInfo=String(module.display?.showLockedProductInfo===true);}
+        const title=campaign.offerTitles?.[kind];
+        if (!inline && typeof title==='string' && title.trim()) section.append(element(doc,'h4','qb-offer-heading',title));
+        const grid=element(doc,'div',`qb-offer-grid${!inline && device.layout.mode==='carousel'?' qb-offer-carousel':''}`);
         grid.dataset.cardLayout=device.layout.cardLayout || (device.layout.columns===1?'stacked':device.layout.columns===2?'grid':'horizontal');
         const width=block.getBoundingClientRect?.().width || (mediaQuery.matches?332:700);
-        for(const [key,value] of Object.entries({'border-color':device.colors?.border || '#dedede',background:device.colors?.background || '#ffffff',text:device.colors?.text || '#171717','title-color':device.colors?.title || device.colors?.text || '#171717','section-title-color':device.colors?.sectionTitle || device.colors?.text || '#171717','badge-text':device.colors?.badgeText || '#ffffff','badge-background':device.colors?.badgeBackground || '#171717'}))section.style.setProperty('--qb-offer-'+key,value);
+        for(const [key,value] of Object.entries({'border-color':device.colors?.border || '#dedede',background:device.colors?.background || '#ffffff',text:device.colors?.text || '#171717','title-color':device.colors?.title || device.colors?.text || (inline?'currentColor':'#171717'),'section-title-color':device.colors?.sectionTitle || device.colors?.text || '#171717','badge-text':device.colors?.badgeText || '#ffffff','badge-background':device.colors?.badgeBackground || '#171717'}))section.style.setProperty('--qb-offer-'+key,value);
         for(const field of ['price','comparePrice','savings','variant','selectedBorder'])section.style.setProperty('--qb-offer-'+field+'-color',device.colors?.[field] || (field==='comparePrice'?'#777777':device.colors?.text || '#171717'));
         for(const [key,fallback] of [['lockedBackground','#eeeeee80'],['lockedText','#667085'],['lockedIcon','#667085']])section.style.setProperty('--qb-offer-'+key,device.colors?.[key] ?? fallback);
         section.style.setProperty('--qb-offer-lock-filter',module.display?.showLockedProductInfo?'none':`blur(${device.lock?.blurPx ?? 5}px)`);
@@ -211,7 +214,8 @@
           section.style.setProperty('--qb-offer-'+key+'-size',`${device.typography?.[field]?.sizePx || size}px`);
           section.style.setProperty('--qb-offer-'+key+'-weight',String(device.typography?.[field]?.weight || (['comparePrice','savings','variant'].includes(field)?400:600)));
         }
-        const layout=['stacked','list'].includes(device.layout.cardLayout)?{...device.layout,columns:1}:device.layout;
+        if(inline){section.style.setProperty('--qb-offer-tier-variant-color',device.colors?.variant ?? device.colors?.text ?? 'currentColor');section.style.setProperty('--qb-offer-tier-selected-background',device.colors?.eligibleBackground ?? '#171717');section.style.setProperty('--qb-offer-tier-locked-background',device.colors?.lockedBackground ?? '#adadad');}
+        const layout=['stacked','list','tiered'].includes(device.layout.cardLayout)?{...device.layout,columns:1}:device.layout;
         let effectiveColumns=OfferCore.effectiveOfferColumns(width,layout);
         grid.dataset.effectiveColumns=String(effectiveColumns);
         grid.style.setProperty('--qb-offer-columns',String(effectiveColumns));
@@ -256,7 +260,7 @@
           ready=ready && safeAmount(original) && safeAmount(savings) && safeAmount(original-savings) && safeAmount(displaySavings) && safeAmount(original-displaySavings);
           return {kind,module,rule,override,product,eligible,choice,count,options,selected,ready,original,savings,displaySavings,unlockTier,soldOut,included:ready && eligible && (kind==='gifts' || choice.selected)};
         }).filter(c=>!c.soldOut && !(trusted && !c.product && entry.refs.some(ref=>ref.id===c.rule.productId && native.unpublished.get(ref.id)===ref.handle)));
-        section.hidden=module.display?.hideUntilUnlocked===true && !cards.some(c=>c.eligible);
+        section.hidden=(!inline && tiered) || (module.display?.hideUntilUnlocked===true && !cards.some(c=>c.eligible));
         if(section.hidden)section.style.display='none';
         if(kind==='bundles' && module.selectionMode==='single') {
           const candidates=cards.filter(c=>c.choice.selected && c.ready && c.eligible);
@@ -320,12 +324,18 @@
                 prices.append(element(doc,'del','',moneyMinor(c.original,currency,locale)));
               }
               topLine.append(prices);
-            } else if(c.displaySavings>0 && (display.showSavings ?? rule.showSavings)!==false)content.append(element(doc,'span','qb-offer-savings',copy('widget.tier_savings_badge','Save {saving_amount}',{saving_amount:moneyMinor(c.displaySavings,currency,locale)})));
+            } else if(!inline && c.displaySavings>0 && (display.showSavings ?? rule.showSavings)!==false)content.append(element(doc,'span','qb-offer-savings',copy('widget.tier_savings_badge','Save {saving_amount}',{saving_amount:moneyMinor(c.displaySavings,currency,locale)})));
           }
           if(c.selected.length && c.options.length && rule.allowedVariantIds.length===1) {
             const value=element(doc,'span','qb-offer-variant qb-offer-variant-value',c.options[0].title);
             value.dataset.offerVariantValue='';description.append(value);
-          } else if(c.selected.length && c.options.length)c.selected.forEach((v,i)=>{const select=element(doc,'select','qb-select qb-offer-variant');select.dataset.offerSlot=String(i);select.disabled=!c.eligible;select.setAttribute('aria-label',`${copy('widget.choose_option','Choose an option')} ${i+1}`);if(!v){const placeholder=element(doc,'option','',copy('widget.choose_option','Choose an option'));placeholder.value='';select.append(placeholder);}for(const option of c.options){const node=element(doc,'option','',option.title);node.value=option.id;node.selected=v?.id===option.id;node.disabled=!sellable(option);select.append(node);}select.addEventListener('change',()=>{choice.slots[i]=select.value;rerender();});description.append(select);});
+          } else if(c.selected.length && c.options.length)c.selected.forEach((v,i)=>{const select=element(doc,'select','qb-select qb-offer-variant');select.dataset.offerSlot=String(i);select.disabled=!c.eligible;select.setAttribute('aria-label',`${copy('widget.choose_option','Choose an option')} ${i+1}`);if(!v){const placeholder=element(doc,'option','',copy('widget.choose_option','Choose an option'));placeholder.value='';select.append(placeholder);}for(const option of c.options){const node=element(doc,'option','',option.title);node.value=option.id;node.selected=v?.id===option.id;node.disabled=!sellable(option);select.append(node);}select.addEventListener('change',()=>{choice.slots[i]=select.value;if(inline){const tier=campaign.tiers.find(t=>t.quantity===quantity);if(tier)chooseTier(tier);}else rerender();});description.append(select);});
+          if(inline && c.ready){
+            const prices=element(doc,'span','qb-tier-gift-prices');prices.dataset.tierGiftPrices='';
+            prices.append(element(doc,'span','',moneyMinor(c.original-c.displaySavings,currency,locale)));
+            if(c.displaySavings>0)prices.append(element(doc,'del','',moneyMinor(c.original,currency,locale)));
+            card.append(prices);
+          }
           if(!c.eligible){
             const locked=copy('widget.offer_locked','Locked');
             const overlay=element(doc,'button','qb-offer-lock');overlay.type='button';overlay.disabled=!tier;
@@ -337,9 +347,10 @@
             overlay.addEventListener('click',()=>{if(overlay.disabled)return;if(kind==='bundles'){if(module.selectionMode==='single')cards.forEach(other=>other.choice.selected=false);choice.selected=true;}chooseTier(tier);});
             card.append(overlay);
           }
+          if(inline)card.addEventListener('click',event=>{if(!c.eligible || event.target.closest?.('select,option,input,button,label,a'))return;const tier=campaign.tiers.find(t=>t.quantity===quantity);if(tier)chooseTier(tier);});
           grid.append(card);
         }
-        const carousel=device.layout.mode==='carousel';
+        const carousel=!inline && device.layout.mode==='carousel';
         const navButtons=[];
         const rtl=()=>scope.getComputedStyle?.(grid).direction==='rtl';
         const updateBounds=()=>{const position=rtl()?-grid.scrollLeft:grid.scrollLeft;navButtons.forEach((button,index)=>{button.disabled=index===0 ? !(position>1) : !(position+grid.clientWidth<grid.scrollWidth-1);button.hidden=button.disabled;});};

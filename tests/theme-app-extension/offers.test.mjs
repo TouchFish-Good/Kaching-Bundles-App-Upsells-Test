@@ -460,3 +460,42 @@ test('gift and bundle card borders project independently for each device',async(
  }
  }
 });
+
+test('tier gift layout projects each tier without multiplying the active quote or cart lines', async()=>{
+ const campaign=offerCampaign();campaign.gifts.style.desktop.layout.cardLayout='tiered';
+ const h=setupOffers({campaign});await h.theme.mountBlock(h.block);
+ const tier=id=>h.block.querySelector(`[data-tier-id="${id}"]`);
+ assert.equal(h.block.querySelectorAll('.qb-tier [data-tier-gifts]').length,3);
+ assert.equal(tier('t2').querySelector('[data-offer-rule="a"]').dataset.locked,'false');
+ assert.equal(tier('t2').querySelector('[data-offer-rule="b"]').dataset.locked,'true');
+ assert.equal(tier('t4').querySelector('[data-offer-rule="b"]').dataset.locked,'false');
+ assert.equal(h.block.querySelector('.qb-tiers + .qb-offers [data-offer-module="gifts"]').hidden,true);
+ tier('t2').querySelector('.qb-tier-header').click();
+ assert.equal(h.block.querySelectorAll('.qb-offer-receipt[data-offer-role="gift"]').length,1);
+ assert.equal(h.block.querySelector('[data-bundle-total]').textContent,'$20.00');
+ tier('t2').querySelector('[data-offer-rule="b"] .qb-offer-lock').click();
+ assert.ok(tier('t4').classList.contains('qb-tier-selected'));
+ assert.equal(h.block.querySelectorAll('.qb-offer-receipt[data-offer-role="gift"]').length,2);
+ assert.equal(h.block.querySelector('[data-bundle-total]').textContent,'$40.00');
+ const select=tier('t2').querySelector('[data-offer-rule="a"] select');
+ Array.from(select.options).forEach(option=>option.selected=option.value==='v-a-2');select.dispatchEvent(new h.window.Event('change',{bubbles:true}));
+ assert.ok(tier('t2').classList.contains('qb-tier-selected'));
+ assert.equal(tier('t4').querySelector('[data-offer-rule="a"] select').value,'v-a-2');
+ h.resize();assert.equal(h.block.querySelectorAll('[data-tier-gifts]').length,0);
+ assert.equal(h.block.querySelector('.qb-tiers + .qb-offers [data-offer-module="gifts"]').hidden,false);
+});
+
+test('OS2.1 native gift tier layout uses minor-unit prices and a single selected-tier receipt',async()=>{
+ const context=structuredClone(os21Context),campaign=offerCampaign();context.product.id='main';campaign.bundles.enabled=false;
+ campaign.gifts.items=[rule('a',2)];campaign.gifts.style.desktop.layout.cardLayout='tiered';campaign.gifts.style.mobile.layout.cardLayout='tiered';
+ context.all_products={'gift-handle':{id:'p-a',handle:'gift-handle',title:'Native gift',featured_image:'//cdn.example.com/gift.jpg',variants:[{id:'v-a',title:'S',price:2000,available:true},{id:'v-a-2',title:'L',price:4000,available:true}]}};
+ context.shop.metafields={qb_test_offers:{catalog_v1:{value:{version:1,entries:[{campaignId:'offers',digest,scope:{kind:'products',productIds:['main'],excludedProductIds:[]},products:[{id:'p-a',handle:'gift-handle',variantIds:['v-a','v-a-2']}]}]}}}};
+ const h=setupOffers({campaign,markup:renderOs21(context)});await h.theme.mountBlock(h.block);
+ assert.equal(h.block.querySelectorAll('.qb-tier [data-tier-gifts]').length,3);
+ assert.match(h.block.querySelector('[data-tier-id="t2"] [data-tier-gift-prices]').textContent,/\$20\.00/);
+ assert.equal(h.block.querySelectorAll('.qb-offer-receipt[data-offer-role="gift"]').length,1);
+ h.block.querySelector('[data-tier-id="t1"] .qb-tier-header').click();assert.equal(h.block.querySelectorAll('.qb-offer-receipt[data-offer-role="gift"]').length,0);
+ h.block.querySelector('[data-tier-id="t1"] .qb-offer-lock').click();assert.ok(h.block.querySelector('[data-tier-id="t2"]').classList.contains('qb-tier-selected'));
+ h.resize();assert.equal(h.block.querySelectorAll('.qb-tier [data-tier-gifts]').length,3);
+ assert.equal(h.block.querySelectorAll('.qb-offer-receipt[data-offer-role="gift"]').length,1);
+});

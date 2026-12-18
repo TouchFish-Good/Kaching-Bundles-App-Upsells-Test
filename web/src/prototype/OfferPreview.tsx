@@ -5,6 +5,7 @@ import {
   offerModuleOrder,
   formatOfferReceiptName,
   offerUnlockTier,
+  offerEligible,
 } from "../../../shared/offer-core.mjs";
 import type { OfferModuleKind } from "../../../shared/offer-core.mjs";
 import type { Tier } from "./model";
@@ -30,7 +31,9 @@ export function OfferPreview({
   mainTotal,
   mainReady,
   currencyCode,
+  tierQuantity,
 }: {
+  tierQuantity?: number;
   selection: OfferSelection;
   device: "desktop" | "mobile";
   locale: string;
@@ -42,28 +45,29 @@ export function OfferPreview({
   mainReady: boolean;
   currencyCode: string;
 }) {
-  return (
-    <>
-      {offerModuleOrder(selection.groups.find(group => group.kind === 'gifts')?.module, selection.groups.find(group => group.kind === 'bundles')?.module).flatMap(kind => selection.groups.filter(group => group.kind === kind)).map((group) => (
-        <OfferGroup
-          key={group.kind}
-          {...{
-            group,
-            selection,
-            device,
-            locale,
-            translations,
-            preview: preview && "gifts" in preview ? preview[group.kind] : preview,
-            tiers,
-            onUnlock,
-            currencyCode,
-          }}
-        />
-      ))}
-
-    </>
-  );
+  const orderedGroups = offerModuleOrder(
+    selection.groups.find(group => group.kind === 'gifts')?.module,
+    selection.groups.find(group => group.kind === 'bundles')?.module,
+  ).flatMap(kind => selection.groups.filter(group => group.kind === kind));
+  const groups = orderedGroups.filter(group => {
+    const attached = group.kind === 'gifts' && group.module.style[device].layout.cardLayout === 'tiered';
+    return tierQuantity === undefined ? !attached : attached;
+  });
+  return <>{groups.map(source => {
+    // These copies describe the candidate tier only. Receipt/cart totals always
+    // use the original selection calculated for the selected main quantity.
+    const group = tierQuantity === undefined ? source : {...source, cards: source.cards.map(card => {
+      const offerTiers = tiers.filter((tier): tier is Tier & {tierId: string} => typeof tier.tierId === 'string');
+      const eligible = selection.mainQualifies && offerEligible(card.rule, offerTiers, tierQuantity);
+      return {...card, eligible, included: eligible && card.ready, chosen: eligible, savings: eligible ? card.potentialSavings : 0};
+    })};
+    return <OfferGroup key={group.kind} {...{
+      group, selection, device, locale, translations, tiers, onUnlock, currencyCode, tierQuantity,
+      preview: preview && "gifts" in preview ? preview[group.kind] : preview,
+    }} />;
+  })}</>;
 }
+
 function OfferGroup({
   group,
   selection,
@@ -74,7 +78,9 @@ function OfferGroup({
   tiers,
   onUnlock,
   currencyCode,
+  tierQuantity,
 }: {
+  tierQuantity?: number;
   group: OfferSelection["groups"][number];
   selection: OfferSelection;
   device: "desktop" | "mobile";
@@ -115,13 +121,13 @@ function OfferGroup({
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
-  const columns = effectiveOfferColumns(width, style.layout.cardLayout === "stacked" || style.layout.cardLayout === "list" ? { ...style.layout, columns: 1 } : style.layout);
+  const columns = effectiveOfferColumns(width, tierQuantity !== undefined || style.layout.cardLayout === "stacked" || style.layout.cardLayout === "list" ? { ...style.layout, columns: 1 } : style.layout);
   const text = (key: Parameters<typeof offerText>[1]) => offerText(locale, key);
   const title = renderStorefrontCopy(
     `widget.${group.kind}.title`,
     translations,
   );
-  const carousel = style.layout.mode === "carousel";
+  const carousel = tierQuantity === undefined && style.layout.mode === "carousel";
   useEffect(() => {
     const el = track.current;
     if (!el) return;
@@ -152,6 +158,9 @@ function OfferGroup({
   };
   const hideEmpty = group.module.display?.hideUntilUnlocked === true && !group.cards.some(card => card.eligible);
   const css = {
+    "--offer-tier-variant-color": style.colors?.variant ?? style.colors?.text ?? "currentColor",
+    "--offer-tier-locked-background": style.colors?.lockedBackground ?? "#adadad",
+    "--offer-tier-selected-background": style.colors?.eligibleBackground ?? "#171717",
     "--offer-columns": columns,
     "--offer-column-gap": `${style.layout.columnGapPx}px`,
     "--offer-row-gap": `${style.layout.rowGapPx}px`,
@@ -174,7 +183,7 @@ function OfferGroup({
     "--offer-text": style.colors?.text ?? "#171717",
     "--offer-title-size": `${style.typography?.title?.sizePx ?? 14}px`,
     "--offer-title-weight": style.typography?.title?.weight ?? 600,
-    "--offer-title-color": style.colors?.title ?? style.colors?.text ?? "#171717",
+    "--offer-title-color": style.colors?.title ?? style.colors?.text ?? (tierQuantity !== undefined ? "currentColor" : "#171717"),
     "--offer-section-color": style.colors?.sectionTitle ?? style.colors?.text ?? "#171717",
     "--offer-section-size": `${style.typography?.sectionTitle?.sizePx ?? 16}px`,
     "--offer-section-weight": style.typography?.sectionTitle?.weight ?? 600,
@@ -187,6 +196,10 @@ function OfferGroup({
   return (
     <section
       ref={root}
+      data-tier-gifts={tierQuantity}
+      data-show-locked-info={group.module.display?.showLockedProductInfo === true}
+      onClick={(event) => { if (tierQuantity !== undefined && !(event.target as Element).closest('[data-locked="true"]')) onUnlock(tierQuantity); }}
+      onChange={() => { if (tierQuantity !== undefined) onUnlock(tierQuantity); }}
       className={styles.group}
       data-offer-kind={group.kind}
       hidden={hideEmpty}
@@ -196,7 +209,7 @@ function OfferGroup({
       style={{...css, ...(hideEmpty ? {display: "none"} : {})}}
       aria-busy={preview?.state === "loading"}
     >
-      {title.trim() && <div className={styles.groupHeading}>
+      {tierQuantity === undefined && title.trim() && <div className={styles.groupHeading}>
         <h3>{title}</h3>
       </div>}
       {preview?.state === "loading" && <p role="status">{text("loading")}</p>}
@@ -256,8 +269,8 @@ function OfferGroup({
           }}
         >
           {group.cards.map((card) => {
-            const renderKey = JSON.stringify({card, module: {...group.module, items: undefined}, kind: group.kind, mainQualifies: selection.mainQualifies, columns, tiers, locale, translations, currencyCode, previewState: !card.ready || !card.product ? preview?.state : undefined});
-            return <OfferCard key={card.rule.ruleId} {...{renderKey, card, group, selection: cardSelection, columns, text, tiers, locale, translations, currencyCode, preview, onUnlock: unlockLatest}} />;
+            const renderKey = JSON.stringify({card, module: {...group.module, items: undefined}, kind: group.kind, mainQualifies: selection.mainQualifies, columns, tierQuantity, tiers, locale, translations, currencyCode, previewState: !card.ready || !card.product ? preview?.state : undefined});
+            return <OfferCard key={card.rule.ruleId} {...{renderKey, card, group, inline: tierQuantity !== undefined, selection: cardSelection, columns, text, tiers, locale, translations, currencyCode, preview, onUnlock: unlockLatest}} />;
           })}
         </div>
       </div>
@@ -266,6 +279,7 @@ function OfferGroup({
 }
 
 type OfferCardProps = {
+  inline?: boolean;
   renderKey: string;
   card: OfferSelection["groups"][number]["cards"][number];
   group: Pick<OfferSelection["groups"][number], "kind" | "module">;
@@ -282,7 +296,7 @@ type OfferCardProps = {
 // Compare the displayed data rather than container identity: editing one rule or
 // refreshing another module must not rerender an unchanged card. Action bridges
 // above always dispatch through the latest selection and unlock handlers.
-const OfferCard = memo(function OfferCard({card, group, selection, columns, text, tiers, locale, translations, currencyCode, preview, onUnlock}: OfferCardProps) {
+const OfferCard = memo(function OfferCard({card, group, inline, selection, columns, text, tiers, locale, translations, currencyCode, preview, onUnlock}: OfferCardProps) {
             const unlock = selection.mainQualifies ? offerUnlockTier(
               card.rule,
               tiers.filter(
@@ -358,7 +372,7 @@ const OfferCard = memo(function OfferCard({card, group, selection, columns, text
                 )}
                 {!card.ready ? (
                   <span className={styles.availability} role="status">{preview?.state === "loading" ? text("loading") : preview?.state === "unavailable" ? offerUiText(locale, "failed") : card.product?.unavailableReason?.startsWith("unsupported_") || card.product?.reason === "unsupported_market" ? offerUiText(locale, "unsupportedMarket") : card.selected.some(v => v?.availability === "unknown") ? offerUiText(locale, "unknownStock") : offerUiText(locale, "unknownPrice")}</span>
-                ) : !bundle && displayedSavings > 0 && showSavings !== false && <span data-offer-savings className={styles.savings}>{renderStorefrontCopy("widget.tier_savings_badge", translations, { saving_amount: formatMinorMoney(displayedSavings, currencyCode, locale) })}</span>}
+                ) : !bundle && !inline && displayedSavings > 0 && showSavings !== false && <span data-offer-savings className={styles.savings}>{renderStorefrontCopy("widget.tier_savings_badge", translations, { saving_amount: formatMinorMoney(displayedSavings, currencyCode, locale) })}</span>}
                 {card.options.length > 0 && (card.rule.allowedVariantIds.length === 1
                   ? <span className={styles.variantValue} data-offer-variant-value>{card.options[0].options?.map(option => option.value).join(" / ") || card.options[0].title || card.options[0].id}</span>
                   : card.selected.map((variant, index) => (
@@ -387,6 +401,7 @@ const OfferCard = memo(function OfferCard({card, group, selection, columns, text
                   )))}
 
                 </div>
+                {inline && card.ready && <span className={styles.tierGiftPrices} data-tier-gift-prices><span>{formatMinorMoney(card.original - displayedSavings, currencyCode, locale)}</span>{displayedSavings > 0 && <del>{formatMinorMoney(card.original, currencyCode, locale)}</del>}</span>}
                 {!card.eligible && <button type="button" className={styles.lockOverlay} data-offer-lock disabled={!unlock} aria-label={`${text("locked")} ${card.product?.title ?? text(group.kind)}`} onClick={() => {
                   if (!unlock) return;
                   onUnlock(unlock.quantity);

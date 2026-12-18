@@ -370,7 +370,7 @@ export function StorefrontWidget({ device, accent, locale, config, notify, tiers
               const displayedOriginal = isSelectedTier ? original : optionPricing.original;
               const displayedDiscounted = isSelectedTier ? discounted : optionPricing.discounted;
               const subtitle = tierDescription(option);
-              return <div key={index} className={`${styles.tierChoice} ${isSelectedTier ? styles.tierChoiceSelected : ""}`}>
+              return <div key={index} data-tier-selected={isSelectedTier} className={`${styles.tierChoice} ${isSelectedTier ? styles.tierChoiceSelected : ""}`}>
                 <button type="button" className={styles.tierOption} aria-pressed={isSelectedTier} onClick={() => chooseTier(option.quantity)}>
                   <span className={styles.tierHeader}><span className={styles.tierTitleRow}><strong>{option.label}</strong>{optionPriceReady && campaignConfig?.showTierSavingsBadge && optionPricing.savings > 0 && <span className={styles.tierSavingsBadge}>{copy('widget.tier_savings_badge', { saving_amount: moneyFor(optionPricing.savings) })}</span>}</span>{subtitle && <small className={styles.tierSubtitle}>{subtitle}</small>}{option.tag && <em className={styles.tierTag}>{option.tag}</em>}</span>
                   <span className={styles.tierAmount}>{!optionPriceReady ? <small>{optionPriceFailed || previewPricing?.state === 'unavailable' ? previewMessages?.unavailable ?? 'Market prices are unavailable.' : previewMessages?.loading ?? 'Market prices are loading.'}</small> : optionTier.status === 'unavailable' ? <small>{previewMessages?.conversionUnavailable ?? 'Market discount conversion is unavailable.'}</small> : <><b>{moneyFor(displayedDiscounted)}</b>{showOriginalPrices && displayedDiscounted < displayedOriginal && <small>{moneyFor(displayedOriginal)}</small>}{optionTier.status === 'auto_convert' && <small className={styles.tierConversionNotice}>{previewMessages?.conversionUnavailable ?? 'Actual price prevails.'}</small>}</>}</span>
@@ -390,6 +390,7 @@ export function StorefrontWidget({ device, accent, locale, config, notify, tiers
                     formatMoney={moneyFor}
                   />
                 )}
+                <OfferPreview selection={offers} tierQuantity={option.quantity} device={device} locale={locale} translations={translations} preview={offerPreview} tiers={activeTiers} onUnlock={chooseTier} mainTotal={displayedDiscounted} mainReady={!previewBlocked && !missingSelection && !stockIssue} currencyCode={previewPricing?.currencyCode ?? offerCurrencyCode ?? 'USD'} />
                 {hasVariantChoices && !config.showSelectors && isSelectedTier && !previewOnly && <p className={styles.selectorFallback}>Variant selectors are hidden in this widget style.</p>}
               </div>;
             })}

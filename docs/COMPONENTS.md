@@ -1,3 +1,11 @@
+## 2026-12-18 档位内赠品组件与数据
+
+`OfferStyleEditor`移除赠品／捆绑的list选项，赠品额外提供tiered图标及16语言名称。共享`OfferLayout.cardLayout`新增`tiered`，严格校验仅允许gifts使用；默认值、历史list兼容及Function投影保持既有规则。后台／D1与公开接口沿用原`gifts.style.desktop.layout.cardLayout`、`gifts.style.mobile.layout.cardLayout`字段，无数据库迁移、额外API请求或新Function金额字段。
+
+`StorefrontWidget`在每档内传入候选数量，`OfferPreview`只投影候选解锁和展示价格，原`useOfferSelection`仍是明细与合计来源。原生`createOffers`复用可信目录校验与已有规则，档位视图共享款式选择但不参与主控制器的quote累加。渲染及卸载清理各视图观察器／定时器，重建后恢复当前赠品款式下拉框的键盘焦点。
+
+2.1与3.0共用生成后的运行时与样式；保留2.1独有轮播箭头外观。新配置需配合新版主题运行时，不能用本地模拟验证替代商家主题发布后的实际验收。
+
 ## 2026-12-08：赠品／捆绑板块换位与单款式展示（本批本地更新）
 
 OfferModuleSorter通过DndContext与稳定kind键保留子面板状态，排序手柄作为OfferModulePanel的sortControl标题插槽；使用独立样式文件。共享offerModuleOrder处理默认顺序、模块序号与严格校验的公开排列；displayOrder为可选显示字段，不进入OfferFunctionModule。Worker公开投影移除模块displayOrder，另给campaign.offerModuleOrder数组，避免旧主题的严格模块校验拒绝配置。OfferPreview与两代生成主题读取对应顺序，OfferVariantPicker使用售罄标签；单规格卡片使用原规格字体变量和布局顺序。

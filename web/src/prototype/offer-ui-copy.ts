@@ -103,3 +103,12 @@ export function offerReceiptSavingsTitle(locale: string): string {
  const language = lower.startsWith('zh-hant') || lower === 'zh-tw' ? 'zh-hant' : lower.startsWith('zh') ? 'zh-hans' : lower.startsWith('pt') ? 'pt-br' : lower.split('-')[0];
  return receiptSavingsTitles[language] ?? receiptSavingsTitles.en;
 }
+
+const tierLayoutLabels: Record<string, string> = {
+  en: 'Gifts within tiers', 'zh-hans': '档位内赠品', 'zh-hant': '級距內贈品', fr: 'Cadeaux dans les paliers', de: 'Geschenke in Mengenstufen', es: 'Regalos en los niveles', it: 'Omaggi nei livelli', nl: 'Cadeaus binnen niveaus', sv: 'Gåvor i nivåer', tr: 'Kademelerde hediyeler', 'pt-br': 'Brindes nos níveis', ja: '段階内の特典', id: 'Hadiah dalam tingkat', ms: 'Hadiah dalam tahap', th: 'ของขวัญในระดับ', vi: 'Quà tặng trong mức',
+};
+export function offerTierLayoutText(locale: string): string {
+  const lower=locale.toLowerCase();
+  const key=lower.startsWith('zh-hant') || lower==='zh-tw' ? 'zh-hant' : lower.startsWith('zh') ? 'zh-hans' : lower.startsWith('pt') ? 'pt-br' : lower.split('-')[0];
+  return tierLayoutLabels[key] ?? tierLayoutLabels.en;
+}

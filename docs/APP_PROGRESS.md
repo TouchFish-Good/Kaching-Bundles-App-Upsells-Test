@@ -1977,3 +1977,24 @@ Removed theme refresh after merchant-only source updates. Successful response st
 - 分类商品数量非零及未知值采用灰底#f4f4f4、文字#303030、14px／600、4px 5px内边距、4px圆角和16px行高；0仍沿用现有红色渐变提示。通过CSS Modules源码类匹配，不依赖构建后的哈希类名，未新增／修改焦点伪类。
 - 77项编辑器／预览／分类选择及空分类回归通过，前端及Worker类型检查、生产构建与Worker dry-run通过。使用模拟分类数据的真实React组件在1440px与390px实测已选标签、分类弹窗、默认数量及0数量颜色、全选行为、无pageerror与横向溢出。
 - Browser插件／browser技能未提供，使用现有Playwright与Chrome验证；参考与结果截图、日志保存于 /tmp/qb-collection-count-badge-20261218/。目标仅测试仓库codex/gifts-bundles-test与shopline-quantity-breaks-test；部署及资源一致性验证结果以实际交付回执为准。
+
+### 2026-12-18 赠品档位内布局（已授权推送与部署测试环境）
+
+- 赠品／捆绑商品选择器移除“无边框列表”；历史list配置仍可读取。赠品新增“档位内赠品”，使用用户提供70×28 SVG转换的图标及16语言名称；捆绑保持另外三种布局。PC／移动独立，新布局隐藏轮播、行列间距和背景模糊控件。
+- 新布局将赠品显示在每档底部：按候选档位计算解锁、显示款式图与价格，锁定项可点击到可达档位；切换赠品款式会选择所在档位并在各展示处同步。保留款式白名单、缺货、隐藏未解锁／显示锁定资料配置及颜色设置，单款式文字适应深色选中背景。
+- React和两代原生主题只投影多档展示，实际明细、金额及加购仍由当前选中档位的原选择状态计算。真实本地D1保存／读取、公开v2投影、模拟主题批量加购及真实Go codec验证无重复赠品、无新增Function样式字段。新增视图在重渲染／卸载时清理观察器及定时器，并恢复款式选择的键盘焦点。保留OS2.1已有轮播箭头外观，主题同步检查通过。
+- 96项React编辑器／预览回归、63项赠品共享规则／持久化／跨层回归通过。完整主题267项中264通过，3项既有失败（OS2.1资源／locale两项、默认间距10px／8px一项）均在修改前HEAD的临时快照复现，本次未修改这些断言。前端及Worker类型检查、web生产构建通过，构建保留既有分包提醒。
+- 使用现有Playwright和Chrome验证真实React组件（1440／768／390px）、两代原生运行时（1440／390px）的锁卡导航、选择款式、明细与设备布局。Browser插件／browser技能未提供；模拟商品、目录和接口用于验证，未操作真实商家活动或购物车。用户参考图、改动前后截图和日志位于 /tmp/qb-tier-gifts-20261218/。
+- 新增配置沿用gifts.style.desktop/mobile.layout.cardLayout，值tiered；无数据库迁移或新增接口。主题前台需要发布相应2.1／3.0扩展后才能使用新布局，Function无须因该展示变更单独发布。仅测试仓库本地修改，未提交、推送、部署或发布扩展。
+
+本批修改文件（无删除文件；以下均为已有文件修改）：
+
+- 编辑器／预览：web/src/prototype/OfferStyleEditor.tsx、OfferPreview.tsx、StorefrontWidget.tsx、offer-ui-copy.ts、offer-style-editor.module.css、offers.module.css。
+- 共享配置：shared/offer-core.cjs、shared/offer-core.mjs、shared/offer-core.d.cts。
+- 双主题：scripts/theme-offer-runtime.js、theme-app-extension/public/app-block.js、theme-app-extension/public/app-block.css、theme-app-extension/compatibility/assets/app-block.js、theme-app-extension/compatibility/assets/app-block.css。
+- 测试：web/test/offer-editor.test.mjs、tests/offer-modules/presentation-options.test.cjs、tests/offer-modules/cross-layer.test.mjs、tests/theme-app-extension/offers.test.mjs。
+- 文档：docs/REQUIREMENTS.md、docs/DESIGN_SPEC.md、docs/USER_FLOWS.md、docs/COMPONENTS.md、docs/APP_PROGRESS.md。
+
+拟提交：feat: add tier-attached gift layout and simplify offer layouts。
+
+- 用户已明确批准上述23个文件推送至测试仓库codex/gifts-bundles-test，并部署测试Worker及前端；主题扩展代码一并提交，SHOPLINE组件沿用用户自行发布流程。实际Git提交、发布版本及线上校验结果以本次交付回执为准。

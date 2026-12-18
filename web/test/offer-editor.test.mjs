@@ -1593,3 +1593,34 @@ test("editor sold-out badges follow all application languages and react to langu
       await act(async () => { await i18n.changeLanguage(previousLanguage); });
     }
   }));
+
+test('offer layout choices remove borderless lists and add a tier gift layout only for gifts', () => harness(async ({vite,render,click}) => {
+  const {OfferStyleEditor}=await vite.ssrLoadModule('/src/prototype/OfferStyleEditor.tsx');
+  let current=defaultOfferModule('gifts').style.desktop;
+  await render(OfferStyleEditor,{kind:'gifts',locale:'en',value:current,onChange(value){current=value;}});
+  assert.equal(document.querySelector('input[value="list"]'),null);
+  const tiered=document.querySelector('input[value="tiered"]');assert.ok(tiered);
+  assert.ok(tiered.closest('label').querySelector('svg[viewBox="0 0 70 28"]'));
+  await click(tiered);assert.equal(current.layout.cardLayout,'tiered');assert.equal(current.layout.columns,1);assert.equal(current.layout.mode,'grid');
+  await render(OfferStyleEditor,{kind:'bundles',locale:'en',value:defaultOfferModule('bundles').style.desktop,onChange(){}});
+  assert.equal(document.querySelector('input[value="list"]'),null);assert.equal(document.querySelector('input[value="tiered"]'),null);
+  assert.equal(document.querySelectorAll('input[type="radio"]').length,3);
+}));
+
+test('tier gift preview evaluates each tier and includes only the selected tier gifts once', () => harness(async ({vite,render,click,change}) => {
+  const {StorefrontWidget}=await vite.ssrLoadModule('/src/prototype/StorefrontWidget.tsx');
+  const gifts=moduleFor('gifts',[rule('a',2),rule('b',3)]);gifts.style.desktop.layout.cardLayout='tiered';
+  const props={...base,gifts,offerPreview:{state:'ready',products}};await render(StorefrontWidget,props);
+  const tiers=()=>[...document.querySelectorAll('[data-tier-gifts]')];assert.equal(tiers().length,2);
+  const card=(tier,id)=>tiers().find(el=>el.dataset.tierGifts===String(tier)).querySelector(`[data-rule-id="${id}"]`);
+  assert.equal(card(2,'a').dataset.locked,'false');assert.equal(card(2,'b').dataset.locked,'true');assert.equal(card(4,'b').dataset.locked,'false');
+  assert.equal(document.querySelectorAll('[data-offer-receipt-kind="gifts"]').length,2);
+  await click(document.querySelector('button[aria-pressed="false"][class*="tierOption"]'));
+  assert.equal(document.querySelectorAll('[data-offer-receipt-kind="gifts"]').length,1);
+  await click(card(2,'b').querySelector('[data-offer-lock]'));
+  assert.equal(document.querySelectorAll('[data-offer-receipt-kind="gifts"]').length,2);
+  await change(card(2,'a').querySelector('select'),'al');
+  assert.equal(document.querySelectorAll('[data-offer-receipt-kind="gifts"]').length,1);
+  assert.equal(card(2,'a').querySelector('select').value,'al');assert.equal(card(4,'a').querySelector('select').value,'al');
+  await render(StorefrontWidget,{...props,device:'mobile'});assert.equal(tiers().length,0);assert.equal(document.querySelectorAll('[data-offer-kind="gifts"]').length,1);
+}));

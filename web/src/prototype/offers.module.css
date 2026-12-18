@@ -497,3 +497,31 @@
 .rule > legend > .soldOutBadge { margin-inline-start: 6px; vertical-align: middle; }
 .card .variantValue { display: block; min-width: 0; width: 100%; color: var(--offer-variant-color); font-family: inherit; font-size: var(--offer-variant-size); font-weight: var(--offer-variant-weight); line-height: 1.4; overflow-wrap: anywhere; }
 .card[data-offer-orientation="vertical"] .variantValue { text-align: center; }
+
+/* Gifts attached to a quantity tier share its lower edge. */
+.group[data-tier-gifts] { margin:0; background:var(--offer-tier-locked-background,#adadad); color:#171717; }
+.group[data-tier-gifts] .cards { display:grid; grid-template-columns:minmax(0,1fr); gap:0; }
+.group[data-tier-gifts] .card[data-offer-orientation="horizontal"] { display:grid; grid-template-columns:minmax(0,min(18%,var(--offer-image-size))) minmax(0,1fr) auto; align-items:center; gap:8px; padding:6px 8px; border:0; border-radius:0; box-shadow:none; background:transparent; min-height:52px; }
+.group[data-tier-gifts] .card[data-has-image="false"] { grid-template-columns:minmax(0,1fr) auto; }
+.group[data-tier-gifts] .card > .productImage,.group[data-tier-gifts] .card > .imageBlank { grid-column:1; grid-row:1; width:100%; }
+.group[data-tier-gifts] .card > .productDescription { grid-column:2; grid-row:1; min-width:0; }
+.group[data-tier-gifts] .card[data-has-image="false"] > .productDescription { grid-column:1; }
+.group[data-tier-gifts] .card > .tierGiftPrices { grid-column:3; grid-row:1; display:flex; flex-wrap:wrap; justify-content:flex-end; align-items:baseline; gap:4px; font-size:var(--offer-price-size,12px); font-weight:var(--offer-price-weight,600); max-width:150px; }
+.group[data-tier-gifts] .card[data-has-image="false"] > .tierGiftPrices { grid-column:2; }
+.tierGiftPrices del { font-size:var(--offer-compare-price-size,12px); font-weight:var(--offer-compare-price-weight,400); }
+.group[data-tier-gifts] .variantValue { color:var(--offer-tier-variant-color,currentColor); font-size:var(--offer-variant-size,12px); }
+.group[data-tier-gifts][data-show-locked-info="false"] .card[data-locked="true"] > .productDescription,.group[data-tier-gifts][data-show-locked-info="false"] .card[data-locked="true"] > .productImage,.group[data-tier-gifts][data-show-locked-info="false"] .card[data-locked="true"] > .imageBlank { visibility:hidden; }
+.group[data-tier-gifts] .card .lockOverlay { display:grid; grid-template-columns:minmax(0,min(18%,var(--offer-image-size))) minmax(0,1fr); justify-content:start; text-align:start; align-items:center; gap:8px; padding:6px 8px; background:transparent; backdrop-filter:none; -webkit-backdrop-filter:none; padding-inline-end:36%; }
+.group[data-tier-gifts] .card .lockOverlay svg { width:18px; height:24px; justify-self:center; }
+.group[data-tier-gifts] .card .lockOverlay span { justify-self:start; }
+[data-tier-selected="true"] > .group[data-tier-gifts] { color:#fff; background:var(--offer-tier-selected-background,#171717); }
+[data-tier-selected="true"] > .group[data-tier-gifts] .card[data-locked="true"] { background:var(--offer-tier-locked-background,#adadad); color:#171717; }
+[data-tier-selected] > .group[data-tier-gifts]:last-child { border-radius:0 0 7px 7px; overflow:hidden; }
+
+.group[data-tier-gifts][data-show-locked-info="true"] .lockOverlay { inset:6px auto auto 8px; width:24px; height:28px; padding:0; display:block; }
+.group[data-tier-gifts][data-show-locked-info="true"] .lockOverlay span { display:none; }
+
+.group[data-tier-gifts][data-show-locked-info="false"] .card[data-locked="true"] > .productDescription { display:none; }
+
+.group[data-tier-gifts] .card:has(> .badge) { padding-top:calc(var(--offer-badge-size,11px) + 12px); }
+.group[data-tier-gifts] .card > .badge { top:2px; inset-inline-start:auto; inset-inline-end:4px; margin:0; transform:none; }

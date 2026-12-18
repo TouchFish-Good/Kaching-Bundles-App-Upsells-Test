@@ -3,13 +3,13 @@ import { useId, useState } from 'react';
 import type { OfferDeviceStyle, OfferLayout, OfferModuleKind, OfferModuleConfig } from '../../../shared/offer-core.mjs';
 import { campaignText, type CampaignEditorMessageKey } from './campaign-editor-messages';
 import { offerText } from './offer-messages';
-import { offerUiText, offerPriceTitle, offerBadgeRadiusTitle, offerReceiptSavingsTitle, offerEligibleBackgroundTitle } from './offer-ui-copy';
+import { offerUiText, offerPriceTitle, offerBadgeRadiusTitle, offerReceiptSavingsTitle, offerEligibleBackgroundTitle, offerTierLayoutText } from './offer-ui-copy';
 import { OfferColorPicker } from './OfferColorPicker';
 import styles from '../pages/quantity-breaks.module.css';
 import local from './offer-style-editor.module.css';
 
-const layouts = ['stacked', 'horizontal', 'grid', 'list'] as const;
-const layoutColumns = { stacked: 1, horizontal: 3, grid: 2, list: 1 } as const;
+const layouts = ['stacked', 'horizontal', 'grid'] as const;
+const layoutColumns = { stacked: 1, horizontal: 3, grid: 2, tiered: 1 } as const;
 const baseColorFields = [
   { key: 'sectionTitle', label: 'styleColorsectionTitle', fallback: '#171717' },
   { key: 'title', label: null, fallback: '#171717' },
@@ -56,29 +56,31 @@ export function OfferStyleEditor({ value, onChange, locale, kind = 'bundles', di
   const text = (key: Parameters<typeof offerText>[1]) => offerText(locale, key);
   const label = (key: CampaignEditorMessageKey) => campaignText(locale, key);
   const fieldLabel = (key: string, message: string | null) => key === 'eligibleBackground' ? offerEligibleBackgroundTitle(locale) : key.startsWith('locked') ? offerLockText(locale, key === 'lockedBackground' ? 'background' : key === 'lockedText' ? 'text' : 'icon') : key === 'receiptSavings' ? offerReceiptSavingsTitle(locale) : key === 'price' || key === 'comparePrice' ? offerPriceTitle(locale, key === 'comparePrice') : message ? label(message as CampaignEditorMessageKey) : key === 'title' ? offerUiText(locale, 'productTitle') : text(key === 'text' ? 'textColor' : 'background');
-  const cardLayout = value.layout.cardLayout ?? (value.layout.columns === 3 ? 'horizontal' : value.layout.columns === 2 ? 'grid' : 'stacked');
+  const availableLayouts = kind === 'gifts' ? [...layouts, 'tiered' as const] : layouts;
+  const tieredLabel = offerTierLayoutText(locale);
+  const cardLayout = value.layout.cardLayout === 'list' ? 'stacked' : value.layout.cardLayout ?? (value.layout.columns === 3 ? 'horizontal' : value.layout.columns === 2 ? 'grid' : 'stacked');
   const changeLayout = (patch: Partial<OfferLayout>) => onChange({ ...value, layout: { ...value.layout, ...patch } });
   return <div className={`${styles.campaignStyleEditor} ${local.editor}`}>
     <fieldset className={styles.styleGroup}>
       <legend>{text('layout')}</legend>
       <div className={styles.styleLayoutChoices}>
-        {layouts.map((layout) => <label className={styles.styleLayoutChoice} key={layout}>
-          <input type="radio" name={`${id}-layout`} value={layout} aria-label={label(`styleLayout${layout}`)} checked={cardLayout === layout} onChange={() => changeLayout({ cardLayout: layout, columns: layoutColumns[layout] })} />
-          <span className={styles.styleLayoutThumbnail} data-layout={layout} aria-hidden="true"><i /><i /><i /></span>
-          <span className={styles.srOnly}>{label(`styleLayout${layout}`)}</span>
+        {availableLayouts.map((layout) => <label className={styles.styleLayoutChoice} key={layout}>
+          <input type="radio" name={`${id}-layout`} value={layout} aria-label={layout === 'tiered' ? tieredLabel : label(`styleLayout${layout}`)} checked={cardLayout === layout} onChange={() => changeLayout({ cardLayout: layout, columns: layoutColumns[layout], ...(layout === 'tiered' ? { mode: 'grid' } : {}) })} />
+          <span className={styles.styleLayoutThumbnail} data-layout={layout} aria-hidden="true">{layout === 'tiered' ? <TierGiftLayoutIcon /> : <><i /><i /><i /></>}</span>
+          <span className={styles.srOnly}>{layout === 'tiered' ? tieredLabel : label(`styleLayout${layout}`)}</span>
         </label>)}
       </div>
       <div className={local.displayControls} data-offer-display-controls>
-        <label className={local.carousel}><span>{text('carousel')}</span><button type="button" role="switch" aria-label={text('carousel')} aria-checked={value.layout.mode === 'carousel'} onClick={() => changeLayout({ mode: value.layout.mode === 'carousel' ? 'grid' : 'carousel' })}><span /></button></label>
+        {cardLayout !== 'tiered' && <label className={local.carousel}><span>{text('carousel')}</span><button type="button" role="switch" aria-label={text('carousel')} aria-checked={value.layout.mode === 'carousel'} onClick={() => changeLayout({ mode: value.layout.mode === 'carousel' ? 'grid' : 'carousel' })}><span /></button></label>}
         {onDisplayChange && <label className={local.carousel}><span>{offerLockText(locale, 'hide')}</span><button type="button" role="switch" data-offer-hide-locked aria-label={offerLockText(locale, 'hide')} aria-checked={display?.hideUntilUnlocked ?? false} onClick={() => onDisplayChange({showImage: true, labelPosition: 'corner', ...display, hideUntilUnlocked: !display?.hideUntilUnlocked})}><span /></button></label>}
         {onDisplayChange && <label className={local.carousel}><span>{offerLockText(locale, 'showInfo')}</span><button type="button" role="switch" data-offer-show-locked-info aria-label={offerLockText(locale, 'showInfo')} aria-checked={display?.showLockedProductInfo ?? false} onClick={() => onDisplayChange({showImage: true, labelPosition: 'corner', ...display, showLockedProductInfo: !display?.showLockedProductInfo})}><span /></button></label>}
-        {!display?.showLockedProductInfo && <div className={local.lockBlur}><label className={local.field}><span className={local.blurHeading}>{offerLockText(locale, 'blur')} <output>{value.lock?.blurPx ?? 5}px</output></span>
+        {cardLayout !== 'tiered' && !display?.showLockedProductInfo && <div className={local.lockBlur}><label className={local.field}><span className={local.blurHeading}>{offerLockText(locale, 'blur')} <output>{value.lock?.blurPx ?? 5}px</output></span>
           <input data-offer-lock-blur aria-label={offerLockText(locale, 'blur')} type="range" min="0" max="20" value={value.lock?.blurPx ?? 5} onChange={event => onChange({...value, lock: {blurPx: Number(event.target.value)}})} />
         </label></div>}
       </div>
-      {!display?.showLockedProductInfo && /^#[0-9a-f]{6}(ff)?$/i.test(value.colors?.lockedBackground ?? '#eeeeee80') && <small>{offerLockText(locale, 'opaque')}</small>}
+      {cardLayout !== 'tiered' && !display?.showLockedProductInfo && /^#[0-9a-f]{6}(ff)?$/i.test(value.colors?.lockedBackground ?? '#eeeeee80') && <small>{offerLockText(locale, 'opaque')}</small>}
       <div className={`${styles.styleFieldGrid} ${local.dimensions}`}>
-        {(['columnGapPx', 'rowGapPx'] as const).map((key, i) => <label className={local.field} key={key}><span className={local.blurHeading}>{text(i ? 'rowGap' : 'columnGap')} <output>{value.layout[key]}px</output></span>
+        {cardLayout !== 'tiered' && (['columnGapPx', 'rowGapPx'] as const).map((key, i) => <label className={local.field} key={key}><span className={local.blurHeading}>{text(i ? 'rowGap' : 'columnGap')} <output>{value.layout[key]}px</output></span>
           <input aria-label={text(i ? 'rowGap' : 'columnGap')} type="range" min="0" max="128" value={value.layout[key]} onChange={(event) => changeLayout({ [key]: Number(event.target.value) })} />
         </label>)}
         {(['sizePx', 'radiusPx'] as const).map((key, i) => <label className={local.field} key={key}><span className={local.blurHeading}>{text(i ? 'radius' : 'imageSize')} <output>{value.image[key]}px</output></span>
@@ -116,4 +118,15 @@ export function OfferStyleEditor({ value, onChange, locale, kind = 'bundles', di
       })}</div>
     </fieldset>
   </div>;
+}
+
+// Decoded from the merchant-supplied 70×28 SVG layout reference.
+function TierGiftLayoutIcon() {
+  return <svg width="70" height="28" viewBox="0 0 70 28" fill="none" aria-hidden="true">
+    <path d="M.5 12.5V.5H69.5V12.5" fill="white" stroke="#008060" />
+    <rect x="4" y="4" width="16" height="2" rx="1" fill="#008060" />
+    <rect x="4" y="8" width="16" height="1" rx=".5" fill="#BFDFD7" />
+    <rect x="58" y="4" width="8" height="2" rx="1" fill="#008060" />
+    {[13,18,23].map(y=><g key={y}><rect y={y} width="70" height="5" fill="#008060" /><rect x="4" y={y+2} width="16" height="1" rx=".5" fill="white" /><rect x="58" y={y+2} width="8" height="1" rx=".5" fill="white" /></g>)}
+  </svg>;
 }

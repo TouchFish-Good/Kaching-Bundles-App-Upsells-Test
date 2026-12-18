@@ -15,3 +15,5 @@
 .editor .displayControls .carousel { min-width: 0; margin: 0; }
 .lockBlur { min-width: 0; }
 .blurHeading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.editor [data-layout="tiered"] { display:flex; align-items:center; justify-content:center; }
+.editor [data-layout="tiered"] svg { width:100%; max-width:90px; height:auto; }

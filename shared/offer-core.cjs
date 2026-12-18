@@ -114,7 +114,7 @@ function validateOfferModule(raw, kind, tiers) {
     if (!keys(style, ['layout','image','colors','typography','card','badge','lock'], path, errors, ['colors','typography','card','badge','lock'])) continue;
     if (keys(style.layout, ['mode','columns','columnGapPx','rowGapPx','cardLayout'], `${path}.layout`, errors, ['cardLayout'])) {
       if (!['grid','carousel'].includes(style.layout.mode) || ![1,2,3].includes(style.layout.columns)) errors.push(`${path} invalid layout.`);
-      if (style.layout.cardLayout !== undefined && !['stacked','horizontal','grid','list'].includes(style.layout.cardLayout)) errors.push(`${path}.layout.cardLayout is invalid.`);
+      if (style.layout.cardLayout !== undefined && !['stacked','horizontal','grid','list', ...(kind === 'gifts' ? ['tiered'] : [])].includes(style.layout.cardLayout)) errors.push(`${path}.layout.cardLayout is invalid.`);
       for (const key of ['columnGapPx','rowGapPx']) if (!integer(style.layout[key], 0, 128)) errors.push(`${path}.${key} must be 0–128px.`);
     }
     if (keys(style.image, ['sizePx','radiusPx'], `${path}.image`, errors)) {

@@ -20,3 +20,13 @@ test('invalid savings switches and card radii cannot be persisted',()=>{
  assert.ok(core.validateOfferModule(value,'gifts',campaign().tiers).length);
  }
 });
+
+test('tier-attached gift layout survives device style normalization but bundles cannot use it',()=>{
+ for(const device of ['desktop','mobile']){
+  const gifts=moduleConfig('gifts');gifts.style[device].layout.cardLayout='tiered';
+  assert.deepEqual(core.validateOfferModule(gifts,'gifts',campaign().tiers),[]);
+  assert.equal(core.normalizeOfferModule(gifts,'gifts').style[device].layout.cardLayout,'tiered');
+  const bundles=moduleConfig('bundles');bundles.style[device].layout.cardLayout='tiered';
+  assert.ok(core.validateOfferModule(bundles,'bundles').some(error=>error.includes('cardLayout')));
+ }
+});

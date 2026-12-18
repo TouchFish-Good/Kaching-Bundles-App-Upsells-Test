@@ -274,3 +274,23 @@ test('legacy and single-enabled module public responses keep compatible module s
  }
  const local=await savedShop();try{const response=await local.response();assert.deepEqual(response.campaign.offerModuleOrder,['gifts','bundles']);}finally{local.database.close()}
 });
+
+test('tier gift layout persists through D1 and public projection without duplicating real theme cart gifts', async()=>{
+ const local=await savedShop({mutate(campaign){
+  campaign.gifts.style.desktop.layout.cardLayout='tiered';
+  campaign.gifts.style.mobile.layout.cardLayout='tiered';
+ }});
+ try{
+  const response=await local.response();
+  for(const device of ['desktop','mobile'])assert.equal(response.campaign.gifts.style[device].layout.cardLayout,'tiered');
+  assert.equal(Object.hasOwn(local.rule.gifts,'style'),false);
+  for(const quantity of [2,4]){
+   const {h,batch}=await cartFromPublic(response,quantity);
+   assert.equal(h.block.querySelectorAll('.qb-tier [data-tier-gifts]').length,3);
+   const gifts=batch.filter(item=>item.properties.some(p=>p.name==='_qb_role' && p.value==='gift'));
+   assert.equal(gifts.length,quantity===2?1:2);
+   assert.ok(gifts.every(item=>item.quantity===1));
+   assert.equal(evaluate(local.rule,batch).length,quantity===2?3:4);
+  }
+ }finally{local.database.close();}
+});
