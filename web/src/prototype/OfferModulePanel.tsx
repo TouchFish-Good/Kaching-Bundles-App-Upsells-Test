@@ -26,7 +26,7 @@ import { ProductSoldOutBadge } from "./ProductSoldOutBadge";
 import { OfferTriggerEditor } from "./OfferTriggerEditor";
 import { OfferStyleEditor } from "./OfferStyleEditor";
 import { offerText, unpublishedProductLabel } from "./offer-messages";
-import { offerRefinementText, offerGiftLabelVariables, offerBundleLabelVariables } from "./offer-ui-copy";
+import { offerRefinementText, offerGiftLabelVariables, offerBundleLabelVariables, offerBundleDiscountTypeTitle } from "./offer-ui-copy";
 import { formatMoneyInput, parseMoney } from "./money";
 import { campaignText } from "./campaign-editor-messages";
 import type { MarketsResponse } from "./market-config";
@@ -440,7 +440,7 @@ export function OfferModulePanel({
                   {kind === "bundles" && (
                     <>
                       <label>
-                        {text("discount")}
+                        {offerBundleDiscountTypeTitle(locale)}
                         <select
                           value={rule.discountType}
                           onChange={(e) => {

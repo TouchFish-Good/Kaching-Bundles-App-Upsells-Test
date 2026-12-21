@@ -215,7 +215,7 @@
           section.style.setProperty('--qb-offer-'+key+'-size',`${device.typography?.[field]?.sizePx || size}px`);
           section.style.setProperty('--qb-offer-'+key+'-weight',String(device.typography?.[field]?.weight || (['comparePrice','savings','variant'].includes(field)?400:600)));
         }
-        section.style.setProperty('--qb-offer-eligible-background',device.colors?.eligibleBackground ?? '#ecfdf5');
+        section.style.setProperty('--qb-offer-eligible-background',device.colors?.eligibleBackground ?? '#ffffff');
         if(inline)section.style.setProperty('--qb-offer-tier-variant-color',device.colors?.variant ?? device.colors?.text ?? 'currentColor');
         const layout=['stacked','list','tiered'].includes(device.layout.cardLayout)?{...device.layout,columns:1}:device.layout;
         let effectiveColumns=OfferCore.effectiveOfferColumns(width,layout);

@@ -2152,3 +2152,12 @@ Removed theme refresh after merchant-only source updates. Successful response st
 - 尚未提交、推送或部署。拟提交：fix: apply three columns to bundle layout choices。
 
 - 用户已明确授权本批styleLayoutChoices三列、误改表单恢复、设计／进度文档及验收资料一起推送并部署测试前端／Worker。正式环境不改；实际提交hash和线上版本以交付回执为准。
+
+### 捆绑文案区分／已达条件默认白色（已获测试发布授权）
+
+- 标签变量按钮改回优惠文案；捆绑类型选择器标题改为优惠类型，复用16语言。实际变量、商家文案和保存内容不变。
+- 默认已达条件背景改为#ffffff，样式面板／预览／2.1／3.0运行时及档位内CSS兜底同步，保留显式自定义色。无业务金额、接口、Function、数据迁移或焦点CSS改动。
+- Chrome简中／英语×桌面／手机共4组React、两代原生×两种宽度×普通／档位内共8组通过；默认白色、自定义色、变量插入均验证，模拟目录及接口，无真实店铺操作。已查看设置和预览[截图／文件清单](local/offer-wording-white-background/README.md)。
+- 前端39项＋原生30项＝69项相关测试通过，web生产构建、主题同步和diff检查通过。低影响调整未新增重复测试。未提交、推送或部署。拟提交：style: clarify bundle labels and use white offer backgrounds。
+
+- 用户已明确授权本批文案、默认背景、两代组件代码和验收文档一起推送测试分支，并部署测试前端／Worker。正式环境不改，组件仍由用户发布；实际提交hash和线上版本以交付回执为准。

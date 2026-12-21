@@ -503,7 +503,7 @@
 /* Gifts attached to a quantity tier share its lower edge. */
 .group[data-tier-gifts] { margin:0; background:transparent; color:var(--offer-text,#171717); }
 .group[data-tier-gifts] .cards { display:grid; grid-template-columns:minmax(0,1fr); gap:0; }
-.group[data-tier-gifts] .card[data-offer-orientation="horizontal"] { display:grid; grid-template-columns:minmax(0,min(18%,var(--offer-image-size))) minmax(0,1fr); align-items:center; gap:8px; padding:6px 8px; border:0; border-radius:0; box-shadow:none; background:var(--offer-eligible-background,#ecfdf5); min-height:52px; }
+.group[data-tier-gifts] .card[data-offer-orientation="horizontal"] { display:grid; grid-template-columns:minmax(0,min(18%,var(--offer-image-size))) minmax(0,1fr); align-items:center; gap:8px; padding:6px 8px; border:0; border-radius:0; box-shadow:none; background:var(--offer-eligible-background,#ffffff); min-height:52px; }
 .group[data-tier-gifts] .card[data-has-image="false"] { grid-template-columns:minmax(0,1fr); }
 .group[data-tier-gifts] .card > .productImage,.group[data-tier-gifts] .card > .imageBlank { grid-column:1; grid-row:1; width:100%; }
 .group[data-tier-gifts] .card > .productDescription { grid-column:2; grid-row:1; min-width:0; }

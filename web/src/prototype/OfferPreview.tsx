@@ -179,7 +179,7 @@ function OfferGroup({
     "--offer-lock-filter": group.module.display?.showLockedProductInfo ? "none" : `blur(${style.lock?.blurPx ?? 5}px)`,
     "--offer-locked-content-opacity": group.module.display?.showLockedProductInfo ? 1 : .5,
     "--offer-background": style.colors?.background ?? "#ffffff",
-    "--offer-eligible-background": style.colors?.eligibleBackground ?? "#ecfdf5",
+    "--offer-eligible-background": style.colors?.eligibleBackground ?? "#ffffff",
     "--offer-text": style.colors?.text ?? "#171717",
     "--offer-title-size": `${style.typography?.title?.sizePx ?? 14}px`,
     "--offer-title-weight": style.typography?.title?.weight ?? 600,

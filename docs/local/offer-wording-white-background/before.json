@@ -1,0 +1,110 @@
+[
+  {
+    "surface": "React",
+    "width": 1440,
+    "locale": "zh-Hans",
+    "title": "优惠",
+    "wording": "优惠类型",
+    "backgrounds": {
+      "gifts": {
+        "background": "rgb(236, 253, 245)",
+        "token": "#ecfdf5"
+      },
+      "bundles": {
+        "background": "rgb(236, 253, 245)",
+        "token": "#ecfdf5"
+      }
+    }
+  },
+  {
+    "surface": "React",
+    "width": 1440,
+    "locale": "en",
+    "title": "Discount",
+    "wording": "Discount type",
+    "backgrounds": {
+      "gifts": {
+        "background": "rgb(236, 253, 245)",
+        "token": "#ecfdf5"
+      },
+      "bundles": {
+        "background": "rgb(236, 253, 245)",
+        "token": "#ecfdf5"
+      }
+    }
+  },
+  {
+    "surface": "React",
+    "width": 390,
+    "locale": "zh-Hans",
+    "title": "优惠",
+    "wording": "优惠类型",
+    "backgrounds": {
+      "gifts": {
+        "background": "rgb(236, 253, 245)",
+        "token": "#ecfdf5"
+      },
+      "bundles": {
+        "background": "rgb(236, 253, 245)",
+        "token": "#ecfdf5"
+      }
+    }
+  },
+  {
+    "surface": "React",
+    "width": 390,
+    "locale": "en",
+    "title": "Discount",
+    "wording": "Discount type",
+    "backgrounds": {
+      "gifts": {
+        "background": "rgb(236, 253, 245)",
+        "token": "#ecfdf5"
+      },
+      "bundles": {
+        "background": "rgb(236, 253, 245)",
+        "token": "#ecfdf5"
+      }
+    }
+  },
+  {
+    "surface": "2.1",
+    "width": 1440,
+    "layout": "stacked"
+  },
+  {
+    "surface": "2.1",
+    "width": 1440,
+    "layout": "tiered"
+  },
+  {
+    "surface": "3.0",
+    "width": 1440,
+    "layout": "stacked"
+  },
+  {
+    "surface": "3.0",
+    "width": 1440,
+    "layout": "tiered"
+  },
+  {
+    "surface": "2.1",
+    "width": 390,
+    "layout": "stacked"
+  },
+  {
+    "surface": "2.1",
+    "width": 390,
+    "layout": "tiered"
+  },
+  {
+    "surface": "3.0",
+    "width": 390,
+    "layout": "stacked"
+  },
+  {
+    "surface": "3.0",
+    "width": 390,
+    "layout": "tiered"
+  }
+]

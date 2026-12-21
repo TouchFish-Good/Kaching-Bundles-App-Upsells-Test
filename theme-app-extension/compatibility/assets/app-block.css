@@ -355,7 +355,7 @@
 .quantity-breaks-app-block .qb-tier > .qb-offers { margin:0; border-radius:0 0 var(--qb-card-radius,8px) var(--qb-card-radius,8px); overflow:hidden; }
 .quantity-breaks-app-block [data-tier-gifts] { margin:0; background:transparent; color:var(--qb-offer-text,#171717); }
 .quantity-breaks-app-block [data-tier-gifts] .qb-offer-grid { display:grid; grid-template-columns:minmax(0,1fr); gap:0; }
-.quantity-breaks-app-block [data-tier-gifts] .qb-offer-grid .qb-offer-card[data-offer-role="gift"] { display:grid; grid-template-columns:minmax(0,min(18%,var(--qb-offer-image-size))) minmax(0,1fr); align-items:center; gap:8px; padding:6px 8px; border:0; border-radius:0; box-shadow:none; background:var(--qb-offer-eligible-background,#ecfdf5); min-height:52px; }
+.quantity-breaks-app-block [data-tier-gifts] .qb-offer-grid .qb-offer-card[data-offer-role="gift"] { display:grid; grid-template-columns:minmax(0,min(18%,var(--qb-offer-image-size))) minmax(0,1fr); align-items:center; gap:8px; padding:6px 8px; border:0; border-radius:0; box-shadow:none; background:var(--qb-offer-eligible-background,#ffffff); min-height:52px; }
 .quantity-breaks-app-block [data-tier-gifts] .qb-offer-grid .qb-offer-card[data-has-image="false"] { grid-template-columns:minmax(0,1fr); }
 .quantity-breaks-app-block [data-tier-gifts] .qb-offer-card > .qb-offer-image { grid-column:1; grid-row:1; width:100%; }
 .quantity-breaks-app-block [data-tier-gifts] .qb-offer-card > .qb-offer-content { grid-column:2; grid-row:1; min-width:0; }

@@ -37,7 +37,7 @@ export function OfferStyleEditor({ value, onChange, locale, kind = 'bundles', di
     ]),
     { key: 'border', label: 'styleColorcardBorder', fallback: '#dedede' },
     { key: 'selectedBorder', label: 'styleColorborder', fallback: '#171717' },
-    { key: 'eligibleBackground', label: null, fallback: '#ecfdf5' },
+    { key: 'eligibleBackground', label: null, fallback: '#ffffff' },
     { key: 'lockedBackground', label: null, fallback: '#eeeeee80' },
     { key: 'lockedText', label: null, fallback: '#667085' },
     { key: 'lockedIcon', label: null, fallback: '#667085' },

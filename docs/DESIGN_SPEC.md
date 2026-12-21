@@ -1,3 +1,9 @@
+## 捆绑配置／标签文案与白色默认背景（本批最新规则）
+
+捆绑标签变量按钮{discount_text}显示“优惠文案”；捆绑配置的优惠类型下拉框上方显示“优惠类型”。二者分别使用既有16语言文案，英文Discount text／Discount type。此处取代下文将变量按钮命名为优惠类型的旧约定，不修改实际可编辑优惠文案或标签内容。
+
+赠品与捆绑的已达条件卡片默认背景为#ffffff，样式面板、React预览及2.1／3.0原生的兜底值一致，档位内赠品CSS兜底也改为白色。显式保存的自定义eligibleBackground值保留，既有记录仅在缺少此项时使用新默认色，不进行配置批量重写。[文件和验收](local/offer-wording-white-background/README.md)。
+
 ## 捆绑样式布局选项三列（用户澄清后的最新规则）
 
 用户明确目标为styleLayoutChoices布局图标选择区。仅捆绑使用grid-template-columns:repeat(3,minmax(0,1fr))，三个选项等宽排满整行；赠品保留四列。此前误改的捆绑配置表单恢复两列，360px以下保留既有单列；指定档位仍独占整行并换行。商品卡片本身继续按原布局配置和响应式规则显示。[验收及截图](local/bundle-layout-choices/README.md)。本节撤销原“捆绑配置表单三列”的错误约定。

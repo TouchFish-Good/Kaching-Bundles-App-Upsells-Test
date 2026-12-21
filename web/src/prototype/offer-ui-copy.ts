@@ -142,7 +142,7 @@ export function offerBundleLabelVariables(locale: string) {
  const lower = locale.toLowerCase();
  const language = lower.startsWith('zh-hant') || lower === 'zh-tw' ? 'zh-hant' : lower.startsWith('zh') ? 'zh-hans' : lower.startsWith('pt') ? 'pt-br' : lower.split('-')[0];
  const titles = bundleLabelTitles[language] ?? bundleLabelTitles.en;
- return [{token: '{discount_text}', title: bundleDiscountTypeTitles[language] ?? bundleDiscountTypeTitles.en}, ...['{saving_amount}', '{discount_value}'].map((token, index) => ({token, title: titles[index]}))];
+ return [offerGiftLabelVariables(locale)[2], ...['{saving_amount}', '{discount_value}'].map((token, index) => ({token, title: titles[index]}))];
 }
 
 const bundleDiscountTypeTitles: Record<string, string> = {
@@ -151,3 +151,9 @@ const bundleDiscountTypeTitles: Record<string, string> = {
  sv: 'Rabattyp', tr: 'İndirim türü', 'pt-br': 'Tipo de desconto', ja: '割引タイプ',
  id: 'Jenis diskon', ms: 'Jenis diskaun', th: 'ประเภทส่วนลด', vi: 'Loại giảm giá',
 };
+
+export function offerBundleDiscountTypeTitle(locale: string): string {
+ const lower = locale.toLowerCase();
+ const language = lower.startsWith('zh-hant') || lower === 'zh-tw' ? 'zh-hant' : lower.startsWith('zh') ? 'zh-hans' : lower.startsWith('pt') ? 'pt-br' : lower.split('-')[0];
+ return bundleDiscountTypeTitles[language] ?? bundleDiscountTypeTitles.en;
+}
