@@ -2084,3 +2084,12 @@ Removed theme refresh after merchant-only source updates. Successful response st
 - 前端相关50项通过，最后布局修改后相关4项复测通过，原生18项最终通过；Worker翻译校验3项和类型检查、web构建、Worker dry-run、主题同步检查通过。主题全量274／277，三项仍为已确认历史失败，Cloudflare集成环境限制有保留记录。
 - 已实际Chrome检查桌面／手机、两代主题和真实React组件，模拟旧Locked55翻译不会显示，翻译页不再提供该项，其他文案可保存；参考／结果截图和限制见[记录](local/remove-locked-copy/README.md)。无线上商家数据写入。
 - 用户明确授权合并以上所有修改推送测试分支并部署测试Worker／前端。拟提交：fix: remove locked storefront copy and align label controls。SHOPLINE组件仍由用户发布；正式环境无改动，实际提交和版本以交付回执为准。
+
+### 多列下拉框与第四布局锁定区域居中（本地已完成，未推送）
+
+- 多列赠品／捆绑下拉框父容器居中，保留fit-content／select100%；第四布局取消横向及避让信息的独立行，复用上图标、下标签的居中遮罩。必要最小内容高度保证图标标签不裁切，无48px底部避让留白，Locked不恢复。
+- 仅修改预览、public和生成2.1三份CSS，设计说明及进度同步；新增[截图与测量](local/centered-offer-controls/README.md)。无焦点CSS改动、无JS／Worker修改、无删除文件。
+- 实际浏览器检查1440px／390px、两列／三列、两模块、信息开／关、React及2.1／3.0，几何测量居中与边界通过，未发现横向溢出或pageerror；已查看手机结果。已有四项锁定交互测试、主题同步检查及web构建通过，未新增测试。
+- 仅测试目录本地更新，未提交、推送或部署。拟提交：style: center offer dropdowns and tier gift locks。
+
+- 用户已明确授权本批居中CSS、设计／进度文档及截图验收记录一起推送至测试分支codex/gifts-bundles-test，并部署测试Worker／前端。两代主题CSS一并提交，仍由用户发布组件；正式环境不改动。实际提交、部署版本和线上资源核验以交付回执为准。
