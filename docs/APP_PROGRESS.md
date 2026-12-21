@@ -2070,3 +2070,17 @@ Removed theme refresh after merchant-only source updates. Successful response st
 - 保留用户本轮横向图片grid-row:1 / 1及30×30锁图标CSS，并同步原生锁尺寸。普通带标签锁卡保留足够高度避免图标压缩。无焦点CSS变化。
 - 浏览器已实测桌面／手机、四布局、两信息开关、预览和两代组件，图文无重叠，解锁及重选保留款式正常。参考和结果截图、测量见[验收记录](local/gift-lock-presentation/README.md)。相关74项原生和6项React测试通过；全量保留已确认的13项web／3项主题历史失败，Worker集成环境限制仍有记录。本批构建、同步、类型检查及33项Worker定向测试通过。
 - 用户已明确授权本批所有代码、语言资源、CSS与验收文档合并推送测试分支codex/gifts-bundles-test并部署测试Worker／前端。拟提交：feat: add gift label variables and refine locked offer presentation。Shopline组件仍由用户发布，正式环境不改；实际提交和部署以最终交付回执为准。
+
+### 赠品标签变量按钮移至标题右侧（本地已完成，未推送）
+
+- OfferModulePanel将labelVariables移到标签标题右侧，输入框在下方；使用useId为标题／输入框建立唯一关联。CSS保留窄屏右侧换行，无焦点伪类变更。
+- 实际Chrome检查中英、1440px／390px、变量插入及点击标签聚焦，未出现页面溢出／pageerror；已查看桌面／手机截图。现有两项相关测试及web构建通过，无新增测试。
+- 代码、样式、设计说明和本进度文档已更新，新增[截图验收记录](local/gift-label-header/README.md)及四张参考／结果截图，无删除。仅测试目录本地更新，未提交、推送或部署。拟提交：style: place gift label variables beside the field title。
+
+### 移除Locked55／Locked文案并合并CSS及标签标题行（已授权推送、部署测试环境）
+
+- 删除React与两代主题的可见锁定文字及其翻译清单／默认值；旧widget.offer_locked继续接受读取兼容，不影响其他已存翻译。保留锁图标、赠品标签和点击解锁。
+- 合并上一批labelVariables位于标签标题右侧的改动、用户本轮紧凑CSS；不恢复删掉的固定高度／预留padding。第四布局开启商品信息时改为自然行布局，避免锁行遮住标题，标题与锁行均可点击解锁。
+- 前端相关50项通过，最后布局修改后相关4项复测通过，原生18项最终通过；Worker翻译校验3项和类型检查、web构建、Worker dry-run、主题同步检查通过。主题全量274／277，三项仍为已确认历史失败，Cloudflare集成环境限制有保留记录。
+- 已实际Chrome检查桌面／手机、两代主题和真实React组件，模拟旧Locked55翻译不会显示，翻译页不再提供该项，其他文案可保存；参考／结果截图和限制见[记录](local/remove-locked-copy/README.md)。无线上商家数据写入。
+- 用户明确授权合并以上所有修改推送测试分支并部署测试Worker／前端。拟提交：fix: remove locked storefront copy and align label controls。SHOPLINE组件仍由用户发布；正式环境无改动，实际提交和版本以交付回执为准。

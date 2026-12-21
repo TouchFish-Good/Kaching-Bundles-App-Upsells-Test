@@ -15,19 +15,21 @@ test('unselected bundle and locked gift hide variant dropdowns and retain the la
  gift().querySelector('.qb-offer-lock').click();assert.ok(gift().querySelector('select'));
 });
 
-for(const showInfo of [false,true])test(`tier gift lock shows its own resolved badge after Locked with product information ${showInfo}`,async()=>{
+for(const showInfo of [false,true])test(`tier gift lock shows its own resolved badge beside its icon without status text with product information ${showInfo}`,async()=>{
  const campaign=offerCampaign();campaign.gifts.items[0].trigger.quantity=5;campaign.gifts.items[0].label='{discount_text} {price}';
  campaign.tiers.push({tierId:'t6',quantity:6,discountType:'none'});campaign.gifts.display.showLockedProductInfo=showInfo;
  for(const device of ['desktop','mobile'])campaign.gifts.style[device].layout.cardLayout='tiered';
  const h=setupOffers({campaign});await h.theme.mountBlock(h.block);
  const card=()=>h.block.querySelector('[data-tier-id="t6"] [data-offer-rule="a"]');
  const lock=card().querySelector('.qb-offer-lock');
- assert.deepEqual([...lock.children].map(el=>el.tagName.toLowerCase()),['svg','span','span']);
- assert.equal(lock.querySelector('[data-offer-lock-text]').textContent,'Locked');
+ assert.deepEqual([...lock.children].map(el=>el.tagName.toLowerCase()),['svg','span']);
+ assert.equal(!!lock.querySelector('[data-offer-lock-text]'),false);
+ assert.doesNotMatch(lock.textContent,/Locked/);
  assert.equal(lock.querySelector('[data-offer-lock-badge]').textContent,'Free $20.00');
  assert.equal(card().querySelectorAll('.qb-offer-content .qb-offer-label-below').length,0);
  assert.equal(!!card().querySelector('select'),false);
- lock.click();assert.equal(!!card().querySelector('.qb-offer-lock'),false);
+ if(showInfo)card().querySelector('.qb-offer-title').click();else lock.click();
+ assert.equal(!!card().querySelector('.qb-offer-lock'),false);
  assert.equal(card().querySelector('.qb-offer-label-below').textContent,'Free $20.00');assert.ok(card().querySelector('select'));
 });
 

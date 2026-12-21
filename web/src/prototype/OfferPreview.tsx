@@ -341,6 +341,10 @@ const OfferCard = memo(function OfferCard({card, group, inline, selection, colum
                 role={cardChoice ? "group" : undefined}
                 aria-label={cardChoice ? card.product?.title ?? text("bundles") : undefined}
                 onClick={(event) => {
+                  if (!bundle && inline && !card.eligible && group.module.display?.showLockedProductInfo && unlock && !(event.target as Element).closest("input, select, option, button, label, a")) {
+                    onUnlock(unlock.quantity);
+                    return;
+                  }
                   if (!bundle || (event.target as Element).closest("input, select, option, button, label, a")) return;
                   choose();
                   event.currentTarget.querySelector<HTMLInputElement>('input[type="checkbox"]')?.focus();
@@ -416,7 +420,7 @@ const OfferCard = memo(function OfferCard({card, group, inline, selection, colum
                   if (!unlock) return;
                   onUnlock(unlock.quantity);
                   if (group.kind === "bundles") selection.select(group.module, card.rule, true);
-                }}><svg width="42" height="56" viewBox="0 0 48 56" aria-hidden="true"><path d="M12 23V15a12 12 0 0 1 24 0v8" fill="none" stroke="currentColor" strokeWidth="5" /><path d="M7 22h34a4 4 0 0 1 4 4v26a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V26a4 4 0 0 1 4-4Z M24 30a4.5 4.5 0 0 0-2.5 8.24L19.5 45h9l-2-6.76A4.5 4.5 0 0 0 24 30Z" fill="currentColor" fillRule="evenodd" /></svg>{renderStorefrontCopy("widget.offer_locked", translations) && <span className={styles.lockText} data-offer-lock-text>{renderStorefrontCopy("widget.offer_locked", translations)}</span>}{lockBadge && <span className={`${styles.inlineBadge} ${styles.lockBadge}`} data-offer-lock-badge>{lockBadge}</span>}</button>}
+                }}><svg width="42" height="56" viewBox="0 0 48 56" aria-hidden="true"><path d="M12 23V15a12 12 0 0 1 24 0v8" fill="none" stroke="currentColor" strokeWidth="5" /><path d="M7 22h34a4 4 0 0 1 4 4v26a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V26a4 4 0 0 1 4-4Z M24 30a4.5 4.5 0 0 0-2.5 8.24L19.5 45h9l-2-6.76A4.5 4.5 0 0 0 24 30Z" fill="currentColor" fillRule="evenodd" /></svg>{lockBadge && <span className={`${styles.inlineBadge} ${styles.lockBadge}`} data-offer-lock-badge>{lockBadge}</span>}</button>}
               </article>
             );
 }, (before, after) => before.renderKey === after.renderKey);

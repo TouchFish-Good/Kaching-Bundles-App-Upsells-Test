@@ -194,15 +194,11 @@ function baseLocale(locale: string): string {
 const bundleCartLabels: Record<string,string> = {
  en:'Bundled products',id:'Produk bundel',ms:'Produk pakej',ar:'منتجات الحزمة',bg:'Продукти в комплект',cs:'Produkty v sadě',da:'Produkter i pakken',de:'Bundle-Produkte',el:'Προϊόντα πακέτου',es:'Productos del paquete',et:'Komplekti tooted',fi:'Pakettituotteet',fr:'Produits du lot',hi:'बंडल उत्पाद',hr:'Proizvodi u paketu',hu:'Csomagtermékek',it:'Prodotti del pacchetto',ja:'セット商品',ko:'묶음 상품',lt:'Rinkinio prekės',lv:'Komplekta preces',nb:'Pakkeprodukter',nl:'Bundelproducten',pl:'Produkty w zestawie','pt-br':'Produtos do pacote','pt-pt':'Produtos do conjunto',ro:'Produse din pachet',ru:'Товары в комплекте',sk:'Produkty v súprave',sl:'Izdelki v paketu',sv:'Paketprodukter',th:'สินค้าในชุด',tr:'Paket ürünleri',uk:'Товари в комплекті',vi:'Sản phẩm theo bộ','zh-hans':'捆绑商品','zh-hant':'捆綁商品'
 };
-const lockedLabels: Record<string,string> = {
- en:'Locked',ar:'مقفل',bg:'Заключено',cs:'Uzamčeno',da:'Låst',de:'Gesperrt',el:'Κλειδωμένο',es:'Bloqueado',et:'Lukustatud',fi:'Lukittu',fr:'Verrouillé',hi:'लॉक है',hr:'Zaključano',hu:'Zárolva',id:'Terkunci',it:'Bloccato',ja:'未解放',ko:'잠김',lt:'Užrakinta',lv:'Bloķēts',ms:'Dikunci',nb:'Låst',nl:'Vergrendeld',pl:'Zablokowane','pt-br':'Bloqueado','pt-pt':'Bloqueado',ro:'Blocat',ru:'Заблокировано',sk:'Zamknuté',sl:'Zaklenjeno',sv:'Låst',th:'ล็อกอยู่',tr:'Kilitli',vi:'Đã khóa','zh-hans':'未解锁','zh-hant':'未解鎖'
-};
 export function initialTranslationDraft(locale: string, saved: StorefrontTranslations): StorefrontTranslations {
   const localized = defaults[baseLocale(locale)];
   const resolvedLocale = baseLocale(locale);
   const extras: Partial<Record<string,string>> = {
     'widget.gifts.discount_text': themeWidgetDefaults[resolvedLocale as keyof typeof themeWidgetDefaults]?.app_block.widget.gift_discount_text ?? 'Free',
-    'widget.offer_locked': lockedLabels[resolvedLocale] ?? 'Locked',
     'widget.gifts.cart_label': '🎁 {product_title} {variant_name}',
     'widget.bundles.cart_label': `${bundleCartLabels[resolvedLocale] ?? 'Bundled products'} · {product_title} · {variant_name}`,
     'widget.tier_savings_badge': tierSavingsBadgeDefaults[resolvedLocale] ?? 'Save {saving_amount}',

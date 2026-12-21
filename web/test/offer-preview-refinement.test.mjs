@@ -290,7 +290,7 @@ test('empty offer title translations remove the complete heading while keeping c
  }
 }));
 
-test('offer receipt labels and lock text follow translations, including blank values',()=>harness(async({vite,render})=>{
+test('offer receipts follow translations while legacy lock copy stays hidden',()=>harness(async({vite,render})=>{
  const {OfferPreview,OfferReceipt}=await vite.ssrLoadModule('/src/prototype/OfferPreview.tsx');
  for(const kind of ['gifts','bundles']) {
   const props=previewProps(moduleFor(kind,[rule('a')]),kind);
@@ -299,8 +299,8 @@ test('offer receipt labels and lock text follow translations, including blank va
   await render(OfferReceipt,{selection:props.selection,locale:'en',currencyCode:'USD',translations:{[`widget.${kind}.cart_label`]:''}});
   assert.doesNotMatch(document.querySelector('[data-offer-receipt]').textContent,/My accessory|Gifts|Bundled products/);
   props.selection.groups[0].cards[0].eligible=false;
-  await render(OfferPreview,{...props,translations:{'widget.offer_locked':'Not unlocked'}});
-  assert.match(document.querySelector('[data-offer-lock]').textContent,/Not unlocked/);
+  await render(OfferPreview,{...props,translations:{'widget.offer_locked':'Locked55'}});
+  assert.equal(document.querySelector('[data-offer-lock]').textContent,'');
   await render(OfferPreview,{...props,translations:{'widget.offer_locked':'   '}});
   assert.equal(document.querySelector('[data-offer-lock]').textContent,'');
   assert.ok(document.querySelector('[data-offer-lock] svg'));
@@ -474,7 +474,7 @@ test('locked gift overlay carries the resolved badge without a duplicate in the 
   await render(OfferPreview,props);
   const lock=document.querySelector('[data-offer-lock]');assert.ok(lock);
   assert.equal(lock.querySelector('[data-offer-lock-badge]')?.textContent,'优惠 $10.00');
-  assert.equal(lock.querySelector('[data-offer-lock-text]')?.textContent,'Locked');
+  assert.equal(lock.querySelector('[data-offer-lock-text]'),null);
   assert.equal(document.querySelectorAll('article [data-offer-lock-badge]').length,1);
   assert.equal([...document.querySelectorAll('article [class*="inlineBadge"]')].filter(el=>!el.closest('[data-offer-lock]')).length,0);
  }

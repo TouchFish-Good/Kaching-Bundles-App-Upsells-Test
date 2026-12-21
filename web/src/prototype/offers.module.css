@@ -511,8 +511,6 @@
 .group[data-tier-gifts] .variantValue { color:var(--offer-tier-variant-color,currentColor); font-size:var(--offer-variant-size,12px); }
 .group[data-tier-gifts] .card .lockOverlay { display:flex; flex-direction:row; flex-wrap:wrap; justify-content:flex-start; text-align:start; align-content:center; align-items:center; gap:8px; padding:6px 8px; background:var(--offer-locked-background,#eeeeee80); backdrop-filter:var(--offer-lock-filter,blur(5px)); -webkit-backdrop-filter:var(--offer-lock-filter,blur(5px)); }
 .group[data-tier-gifts] .card .lockOverlay svg { width:30px; height:30px; flex:none; }
-.group:not([data-tier-gifts]) .card:has([data-offer-lock-badge]) { min-height:176px; }
-.card .lockOverlay .lockText { min-width:0; overflow-wrap:anywhere; }
 .card .lockOverlay .lockBadge { flex:0 1 auto; min-width:0; width:fit-content; max-width:100%; align-self:center; }
 [data-tier-selected] > .group[data-tier-gifts]:last-child { border-radius:0 0 7px 7px; overflow:hidden; }
 
@@ -522,13 +520,15 @@
 .group[data-tier-gifts] .card > .badge { top:2px; inset-inline-start:auto; inset-inline-end:4px; margin:0; transform:none; }
 
 .group[data-tier-gifts] .card[data-locked="true"] { background:var(--offer-background,#fff); }
-.group[data-tier-gifts][data-show-locked-info="true"] .card[data-locked="true"] { min-height:128px; padding-bottom:48px; background:var(--offer-background,#fff); }
+.group[data-tier-gifts][data-show-locked-info="true"] .card[data-locked="true"] { background:linear-gradient(var(--offer-locked-background,#eeeeee80),var(--offer-locked-background,#eeeeee80)),var(--offer-background,#fff); }
 
 .panel .triggerEditor > label { align-items:flex-start; }
 .panel .triggerEditor select { width:max-content; max-width:100%; }
 
-.labelEditor { min-width: 0; }
-.labelVariables { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.labelEditor { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.labelHeading { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
+.panel .labelHeading > label { flex: none; line-height: 24px; }
+.labelVariables { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
 .panel .labelVariables button { padding: 3px 6px; min-height: 24px; border: 1px solid #dedede; border-radius: 4px; background: #f6f6f6; color: #303030; font: inherit; font-size: 11px; cursor: pointer; }
 
-.group[data-tier-gifts][data-show-locked-info="true"] .card .lockOverlay { align-content:flex-end; }
+.group[data-tier-gifts][data-show-locked-info="true"] .card .lockOverlay { position:relative; inset:auto; grid-column:1 / -1; grid-row:2; width:100%; height:auto; padding:0; align-content:flex-start; background:transparent; backdrop-filter:none; -webkit-backdrop-filter:none; border-radius:0; }

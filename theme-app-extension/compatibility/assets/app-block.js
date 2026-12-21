@@ -1109,18 +1109,17 @@ return exports; })();
             value.dataset.offerVariantValue='';description.append(value);
           } else if(c.eligible && (kind==='gifts' || c.included) && c.selected.length && c.options.length)c.selected.forEach((v,i)=>{const select=element(doc,'select','qb-select qb-offer-variant');select.dataset.offerSlot=String(i);select.disabled=!c.eligible;select.setAttribute('aria-label',`${copy('widget.choose_option','Choose an option')} ${i+1}`);if(!v){const placeholder=element(doc,'option','',copy('widget.choose_option','Choose an option'));placeholder.value='';select.append(placeholder);}for(const option of c.options){const node=element(doc,'option','',option.title);node.value=option.id;node.selected=v?.id===option.id;node.disabled=!sellable(option);select.append(node);}select.addEventListener('change',()=>{choice.slots[i]=select.value;if(inline){const tier=campaign.tiers.find(t=>t.quantity===quantity);if(tier)chooseTier(tier);}else rerender();});const field=element(doc,'div','qb-offer-variant-field');field.append(select);description.append(field);});
           if(!c.eligible){
-            const locked=copy('widget.offer_locked','Locked');
             const overlay=element(doc,'button','qb-offer-lock');overlay.type='button';overlay.disabled=!tier;
-            overlay.setAttribute('aria-label',tier?`${locked}. ${copy('widget.offer_unlock','Unlock with {quantity} items',{quantity:tier.quantity})}`:locked);
+            overlay.setAttribute('aria-label',tier?copy('widget.offer_unlock','Unlock with {quantity} items',{quantity:tier.quantity}):copy('widget.offer_unavailable','Unavailable'));
             const icon=doc.createElementNS('http://www.w3.org/2000/svg','svg');icon.setAttribute('viewBox','0 0 48 56');icon.setAttribute('aria-hidden','true');
             const shackle=doc.createElementNS('http://www.w3.org/2000/svg','path');shackle.setAttribute('d','M12 23V15a12 12 0 0 1 24 0v8');shackle.setAttribute('fill','none');shackle.setAttribute('stroke','currentColor');shackle.setAttribute('stroke-width','5');
             const body=doc.createElementNS('http://www.w3.org/2000/svg','path');body.setAttribute('d','M7 22h34a4 4 0 0 1 4 4v26a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V26a4 4 0 0 1 4-4Z M24 30a4.5 4.5 0 0 0-2.5 8.24L19.5 45h9l-2-6.76A4.5 4.5 0 0 0 24 30Z');body.setAttribute('fill','currentColor');body.setAttribute('fill-rule','evenodd');icon.append(shackle,body);
-            overlay.append(icon);if(locked){const text=element(doc,'span','qb-offer-lock-text',locked);text.dataset.offerLockText='';overlay.append(text);}
+            overlay.append(icon);
             if(lockBadge){const label=element(doc,'span','qb-offer-label-below qb-offer-lock-badge',lockBadge);label.dataset.offerLockBadge='';overlay.append(label);}
             overlay.addEventListener('click',()=>{if(overlay.disabled)return;if(kind==='bundles'){if(module.selectionMode==='single')cards.forEach(other=>other.choice.selected=false);choice.selected=true;}chooseTier(inline ? campaign.tiers.find(candidate=>candidate.quantity===quantity) || tier : tier);});
             card.append(overlay);
           }
-          if(inline)card.addEventListener('click',event=>{if(!c.eligible || event.target.closest?.('select,option,input,button,label,a'))return;const tier=campaign.tiers.find(t=>t.quantity===quantity);if(tier)chooseTier(tier);});
+          if(inline)card.addEventListener('click',event=>{if((!c.eligible && !(display.showLockedProductInfo && tier)) || event.target.closest?.('select,option,input,button,label,a'))return;const targetTier=campaign.tiers.find(t=>t.quantity===quantity);if(targetTier)chooseTier(targetTier);});
           grid.append(card);
         }
         const carousel=!inline && device.layout.mode==='carousel';
@@ -1247,7 +1246,7 @@ return exports; })();
     const staticCopy = saved.copy;
     const copy = (key, fallback, variables = {}) => {
       const translated = campaign.copy?.[key];
-      if (['widget.gifts.discount_text','widget.offer_locked','widget.gifts.cart_label','widget.bundles.cart_label','widget.gift_property_label','widget.gift_property_value'].includes(key) && typeof translated === 'string' && !translated.trim()) return '';
+      if (['widget.gifts.discount_text','widget.gifts.cart_label','widget.bundles.cart_label','widget.gift_property_label','widget.gift_property_value'].includes(key) && typeof translated === 'string' && !translated.trim()) return '';
       const template = typeof translated === 'string' && translated.trim() ? translated : staticCopy[key] || fallback;
       return template.replace(/\{([a-z_]+)\}/g, (match, name) => Object.prototype.hasOwnProperty.call(variables, name) ? String(variables[name]) : match);
     };

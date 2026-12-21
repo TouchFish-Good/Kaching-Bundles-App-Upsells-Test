@@ -98,3 +98,15 @@ test('gift discount wording is editable, localized and can be intentionally empt
   assert.ok(translationCopy.some(entry=>entry.key==='widget.gifts.discount_text'));
  } finally {await vite.close();}
 });
+
+test('retired locked copy has no translation control or new default and preserves other stored copy', async () => {
+ const vite=await createServer({server:{middlewareMode:true,hmr:false,ws:false},appType:'custom'});
+ try {
+  const {initialTranslationDraft}=await vite.ssrLoadModule('/src/prototype/storefront-translation-defaults.ts');
+  const {translationCopy}=await vite.ssrLoadModule('/src/prototype/translation-preview.ts');
+  assert.equal(translationCopy.some(entry=>entry.key==='widget.offer_locked'),false);
+  assert.equal(Object.hasOwn(initialTranslationDraft('en',{}),'widget.offer_locked'),false);
+  const draft=initialTranslationDraft('en',{'widget.offer_locked':'Locked55','widget.gifts.discount_text':'Gift'});
+  assert.equal(draft['widget.gifts.discount_text'],'Gift');
+ } finally {await vite.close();}
+});
