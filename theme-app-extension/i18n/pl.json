@@ -2,6 +2,7 @@
   "app_block": {
     "page_title": "Kup więcej i oszczędzaj",
     "widget": {
+      "gift_discount_text": "Gratis",
       "title": "Kup więcej i oszczędzaj",
       "tier_savings_badge": "Oszczędź {saving_amount}",
       "description": "Wybierz ilość, a następnie ustaw każdy produkt.",

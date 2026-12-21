@@ -218,3 +218,12 @@ function formatOfferReceiptName(template, productTitle, variantName) {
 }
 
 export { formatOfferReceiptName };
+
+// Single pass: translated wording is literal, never a nested template or HTML.
+function formatGiftLabel(template, originalPrice, price, discountText) {
+  if ((template.includes('{original_price}') && originalPrice === undefined) ||
+      (template.includes('{price}') && price === undefined)) return '';
+  const values = { original_price: originalPrice, price, discount_text: discountText };
+  return template.replace(/\{(original_price|price|discount_text)\}/g, (_match, key) => values[key]);
+}
+export { formatGiftLabel };

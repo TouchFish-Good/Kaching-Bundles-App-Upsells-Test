@@ -2,6 +2,7 @@
   "app_block": {
     "page_title": "Vásároljon többet és takarítson meg",
     "widget": {
+      "gift_discount_text": "Ingyenes",
       "title": "Vásároljon többet és takarítson meg",
       "tier_savings_badge": "Takarítson meg {saving_amount}",
       "description": "Válasszon mennyiséget, majd állítsa be az egyes termékeket.",

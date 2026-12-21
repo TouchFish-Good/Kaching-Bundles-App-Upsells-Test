@@ -1,4 +1,5 @@
 const placeholdersByKey: Record<string, string[]> = {
+  'widget.gifts.discount_text': [],
   'widget.offer_locked': [],
   'widget.gifts.cart_label': [], 'widget.bundles.cart_label': [],
   'widget.gift_property_label': [], 'widget.gift_property_value': ['product_title'],

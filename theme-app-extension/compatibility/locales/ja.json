@@ -2,6 +2,7 @@
   "app_block": {
     "page_title": "複数購入割引",
     "widget": {
+      "gift_discount_text": "無料",
       "title": "まとめ買いでお得",
       "tier_savings_badge": "{saving_amount} お得",
       "description": "数量を選び、各商品の内容を設定してください。",

@@ -2,6 +2,7 @@
   "app_block": {
     "page_title": "अधिक खरीदें और बचत करें",
     "widget": {
+      "gift_discount_text": "मुफ़्त",
       "title": "अधिक खरीदें और बचत करें",
       "tier_savings_badge": "{saving_amount} बचाएं",
       "description": "मात्रा चुनें, फिर हर आइटम की सेटिंग चुनें।",

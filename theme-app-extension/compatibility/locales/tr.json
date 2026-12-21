@@ -2,6 +2,7 @@
   "app_block": {
     "page_title": "Daha fazla al, tasarruf et",
     "widget": {
+      "gift_discount_text": "Ücretsiz",
       "title": "Daha fazla al, tasarruf et",
       "tier_savings_badge": "{saving_amount} tasarruf edin",
       "description": "Bir adet seçin, ardından her ürünü yapılandırın.",

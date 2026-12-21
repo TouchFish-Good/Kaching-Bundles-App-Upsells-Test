@@ -27,7 +27,7 @@ async function request(session: AuthContext, path: string, init: RequestInit = {
 /** Existing authenticated Admin product API establishes nested Product/variant ownership; never accepts editable handles. */
 type VerifiedOfferRef = OfferProductRef & {
   status?: string; title: string; imageUrl: string | null; optionNames: string[];
-  variants: Array<{ id: string; status?: string; title: string; imageUrl: string | null; options: Array<{ name: string; value: string }> }>;
+  variants: Array<{ catalogCompareAtPrice?: unknown; id: string; status?: string; title: string; imageUrl: string | null; options: Array<{ name: string; value: string }> }>;
 };
 export async function verifiedOfferReferences(session: AuthContext, selections: OfferSelection[], signal?: AbortSignal): Promise<VerifiedOfferRef[]> {
   const refs = new Map<string, VerifiedOfferRef>();
@@ -61,7 +61,7 @@ export async function verifiedOfferReferences(session: AuthContext, selections: 
           const values = Array.isArray(variant.options) && variant.options.length
             ? variant.options.flatMap(option => object(option) && typeof option.value === 'string' ? [option.value] : [])
             : [variant.option1, variant.option2, variant.option3, variant.option4, variant.option5].filter((value): value is string => typeof value === 'string' && Boolean(value));
-          return { id, title: typeof variant.title === 'string' ? variant.title : values.join(' / ') || id,
+          return { id, catalogCompareAtPrice: variant.compare_at_price, title: typeof variant.title === 'string' ? variant.title : values.join(' / ') || id,
             imageUrl: object(variant.image) && typeof variant.image.src === 'string' && variant.image.src.startsWith('https://') ? variant.image.src : null,
             options: values.flatMap((value, index) => optionNames[index] ? [{ name: optionNames[index], value }] : []),
           };

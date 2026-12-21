@@ -2,6 +2,7 @@
   "app_block": {
     "page_title": "더 많이 구매하고 절약하세요",
     "widget": {
+      "gift_discount_text": "무료",
       "title": "더 많이 구매하고 절약하세요",
       "tier_savings_badge": "{saving_amount} 절약",
       "description": "수량을 선택한 후 각 상품을 설정하세요.",

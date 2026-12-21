@@ -2,6 +2,7 @@
   "app_block": {
     "page_title": "Cumpără mai mult și economisește",
     "widget": {
+      "gift_discount_text": "Gratuit",
       "title": "Cumpără mai mult și economisește",
       "tier_savings_badge": "Economisiți {saving_amount}",
       "description": "Alege o cantitate, apoi configurează fiecare produs.",

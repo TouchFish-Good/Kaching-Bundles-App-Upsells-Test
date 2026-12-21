@@ -2,6 +2,7 @@
   "app_block": {
     "page_title": "Diskaun Pembelian Berbilang Item",
     "widget": {
+      "gift_discount_text": "Percuma",
       "title": "Beli lebih banyak dan jimat",
       "tier_savings_badge": "Jimat {saving_amount}",
       "description": "Pilih kuantiti, kemudian tetapkan setiap item.",

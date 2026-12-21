@@ -2,6 +2,7 @@
   "app_block": {
     "page_title": "Kupujte více a ušetřete",
     "widget": {
+      "gift_discount_text": "Zdarma",
       "title": "Kupujte více a ušetřete",
       "tier_savings_badge": "Ušetřete {saving_amount}",
       "description": "Vyberte množství a nastavte každý produkt.",

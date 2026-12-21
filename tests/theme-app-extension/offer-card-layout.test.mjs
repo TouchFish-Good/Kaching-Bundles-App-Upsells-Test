@@ -7,11 +7,13 @@ function keyboard(h,target,key){const event=new h.window.Event('keydown',{bubble
 test('single column separates bundle price header from image and title selectors',async()=>{
  const campaign=offerCampaign();campaign.bundles.style.desktop.layout.columns=1;
  const h=setupOffers({campaign});await h.theme.mountBlock(h.block);
+ card(h).querySelector('.qb-offer-title').click();
  const c=card(h),top=c.querySelector('.qb-offer-topline'),product=c.querySelector('.qb-offer-product');
  assert.ok(top);assert.ok(product);assert.ok(top.querySelector('[data-offer-select]'));assert.ok(!top.querySelector('.qb-offer-title'));
  assert.equal(product.querySelector('.qb-offer-title')?.textContent,'Product c');
  assert.deepEqual([...top.querySelector('.qb-offer-prices').children].map(n=>n.tagName),['B','SPAN','DEL']);
- assert.equal(c.querySelector('select').parentNode,c.querySelector('.qb-offer-description'));
+ assert.equal(c.querySelector('select').parentNode.className,'qb-offer-variant-field');
+ assert.ok(c.querySelector('.qb-offer-description').contains(c.querySelector('select')));
  assert.equal(c.getAttribute('role'),null);assert.equal(c.querySelector('.qb-offer-select').dataset.visuallyHidden,'false');
  assert.equal(c.closest('.qb-offer-grid').dataset.effectiveColumns,'1');
 });

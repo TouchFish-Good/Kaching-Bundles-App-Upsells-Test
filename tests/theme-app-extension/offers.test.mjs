@@ -307,8 +307,8 @@ test('native fixed-one checkboxes include locked and disabled cards without dupl
  const campaign=offerCampaign();campaign.bundles.items[0].quantity=3;campaign.bundles.items[0].trigger.quantity=5;campaign.tiers.push({tierId:'t6',quantity:6,discountType:'none'});
  const h=setupOffers({campaign});await h.theme.mountBlock(h.block);
  const card=()=>h.block.querySelector('[data-offer-rule="c"]'),input=()=>card().querySelector('[data-offer-select]');
- assert.equal(input()?.type,'checkbox');assert.equal(input().checked,false);assert.equal(input().disabled,true);assert.match(input().getAttribute('aria-label'),/Product c/);assert.ok(card().querySelector('.qb-offer-lock'));assert.equal(card().querySelector('input[type="number"]'),null);assert.equal(card().querySelectorAll('select').length,1);
- card().querySelector('.qb-offer-lock').click();assert.equal(card().dataset.included,'true');
+ assert.equal(input()?.type,'checkbox');assert.equal(input().checked,false);assert.equal(input().disabled,true);assert.match(input().getAttribute('aria-label'),/Product c/);assert.ok(card().querySelector('.qb-offer-lock'));assert.equal(card().querySelector('input[type="number"]'),null);assert.equal(card().querySelectorAll('select').length,0);
+ card().querySelector('.qb-offer-lock').click();assert.equal(card().dataset.included,'true');assert.equal(card().querySelectorAll('select').length,1);
  input().checked=false;input().dispatchEvent(new h.window.Event('change'));assert.equal(card().dataset.included,'false');
  assert.doesNotMatch(h.block.querySelector('[data-offer-module="gifts"]').textContent,/Included/);
  const unavailable=setupOffers({markup:offerMarkup().replaceAll('data-available="true"','data-available="unknown"')});await unavailable.theme.mountBlock(unavailable.block);assert.equal(unavailable.block.querySelector('[data-offer-select]').disabled,true);
@@ -319,7 +319,7 @@ test('self-filtered accessory product keeps its main tier savings',async()=>{
  assert.equal(h.block.querySelector('[data-tier-id="t2"] .qb-tier-price').textContent,'$10.00');assert.ok(!h.block.querySelector('[data-offer-rule="a"]'));
 });
 test('theme carousel nested select arrows stay native and buttons track scroll boundaries',async()=>{
- const campaign=offerCampaign();campaign.bundles.style.desktop.layout.mode='carousel';const h=setupOffers({campaign});await h.theme.mountBlock(h.block);
+ const campaign=offerCampaign();campaign.bundles.style.desktop.layout.mode='carousel';const h=setupOffers({campaign});await h.theme.mountBlock(h.block);changeOfferSelection(h,'c');
  const section=h.block.querySelector('[data-offer-module="bundles"]'),grid=section.querySelector('.qb-offer-grid');
  const select=grid.querySelector('select'),event=new h.window.Event('keydown',{bubbles:true,cancelable:true});Object.defineProperty(event,'key',{value:'ArrowRight'});select.dispatchEvent(event);assert.equal(event.defaultPrevented,false);
  Object.defineProperties(grid,{clientWidth:{value:300},scrollWidth:{value:900},scrollLeft:{value:0,writable:true}});grid.dispatchEvent(new h.window.Event('scroll'));const buttons=section.querySelectorAll('.qb-offer-nav button');assert.equal(buttons[0].disabled,true);assert.equal(buttons[1].disabled,false);
@@ -332,16 +332,17 @@ test('native bundle cards show the Product title once and label the checkbox acc
  assert.equal(card.textContent.split('Product c').length-1,1);
  assert.equal(card.querySelector('.qb-offer-product .qb-offer-title')?.textContent,'Product c');
  assert.equal(card.querySelector('[data-offer-select]').getAttribute('aria-label'),'Product c');
- assert.ok(card.querySelector('select').classList.contains('qb-select'));
+ assert.equal(!!card.querySelector('select'),false);
  assert.equal(card.querySelector('[data-offer-select]').checked,false);
+ changeOfferSelection(h,'c');assert.ok(h.block.querySelector('[data-offer-rule="c"] select').classList.contains('qb-select'));
 });
 
 test('native filters confirmed soldout variants and defaults to the first available allowed variant',async()=>{
  const h=setupOffers({markup:offerMarkup().replace('data-offer-variant="v-c" data-title="S" data-price="2000" data-available="true"','data-offer-variant="v-c" data-title="S" data-price="2000" data-available="false"')});
- await h.theme.mountBlock(h.block);
+ await h.theme.mountBlock(h.block);changeOfferSelection(h,'c');
  const select=h.block.querySelector('[data-offer-rule="c"] select');
  assert.equal(select.value,'v-c-2');assert.deepEqual(Array.from(select.options,o=>o.value),['v-c-2']);
- changeOfferSelection(h,'c');assert.equal(h.block.querySelector('[data-offer-rule="c"]').dataset.included,'true');
+ assert.equal(h.block.querySelector('[data-offer-rule="c"]').dataset.included,'true');
 });
 
 test('native saved variant becoming soldout falls back while preserving an explicit bundle selection',async()=>{
@@ -393,9 +394,9 @@ test('native legacy columns infer card layout and narrow width lowers columns wi
  }
 });
 
-test('native known sellable variants default independently from missing prices',async()=>{
+test('native unpriced variants keep the bundle unavailable and hide its dropdown',async()=>{
  const h=setupOffers({markup:offerMarkup().replace('data-offer-variant="v-c" data-title="S" data-price="2000" data-available="true"','data-offer-variant="v-c" data-title="S" data-price="" data-available="true"')});await h.theme.mountBlock(h.block);
- const card=h.block.querySelector('[data-offer-rule="c"]');assert.equal(card.querySelector('select').value,'v-c');assert.equal(card.dataset.included,'false');assert.equal(card.querySelector('[data-offer-select]').disabled,true);
+ const card=h.block.querySelector('[data-offer-rule="c"]');assert.equal(!!card.querySelector('select'),false);assert.equal(card.dataset.included,'false');assert.equal(card.querySelector('[data-offer-select]').disabled,true);
 });
 
 test('OS2.1 reuses one native Product for independent gift and bundle cards, filtering both only on its own page',async()=>{

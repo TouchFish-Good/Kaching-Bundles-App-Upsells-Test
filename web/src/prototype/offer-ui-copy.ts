@@ -112,3 +112,21 @@ export function offerTierLayoutText(locale: string): string {
   const key=lower.startsWith('zh-hant') || lower==='zh-tw' ? 'zh-hant' : lower.startsWith('zh') ? 'zh-hans' : lower.startsWith('pt') ? 'pt-br' : lower.split('-')[0];
   return tierLayoutLabels[key] ?? tierLayoutLabels.en;
 }
+
+const giftLabelTitles: Record<string, readonly [string, string, string]> = {
+ en: ['Original price', 'Sale price', 'Discount text'],
+ 'zh-hans': ['原价', '售价', '优惠文案'], 'zh-hant': ['原價', '售價', '優惠文案'],
+ fr: ['Prix initial', 'Prix de vente', 'Texte de remise'], de: ['Originalpreis', 'Verkaufspreis', 'Rabatttext'],
+ es: ['Precio original', 'Precio de venta', 'Texto de descuento'], it: ['Prezzo originale', 'Prezzo di vendita', 'Testo sconto'],
+ nl: ['Oorspronkelijke prijs', 'Verkoopprijs', 'Kortingslabel'], sv: ['Ordinarie pris', 'Försäljningspris', 'Rabatttext'],
+ tr: ['Orijinal fiyat', 'Satış fiyatı', 'İndirim metni'], 'pt-br': ['Preço original', 'Preço de venda', 'Texto de desconto'],
+ ja: ['通常価格', '販売価格', '割引テキスト'], id: ['Harga asli', 'Harga jual', 'Teks diskon'],
+ ms: ['Harga asal', 'Harga jualan', 'Teks diskaun'], th: ['ราคาเดิม', 'ราคาขาย', 'ข้อความส่วนลด'],
+ vi: ['Giá gốc', 'Giá bán', 'Nội dung ưu đãi'],
+};
+export function offerGiftLabelVariables(locale: string) {
+ const lower = locale.toLowerCase();
+ const language = lower.startsWith('zh-hant') || lower === 'zh-tw' ? 'zh-hant' : lower.startsWith('zh') ? 'zh-hans' : lower.startsWith('pt') ? 'pt-br' : lower.split('-')[0];
+ const titles = giftLabelTitles[language] ?? giftLabelTitles.en;
+ return ['{original_price}', '{price}', '{discount_text}'].map((token, index) => ({token, title: titles[index]}));
+}

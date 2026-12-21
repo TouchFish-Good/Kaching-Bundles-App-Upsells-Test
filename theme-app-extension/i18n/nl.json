@@ -2,6 +2,7 @@
   "app_block": {
     "page_title": "Koop meer en bespaar",
     "widget": {
+      "gift_discount_text": "Gratis",
       "title": "Koop meer en bespaar",
       "tier_savings_badge": "Bespaar {saving_amount}",
       "description": "Kies een aantal en stel daarna elk artikel in.",

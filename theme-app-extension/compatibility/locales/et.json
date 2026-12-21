@@ -2,6 +2,7 @@
   "app_block": {
     "page_title": "Osta rohkem ja säästa",
     "widget": {
+      "gift_discount_text": "Tasuta",
       "title": "Osta rohkem ja säästa",
       "tier_savings_badge": "Säästke {saving_amount}",
       "description": "Vali kogus ja seadista iga toode.",

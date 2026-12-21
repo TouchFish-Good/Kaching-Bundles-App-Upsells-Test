@@ -2048,3 +2048,25 @@ Removed theme refresh after merchant-only source updates. Successful response st
 - 拟提交：style: fit offer variant dropdowns to content。
 
 - 用户已明确授权本批5个文件推送至测试仓库codex/gifts-bundles-test并部署测试前端／Worker；两代主题CSS一并提交，仍由用户发布SHOPLINE组件。实际提交、发布版本及线上资源一致性检查以交付回执为准。
+
+### 赠品标签变量与款式下拉框父级宽度（进行中，未推送）
+
+- 用户新要求：赠品标签支持价格及可翻译优惠文案；此阶段等待澄清，后续已确认仅三个变量，详见下方本批完成记录。
+- 已按明确要求本地调整编辑预览及两代主题：款式下拉框直接父级width:fit-content、max-width:100%，select本身width:100%。主题新增qb-offer-variant-field容器并保留多列顺序；配置下拉框不变。
+- theme:sync／theme:check通过。已有Chrome／Playwright夹具在1440px和390px检查赠品四布局、捆绑三布局、React预览及2.1／3.0运行时；下拉框与父级等宽且不溢出，页面无横向溢出或pageerror。模拟目录与接口，未操作真实商家活动。参考截图保留于/tmp/qb-offer-variant-fit/before-*.png，本次结果parent-fit-*.png及parent-fit.json，已实际查看手机预览截图。
+- 本批整体尚未完成，未提交、推送、部署或发布组件。
+
+### 赠品标签三个变量与下拉父级宽度（本地已实现，待推送授权）
+
+- 按最终确认仅提供original_price（商品划线原价）、price（赠送前商品平时售价）、discount_text（翻译文案），不提供第四种金额变量。编辑器按钮、翻译编辑及预览、2.1／3.0展示和36语言资源已接入。原价缺失回退同市场售价；卡片金额不改变实际优惠基准。下拉框父级fit-content，select100%。
+- Worker复用原有目录读取默认市场compare_at_price，新增可选compareAtPrice；跨市场不复用基础划线价，无新增上游请求。翻译白名单接通，SQLite本地真实Repository读写自定义／空文案及隔离验证通过。
+- 特性测试、Worker类型检查、web构建、Worker dry-run及主题同步检查通过。浏览器实际检查桌面／手机、所有赠品布局和两代主题款式切换、翻译保存并显示“立省”，模拟接口和目录，未改真实店铺活动。
+- 全量web存在13项基线失败，主题存在3项基线失败，均在修改前HEAD归档复现；Worker Cloudflare集成受本机node:vm不兼容阻塞，Node下33项相关校验／预览测试通过。逐项名称、限制、截图和全部受影响文件见[验收记录](local/gift-label-variables/README.md)。
+- 本批修改和新增文件，无删除、无焦点CSS变化。仅测试仓库；尚未提交、推送、部署或发布组件。拟提交：feat: add gift label price variables and translated wording。主题仍由用户发布。
+
+### 赠品／捆绑锁定展示和选择器（已授权合并推送、部署测试环境）
+
+- 继上批标签三个变量一起交付：锁定商品／未选中捆绑隐藏下拉框，选择不丢失；第四布局锁行在信息开／关都为图标＋Locked＋已解析标签，清晰资料下方预留锁行位置；其余赠品below_title标签在锁遮罩中展示，无重复。
+- 保留用户本轮横向图片grid-row:1 / 1及30×30锁图标CSS，并同步原生锁尺寸。普通带标签锁卡保留足够高度避免图标压缩。无焦点CSS变化。
+- 浏览器已实测桌面／手机、四布局、两信息开关、预览和两代组件，图文无重叠，解锁及重选保留款式正常。参考和结果截图、测量见[验收记录](local/gift-lock-presentation/README.md)。相关74项原生和6项React测试通过；全量保留已确认的13项web／3项主题历史失败，Worker集成环境限制仍有记录。本批构建、同步、类型检查及33项Worker定向测试通过。
+- 用户已明确授权本批所有代码、语言资源、CSS与验收文档合并推送测试分支codex/gifts-bundles-test并部署测试Worker／前端。拟提交：feat: add gift label variables and refine locked offer presentation。Shopline组件仍由用户发布，正式环境不改；实际提交和部署以最终交付回执为准。

@@ -2,6 +2,7 @@
   "app_block": {
     "page_title": "Osta enemmän ja säästä",
     "widget": {
+      "gift_discount_text": "Ilmainen",
       "title": "Osta enemmän ja säästä",
       "tier_savings_badge": "Säästä {saving_amount}",
       "description": "Valitse määrä ja määritä jokainen tuote.",

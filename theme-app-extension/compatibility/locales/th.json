@@ -2,6 +2,7 @@
   "app_block": {
     "page_title": "ส่วนลดเมื่อซื้อหลายชิ้น",
     "widget": {
+      "gift_discount_text": "ฟรี",
       "title": "ซื้อเพิ่มประหยัดเพิ่ม",
       "tier_savings_badge": "ประหยัด {saving_amount}",
       "description": "เลือกจำนวน แล้วกำหนดรายละเอียดของแต่ละรายการ",

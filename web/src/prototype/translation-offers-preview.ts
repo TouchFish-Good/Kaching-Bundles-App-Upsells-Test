@@ -16,7 +16,7 @@ export function sampleTranslationOffers(products: Product[], random = Math.rando
 export function translationOfferModule(kind: OfferModuleKind, products: Product[]): OfferModuleConfig {
   return { ...defaultOfferModule(kind), enabled: true, ...(kind === 'bundles' ? { selectionMode: 'multiple' as const } : {}), items: products.map((p, i) => ({
     ruleId: `translation-${kind}-${p.id}`, displayOrder: i, productId: p.id,
-    allowedVariantIds: p.variants!.filter(v => v.available === true).map(v => v.id), quantity: 1, label: '', labelPosition: 'corner', showImage: true,
+    allowedVariantIds: p.variants!.filter(v => v.available === true).map(v => v.id), quantity: 1, label: kind === 'gifts' ? '{discount_text} {original_price}' : '', labelPosition: 'corner', showImage: true,
     discountType: kind === 'gifts' ? 'fixed_price' : 'percentage', discountValue: kind === 'gifts' ? 0 : 20,
     trigger: { type: 'quantity', operator: 'gte', quantity: i + 1 },
   })) };

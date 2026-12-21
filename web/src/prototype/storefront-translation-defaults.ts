@@ -201,6 +201,7 @@ export function initialTranslationDraft(locale: string, saved: StorefrontTransla
   const localized = defaults[baseLocale(locale)];
   const resolvedLocale = baseLocale(locale);
   const extras: Partial<Record<string,string>> = {
+    'widget.gifts.discount_text': themeWidgetDefaults[resolvedLocale as keyof typeof themeWidgetDefaults]?.app_block.widget.gift_discount_text ?? 'Free',
     'widget.offer_locked': lockedLabels[resolvedLocale] ?? 'Locked',
     'widget.gifts.cart_label': '🎁 {product_title} {variant_name}',
     'widget.bundles.cart_label': `${bundleCartLabels[resolvedLocale] ?? 'Bundled products'} · {product_title} · {variant_name}`,

@@ -1,0 +1,118 @@
+[
+  {
+    "surface": "2.1",
+    "width": 95,
+    "layout": "stacked",
+    "variantBadge": "Free $60.00 / $40.00",
+    "parent": 95
+  },
+  {
+    "surface": "3.0",
+    "width": 68,
+    "layout": "stacked",
+    "variantBadge": "Free $60.00 / $40.00",
+    "parent": 68
+  },
+  {
+    "surface": "2.1",
+    "width": 95,
+    "layout": "horizontal",
+    "variantBadge": "Free $60.00 / $40.00",
+    "parent": 95
+  },
+  {
+    "surface": "3.0",
+    "width": 68,
+    "layout": "horizontal",
+    "variantBadge": "Free $60.00 / $40.00",
+    "parent": 68
+  },
+  {
+    "surface": "2.1",
+    "width": 95,
+    "layout": "grid",
+    "variantBadge": "Free $60.00 / $40.00",
+    "parent": 95
+  },
+  {
+    "surface": "3.0",
+    "width": 68,
+    "layout": "grid",
+    "variantBadge": "Free $60.00 / $40.00",
+    "parent": 68
+  },
+  {
+    "surface": "2.1",
+    "width": 95,
+    "layout": "tiered",
+    "variantBadge": "Free $60.00 / $40.00",
+    "parent": 95
+  },
+  {
+    "surface": "3.0",
+    "width": 68,
+    "layout": "tiered",
+    "variantBadge": "Free $60.00 / $40.00",
+    "parent": 68
+  },
+  {
+    "surface": "2.1",
+    "width": 95,
+    "layout": "stacked",
+    "variantBadge": "Free $60.00 / $40.00",
+    "parent": 95
+  },
+  {
+    "surface": "3.0",
+    "width": 68,
+    "layout": "stacked",
+    "variantBadge": "Free $60.00 / $40.00",
+    "parent": 68
+  },
+  {
+    "surface": "2.1",
+    "width": 81.328125,
+    "layout": "horizontal",
+    "variantBadge": "Free $60.00 / $40.00",
+    "parent": 81.328125
+  },
+  {
+    "surface": "3.0",
+    "width": 68,
+    "layout": "horizontal",
+    "variantBadge": "Free $60.00 / $40.00",
+    "parent": 68
+  },
+  {
+    "surface": "2.1",
+    "width": 95,
+    "layout": "grid",
+    "variantBadge": "Free $60.00 / $40.00",
+    "parent": 95
+  },
+  {
+    "surface": "3.0",
+    "width": 68,
+    "layout": "grid",
+    "variantBadge": "Free $60.00 / $40.00",
+    "parent": 68
+  },
+  {
+    "surface": "2.1",
+    "width": 95,
+    "layout": "tiered",
+    "variantBadge": "Free $60.00 / $40.00",
+    "parent": 95
+  },
+  {
+    "surface": "3.0",
+    "width": 68,
+    "layout": "tiered",
+    "variantBadge": "Free $60.00 / $40.00",
+    "parent": 68
+  },
+  {
+    "surface": "translations",
+    "saved": "立省"
+  }
+]

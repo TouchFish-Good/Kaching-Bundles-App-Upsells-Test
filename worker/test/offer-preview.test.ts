@@ -13,7 +13,7 @@ function upstream(mode = 'valid') {
     const rate = () => new Response('', { status: 429, headers: { 'Retry-After': '7' } });
     if (target.includes('/products/products.json')) {
       if (mode === 'product-rate') return rate();
-      return Response.json({ products: [{ id: 'gift-product', handle: 'gift', title: 'Actual gift', image: { src: 'https://example.com/gift.png' }, options: [{ name: 'Size' }], variants: [{ id: variantId, product_id: 'gift-product', title: 'Large', option1: 'Large', image: { src: 'https://example.com/large.png' } }] }] });
+      return Response.json({ products: [{ id: 'gift-product', handle: 'gift', title: 'Actual gift', image: { src: 'https://example.com/gift.png' }, options: [{ name: 'Size' }], variants: [{ id: variantId, product_id: 'gift-product', title: 'Large', option1: 'Large', compare_at_price: '18.99', image: { src: 'https://example.com/large.png' } }] }] });
     }
     if (target.includes('/currency/')) {
       if (mode === 'currency-rate') return rate();
@@ -193,6 +193,7 @@ it.each([['EUR','1234',2],['JPY','1200',0]] as const)('reads verified secondary 
  });
  const result=await resolveOfferPreview(session,selection,{marketId:'secondary',currencyCode:currency,countryCode:'DE'});
  expect(result.products[0].variants[0]).toMatchObject({available:true,availability:'available',price:{amountMinor:Number(amount),currencyCode:currency,currencyDecimals:decimals}});
+ expect(result.products[0].variants[0].compareAtPrice).toBeUndefined();
 });
 it('rejects mismatching market currency without using shop prices',async()=>{
  const base=upstream();
@@ -203,4 +204,11 @@ it('rejects mismatching market currency without using shop prices',async()=>{
  });
  const result=await resolveOfferPreview(session,selection,{marketId:'secondary',currencyCode:'EUR',countryCode:'DE'});
  expect(result.products[0].variants[0]).toMatchObject({availability:'available',available:false,price:null,unavailableReason:'price_unavailable'});
+});
+
+it('adds default-market compare-at money from the existing product lookup without extra requests',async()=>{
+ const source=upstream();vi.stubGlobal('fetch',source);
+ const result=await resolveOfferPreview(session,selection,context);
+ expect(result.products[0].variants[0].compareAtPrice).toEqual({amountMinor:1899,currencyCode:'USD',currencyDecimals:2});
+ expect(source).toHaveBeenCalledTimes(4);
 });

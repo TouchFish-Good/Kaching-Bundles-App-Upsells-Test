@@ -2,6 +2,7 @@
   "app_block": {
     "page_title": "多件折扣",
     "widget": {
+      "gift_discount_text": "優惠",
       "title": "多買多省",
       "tier_savings_badge": "節省 {saving_amount}",
       "description": "選擇購買數量，再為每件商品選擇規格。",

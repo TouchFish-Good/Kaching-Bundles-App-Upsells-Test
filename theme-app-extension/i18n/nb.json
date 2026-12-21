@@ -2,6 +2,7 @@
   "app_block": {
     "page_title": "Kjøp mer og spar",
     "widget": {
+      "gift_discount_text": "Gratis",
       "title": "Kjøp mer og spar",
       "tier_savings_badge": "Spar {saving_amount}",
       "description": "Velg antall og konfigurer deretter hver vare.",

@@ -401,13 +401,14 @@
 .price { justify-content: space-between; color: var(--offer-price-color); font-size: var(--offer-price-size); font-weight: var(--offer-price-weight); }
 .price del { color: var(--offer-compare-price-color); font-size: var(--offer-compare-price-size); font-weight: var(--offer-compare-price-weight); }
 .savings { color: var(--offer-savings-color); font-size: var(--offer-savings-size); font-weight: var(--offer-savings-weight); }
-.card .variantDropdown select { width: fit-content; max-width: 100%; height: auto; min-height: 0; max-height: none; line-height: 1.4; color: var(--offer-variant-color); font-size: var(--offer-variant-size); font-weight: var(--offer-variant-weight); }
+.card .variantDropdown { width: fit-content; max-width: 100%; min-width: 0; align-self: flex-start; }
+.card .variantDropdown select { width: 100%; max-width: 100%; height: auto; min-height: 0; max-height: none; line-height: 1.4; color: var(--offer-variant-color); font-size: var(--offer-variant-size); font-weight: var(--offer-variant-weight); }
 
 /* Internal card composition follows the effective responsive column count. */
 .card[data-offer-orientation="horizontal"] { display: grid; grid-template-columns: minmax(0, min(35%, var(--offer-image-size))) minmax(0, 1fr); align-items: start; }
 .card[data-offer-orientation="horizontal"] > :where(:not(.productImage):not(.imageBlank):not(.badge):not(.lockOverlay)) { grid-column: 2; }
 .card[data-offer-orientation="horizontal"] > .productImage,
-.card[data-offer-orientation="horizontal"] > .imageBlank { grid-column: 1; grid-row: 1 / span 3; align-self: start; }
+.card[data-offer-orientation="horizontal"] > .imageBlank { grid-column: 1; grid-row: 1 / 1; align-self: start; }
 .group[data-offer-kind="bundles"] .card[data-offer-orientation="horizontal"] > .bundlePriceRow { grid-column: 1 / -1; grid-row: 1; }
 .group[data-offer-kind="bundles"] .card[data-offer-orientation="horizontal"] > .productImage,
 .group[data-offer-kind="bundles"] .card[data-offer-orientation="horizontal"] > .imageBlank { grid-row: 2; }
@@ -417,7 +418,7 @@
 .card[data-offer-orientation="horizontal"][data-has-image="false"] > :not(.badge):not(.lockOverlay) { grid-column: 1; }
 .card[data-offer-orientation="vertical"] { align-items: center; text-align: center; }
 .card[data-offer-orientation="vertical"] > .inlineBadge { align-self: center; }
-.card[data-offer-orientation="vertical"] > .variantDropdown { width: 100%; }
+.card[data-offer-orientation="vertical"] > .variantDropdown { width: fit-content; }
 .group[data-offer-kind="bundles"] .card[data-offer-orientation="vertical"] > .productImage,
 .group[data-offer-kind="bundles"] .card[data-offer-orientation="vertical"] > .imageBlank { order: 1; }
 .group[data-offer-kind="bundles"] .card[data-offer-orientation="vertical"] > .productTitle { order: 2; }
@@ -454,7 +455,8 @@
 .group[data-offer-kind="bundles"] .card[data-offer-orientation="vertical"] .productDescription > .productTitle { order: 2; }
 .group[data-offer-kind="bundles"] .card[data-offer-orientation="vertical"] .productDescription > .inlineBadge { order: 3; align-self: center; }
 .group[data-offer-kind="bundles"] .card[data-offer-orientation="vertical"] .productDescription > .availability { order: 4; }
-.group[data-offer-kind="bundles"] .card[data-offer-orientation="vertical"] .productDescription > :is(.variantDropdown, .variantValue) { order: 6; width: 100%; }
+.group[data-offer-kind="bundles"] .card[data-offer-orientation="vertical"] .productDescription > :is(.variantDropdown, .variantValue) { order: 6; }
+.group[data-offer-kind="bundles"] .card[data-offer-orientation="vertical"] .productDescription > .variantDropdown { width: fit-content; justify-self: center; align-self: center; }
 
 .moduleSettings { display: grid; gap: 14px; margin: 14px 0; }
 .moduleSettingsRow { align-items: center; display: grid;grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -507,9 +509,11 @@
 .group[data-tier-gifts] .card > .productDescription { grid-column:2; grid-row:1; min-width:0; }
 .group[data-tier-gifts] .card[data-has-image="false"] > .productDescription { grid-column:1; }
 .group[data-tier-gifts] .variantValue { color:var(--offer-tier-variant-color,currentColor); font-size:var(--offer-variant-size,12px); }
-.group[data-tier-gifts][data-show-locked-info="false"] .card .lockOverlay { display:grid; grid-template-columns:minmax(0,min(18%,var(--offer-image-size))) minmax(0,1fr); justify-content:start; text-align:start; align-items:center; gap:8px; padding:6px 8px; background:var(--offer-locked-background,#eeeeee80); backdrop-filter:var(--offer-lock-filter,blur(5px)); -webkit-backdrop-filter:var(--offer-lock-filter,blur(5px)); }
-.group[data-tier-gifts][data-show-locked-info="false"] .card .lockOverlay svg { width:18px; height:24px; justify-self:center; }
-.group[data-tier-gifts][data-show-locked-info="false"] .card .lockOverlay span { justify-self:start; }
+.group[data-tier-gifts] .card .lockOverlay { display:flex; flex-direction:row; flex-wrap:wrap; justify-content:flex-start; text-align:start; align-content:center; align-items:center; gap:8px; padding:6px 8px; background:var(--offer-locked-background,#eeeeee80); backdrop-filter:var(--offer-lock-filter,blur(5px)); -webkit-backdrop-filter:var(--offer-lock-filter,blur(5px)); }
+.group[data-tier-gifts] .card .lockOverlay svg { width:30px; height:30px; flex:none; }
+.group:not([data-tier-gifts]) .card:has([data-offer-lock-badge]) { min-height:176px; }
+.card .lockOverlay .lockText { min-width:0; overflow-wrap:anywhere; }
+.card .lockOverlay .lockBadge { flex:0 1 auto; min-width:0; width:fit-content; max-width:100%; align-self:center; }
 [data-tier-selected] > .group[data-tier-gifts]:last-child { border-radius:0 0 7px 7px; overflow:hidden; }
 
 
@@ -518,7 +522,13 @@
 .group[data-tier-gifts] .card > .badge { top:2px; inset-inline-start:auto; inset-inline-end:4px; margin:0; transform:none; }
 
 .group[data-tier-gifts] .card[data-locked="true"] { background:var(--offer-background,#fff); }
-.group[data-tier-gifts][data-show-locked-info="true"] .card[data-locked="true"] { min-height:128px; background:var(--offer-background,#fff); }
+.group[data-tier-gifts][data-show-locked-info="true"] .card[data-locked="true"] { min-height:128px; padding-bottom:48px; background:var(--offer-background,#fff); }
 
 .panel .triggerEditor > label { align-items:flex-start; }
 .panel .triggerEditor select { width:max-content; max-width:100%; }
+
+.labelEditor { min-width: 0; }
+.labelVariables { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.panel .labelVariables button { padding: 3px 6px; min-height: 24px; border: 1px solid #dedede; border-radius: 4px; background: #f6f6f6; color: #303030; font: inherit; font-size: 11px; cursor: pointer; }
+
+.group[data-tier-gifts][data-show-locked-info="true"] .card .lockOverlay { align-content:flex-end; }

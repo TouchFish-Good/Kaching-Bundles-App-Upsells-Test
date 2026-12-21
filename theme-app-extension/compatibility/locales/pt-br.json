@@ -2,6 +2,7 @@
   "app_block": {
     "page_title": "Compre mais e economize",
     "widget": {
+      "gift_discount_text": "Grátis",
       "title": "Compre mais e economize",
       "tier_savings_badge": "Economize {saving_amount}",
       "description": "Escolha uma quantidade e configure cada item.",

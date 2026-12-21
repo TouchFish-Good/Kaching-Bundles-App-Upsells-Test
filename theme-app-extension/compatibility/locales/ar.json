@@ -2,6 +2,7 @@
   "app_block": {
     "page_title": "اشترِ المزيد ووفر",
     "widget": {
+      "gift_discount_text": "مجاني",
       "title": "اشترِ المزيد ووفر",
       "tier_savings_badge": "وفّر {saving_amount}",
       "description": "اختر الكمية ثم حدّد مواصفات كل منتج.",

@@ -2,6 +2,7 @@
   "app_block": {
     "page_title": "Αγοράστε περισσότερα και εξοικονομήστε",
     "widget": {
+      "gift_discount_text": "Δωρεάν",
       "title": "Αγοράστε περισσότερα και εξοικονομήστε",
       "tier_savings_badge": "Εξοικονομήστε {saving_amount}",
       "description": "Επιλέξτε ποσότητα και διαμορφώστε κάθε προϊόν.",

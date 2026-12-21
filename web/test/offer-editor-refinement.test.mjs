@@ -106,7 +106,7 @@ test('gift savings display defaults on and changes persist without affecting ima
  await render(Form,{}); await click(document.querySelector('[aria-expanded]')); await settle();
  const savings=[...document.querySelectorAll('label')].find(el=>el.textContent==='显示优惠金额')?.querySelector('input');
  const giftFields=[...document.querySelector('[data-offer-panel] fieldset').lastElementChild.children].map(el=>el.textContent.trim());
- assert.equal(giftFields[0], '数量'); assert.equal(giftFields[1], '标签');
+ assert.equal(giftFields[0], '数量'); assert.match(giftFields[1], /^标签/);
  assert.equal(document.querySelectorAll('[data-offer-module-display]').length,1);
  assert.ok(savings); assert.equal(savings.checked,true); await click(savings); assert.equal(current.display.showSavings,false); assert.equal(current.display.showImage,true);
  assert.ok(document.body.textContent.includes('边框居中'));

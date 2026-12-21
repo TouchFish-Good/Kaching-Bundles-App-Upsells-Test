@@ -1164,9 +1164,9 @@ test('bundle market amounts reuse authenticated markets and Settings Style tabs'
  const discount=[...document.querySelectorAll('label')].find(l=>l.firstChild?.textContent==='Discount').querySelector('select');await change(discount,'fixed_price');assert.equal(current.items[0].marketOverrides,undefined);
 }));
 
-test('React carousel buttons follow actual scroll boundaries and nested keys remain native',()=>harness(async({vite,render})=>{
+test('React carousel buttons follow actual scroll boundaries and nested keys remain native',()=>harness(async({vite,render,click})=>{
  const {StorefrontWidget}=await vite.ssrLoadModule('/src/prototype/StorefrontWidget.tsx');const bundles=moduleFor('bundles',[rule('a'),rule('b'),rule('c')]);bundles.style.desktop.layout.mode='carousel';
- await render(StorefrontWidget,{...base,bundles,offerPreview:{state:'ready',products}});const track=document.querySelector('[data-offer-kind="bundles"] [role="region"]');
+ await render(StorefrontWidget,{...base,bundles,offerPreview:{state:'ready',products}});await click(document.querySelector('[data-offer-kind="bundles"] input[type="checkbox"]'));const track=document.querySelector('[data-offer-kind="bundles"] [role="region"]');
  Object.defineProperties(track,{clientWidth:{value:300},scrollWidth:{value:900},scrollLeft:{value:0,writable:true}});await act(()=>track.dispatchEvent(new window.Event('scroll',{bubbles:true})));
  const buttons=document.querySelectorAll('[data-offer-kind="bundles"] button');assert.equal(buttons[0].disabled,true);assert.equal(buttons[1].disabled,false);
  track.scrollLeft=600;await act(()=>track.dispatchEvent(new window.Event('scroll',{bubbles:true})));assert.equal(buttons[0].disabled,false);assert.equal(buttons[1].disabled,true);
@@ -1216,8 +1216,8 @@ test('offer refinement: thumbnails and color-popover opacity persist independent
 test('offer refinement: unpriced known variants allow simulated checkbox choice without valid quote',()=>harness(async({vite,render,click})=>{
  const {StorefrontWidget}=await vite.ssrLoadModule('/src/prototype/StorefrontWidget.tsx');await render(StorefrontWidget,{...base,bundles:moduleFor('bundles',[rule('a')]),offerPreview:{state:'ready',products:[{...products[0],available:false,reason:'unsupported_market',variants:products[0].variants.map(v=>({...v,available:true,availability:'available',price:null}))}]}});const card=()=>document.querySelector('[data-rule-id="a"]'),input=()=>card().querySelector('input[type="checkbox"]');assert.equal(input().disabled,false);await click(input());assert.equal(input().checked,true);assert.equal(card().dataset.included,'false');assert.equal(document.querySelector('[data-offer-summary]'),null);await click(input());assert.equal(input().checked,false);
 }));
-test('offer refinement: hide sold-out variants and replace sold-out selections with first available',()=>harness(async({vite,render,change})=>{
- const {StorefrontWidget}=await vite.ssrLoadModule('/src/prototype/StorefrontWidget.tsx');const props={...base,bundles:moduleFor('bundles',[rule('a')])};await render(StorefrontWidget,{...props,offerPreview:{state:'ready',products}});const card=()=>document.querySelector('[data-rule-id="a"]');assert.equal(card().textContent.split('Product a').length-1,1);await change(card().querySelector('select'),'al');const stock={...products[0],variants:products[0].variants.map(v=>({...v,available:v.id==='as',availability:v.id==='as'?'available':'sold_out'}))};await render(StorefrontWidget,{...props,offerPreview:{state:'ready',products:[stock]}});assert.equal(card().querySelector('select').value,'as');assert.equal(card().querySelectorAll('select option').length,1);await render(StorefrontWidget,{...props,offerPreview:{state:'ready',products:[{...stock,available:false,variants:stock.variants.map(v=>({...v,available:false,availability:'sold_out'}))}]}});assert.equal(card(),null);
+test('offer refinement: hide sold-out variants and replace sold-out selections with first available',()=>harness(async({vite,render,change,click})=>{
+ const {StorefrontWidget}=await vite.ssrLoadModule('/src/prototype/StorefrontWidget.tsx');const props={...base,bundles:moduleFor('bundles',[rule('a')])};await render(StorefrontWidget,{...props,offerPreview:{state:'ready',products}});const card=()=>document.querySelector('[data-rule-id="a"]');assert.equal(card().textContent.split('Product a').length-1,1);await click(card().querySelector('input[type="checkbox"]'));await change(card().querySelector('select'),'al');const stock={...products[0],variants:products[0].variants.map(v=>({...v,available:v.id==='as',availability:v.id==='as'?'available':'sold_out'}))};await render(StorefrontWidget,{...props,offerPreview:{state:'ready',products:[stock]}});assert.equal(card().querySelector('select').value,'as');assert.equal(card().querySelectorAll('select option').length,1);await render(StorefrontWidget,{...props,offerPreview:{state:'ready',products:[{...stock,available:false,variants:stock.variants.map(v=>({...v,available:false,availability:'sold_out'}))}]}});assert.equal(card(),null);
 }));
 
 test('offer refinement: HEX replacement does not reuse a stale spectrum hue',()=>harness(async({vite,render,change})=>{
@@ -1458,12 +1458,13 @@ test('empty enabled offers show actionable validation and link to the module tha
  await click(document.querySelector('[data-offer-panel="bundles"] [role="switch"]'));await click(document.querySelector('[class*="editorSaveBar"] button:last-child'));await settle();assert.equal(saves,0);assert.match(notices.at(-1),/add at least one product/i);assert.doesNotMatch(document.body.textContent,/bundles\.items/);assert.equal(document.querySelector('[class*="errorSummary"] a').getAttribute('href'),'#offer-bundles-panel');assert.equal(document.querySelector('[data-offer-panel="bundles"] [aria-controls="offer-config-bundles"]').getAttribute('aria-expanded'),'true');
 }));
 
-for(const kind of ['gifts','bundles'])test(`${kind} single configured variant shows its value once and keeps multi-variant controls`,()=>harness(async({vite,render})=>{
+for(const kind of ['gifts','bundles'])test(`${kind} single configured variant shows its value once and keeps multi-variant controls`,()=>harness(async({vite,render,click})=>{
  const {StorefrontWidget}=await vite.ssrLoadModule('/src/prototype/StorefrontWidget.tsx');
  const single={...rule('a'),allowedVariantIds:['as'],quantity:kind==='gifts'?3:1};
  await render(StorefrontWidget,{...base,[kind]:moduleFor(kind,[single,rule('b')]),offerPreview:{state:'ready',products}});
  const card=document.querySelector('[data-rule-id="a"]');assert.ok(card);assert.equal(card.querySelectorAll('select').length,0);
  assert.deepEqual([...card.querySelectorAll('[data-offer-variant-value]')].map(el=>el.textContent),['s']);
+ if(kind==='bundles')await click(document.querySelector('[data-rule-id="b"] input[type="checkbox"]'));
  assert.ok(document.querySelector('[data-rule-id="b"] select'),'multiple configured variants retain a selector');
 }));
 

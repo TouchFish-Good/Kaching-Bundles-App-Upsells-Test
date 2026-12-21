@@ -26,7 +26,7 @@ import { ProductSoldOutBadge } from "./ProductSoldOutBadge";
 import { OfferTriggerEditor } from "./OfferTriggerEditor";
 import { OfferStyleEditor } from "./OfferStyleEditor";
 import { offerText, unpublishedProductLabel } from "./offer-messages";
-import { offerRefinementText } from "./offer-ui-copy";
+import { offerRefinementText, offerGiftLabelVariables } from "./offer-ui-copy";
 import { formatMoneyInput, parseMoney } from "./money";
 import { campaignText } from "./campaign-editor-messages";
 import type { MarketsResponse } from "./market-config";
@@ -435,15 +435,19 @@ export function OfferModulePanel({
                     />
                   </label>
                   )}
-                  <label>
-                    {text("label")}
-                    <input
-                      value={rule.label}
-                      onChange={(e) =>
-                        patch(rule.ruleId, { label: e.target.value })
-                      }
-                    />
-                  </label>
+                  <div className={styles.labelEditor}>
+                    <label>
+                      {text("label")}
+                      <input
+                        value={rule.label}
+                        onChange={(e) => patch(rule.ruleId, { label: e.target.value })}
+                      />
+                    </label>
+                    {kind === "gifts" && <div className={styles.labelVariables}>
+                      {offerGiftLabelVariables(locale).map(({token, title}) => <button type="button" key={token} data-gift-label-token={token} title={token}
+                        onClick={() => patch(rule.ruleId, {label: `${rule.label}${rule.label && !/\s$/.test(rule.label) ? " " : ""}${token}`})}>{title}</button>)}
+                    </div>}
+                  </div>
                   <OfferTriggerEditor value={rule.trigger} onChange={trigger => patch(rule.ruleId, {trigger})} tiers={tiers} locale={locale} />
                   {kind === "bundles" && (
                     <>

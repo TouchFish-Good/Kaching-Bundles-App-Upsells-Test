@@ -2,6 +2,7 @@
   "app_block": {
     "page_title": "Köp fler och spara",
     "widget": {
+      "gift_discount_text": "Gratis",
       "title": "Köp fler och spara",
       "tier_savings_badge": "Spara {saving_amount}",
       "description": "Välj antal och ställ sedan in varje vara.",

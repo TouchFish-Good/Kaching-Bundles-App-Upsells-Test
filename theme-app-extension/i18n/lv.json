@@ -2,6 +2,7 @@
   "app_block": {
     "page_title": "Pērciet vairāk un ietaupiet",
     "widget": {
+      "gift_discount_text": "Be maksas",
       "title": "Pērciet vairāk un ietaupiet",
       "tier_savings_badge": "Ietaupiet {saving_amount}",
       "description": "Izvēlieties daudzumu un iestatiet katru preci.",

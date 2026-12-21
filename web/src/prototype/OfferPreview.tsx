@@ -4,6 +4,7 @@ import {
   effectiveOfferColumns,
   offerModuleOrder,
   formatOfferReceiptName,
+  formatGiftLabel,
   offerUnlockTier,
   offerEligible,
 } from "../../../shared/offer-core.mjs";
@@ -308,6 +309,18 @@ const OfferCard = memo(function OfferCard({card, group, inline, selection, colum
             const showSavings = group.module.display?.showSavings ?? card.rule.showSavings;
             const image = card.selected[0]?.imageUrl || card.product?.imageUrl;
             const bundle = group.kind === "bundles";
+            const referenceOriginal = card.ready ? card.selected.reduce((sum, variant) => {
+              const compare = variant?.compareAtPrice;
+              const amount = compare && compare.currencyCode === currencyCode && Number.isSafeInteger(compare.amountMinor) && compare.amountMinor >= 0
+                ? compare.amountMinor : variant?.price?.amountMinor ?? 0;
+              return sum + amount;
+            }, 0) : undefined;
+            const label = bundle ? card.rule.label : formatGiftLabel(card.rule.label,
+              referenceOriginal !== undefined && Number.isSafeInteger(referenceOriginal) ? formatMinorMoney(referenceOriginal, currencyCode, locale) : undefined,
+              card.ready ? formatMinorMoney(card.original, currencyCode, locale) : undefined,
+              renderStorefrontCopy("widget.gifts.discount_text", translations));
+            const lockBadge = !bundle && !card.eligible && labelPosition === "below_title" ? label : "";
+            const showVariantDropdown = card.eligible && (!bundle || card.checked);
             const cardChoice = bundle && columns > 1;
             const choose = () => {
               if (card.selectable && card.eligible) selection.select(group.module, card.rule, !card.checked);
@@ -333,8 +346,8 @@ const OfferCard = memo(function OfferCard({card, group, inline, selection, colum
                   event.currentTarget.querySelector<HTMLInputElement>('input[type="checkbox"]')?.focus();
                 }}
               >
-                {card.rule.label && labelPosition === "corner" && (
-                  <span className={styles.badge}>{card.rule.label}</span>
+                {label && labelPosition === "corner" && (
+                  <span className={styles.badge}>{label}</span>
                 )}
                 {bundle && <div className={styles.bundlePriceRow} data-offer-price-row data-has-savings={displayedSavings > 0}>
                   <input
@@ -365,15 +378,15 @@ const OfferCard = memo(function OfferCard({card, group, inline, selection, colum
                 <strong className={styles.productTitle}>
                   {card.product?.title ?? text(preview?.state === "loading" ? "loading" : bundle ? "bundles" : "unavailable")}
                 </strong>
-                {card.rule.label && labelPosition === "below_title" && (
-                  <span className={styles.inlineBadge}>{card.rule.label}</span>
+                {label && !lockBadge && labelPosition === "below_title" && (
+                  <span className={styles.inlineBadge}>{label}</span>
                 )}
                 {!card.ready ? (
                   <span className={styles.availability} role="status">{preview?.state === "loading" ? text("loading") : preview?.state === "unavailable" ? offerUiText(locale, "failed") : card.product?.unavailableReason?.startsWith("unsupported_") || card.product?.reason === "unsupported_market" ? offerUiText(locale, "unsupportedMarket") : card.selected.some(v => v?.availability === "unknown") ? offerUiText(locale, "unknownStock") : offerUiText(locale, "unknownPrice")}</span>
                 ) : !bundle && !inline && displayedSavings > 0 && showSavings !== false && <span data-offer-savings className={styles.savings}>{renderStorefrontCopy("widget.tier_savings_badge", translations, { saving_amount: formatMinorMoney(displayedSavings, currencyCode, locale) })}</span>}
                 {card.options.length > 0 && (card.rule.allowedVariantIds.length === 1
                   ? <span className={styles.variantValue} data-offer-variant-value>{card.options[0].options?.map(option => option.value).join(" / ") || card.options[0].title || card.options[0].id}</span>
-                  : card.selected.map((variant, index) => (
+                  : showVariantDropdown && card.selected.map((variant, index) => (
                     <label key={index} className={`${tierStyles.dropdownLine} ${styles.variantDropdown}`}>
                       <select
                         aria-label={`${text(group.kind)} ${card.product?.title} ${renderStorefrontCopy("widget.choose_option", translations)} ${index + 1}`}
@@ -403,7 +416,7 @@ const OfferCard = memo(function OfferCard({card, group, inline, selection, colum
                   if (!unlock) return;
                   onUnlock(unlock.quantity);
                   if (group.kind === "bundles") selection.select(group.module, card.rule, true);
-                }}><svg width="42" height="56" viewBox="0 0 48 56" aria-hidden="true"><path d="M12 23V15a12 12 0 0 1 24 0v8" fill="none" stroke="currentColor" strokeWidth="5" /><path d="M7 22h34a4 4 0 0 1 4 4v26a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V26a4 4 0 0 1 4-4Z M24 30a4.5 4.5 0 0 0-2.5 8.24L19.5 45h9l-2-6.76A4.5 4.5 0 0 0 24 30Z" fill="currentColor" fillRule="evenodd" /></svg>{renderStorefrontCopy("widget.offer_locked", translations) && <span>{renderStorefrontCopy("widget.offer_locked", translations)}</span>}</button>}
+                }}><svg width="42" height="56" viewBox="0 0 48 56" aria-hidden="true"><path d="M12 23V15a12 12 0 0 1 24 0v8" fill="none" stroke="currentColor" strokeWidth="5" /><path d="M7 22h34a4 4 0 0 1 4 4v26a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V26a4 4 0 0 1 4-4Z M24 30a4.5 4.5 0 0 0-2.5 8.24L19.5 45h9l-2-6.76A4.5 4.5 0 0 0 24 30Z" fill="currentColor" fillRule="evenodd" /></svg>{renderStorefrontCopy("widget.offer_locked", translations) && <span className={styles.lockText} data-offer-lock-text>{renderStorefrontCopy("widget.offer_locked", translations)}</span>}{lockBadge && <span className={`${styles.inlineBadge} ${styles.lockBadge}`} data-offer-lock-badge>{lockBadge}</span>}</button>}
               </article>
             );
 }, (before, after) => before.renderKey === after.renderKey);

@@ -1,4 +1,5 @@
 export const storefrontCopy = [
+  { key: "widget.gifts.discount_text", source: "Free", location: "Widget header" },
   { key: "widget.gifts.cart_label", source: "🎁 {product_title} {variant_name}", location: "Price summary" },
   { key: "widget.bundles.cart_label", source: "Bundled products · {product_title} · {variant_name}", location: "Price summary" },
   { key: "widget.gift_property_label", source: "Gift Source", location: "Cart feedback" },
@@ -37,7 +38,7 @@ export function validateTranslation(key: StorefrontCopyKey, value: string): stri
 
 export function renderStorefrontCopy(key: StorefrontCopyKey, translations: StorefrontTranslations = {}, variables: Record<string, string | number> = {}): string {
   const entry = storefrontCopy.find((item) => item.key === key)!;
-  if (['widget.title', 'widget.gifts.title', 'widget.bundles.title', 'widget.offer_locked', 'widget.gifts.cart_label', 'widget.bundles.cart_label', 'widget.gift_property_label', 'widget.gift_property_value'].includes(key) && Object.prototype.hasOwnProperty.call(translations, key) && !translations[key]?.trim()) return '';
+  if (['widget.gifts.discount_text', 'widget.title', 'widget.gifts.title', 'widget.bundles.title', 'widget.offer_locked', 'widget.gifts.cart_label', 'widget.bundles.cart_label', 'widget.gift_property_label', 'widget.gift_property_value'].includes(key) && Object.prototype.hasOwnProperty.call(translations, key) && !translations[key]?.trim()) return '';
   const translated = translations[key];
   const source = translated || entry.source;
   return source.replace(/\{([a-z_]+)\}/g, (_match, name: string) => String(variables[name] ?? `{${name}}`));

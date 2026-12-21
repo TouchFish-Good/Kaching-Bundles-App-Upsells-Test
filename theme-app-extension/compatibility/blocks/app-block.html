@@ -49,7 +49,7 @@
                   {{#if @root.qb_offer_product}}
                   <div data-offer-product="{{ @root.qb_offer_product.id }}" data-handle="{{ @root.qb_offer_product.handle }}" data-title="{{ @root.qb_offer_product.title }}" data-image="{{ image_url @root.qb_offer_product.featured_image width=160 height=160 }}">
                     {{#each @root.qb_offer_product.variants as |variant|}}
-                    <span data-offer-variant="{{ variant.id }}" data-title="{{ variant.title }}" data-price="{{ variant.price }}" data-available="{{ variant.available }}" data-image="{{ image_url variant.image width=160 height=160 }}"></span>
+                    <span data-offer-variant="{{ variant.id }}" data-title="{{ variant.title }}" data-price="{{ variant.price }}" data-compare-at-price="{{ variant.compare_at_price }}" data-available="{{ variant.available }}" data-image="{{ image_url variant.image width=160 height=160 }}"></span>
                     {{/each}}
                   </div>
                   {{else}}
@@ -71,6 +71,7 @@
   <span data-qb-copy="widget.cart_bundle_badge" hidden>{{ t 'app_block.widget.cart_bundle_badge' }}</span>
   <span data-qb-copy="widget.cart_multi_badge" hidden>{{ t 'app_block.widget.cart_multi_badge' }}</span>
   <span data-qb-copy="widget.cart_gift_badge" hidden>{{ t 'app_block.widget.cart_gift_badge' }}</span>
+  <span data-qb-copy="widget.gifts.discount_text" hidden>{{ t 'app_block.widget.gift_discount_text' }}</span>
   <span data-qb-copy="widget.offer_unavailable" hidden>{{ t 'app_block.widget.offer_unavailable' }}</span>
   <span data-qb-copy="widget.offer_included" hidden>{{ t 'app_block.widget.offer_included' }}</span>
   <span data-qb-copy="widget.offer_quantity" hidden>{{ t 'app_block.widget.offer_quantity' }}</span>
@@ -124,6 +125,7 @@
       "app_block": {
         "page_title": "اشترِ المزيد ووفر",
         "widget": {
+          "gift_discount_text": "مجاني",
           "title": "اشترِ المزيد ووفر",
           "tier_savings_badge": "وفّر {saving_amount}",
           "description": "اختر الكمية ثم حدّد مواصفات كل منتج.",
@@ -163,6 +165,7 @@
       "app_block": {
         "page_title": "Купете повече и спестете",
         "widget": {
+          "gift_discount_text": "Безплатно",
           "title": "Купете повече и спестете",
           "tier_savings_badge": "Спестете {saving_amount}",
           "description": "Изберете количество и настройте всеки артикул.",
@@ -202,6 +205,7 @@
       "app_block": {
         "page_title": "Kupujte více a ušetřete",
         "widget": {
+          "gift_discount_text": "Zdarma",
           "title": "Kupujte více a ušetřete",
           "tier_savings_badge": "Ušetřete {saving_amount}",
           "description": "Vyberte množství a nastavte každý produkt.",
@@ -241,6 +245,7 @@
       "app_block": {
         "page_title": "Køb mere og spar",
         "widget": {
+          "gift_discount_text": "Gratis",
           "title": "Køb mere og spar",
           "tier_savings_badge": "Spar {saving_amount}",
           "description": "Vælg en mængde, og angiv derefter hver vare.",
@@ -280,6 +285,7 @@
       "app_block": {
         "page_title": "Mehr kaufen und sparen",
         "widget": {
+          "gift_discount_text": "Gratis",
           "title": "Mehr kaufen und sparen",
           "tier_savings_badge": "Spare {saving_amount}",
           "description": "Wähle eine Menge und konfiguriere jeden Artikel.",
@@ -319,6 +325,7 @@
       "app_block": {
         "page_title": "Αγοράστε περισσότερα και εξοικονομήστε",
         "widget": {
+          "gift_discount_text": "Δωρεάν",
           "title": "Αγοράστε περισσότερα και εξοικονομήστε",
           "tier_savings_badge": "Εξοικονομήστε {saving_amount}",
           "description": "Επιλέξτε ποσότητα και διαμορφώστε κάθε προϊόν.",
@@ -358,6 +365,7 @@
       "app_block": {
         "page_title": "Multi-item Discounts",
         "widget": {
+          "gift_discount_text": "Free",
           "title": "Bundle & save",
           "tier_savings_badge": "Save {saving_amount}",
           "description": "Choose a quantity, then set each item.",
@@ -397,6 +405,7 @@
       "app_block": {
         "page_title": "Compra más y ahorra",
         "widget": {
+          "gift_discount_text": "Gratis",
           "title": "Compra más y ahorra",
           "tier_savings_badge": "Ahorra {saving_amount}",
           "description": "Elige una cantidad y configura cada artículo.",
@@ -436,6 +445,7 @@
       "app_block": {
         "page_title": "Osta rohkem ja säästa",
         "widget": {
+          "gift_discount_text": "Tasuta",
           "title": "Osta rohkem ja säästa",
           "tier_savings_badge": "Säästke {saving_amount}",
           "description": "Vali kogus ja seadista iga toode.",
@@ -475,6 +485,7 @@
       "app_block": {
         "page_title": "Osta enemmän ja säästä",
         "widget": {
+          "gift_discount_text": "Ilmainen",
           "title": "Osta enemmän ja säästä",
           "tier_savings_badge": "Säästä {saving_amount}",
           "description": "Valitse määrä ja määritä jokainen tuote.",
@@ -514,6 +525,7 @@
       "app_block": {
         "page_title": "Achetez plus et économisez",
         "widget": {
+          "gift_discount_text": "Gratuit",
           "title": "Achetez plus et économisez",
           "tier_savings_badge": "Économisez {saving_amount}",
           "description": "Choisissez une quantité, puis configurez chaque article.",
@@ -553,6 +565,7 @@
       "app_block": {
         "page_title": "अधिक खरीदें और बचत करें",
         "widget": {
+          "gift_discount_text": "मुफ़्त",
           "title": "अधिक खरीदें और बचत करें",
           "tier_savings_badge": "{saving_amount} बचाएं",
           "description": "मात्रा चुनें, फिर हर आइटम की सेटिंग चुनें।",
@@ -592,6 +605,7 @@
       "app_block": {
         "page_title": "Kupite više i uštedite",
         "widget": {
+          "gift_discount_text": "Besplatno",
           "title": "Kupite više i uštedite",
           "tier_savings_badge": "Uštedite {saving_amount}",
           "description": "Odaberite količinu, zatim postavite svaki artikl.",
@@ -631,6 +645,7 @@
       "app_block": {
         "page_title": "Vásároljon többet és takarítson meg",
         "widget": {
+          "gift_discount_text": "Ingyenes",
           "title": "Vásároljon többet és takarítson meg",
           "tier_savings_badge": "Takarítson meg {saving_amount}",
           "description": "Válasszon mennyiséget, majd állítsa be az egyes termékeket.",
@@ -670,6 +685,7 @@
       "app_block": {
         "page_title": "Diskon Pembelian Banyak Produk",
         "widget": {
+          "gift_discount_text": "Gratis",
           "title": "Beli lebih banyak dan hemat",
           "tier_savings_badge": "Hemat {saving_amount}",
           "description": "Pilih jumlah, lalu atur setiap item.",
@@ -709,6 +725,7 @@
       "app_block": {
         "page_title": "Acquista di più e risparmia",
         "widget": {
+          "gift_discount_text": "Gratis",
           "title": "Acquista di più e risparmia",
           "tier_savings_badge": "Risparmia {saving_amount}",
           "description": "Scegli una quantità, poi configura ogni articolo.",
@@ -748,6 +765,7 @@
       "app_block": {
         "page_title": "複数購入割引",
         "widget": {
+          "gift_discount_text": "無料",
           "title": "まとめ買いでお得",
           "tier_savings_badge": "{saving_amount} お得",
           "description": "数量を選び、各商品の内容を設定してください。",
@@ -787,6 +805,7 @@
       "app_block": {
         "page_title": "더 많이 구매하고 절약하세요",
         "widget": {
+          "gift_discount_text": "무료",
           "title": "더 많이 구매하고 절약하세요",
           "tier_savings_badge": "{saving_amount} 절약",
           "description": "수량을 선택한 후 각 상품을 설정하세요.",
@@ -826,6 +845,7 @@
       "app_block": {
         "page_title": "Pirkite daugiau ir sutaupykite",
         "widget": {
+          "gift_discount_text": "Nemokamai",
           "title": "Pirkite daugiau ir sutaupykite",
           "tier_savings_badge": "Sutaupykite {saving_amount}",
           "description": "Pasirinkite kiekį ir nustatykite kiekvieną prekę.",
@@ -865,6 +885,7 @@
       "app_block": {
         "page_title": "Pērciet vairāk un ietaupiet",
         "widget": {
+          "gift_discount_text": "Be maksas",
           "title": "Pērciet vairāk un ietaupiet",
           "tier_savings_badge": "Ietaupiet {saving_amount}",
           "description": "Izvēlieties daudzumu un iestatiet katru preci.",
@@ -904,6 +925,7 @@
       "app_block": {
         "page_title": "Diskaun Pembelian Berbilang Item",
         "widget": {
+          "gift_discount_text": "Percuma",
           "title": "Beli lebih banyak dan jimat",
           "tier_savings_badge": "Jimat {saving_amount}",
           "description": "Pilih kuantiti, kemudian tetapkan setiap item.",
@@ -943,6 +965,7 @@
       "app_block": {
         "page_title": "Kjøp mer og spar",
         "widget": {
+          "gift_discount_text": "Gratis",
           "title": "Kjøp mer og spar",
           "tier_savings_badge": "Spar {saving_amount}",
           "description": "Velg antall og konfigurer deretter hver vare.",
@@ -982,6 +1005,7 @@
       "app_block": {
         "page_title": "Koop meer en bespaar",
         "widget": {
+          "gift_discount_text": "Gratis",
           "title": "Koop meer en bespaar",
           "tier_savings_badge": "Bespaar {saving_amount}",
           "description": "Kies een aantal en stel daarna elk artikel in.",
@@ -1021,6 +1045,7 @@
       "app_block": {
         "page_title": "Kup więcej i oszczędzaj",
         "widget": {
+          "gift_discount_text": "Gratis",
           "title": "Kup więcej i oszczędzaj",
           "tier_savings_badge": "Oszczędź {saving_amount}",
           "description": "Wybierz ilość, a następnie ustaw każdy produkt.",
@@ -1060,6 +1085,7 @@
       "app_block": {
         "page_title": "Compre mais e economize",
         "widget": {
+          "gift_discount_text": "Grátis",
           "title": "Compre mais e economize",
           "tier_savings_badge": "Economize {saving_amount}",
           "description": "Escolha uma quantidade e configure cada item.",
@@ -1099,6 +1125,7 @@
       "app_block": {
         "page_title": "Compre mais e poupe",
         "widget": {
+          "gift_discount_text": "Grátis",
           "title": "Compre mais e poupe",
           "tier_savings_badge": "Poupe {saving_amount}",
           "description": "Escolha uma quantidade e configure cada artigo.",
@@ -1138,6 +1165,7 @@
       "app_block": {
         "page_title": "Cumpără mai mult și economisește",
         "widget": {
+          "gift_discount_text": "Gratuit",
           "title": "Cumpără mai mult și economisește",
           "tier_savings_badge": "Economisiți {saving_amount}",
           "description": "Alege o cantitate, apoi configurează fiecare produs.",
@@ -1177,6 +1205,7 @@
       "app_block": {
         "page_title": "Покупайте больше и экономьте",
         "widget": {
+          "gift_discount_text": "Бесплатно",
           "title": "Покупайте больше и экономьте",
           "tier_savings_badge": "Сэкономьте {saving_amount}",
           "description": "Выберите количество, затем настройте каждый товар.",
@@ -1216,6 +1245,7 @@
       "app_block": {
         "page_title": "Kúpte viac a ušetrite",
         "widget": {
+          "gift_discount_text": "Zadarmo",
           "title": "Kúpte viac a ušetrite",
           "tier_savings_badge": "Ušetrite {saving_amount}",
           "description": "Vyberte množstvo a nastavte každý produkt.",
@@ -1255,6 +1285,7 @@
       "app_block": {
         "page_title": "Kupite več in prihranite",
         "widget": {
+          "gift_discount_text": "Brezplačno",
           "title": "Kupite več in prihranite",
           "tier_savings_badge": "Prihranite {saving_amount}",
           "description": "Izberite količino in nastavite vsak izdelek.",
@@ -1294,6 +1325,7 @@
       "app_block": {
         "page_title": "Köp fler och spara",
         "widget": {
+          "gift_discount_text": "Gratis",
           "title": "Köp fler och spara",
           "tier_savings_badge": "Spara {saving_amount}",
           "description": "Välj antal och ställ sedan in varje vara.",
@@ -1333,6 +1365,7 @@
       "app_block": {
         "page_title": "ส่วนลดเมื่อซื้อหลายชิ้น",
         "widget": {
+          "gift_discount_text": "ฟรี",
           "title": "ซื้อเพิ่มประหยัดเพิ่ม",
           "tier_savings_badge": "ประหยัด {saving_amount}",
           "description": "เลือกจำนวน แล้วกำหนดรายละเอียดของแต่ละรายการ",
@@ -1372,6 +1405,7 @@
       "app_block": {
         "page_title": "Daha fazla al, tasarruf et",
         "widget": {
+          "gift_discount_text": "Ücretsiz",
           "title": "Daha fazla al, tasarruf et",
           "tier_savings_badge": "{saving_amount} tasarruf edin",
           "description": "Bir adet seçin, ardından her ürünü yapılandırın.",
@@ -1411,6 +1445,7 @@
       "app_block": {
         "page_title": "Giảm giá khi mua nhiều sản phẩm",
         "widget": {
+          "gift_discount_text": "Miễn phí",
           "title": "Mua nhiều, tiết kiệm hơn",
           "tier_savings_badge": "Tiết kiệm {saving_amount}",
           "description": "Chọn số lượng, sau đó thiết lập từng sản phẩm.",
@@ -1450,6 +1485,7 @@
       "app_block": {
         "page_title": "多件折扣",
         "widget": {
+          "gift_discount_text": "优惠",
           "title": "多买多省",
           "tier_savings_badge": "节省 {saving_amount}",
           "description": "选择购买数量，再为每件商品选择规格。",
@@ -1489,6 +1525,7 @@
       "app_block": {
         "page_title": "多件折扣",
         "widget": {
+          "gift_discount_text": "優惠",
           "title": "多買多省",
           "tier_savings_badge": "節省 {saving_amount}",
           "description": "選擇購買數量，再為每件商品選擇規格。",

@@ -2,6 +2,7 @@
   "app_block": {
     "page_title": "Compre mais e poupe",
     "widget": {
+      "gift_discount_text": "Grátis",
       "title": "Compre mais e poupe",
       "tier_savings_badge": "Poupe {saving_amount}",
       "description": "Escolha uma quantidade e configure cada artigo.",

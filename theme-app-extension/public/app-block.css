@@ -275,7 +275,8 @@
 .quantity-breaks-app-block .qb-offer-lock svg { flex: none; width: 42px; height: 56px; color: var(--qb-offer-lockedIcon, #667085); }
 .quantity-breaks-app-block .qb-offer-lock:disabled { cursor: default; }
 .quantity-breaks-app-block .qb-offer-variant { height: auto; min-height: 0; max-height: none; line-height: 1.4; color: var(--qb-offer-variant-color); font-size: var(--qb-offer-variant-size, 13px); font-weight: var(--qb-offer-variant-weight, 600); box-sizing: border-box; flex: none; width: 100%; }
-.quantity-breaks-app-block select.qb-offer-variant { width: fit-content; max-width: 100%; }
+.quantity-breaks-app-block .qb-offer-variant-field { width: fit-content; max-width: 100%; min-width: 0; align-self: flex-start; }
+.quantity-breaks-app-block .qb-offer-variant-field select.qb-offer-variant { width: 100%; max-width: 100%; }
 .quantity-breaks-app-block .qb-offer-quantity { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 12px; }
 .quantity-breaks-app-block .qb-offer-quantity input { width: 100%; }
 .quantity-breaks-app-block .qb-offer-unlock, .quantity-breaks-app-block .qb-offer-nav button { min-height: 36px; border: 1px solid #c6c6c6; border-radius: 6px; padding: 6px 12px; background: #fff; color: #171717; font: inherit; cursor: pointer; }
@@ -323,7 +324,7 @@
 .quantity-breaks-app-block .qb-offer-grid:not([data-effective-columns="1"]) .qb-offer-product { order: 0; flex-direction: column; }
 .quantity-breaks-app-block .qb-offer-grid:not([data-effective-columns="1"]) .qb-offer-product .qb-offer-image { flex: none; max-width: 100%; }
 .quantity-breaks-app-block .qb-offer-grid:not([data-effective-columns="1"]) .qb-offer-topline { order: 1; }
-.quantity-breaks-app-block .qb-offer-grid:not([data-effective-columns="1"]) .qb-offer-variant { order: 2; text-align: center; }
+.quantity-breaks-app-block .qb-offer-grid:not([data-effective-columns="1"]) :is(.qb-offer-variant, .qb-offer-variant-field) { order: 2; text-align: center; }
 .quantity-breaks-app-block .qb-offer-grid:not([data-effective-columns="1"]) .qb-offer-label-below { align-self: center; }
 .quantity-breaks-app-block .qb-offer-card[data-offer-role="bundle"] { cursor: default; }
 .quantity-breaks-app-block .qb-offer-card[data-offer-role="bundle"][data-locked="false"] { cursor: pointer; }
@@ -338,7 +339,8 @@
 .quantity-breaks-app-block .qb-offer-grid:not([data-effective-columns="1"]) .qb-offer-product,
 .quantity-breaks-app-block .qb-offer-grid:not([data-effective-columns="1"]) .qb-offer-description { display: contents; }
 .quantity-breaks-app-block .qb-offer-grid:not([data-effective-columns="1"]) .qb-offer-product > .qb-offer-image { order: 0; }
-.quantity-breaks-app-block .qb-offer-grid:not([data-effective-columns="1"]) .qb-offer-description > :not(.qb-offer-variant) { order: 0; }
+.quantity-breaks-app-block .qb-offer-grid:not([data-effective-columns="1"]) .qb-offer-description > :not(.qb-offer-variant):not(.qb-offer-variant-field) { order: 0; }
+.quantity-breaks-app-block .qb-offer-grid:not([data-effective-columns="1"]) .qb-offer-variant-field { justify-self: center; align-self: center; }
 
 .quantity-breaks-app-block .qb-offer-grid:not([data-effective-columns="1"]) .qb-offer-card[data-offer-role="bundle"] .qb-offer-product > .qb-offer-image { justify-self: center; }
 
@@ -357,9 +359,11 @@
 .quantity-breaks-app-block [data-tier-gifts] .qb-offer-card > .qb-offer-image { grid-column:1; grid-row:1; width:100%; }
 .quantity-breaks-app-block [data-tier-gifts] .qb-offer-card > .qb-offer-content { grid-column:2; grid-row:1; min-width:0; }
 .quantity-breaks-app-block [data-tier-gifts] .qb-offer-card[data-has-image="false"] > .qb-offer-content { grid-column:1; }
-.quantity-breaks-app-block [data-tier-gifts][data-show-locked-info="false"] .qb-offer-lock { display:grid; grid-template-columns:minmax(0,min(18%,var(--qb-offer-image-size))) minmax(0,1fr); justify-content:start; text-align:start; align-items:center; gap:8px; padding:6px 8px; background:var(--qb-offer-lockedBackground,#eeeeee80); backdrop-filter:var(--qb-offer-lock-filter,blur(5px)); -webkit-backdrop-filter:var(--qb-offer-lock-filter,blur(5px)); }
-.quantity-breaks-app-block [data-tier-gifts][data-show-locked-info="false"] .qb-offer-lock svg { width:18px; height:24px; justify-self:center; }
-.quantity-breaks-app-block [data-tier-gifts][data-show-locked-info="false"] .qb-offer-lock span { justify-self:start; }
+.quantity-breaks-app-block [data-tier-gifts] .qb-offer-lock { display:flex; flex-direction:row; flex-wrap:wrap; justify-content:flex-start; text-align:start; align-content:center; align-items:center; gap:8px; padding:6px 8px; background:var(--qb-offer-lockedBackground,#eeeeee80); backdrop-filter:var(--qb-offer-lock-filter,blur(5px)); -webkit-backdrop-filter:var(--qb-offer-lock-filter,blur(5px)); }
+.quantity-breaks-app-block [data-tier-gifts] .qb-offer-lock svg { width:30px; height:30px; flex:none; }
+.quantity-breaks-app-block .qb-offer-section:not([data-tier-gifts]) .qb-offer-card:has([data-offer-lock-badge]) { min-height:176px; }
+.quantity-breaks-app-block .qb-offer-lock-text { min-width:0; overflow-wrap:anywhere; }
+.quantity-breaks-app-block .qb-offer-lock .qb-offer-lock-badge { flex:0 1 auto; min-width:0; width:fit-content; max-width:100%; align-self:center; }
 
 .quantity-breaks-app-block [data-tier-gifts] .qb-offer-card { color:inherit; }
 
@@ -376,4 +380,6 @@
 .quantity-breaks-app-block [data-tier-gifts] .qb-offer-variant-value { color:var(--qb-offer-tier-variant-color,currentColor); }
 
 .quantity-breaks-app-block [data-tier-gifts] .qb-offer-grid .qb-offer-card[data-locked="true"] { background:var(--qb-offer-background,#fff); }
-.quantity-breaks-app-block [data-tier-gifts][data-show-locked-info="true"] .qb-offer-grid .qb-offer-card[data-locked="true"] { min-height:128px; background:var(--qb-offer-background,#fff); }
+.quantity-breaks-app-block [data-tier-gifts][data-show-locked-info="true"] .qb-offer-grid .qb-offer-card[data-locked="true"] { min-height:128px; padding-bottom:48px; background:var(--qb-offer-background,#fff); }
+
+.quantity-breaks-app-block [data-tier-gifts][data-show-locked-info="true"] .qb-offer-lock { align-content:flex-end; }

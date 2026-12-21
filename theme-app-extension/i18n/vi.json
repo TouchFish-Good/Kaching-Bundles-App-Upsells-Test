@@ -2,6 +2,7 @@
   "app_block": {
     "page_title": "Giảm giá khi mua nhiều sản phẩm",
     "widget": {
+      "gift_discount_text": "Miễn phí",
       "title": "Mua nhiều, tiết kiệm hơn",
       "tier_savings_badge": "Tiết kiệm {saving_amount}",
       "description": "Chọn số lượng, sau đó thiết lập từng sản phẩm.",

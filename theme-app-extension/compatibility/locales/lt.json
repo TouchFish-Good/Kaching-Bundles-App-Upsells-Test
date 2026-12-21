@@ -2,6 +2,7 @@
   "app_block": {
     "page_title": "Pirkite daugiau ir sutaupykite",
     "widget": {
+      "gift_discount_text": "Nemokamai",
       "title": "Pirkite daugiau ir sutaupykite",
       "tier_savings_badge": "Sutaupykite {saving_amount}",
       "description": "Pasirinkite kiekį ir nustatykite kiekvieną prekę.",

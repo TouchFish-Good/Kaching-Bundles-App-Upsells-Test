@@ -14,6 +14,7 @@ export type OfferPreviewVariant = {
   unavailableReason?: string;
   options?: Array<{ name: string; value: string }>;
   price: OfferPrice | null;
+  compareAtPrice?: OfferPrice | null;
   imageUrl?: string | null;
 };
 export type OfferPreviewProduct = {
@@ -177,7 +178,7 @@ export function useOfferPreview(
     const product = fresh ? cached.product : cache.current.metadata.get(id);
     if (!product) return [];
     if (fresh && product.variants.every(v => ids.includes(v.id))) return [product];
-    return [{ ...product, ...(fresh ? {} : {stale: true}), variants: product.variants.filter(v => ids.includes(v.id)).map(v => fresh ? v : {...v, price: null}) }];
+    return [{ ...product, ...(fresh ? {} : {stale: true}), variants: product.variants.filter(v => ids.includes(v.id)).map(v => fresh ? v : {...v, price: null, compareAtPrice: null}) }];
   });
   const sequence = useRef(0);
   const retryUntil = useRef(0);

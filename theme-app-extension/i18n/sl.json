@@ -2,6 +2,7 @@
   "app_block": {
     "page_title": "Kupite več in prihranite",
     "widget": {
+      "gift_discount_text": "Brezplačno",
       "title": "Kupite več in prihranite",
       "tier_savings_badge": "Prihranite {saving_amount}",
       "description": "Izberite količino in nastavite vsak izdelek.",

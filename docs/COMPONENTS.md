@@ -1,3 +1,7 @@
+## 赠品标签与选择器（本批确认）
+
+OfferModulePanel为赠品标签提供三个变量按钮；OfferPreview和原生runtime共用formatGiftLabel单次文本替换。StorefrontTranslations及Worker白名单新增widget.gifts.discount_text，原公开翻译机制保持。OfferPreviewVariant新增可选compareAtPrice金额对象，原生模板新增data-compare-at-price；都是展示字段，不进入Function配置。原生款式选择器增加qb-offer-variant-field父容器，对齐React的variantDropdown父级fit-content／select100%结构，保留多列顺序和单款式文本。
+
 ## 2026-12-18 档位内赠品组件与数据
 
 `OfferStyleEditor`移除赠品／捆绑的list选项，赠品额外提供tiered图标及16语言名称。共享`OfferLayout.cardLayout`新增`tiered`，严格校验仅允许gifts使用；默认值、历史list兼容及Function投影保持既有规则。后台／D1与公开接口沿用原`gifts.style.desktop.layout.cardLayout`、`gifts.style.mobile.layout.cardLayout`字段，无数据库迁移、额外API请求或新Function金额字段。

@@ -84,3 +84,17 @@ test('hidden source property fields are absent from translation UI while stored 
     assert.equal(translationUsageKeys['widget.gift_property_value'], undefined);
   } finally { await vite.close(); }
 });
+
+test('gift discount wording is editable, localized and can be intentionally empty', async () => {
+ const vite=await createServer({server:{middlewareMode:true,hmr:false,ws:false},appType:'custom'});
+ try {
+  const {initialTranslationDraft}=await vite.ssrLoadModule('/src/prototype/storefront-translation-defaults.ts');
+  const {renderStorefrontCopy}=await vite.ssrLoadModule('/src/prototype/storefront-copy.ts');
+  const {translationCopy}=await vite.ssrLoadModule('/src/prototype/translation-preview.ts');
+  assert.equal(initialTranslationDraft('en',{})['widget.gifts.discount_text'],'Free');
+  assert.equal(initialTranslationDraft('zh-Hans',{})['widget.gifts.discount_text'],'优惠');
+  assert.equal(initialTranslationDraft('en',{'widget.gifts.discount_text':'Gift'})['widget.gifts.discount_text'],'Gift');
+  assert.equal(renderStorefrontCopy('widget.gifts.discount_text',{'widget.gifts.discount_text':''}),'');
+  assert.ok(translationCopy.some(entry=>entry.key==='widget.gifts.discount_text'));
+ } finally {await vite.close();}
+});

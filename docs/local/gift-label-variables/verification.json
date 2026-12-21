@@ -1,0 +1,40 @@
+{
+  "baselineCommit": "3cb45eebbb3a13c1a87b218d8a96f2631fe23e5b",
+  "scope": "test repository only; no push/deploy/theme publish",
+  "featureChecks": {
+    "webNewAndAdjusted": "passed",
+    "nativeOfferPresentationAndLayout": "passed",
+    "workerPreviewAndTranslationValidation": "33 passed using temporary Node Vitest config",
+    "workerTypecheck": "passed",
+    "frontendBuild": "passed",
+    "workerDryRun": "passed",
+    "themeSyncCheck": "passed",
+    "browser": "passed: simulated catalog and APIs; real React components and both theme runtimes; 1440px/390px",
+    "translationPersistence": "real repository against in-memory SQLite; custom/blank and locale/shop isolation passed; no live D1 writes"
+  },
+  "fullSuites": {
+    "web": "553 tests: 537 initially passed, 16 failed. Three assertions affected by intentional UI changes updated and passed targeted rerun. Remaining 13 failures reproduced on baseline.",
+    "theme": "273 tests: 270 passed, three failures reproduced on baseline.",
+    "workerCloudflareIntegration": "blocked before tests start: installed workerd supports up to 2025-09-06 and cannot import node:vm required by vitest worker pool. offer-index/translation-repository Cloudflare tests unverified."
+  },
+  "baselineWebFailures": [
+    "server campaign conversion restores missing detailed appearance defaults",
+    "saving a collection campaign blocks on a collection coverage conflict and shows collection details",
+    "campaign editor separates the internal and checkout discount names and renders coverage detail rows",
+    "duplicate quantities in an unsaved draft keep preview radio IDs unique",
+    "style editor exposes badge placement and separate variant, cart, savings and button controls",
+    "merchant variant labels mark only confirmed sold out variants and remain selectable in both lists",
+    "editor preview presents desktop and mobile views with a compact product-only mode",
+    "right corner badges stay in the tier header on narrow previews",
+    "keeps the live preview wide enough on desktop and stacks it before the compact breakpoint",
+    "shows only the selected variant price in a bundle slot header",
+    "reserves a readable Recommended column instead of shrinking its label",
+    "editor preview presents desktop and mobile views and default tier labels",
+    "campaign style editor keeps tier savings controls in the active device style"
+  ],
+  "baselineThemeFailures": [
+    "OS2.1 assets and storefront locales preserve the shared source without OS3 editor locale files",
+    "renders every storefront locale and a product with a single option and no compare price",
+    "unchanged default desktop and mobile configuration renders a usable widget"
+  ]
+}

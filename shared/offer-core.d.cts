@@ -40,3 +40,6 @@ export function offerMarketOverrideForTier(rule: Pick<OfferRule, 'discountType' 
 
 /** Visual module order; legacy campaigns keep gifts before bundles. */
 export function offerModuleOrder(gifts?: Pick<OfferModuleConfig, 'displayOrder'>, bundles?: Pick<OfferModuleConfig, 'displayOrder'>, publicOrder?: readonly OfferModuleKind[]): OfferModuleKind[];
+
+/** Gift badge amounts are formatted current-selection totals; unknown amounts hide money templates. */
+export function formatGiftLabel(template: string, originalPrice: string | undefined, price: string | undefined, discountText: string): string;

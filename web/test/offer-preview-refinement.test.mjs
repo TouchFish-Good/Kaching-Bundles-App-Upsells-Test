@@ -435,3 +435,47 @@ test('one bundle switches between its base and supplemental market price with th
  await render(Form,{quantity:2,discountType:'fixed_amount'});assert.equal(latest.savings,1000,'automatic tier uses the converted base reduction');
  assert.equal(bundles.items[0].marketOverrides.eu.amountMinor,1200);
 }));
+
+test('gift badge price variables update with preview data and keep translated tokens literal',()=>harness(async({vite,render})=>{
+ const {OfferPreview}=await vite.ssrLoadModule('/src/prototype/OfferPreview.tsx');
+ const gifts=moduleFor('gifts',[{...rule('a'),label:'{discount_text} {original_price} / {price}'}]);
+ const props=previewProps(gifts,'gifts');
+ props.selection.groups[0].cards[0].selected=[{...products[0].variants[0],compareAtPrice:{amountMinor:1500,currencyCode:'USD',currencyDecimals:2}}];
+ props.translations={'widget.gifts.discount_text':'优惠 {price}'};
+ await render(OfferPreview,props);
+ const badge=()=>document.querySelector('[class*="badge_"]');
+ assert.equal(badge().textContent,'优惠 {price} $15.00 / $10.00');
+ const next={...props,selection:{...props.selection,groups:[{...props.selection.groups[0],cards:props.selection.groups[0].cards.map(card=>({...card,original:2000,savings:2000,selected:[{...products[0].variants[1],compareAtPrice:{amountMinor:3000,currencyCode:'USD',currencyDecimals:2}}]}))}]}};
+ await render(OfferPreview,next);
+ assert.equal(badge().textContent,'优惠 {price} $30.00 / $20.00');
+ next.selection.groups[0].cards[0]={...next.selection.groups[0].cards[0],ready:false};
+ await render(OfferPreview,{...next,selection:{...next.selection}});
+ assert.equal(badge(),null);
+}));
+
+test('offer preview hides dropdowns until the gift qualifies or bundle is selected',()=>harness(async({vite,render})=>{
+ const {OfferPreview}=await vite.ssrLoadModule('/src/prototype/OfferPreview.tsx');
+ for(const kind of ['gifts','bundles']){
+  const module=moduleFor(kind,[rule('a')]);const props=previewProps(module,kind);
+  props.selection.groups[0].cards=props.selection.groups[0].cards.map(card=>({...card,eligible:kind==='bundles',checked:false,included:false}));
+  await render(OfferPreview,props);assert.equal(document.querySelectorAll('article select').length,0);
+  const next={...props,selection:{...props.selection,groups:[{...props.selection.groups[0],cards:props.selection.groups[0].cards.map(card=>({...card,eligible:true,checked:true,included:true}))}]}};
+  await render(OfferPreview,next);assert.equal(document.querySelectorAll('article select').length,1);
+ }
+}));
+
+test('locked gift overlay carries the resolved badge without a duplicate in the product information',()=>harness(async({vite,render})=>{
+ const {OfferPreview}=await vite.ssrLoadModule('/src/prototype/OfferPreview.tsx');
+ for(const tiered of [false,true])for(const showInfo of [false,true]){
+  const gifts=moduleFor('gifts',[{...rule('a'),label:'{discount_text} {price}'}]);gifts.display={...gifts.display,labelPosition:'below_title',showLockedProductInfo:showInfo};
+  if(tiered)gifts.style.desktop.layout.cardLayout='tiered';
+  const props={...previewProps(gifts,'gifts'),tierQuantity:tiered?4:undefined};props.translations={'widget.gifts.discount_text':'优惠'};
+  props.selection.groups[0].cards=props.selection.groups[0].cards.map(card=>({...card,eligible:false,included:false}));
+  await render(OfferPreview,props);
+  const lock=document.querySelector('[data-offer-lock]');assert.ok(lock);
+  assert.equal(lock.querySelector('[data-offer-lock-badge]')?.textContent,'优惠 $10.00');
+  assert.equal(lock.querySelector('[data-offer-lock-text]')?.textContent,'Locked');
+  assert.equal(document.querySelectorAll('article [data-offer-lock-badge]').length,1);
+  assert.equal([...document.querySelectorAll('article [class*="inlineBadge"]')].filter(el=>!el.closest('[data-offer-lock]')).length,0);
+ }
+}));

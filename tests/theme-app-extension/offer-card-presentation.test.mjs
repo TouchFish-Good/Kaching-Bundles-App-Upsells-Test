@@ -10,6 +10,7 @@ test('gift and bundle images follow variant selection including protocol-relativ
     h.block.querySelector(`[data-offer-variant="v-${id}"]`).dataset.image = `https://cdn.example.com/${id}-small.jpg`;
     h.block.querySelector(`[data-offer-variant="v-${id}-2"]`).dataset.image = `//cdn.example.com/${id}-large.jpg`;
     await h.theme.mountBlock(h.block);
+    if (id === "c") changeOfferSelection(h, id);
     const card = () => h.block.querySelector(`[data-offer-rule="${id}"]`);
     assert.equal(card().querySelector('img')?.getAttribute('src'), `https://cdn.example.com/${id}-small.jpg`);
     const select = card().querySelector('select');
@@ -30,6 +31,7 @@ test('image-less selected offers use their own product image and respect hidden-
   }
   await h.theme.mountBlock(h.block);
   for (const id of ['a', 'c']) {
+    if (id === "c") changeOfferSelection(h, id);
     const select = h.block.querySelector(`[data-offer-rule="${id}"] select`);
     Array.from(select.options).forEach(option => option.selected = option.value === `v-${id}-2`);
     select.dispatchEvent(new h.window.Event('change'));
@@ -74,9 +76,10 @@ test('native lock overlay shows only Locked and unlocks the reachable tier with 
   assert.equal(overlay.textContent, 'Locked');
   assert.match(overlay.getAttribute('aria-label'), /6/);
   assert.doesNotMatch(card().querySelector('.qb-offer-select').textContent, /Unlock|6/);
-  assert.equal(card().querySelector('select').getAttribute('aria-label'), 'Choose an option 1');
+  assert.equal(!!card().querySelector('select'), false);
   assert.doesNotMatch(card().textContent, /Choose an option|#1/);
   overlay.click();
+  assert.equal(card().querySelector('select').getAttribute('aria-label'), 'Choose an option 1');
   assert.equal(h.block.querySelector('[data-tier-id="t6"] .qb-tier-header').getAttribute('aria-pressed'), 'true');
   assert.equal(card().querySelector('[data-offer-select]').checked, true);
   assert.equal(card().querySelector('.qb-offer-lock'), null);
@@ -193,4 +196,31 @@ test('native receipts show discounted bundle prices and responsive gift receipt 
  assert.equal(row().style.getPropertyValue('--qb-offer-receipt-savings-color'),'#654321');
  assert.equal(row().style.getPropertyValue('--qb-offer-receipt-savings-size'),'15px');
  assert.equal(row().style.getPropertyValue('--qb-offer-receipt-savings-weight'),'500');
+});
+
+// Catches literal tokens and stale prices after a variant changes.
+test('gift badge templates use the current variant prices and merchant discount wording', async () => {
+  const campaign = offerCampaign();
+  campaign.copy = {'widget.gifts.discount_text': '优惠'};
+  campaign.gifts.items[0].label = '{discount_text} {original_price} / {price}';
+  const h = setupOffers({campaign});
+  h.block.querySelector('[data-offer-variant="v-a"]').dataset.compareAtPrice = '3000';
+  h.block.querySelector('[data-offer-variant="v-a-2"]').dataset.compareAtPrice = '6000';
+  await h.theme.mountBlock(h.block);
+  const badge = () => h.block.querySelector('[data-offer-rule="a"] .qb-offer-label');
+  assert.equal(badge().textContent, '优惠 $30.00 / $20.00');
+  const select = h.block.querySelector('[data-offer-rule="a"] select');
+  Array.from(select.options).forEach(option => option.selected = option.value === 'v-a-2');
+  select.dispatchEvent(new h.window.Event('change'));
+  assert.equal(badge().textContent, '优惠 $60.00 / $40.00');
+  assert.equal(badge().querySelector('*'), null);
+});
+
+test('missing gift prices do not advertise zero amounts in badges', async () => {
+  const campaign = offerCampaign();
+  campaign.gifts.items[0].label = '{discount_text} {original_price}';
+  const h = setupOffers({campaign});
+  h.block.querySelector('[data-offer-variant="v-a"]').removeAttribute('data-price');
+  await h.theme.mountBlock(h.block);
+  assert.equal(!!h.block.querySelector('[data-offer-rule="a"] .qb-offer-label'), false);
 });

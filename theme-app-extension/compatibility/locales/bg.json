@@ -2,6 +2,7 @@
   "app_block": {
     "page_title": "Купете повече и спестете",
     "widget": {
+      "gift_discount_text": "Безплатно",
       "title": "Купете повече и спестете",
       "tier_savings_badge": "Спестете {saving_amount}",
       "description": "Изберете количество и настройте всеки артикул.",
