@@ -5,7 +5,7 @@ import { offerText } from './offer-messages';
 import { offerUiText } from './offer-ui-copy';
 import styles from './offers.module.css';
 
-export function OfferTriggerEditor({ value, onChange, tiers, locale }: { value: OfferTrigger; onChange: (v: OfferTrigger) => void; tiers: Tier[]; locale: string }) {
+export function OfferTriggerEditor({ value, onChange, tiers, locale, fullWidthTiers = false }: { value: OfferTrigger; onChange: (v: OfferTrigger) => void; tiers: Tier[]; locale: string; fullWidthTiers?: boolean }) {
   const [custom, setCustom] = useState(false);
   const valid = tiers.filter((t): t is Tier & { tierId: string } => !!t.tierId);
   const selectedIds = value.type === 'tiers' ? value.tierIds : valid.filter(t => offerEligible({ trigger: value }, valid, t.quantity)).map(t => t.tierId);
@@ -18,7 +18,8 @@ export function OfferTriggerEditor({ value, onChange, tiers, locale }: { value: 
       if (value.tierIds.length === 1 && value.tierIds[0] === valid[i].tierId) preset = `only:${valid[i].tierId}`;
     }
   }
-  return <div className={styles.triggerEditor}>
+  const tierChoices = preset === 'custom' && <fieldset className={styles.variantList}><legend>{text('tiers')}</legend>{valid.map((t, i) => <label key={t.tierId}><input type="checkbox" checked={selectedIds.includes(t.tierId)} onChange={e => { setCustom(true); onChange({ type: 'tiers', tierIds: e.target.checked ? [...selectedIds, t.tierId] : selectedIds.filter(id => id !== t.tierId) }); }} />{offerUiText(locale, 'bar')} #{i + 1} · {t.label}</label>)}</fieldset>;
+  return <><div className={styles.triggerEditor}>
     <label>{text('condition')}<select data-offer-trigger value={preset} onChange={e => {
       const selected = e.target.value; setCustom(selected === 'custom');
       if (selected === 'custom') {
@@ -34,6 +35,6 @@ export function OfferTriggerEditor({ value, onChange, tiers, locale }: { value: 
       {valid.flatMap((tier, index) => [index < valid.length - 1 && <option key={`from:${tier.tierId}`} value={`from:${tier.tierId}`}>{offerUiText(locale, 'bar')} #{index + 1} · {tier.label} — {offerUiText(locale, 'from')}</option>, <option key={`only:${tier.tierId}`} value={`only:${tier.tierId}`}>{offerUiText(locale, 'bar')} #{index + 1} · {tier.label} — {offerUiText(locale, 'only')}</option>])}
       <option value="custom">{offerUiText(locale, 'custom')}</option>
     </select></label>
-    {preset === 'custom' && <fieldset className={styles.variantList}><legend>{text('tiers')}</legend>{valid.map((t, i) => <label key={t.tierId}><input type="checkbox" checked={selectedIds.includes(t.tierId)} onChange={e => { setCustom(true); onChange({ type: 'tiers', tierIds: e.target.checked ? [...selectedIds, t.tierId] : selectedIds.filter(id => id !== t.tierId) }); }} />{offerUiText(locale, 'bar')} #{i + 1} · {t.label}</label>)}</fieldset>}
-  </div>;
+    {!fullWidthTiers && tierChoices}
+  </div>{fullWidthTiers && tierChoices}</>;
 }

@@ -142,5 +142,12 @@ export function offerBundleLabelVariables(locale: string) {
  const lower = locale.toLowerCase();
  const language = lower.startsWith('zh-hant') || lower === 'zh-tw' ? 'zh-hant' : lower.startsWith('zh') ? 'zh-hans' : lower.startsWith('pt') ? 'pt-br' : lower.split('-')[0];
  const titles = bundleLabelTitles[language] ?? bundleLabelTitles.en;
- return [offerGiftLabelVariables(locale)[2], ...['{saving_amount}', '{discount_value}'].map((token, index) => ({token, title: titles[index]}))];
+ return [{token: '{discount_text}', title: bundleDiscountTypeTitles[language] ?? bundleDiscountTypeTitles.en}, ...['{saving_amount}', '{discount_value}'].map((token, index) => ({token, title: titles[index]}))];
 }
+
+const bundleDiscountTypeTitles: Record<string, string> = {
+ en: 'Discount type', 'zh-hans': '优惠类型', 'zh-hant': '優惠類型', fr: 'Type de réduction',
+ de: 'Rabattart', es: 'Tipo de descuento', it: 'Tipo di sconto', nl: 'Kortingstype',
+ sv: 'Rabattyp', tr: 'İndirim türü', 'pt-br': 'Tipo de desconto', ja: '割引タイプ',
+ id: 'Jenis diskon', ms: 'Jenis diskaun', th: 'ประเภทส่วนลด', vi: 'Loại giảm giá',
+};

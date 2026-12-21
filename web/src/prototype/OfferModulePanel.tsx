@@ -506,7 +506,7 @@ export function OfferModulePanel({
                       onChange={(e) => patch(rule.ruleId, { label: e.target.value })}
                     />
                   </div>
-                  <OfferTriggerEditor value={rule.trigger} onChange={trigger => patch(rule.ruleId, {trigger})} tiers={tiers} locale={locale} />
+                  <OfferTriggerEditor fullWidthTiers={kind === 'bundles'} value={rule.trigger} onChange={trigger => patch(rule.ruleId, {trigger})} tiers={tiers} locale={locale} />
                   {kind === "bundles" && rule.discountType !== "percentage" && <div className={shared.tierMarkets}>
                     <div className={shared.tierMarketsHeading}><b>{ct("marketAmounts")}</b><span>{offerMoneyText(locale, "conversion", "", rule.discountType)}</span></div>
                     {(!markets || markets.state === "loading") && <p role="status">{ct("loadingMarkets")}</p>}

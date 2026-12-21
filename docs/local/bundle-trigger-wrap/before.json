@@ -1,0 +1,34 @@
+[
+  {
+    "width": 298,
+    "left": 512,
+    "right": 810,
+    "parentWidth": 608,
+    "parentLeft": 202,
+    "parentRight": 810,
+    "scrollWidth": 1242,
+    "clientWidth": 298,
+    "rows": [
+      692
+    ],
+    "count": 8,
+    "errors": [],
+    "viewportWidth": 1440
+  },
+  {
+    "width": 125,
+    "left": 219,
+    "right": 344,
+    "parentWidth": 262,
+    "parentLeft": 82,
+    "parentRight": 344,
+    "scrollWidth": 1242,
+    "clientWidth": 125,
+    "rows": [
+      786
+    ],
+    "count": 8,
+    "errors": [],
+    "viewportWidth": 390
+  }
+]

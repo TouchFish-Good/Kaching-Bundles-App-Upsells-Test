@@ -377,7 +377,6 @@
 .quantity-breaks-app-block [data-tier-gifts] .qb-offer-variant-value { color:var(--qb-offer-tier-variant-color,currentColor); }
 
 .quantity-breaks-app-block [data-tier-gifts] .qb-offer-grid .qb-offer-card[data-locked="true"] { min-height:88px; background:var(--qb-offer-background,#fff); }
-.quantity-breaks-app-block [data-tier-gifts] .qb-offer-grid .qb-offer-card[data-locked="true"]:has([data-offer-lock-badge]) { min-height:calc(116px + var(--qb-offer-badge-size,11px) * 1.3); }
 
 /* Single-column bundles keep prices above the image and product information. */
 .quantity-breaks-app-block .qb-offer-grid[data-effective-columns="1"] .qb-offer-card[data-offer-role="bundle"] { display: grid; grid-template-columns: minmax(0, min(35%, var(--qb-offer-image-size, 96px))) minmax(0, 1fr); align-items: center; }
