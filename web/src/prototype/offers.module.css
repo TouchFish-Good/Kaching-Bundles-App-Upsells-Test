@@ -53,6 +53,9 @@
   gap: 12px;
   margin-top: 12px;
 }
+.fields[data-offer-rule-fields="bundles"] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
 .panel label,
 .card label {
   display: flex;
@@ -287,7 +290,8 @@
   font-size: 11px;
 }
 @media (max-width: 360px) {
-  .fields {
+  .fields,
+  .fields[data-offer-rule-fields="bundles"] {
     grid-template-columns: minmax(0, 1fr);
   }
   .panelHeader {

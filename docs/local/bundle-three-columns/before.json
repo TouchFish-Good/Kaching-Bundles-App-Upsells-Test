@@ -1,0 +1,110 @@
+[
+  {
+    "viewportWidth": 1440,
+    "columns": 2,
+    "width": 608,
+    "type": {
+      "x": 202,
+      "y": 544.875,
+      "width": 298,
+      "right": 500
+    },
+    "value": {
+      "x": 512,
+      "y": 544.875,
+      "width": 298,
+      "right": 810
+    },
+    "label": {
+      "x": 202,
+      "y": 621.875,
+      "width": 298,
+      "right": 500
+    },
+    "trigger": {
+      "x": 512,
+      "y": 621.875,
+      "width": 229,
+      "right": 741
+    },
+    "tiers": {
+      "x": 202,
+      "y": 669.875,
+      "width": 608,
+      "right": 810
+    },
+    "errors": []
+  },
+  {
+    "viewportWidth": 390,
+    "columns": 2,
+    "width": 262,
+    "type": {
+      "x": 82,
+      "y": 638.875,
+      "width": 125,
+      "right": 207
+    },
+    "value": {
+      "x": 219,
+      "y": 638.875,
+      "width": 125,
+      "right": 344
+    },
+    "label": {
+      "x": 82,
+      "y": 715.875,
+      "width": 125,
+      "right": 207
+    },
+    "trigger": {
+      "x": 219,
+      "y": 715.875,
+      "width": 125,
+      "right": 344
+    },
+    "tiers": {
+      "x": 82,
+      "y": 763.875,
+      "width": 262,
+      "right": 344
+    },
+    "errors": []
+  },
+  {
+    "viewportWidth": 360,
+    "columns": 1,
+    "width": 240,
+    "type": {
+      "x": 78,
+      "y": 655.875,
+      "width": 240,
+      "right": 318
+    },
+    "value": {
+      "x": 78,
+      "y": 732.875,
+      "width": 240,
+      "right": 318
+    },
+    "label": {
+      "x": 78,
+      "y": 807.875,
+      "width": 240,
+      "right": 318
+    },
+    "trigger": {
+      "x": 78,
+      "y": 885.875,
+      "width": 229,
+      "right": 307
+    },
+    "tiers": {
+      "x": 78,
+      "y": 932.875,
+      "width": 240,
+      "right": 318
+    },
+    "errors": []
+  }
+]

@@ -2135,3 +2135,11 @@ Removed theme refresh after merchant-only source updates. Successful response st
 - 开始任务时三份CSS已有的锁定卡片min-height删除保留；原生两份CSS没有本次新增修改。未提交、推送或部署。拟提交：fix: wrap bundle trigger tiers across full width。
 
 - 用户已明确授权本批推送并部署测试前端／Worker，已列明的三份CSS改动及参考／验收文档一起提交。正式环境不改，原生组件仍由用户发布，实际提交和线上版本以交付回执为准。
+
+### 捆绑配置区三列（已获测试发布授权）
+
+- 按用户给出的repeat(3,minmax(0,1fr))设置捆绑表单三列，优惠类型／优惠值／标签第一行，触发条件下一行，指定档位仍跨整行自动换行。保留原360px单列断点及赠品列数。
+- Chrome三种宽度1440／390／360实测列数3／3／1，输入／勾选、档位跨行正常，无页面横向溢出或pageerror。模拟目录，无真实店铺操作。已查看桌面与手机[结果和文件范围](local/bundle-three-columns/README.md)。
+- 生产构建和diff检查通过；仅一份CSS产品文件，无JS／接口／数据／主题或焦点CSS变动，无新增低影响重复测试。尚未提交、推送或部署。拟提交：style: use three columns for bundle configuration。
+
+- 用户已明确授权本批CSS、设计／进度文档和截图验收资料一起推送测试分支并部署测试前端／Worker。正式环境不改，实际结果以交付回执为准。
