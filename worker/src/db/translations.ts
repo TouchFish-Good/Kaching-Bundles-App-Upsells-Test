@@ -1,5 +1,6 @@
 const placeholdersByKey: Record<string, string[]> = {
   'widget.gifts.discount_text': [],
+  'widget.bundles.discount_text': [],
   // Retired UI field: accept existing stored payloads so other translations remain readable.
   'widget.offer_locked': [],
   'widget.gifts.cart_label': [], 'widget.bundles.cart_label': [],

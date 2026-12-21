@@ -281,7 +281,10 @@
           const badge=kind==='gifts'?OfferCore.formatGiftLabel(rule.label,
             safeAmount(referenceOriginal)?moneyMinor(referenceOriginal,currency,locale):undefined,
             c.ready?moneyMinor(c.original,currency,locale):undefined,
-            copy('widget.gifts.discount_text',/^zh-(hant|tw)/i.test(locale)?'優惠':locale.toLowerCase().startsWith('zh')?'优惠':'Free')):rule.label;
+            copy('widget.gifts.discount_text',/^zh-(hant|tw)/i.test(locale)?'優惠':locale.toLowerCase().startsWith('zh')?'优惠':'Free')):OfferCore.formatBundleLabel(rule.label,
+            copy('widget.bundles.discount_text',/^zh-(hant|tw)/i.test(locale)?'優惠':locale.toLowerCase().startsWith('zh')?'优惠':'Save'),
+            c.ready?moneyMinor(c.displaySavings,currency,locale):undefined,
+            c.ready?(rule.discountType==='percentage'?new Intl.NumberFormat(locale,{style:'percent',maximumFractionDigits:2}).format(rule.discountValue/10000):moneyMinor(c.override?.mode==='specified_amount'?c.override.amountMinor:rule.discountValue,currency,locale)):undefined);
           const lockBadge=kind==='gifts' && !c.eligible && labelPosition==='below_title'?badge:'';
           if(badge && labelPosition==='corner')card.append(element(doc,'span','qb-badge qb-offer-label',badge));
           const image=c.selected[0]?.image || c.product?.image;
@@ -314,11 +317,16 @@
               if(event.target.closest?.('select,option,input,button,label,a'))return;
               changeSelection(!c.included);
             });
+            card.addEventListener('keydown',event=>{
+              if(effectiveColumns>1 || event.target!==card || !['Enter',' '].includes(event.key))return;
+              event.preventDefault();changeSelection(!c.included);
+            });
             selectionLayouts.push(()=>{
               const multiple=effectiveColumns>1;
-              label.dataset.visuallyHidden=String(multiple);
-              if(multiple){card.setAttribute('role','group');card.setAttribute('aria-label',c.product?.title || copy('widget.offer_select','Select'));}
-              else {card.removeAttribute('role');card.removeAttribute('aria-label');}
+              label.dataset.visuallyHidden='true';
+              card.setAttribute('aria-label',c.product?.title || copy('widget.offer_select','Select'));
+              if(multiple){topLine.prepend(label);card.setAttribute('role','group');card.removeAttribute('tabindex');card.removeAttribute('aria-checked');card.removeAttribute('aria-disabled');}
+              else {label.remove();card.setAttribute('role','checkbox');card.setAttribute('tabindex','0');card.setAttribute('aria-checked',String(c.included));card.setAttribute('aria-disabled',String(toggle.disabled));}
             });
             label.append(toggle);topLine.append(label);card.append(topLine);
           }
@@ -333,7 +341,7 @@
                 prices.append(element(doc,'del','',moneyMinor(c.original,currency,locale)));
               }
               topLine.append(prices);
-            } else if(!inline && c.displaySavings>0 && (display.showSavings ?? rule.showSavings)!==false)content.append(element(doc,'span','qb-offer-savings',copy('widget.tier_savings_badge','Save {saving_amount}',{saving_amount:moneyMinor(c.displaySavings,currency,locale)})));
+            }
           }
           if(c.selected.length && c.options.length && rule.allowedVariantIds.length===1) {
             const value=element(doc,'span','qb-offer-variant qb-offer-variant-value',c.options[0].title);
@@ -400,9 +408,10 @@
       const included=allCards.filter(c=>c.included);
       const original=included.reduce((n,c)=>n+c.original,0),savings=included.reduce((n,c)=>n+c.savings,0),count=included.reduce((n,c)=>n+c.count,0);
       const safe=[original,savings,count,original-savings].every(safeAmount);
-      quote={original:safe?original:0,savings:safe?savings:0,discounted:safe?original-savings:0,quantity:safe?count:0,safe,lines:safe?included.flatMap(c=>c.selected.map((v,i)=>({id:v.id,quantity:1,role:c.kind==='gifts'?'gift':'bundle',ruleId:c.rule.ruleId,showSavings:(c.module.display?.showSavings ?? c.rule.showSavings)!==false,productId:c.rule.productId,handle:c.product.handle,title:c.product.title,variantTitle:v.title,priceMinor:v.priceMinor,discountedMinor:v.priceMinor-(i<OfferCore.offerQuota(c.rule,campaign.tiers,mainProducts(selectedQuantity))?OfferCore.offerDiscountMinor(v.priceMinor,c.rule,c.override):0)}))):[]};
+      quote={original:safe?original:0,savings:safe?savings:0,discounted:safe?original-savings:0,quantity:safe?count:0,safe,lines:safe?included.flatMap(c=>c.selected.map((v,i)=>({id:v.id,quantity:1,role:c.kind==='gifts'?'gift':'bundle',ruleId:c.rule.ruleId,productId:c.rule.productId,handle:c.product.handle,title:c.product.title,variantTitle:v.title,priceMinor:v.priceMinor,discountedMinor:v.priceMinor-(i<OfferCore.offerQuota(c.rule,campaign.tiers,mainProducts(selectedQuantity))?OfferCore.offerDiscountMinor(v.priceMinor,c.rule,c.override):0)}))):[]};
       if(!safe){invalidate();container.append(element(doc,'p','qb-offer-unavailable',copy('widget.offer_unavailable','Unavailable')));}
       if(focusedRule)for(const input of container.querySelectorAll('[data-offer-select],[data-offer-slot]'))if(input.closest('[data-offer-rule]')?.dataset.offerRule===focusedRule && (focusedSlot===undefined ? input.hasAttribute('data-offer-select') : input.dataset.offerSlot===focusedSlot))input.focus({preventScroll:true});
+      if(focusedRule && focusedSlot===undefined)for(const card of container.querySelectorAll('[data-offer-rule][role="checkbox"]'))if(card.dataset.offerRule===focusedRule)card.focus?.({preventScroll:true});
       return quote;
     }
     return {container,render,invalidate,dispose(){disposeLayout.forEach(dispose=>dispose());disposeLayout=[];},get quote(){return quote;},hasModules:groups.length>0,enabled:groups.length>0 && trusted};

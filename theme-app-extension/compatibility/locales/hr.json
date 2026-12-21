@@ -34,7 +34,8 @@
       "gift_property_value": "Primljeno uz {product_title}",
       "cart_gift_badge": "Poklon",
       "cart_bundle_badge": "Paket",
-      "cart_multi_badge": "Višestruka kupnja"
+      "cart_multi_badge": "Višestruka kupnja",
+      "bundle_discount_text": "Uštedite"
     }
   },
   "appBlock": {

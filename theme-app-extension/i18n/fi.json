@@ -34,7 +34,8 @@
       "gift_property_value": "Saatu tuotteen {product_title} mukana",
       "cart_gift_badge": "Lahja",
       "cart_bundle_badge": "Paketti",
-      "cart_multi_badge": "Usean tuotteen osto"
+      "cart_multi_badge": "Usean tuotteen osto",
+      "bundle_discount_text": "Säästä"
     }
   }
 }

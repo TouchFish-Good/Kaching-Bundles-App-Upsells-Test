@@ -34,7 +34,8 @@
       "gift_property_value": "Získané s {product_title}",
       "cart_gift_badge": "Darček",
       "cart_bundle_badge": "Balík",
-      "cart_multi_badge": "Viac kusov"
+      "cart_multi_badge": "Viac kusov",
+      "bundle_discount_text": "Ušetrite"
     }
   },
   "appBlock": {

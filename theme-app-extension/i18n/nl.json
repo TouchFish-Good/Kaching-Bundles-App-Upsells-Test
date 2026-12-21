@@ -34,7 +34,8 @@
       "gift_property_value": "Ontvangen bij {product_title}",
       "cart_gift_badge": "Cadeau",
       "cart_bundle_badge": "Bundel",
-      "cart_multi_badge": "Meervoudige aankoop"
+      "cart_multi_badge": "Meervoudige aankoop",
+      "bundle_discount_text": "Bespaar"
     }
   }
 }

@@ -34,7 +34,8 @@
       "gift_property_value": "{product_title}",
       "cart_gift_badge": "赠品",
       "cart_bundle_badge": "捆绑",
-      "cart_multi_badge": "多件"
+      "cart_multi_badge": "多件",
+      "bundle_discount_text": "优惠"
     }
   },
   "appBlock": {

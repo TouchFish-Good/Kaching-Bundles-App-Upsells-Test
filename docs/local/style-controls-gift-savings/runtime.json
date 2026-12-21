@@ -1,0 +1,102 @@
+[
+  {
+    "surface": "React",
+    "width": 1440,
+    "layout": "stacked",
+    "giftSavingsIncluded": 13800,
+    "giftAmountsHidden": true
+  },
+  {
+    "surface": "2.1",
+    "width": 1440,
+    "layout": "stacked",
+    "giftSavingsIncluded": 4000,
+    "combinedSavings": 5000,
+    "giftAmountsHidden": true,
+    "bundleAmountRetained": true
+  },
+  {
+    "surface": "3.0",
+    "width": 1440,
+    "layout": "stacked",
+    "giftSavingsIncluded": 4000,
+    "combinedSavings": 5000,
+    "giftAmountsHidden": true,
+    "bundleAmountRetained": true
+  },
+  {
+    "surface": "React",
+    "width": 1440,
+    "layout": "tiered",
+    "giftSavingsIncluded": 13800,
+    "giftAmountsHidden": true
+  },
+  {
+    "surface": "2.1",
+    "width": 1440,
+    "layout": "tiered",
+    "giftSavingsIncluded": 4000,
+    "combinedSavings": 5000,
+    "giftAmountsHidden": true,
+    "bundleAmountRetained": true
+  },
+  {
+    "surface": "3.0",
+    "width": 1440,
+    "layout": "tiered",
+    "giftSavingsIncluded": 4000,
+    "combinedSavings": 5000,
+    "giftAmountsHidden": true,
+    "bundleAmountRetained": true
+  },
+  {
+    "surface": "React",
+    "width": 390,
+    "layout": "stacked",
+    "giftSavingsIncluded": 13800,
+    "giftAmountsHidden": true
+  },
+  {
+    "surface": "2.1",
+    "width": 390,
+    "layout": "stacked",
+    "giftSavingsIncluded": 4000,
+    "combinedSavings": 5000,
+    "giftAmountsHidden": true,
+    "bundleAmountRetained": true
+  },
+  {
+    "surface": "3.0",
+    "width": 390,
+    "layout": "stacked",
+    "giftSavingsIncluded": 4000,
+    "combinedSavings": 5000,
+    "giftAmountsHidden": true,
+    "bundleAmountRetained": true
+  },
+  {
+    "surface": "React",
+    "width": 390,
+    "layout": "tiered",
+    "giftSavingsIncluded": 13800,
+    "giftAmountsHidden": true
+  },
+  {
+    "surface": "2.1",
+    "width": 390,
+    "layout": "tiered",
+    "giftSavingsIncluded": 4000,
+    "combinedSavings": 5000,
+    "giftAmountsHidden": true,
+    "bundleAmountRetained": true
+  },
+  {
+    "surface": "3.0",
+    "width": 390,
+    "layout": "tiered",
+    "giftSavingsIncluded": 4000,
+    "combinedSavings": 5000,
+    "giftAmountsHidden": true,
+    "bundleAmountRetained": true
+  }
+]

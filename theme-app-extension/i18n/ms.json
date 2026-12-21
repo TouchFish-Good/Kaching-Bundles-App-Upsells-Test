@@ -34,7 +34,8 @@
       "gift_property_value": "Diterima bersama {product_title}",
       "cart_gift_badge": "Hadiah",
       "cart_bundle_badge": "Pakej",
-      "cart_multi_badge": "Pembelian berbilang"
+      "cart_multi_badge": "Pembelian berbilang",
+      "bundle_discount_text": "Jimat"
     }
   }
 }

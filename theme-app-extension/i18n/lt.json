@@ -34,7 +34,8 @@
       "gift_property_value": "Gauta su {product_title}",
       "cart_gift_badge": "Dovana",
       "cart_bundle_badge": "Rinkinys",
-      "cart_multi_badge": "Kelių prekių pirkimas"
+      "cart_multi_badge": "Kelių prekių pirkimas",
+      "bundle_discount_text": "Sutaupykite"
     }
   }
 }

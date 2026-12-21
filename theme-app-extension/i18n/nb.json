@@ -34,7 +34,8 @@
       "gift_property_value": "Mottatt med {product_title}",
       "cart_gift_badge": "Gave",
       "cart_bundle_badge": "Pakke",
-      "cart_multi_badge": "Flerkjøp"
+      "cart_multi_badge": "Flerkjøp",
+      "bundle_discount_text": "Spar"
     }
   }
 }

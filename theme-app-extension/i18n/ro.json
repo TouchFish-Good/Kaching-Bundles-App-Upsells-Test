@@ -34,7 +34,8 @@
       "gift_property_value": "Primit cu {product_title}",
       "cart_gift_badge": "Cadou",
       "cart_bundle_badge": "Pachet",
-      "cart_multi_badge": "Achiziție multiplă"
+      "cart_multi_badge": "Achiziție multiplă",
+      "bundle_discount_text": "Economisiți"
     }
   }
 }

@@ -34,7 +34,8 @@
       "gift_property_value": "Offert avec {product_title}",
       "cart_gift_badge": "Cadeau",
       "cart_bundle_badge": "Lot",
-      "cart_multi_badge": "Achat multiple"
+      "cart_multi_badge": "Achat multiple",
+      "bundle_discount_text": "Économisez"
     }
   },
   "appBlock": {

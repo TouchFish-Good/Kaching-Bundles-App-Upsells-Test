@@ -227,3 +227,12 @@ function formatGiftLabel(template, originalPrice, price, discountText) {
   return template.replace(/\{(original_price|price|discount_text)\}/g, (_match, key) => values[key]);
 }
 export { formatGiftLabel };
+
+// Badge variables never recursively expand merchant wording or produce unknown money.
+function formatBundleLabel(template, discountText, savingAmount, discountValue) {
+  if ((template.includes('{saving_amount}') && savingAmount === undefined) ||
+      (template.includes('{discount_value}') && discountValue === undefined)) return '';
+  const values = { discount_text: discountText, saving_amount: savingAmount, discount_value: discountValue };
+  return template.replace(/\{(discount_text|saving_amount|discount_value)\}/g, (_match, key) => values[key]);
+}
+export { formatBundleLabel };

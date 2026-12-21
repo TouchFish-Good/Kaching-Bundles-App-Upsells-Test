@@ -34,7 +34,8 @@
       "gift_property_value": "{product_title} 구매 혜택",
       "cart_gift_badge": "사은품",
       "cart_bundle_badge": "묶음 상품",
-      "cart_multi_badge": "다량 구매"
+      "cart_multi_badge": "다량 구매",
+      "bundle_discount_text": "절약"
     }
   },
   "appBlock": {

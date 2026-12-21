@@ -5,6 +5,7 @@ import {
   offerModuleOrder,
   formatOfferReceiptName,
   formatGiftLabel,
+  formatBundleLabel,
   offerUnlockTier,
   offerEligible,
 } from "../../../shared/offer-core.mjs";
@@ -306,7 +307,6 @@ const OfferCard = memo(function OfferCard({card, group, inline, selection, colum
             const displayedSavings = card.eligible ? card.savings : card.potentialSavings;
             const showImage = group.module.display?.showImage ?? card.rule.showImage;
             const labelPosition = inline ? "below_title" : group.module.display?.labelPosition ?? card.rule.labelPosition;
-            const showSavings = group.module.display?.showSavings ?? card.rule.showSavings;
             const image = card.selected[0]?.imageUrl || card.product?.imageUrl;
             const bundle = group.kind === "bundles";
             const referenceOriginal = card.ready ? card.selected.reduce((sum, variant) => {
@@ -315,7 +315,15 @@ const OfferCard = memo(function OfferCard({card, group, inline, selection, colum
                 ? compare.amountMinor : variant?.price?.amountMinor ?? 0;
               return sum + amount;
             }, 0) : undefined;
-            const label = bundle ? card.rule.label : formatGiftLabel(card.rule.label,
+            const discountValue = card.ready && card.discountValue !== undefined
+              ? card.rule.discountType === 'percentage'
+                ? new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 2 }).format(card.discountValue / 10000)
+                : formatMinorMoney(card.discountValue, currencyCode, locale)
+              : undefined;
+            const label = bundle ? formatBundleLabel(card.rule.label,
+              renderStorefrontCopy("widget.bundles.discount_text", translations),
+              card.ready ? formatMinorMoney(displayedSavings, currencyCode, locale) : undefined,
+              discountValue) : formatGiftLabel(card.rule.label,
               referenceOriginal !== undefined && Number.isSafeInteger(referenceOriginal) ? formatMinorMoney(referenceOriginal, currencyCode, locale) : undefined,
               card.ready ? formatMinorMoney(card.original, currencyCode, locale) : undefined,
               renderStorefrontCopy("widget.gifts.discount_text", translations));
@@ -338,8 +346,16 @@ const OfferCard = memo(function OfferCard({card, group, inline, selection, colum
                 data-has-image={showImage}
                 data-selectable={bundle ? card.selectable && card.eligible : undefined}
                 data-offer-orientation={columns === 1 ? "horizontal" : "vertical"}
-                role={cardChoice ? "group" : undefined}
-                aria-label={cardChoice ? card.product?.title ?? text("bundles") : undefined}
+                role={bundle ? cardChoice ? "group" : "checkbox" : undefined}
+                tabIndex={bundle && !cardChoice ? 0 : undefined}
+                aria-checked={bundle && !cardChoice ? card.checked : undefined}
+                aria-disabled={bundle && !cardChoice ? !card.selectable || !card.eligible : undefined}
+                aria-label={bundle ? card.product?.title ?? text("bundles") : undefined}
+                onKeyDown={(event) => {
+                  if (!bundle || cardChoice || event.target !== event.currentTarget || !["Enter", " "].includes(event.key)) return;
+                  event.preventDefault();
+                  choose();
+                }}
                 onClick={(event) => {
                   if (!bundle && inline && !card.eligible && group.module.display?.showLockedProductInfo && unlock && !(event.target as Element).closest("input, select, option, button, label, a")) {
                     onUnlock(unlock.quantity);
@@ -347,14 +363,15 @@ const OfferCard = memo(function OfferCard({card, group, inline, selection, colum
                   }
                   if (!bundle || (event.target as Element).closest("input, select, option, button, label, a")) return;
                   choose();
-                  event.currentTarget.querySelector<HTMLInputElement>('input[type="checkbox"]')?.focus();
+                  if (cardChoice) event.currentTarget.querySelector<HTMLInputElement>('input[type="checkbox"]')?.focus();
+                  else event.currentTarget.focus();
                 }}
               >
                 {label && labelPosition === "corner" && (
                   <span className={styles.badge}>{label}</span>
                 )}
                 {bundle && <div className={styles.bundlePriceRow} data-offer-price-row data-has-savings={displayedSavings > 0}>
-                  <input
+                  {cardChoice && <input
                     className={styles.bundleChoice}
                     data-visually-hidden={cardChoice}
                     type="checkbox"
@@ -367,7 +384,7 @@ const OfferCard = memo(function OfferCard({card, group, inline, selection, colum
                       event.preventDefault();
                       choose();
                     }}
-                  />
+                  />}
                   {card.ready && <>
                     <span className={styles.price} data-offer-discounted>{formatMinorMoney(card.original - displayedSavings, currencyCode, locale)}</span>
                     {displayedSavings > 0 && <span data-offer-savings className={styles.savings}>{renderStorefrontCopy("widget.tier_savings_badge", translations, { saving_amount: formatMinorMoney(displayedSavings, currencyCode, locale) })}</span>}
@@ -387,7 +404,7 @@ const OfferCard = memo(function OfferCard({card, group, inline, selection, colum
                 )}
                 {!card.ready ? (
                   <span className={styles.availability} role="status">{preview?.state === "loading" ? text("loading") : preview?.state === "unavailable" ? offerUiText(locale, "failed") : card.product?.unavailableReason?.startsWith("unsupported_") || card.product?.reason === "unsupported_market" ? offerUiText(locale, "unsupportedMarket") : card.selected.some(v => v?.availability === "unknown") ? offerUiText(locale, "unknownStock") : offerUiText(locale, "unknownPrice")}</span>
-                ) : !bundle && !inline && displayedSavings > 0 && showSavings !== false && <span data-offer-savings className={styles.savings}>{renderStorefrontCopy("widget.tier_savings_badge", translations, { saving_amount: formatMinorMoney(displayedSavings, currencyCode, locale) })}</span>}
+                ) : null}
                 {card.options.length > 0 && (card.rule.allowedVariantIds.length === 1
                   ? <span className={styles.variantValue} data-offer-variant-value>{card.options[0].options?.map(option => option.value).join(" / ") || card.options[0].title || card.options[0].id}</span>
                   : showVariantDropdown && card.selected.map((variant, index) => (
@@ -472,13 +489,7 @@ export function OfferReceipt({
                 {group.kind === 'bundles' ? <b className={styles.receiptPrices} data-offer-receipt-amount>
                   <strong data-offer-receipt-sale className={tierStyles.summarySalePrice} style={{ color: group.module.style[device].colors?.receiptSavings ?? '#171717' }}>{formatMinorMoney(card.original - card.savings, currencyCode, locale)}</strong>
                   {card.savings > 0 && <del data-offer-receipt-original className={tierStyles.summaryOriginalPrice}>{formatMinorMoney(card.original, currencyCode, locale)}</del>}
-                </b> : card.savings > 0 && (group.module.display?.showSavings ?? card.rule.showSavings) !== false && <strong data-offer-receipt-amount className={styles.receiptGiftSavings} style={{
-                  '--offer-receipt-savings-color': group.module.style[device].colors?.receiptSavings ?? '#171717',
-                  '--offer-receipt-savings-size': `${group.module.style[device].typography?.receiptSavings?.sizePx ?? 11}px`,
-                  '--offer-receipt-savings-weight': group.module.style[device].typography?.receiptSavings?.weight ?? 700,
-                } as CSSProperties}>
-                  {renderStorefrontCopy('widget.tier_savings_badge', translations, { saving_amount: formatMinorMoney(card.savings, currencyCode, locale) })}
-                </strong>}
+                </b> : null}
               </div>
             );
           }),

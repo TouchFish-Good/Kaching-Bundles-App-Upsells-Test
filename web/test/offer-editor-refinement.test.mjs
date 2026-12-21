@@ -99,7 +99,7 @@ const product = { id: 'gift', title: 'Gift product', variants: [{ id: 'v1', titl
 const fetcher = async () => new Response(JSON.stringify({ products: [product], missingIds: [], nextPageInfo: null }));
 function panelProps(kind, current, setValue) { return { kind, value: current, onChange: setValue, tiers, locale: 'zh-Hans', fetcher, currencyCode: 'USD', onDraftError: () => {} }; }
 function populated(kind) { return { ...defaultOfferModule(kind), items: [{ ruleId:'rule', productId:'gift', displayOrder:0, allowedVariantIds:['v1'], quantity:1, label:'Badge', labelPosition:'corner', showImage:true, discountType:'fixed_price', discountValue:0, trigger:{type:'tiers',tierIds:['gid:bar:two']} }] }; }
-test('gift savings display defaults on and changes persist without affecting image settings', () => harness(async ({vite, render, click}) => {
+test('gift settings omit the removed savings switch and preserve image settings', () => harness(async ({vite, render, click}) => {
  const { OfferModulePanel } = await vite.ssrLoadModule('/src/prototype/OfferModulePanel.tsx');
  let current = populated('gifts');
  function Form(){ const [value,setValue]=React.useState(current); current=value; return React.createElement(OfferModulePanel,panelProps('gifts',value,setValue)); }
@@ -108,7 +108,7 @@ test('gift savings display defaults on and changes persist without affecting ima
  const giftFields=[...document.querySelector('[data-offer-panel] fieldset').lastElementChild.children].map(el=>el.textContent.trim());
  assert.equal(giftFields[0], '数量'); assert.match(giftFields[1], /^标签/);
  assert.equal(document.querySelectorAll('[data-offer-module-display]').length,1);
- assert.ok(savings); assert.equal(savings.checked,true); await click(savings); assert.equal(current.display.showSavings,false); assert.equal(current.display.showImage,true);
+ assert.equal(Boolean(savings),false); assert.equal(current.display.showImage,true);
  assert.ok(document.body.textContent.includes('边框居中'));
  assert.ok(!document.body.textContent.includes('所有达标赠品均自动纳入。'));
 }));
@@ -119,7 +119,7 @@ test('offer typography and card radius persist independently for Mobile', () => 
  await render(Form,{});await click(document.querySelector('[aria-expanded]'));await settle();
  assert.ok(document.body.textContent.includes('右上角'));
  const bundleFields=[...document.querySelector('[data-offer-panel] fieldset').lastElementChild.children].map(el=>el.textContent.trim());
- assert.equal(bundleFields[0], '标签'); assert.ok(bundleFields[1].includes('条件')); assert.equal(document.querySelectorAll('[data-offer-module-display]').length,1);
+ assert.match(bundleFields[0], /^优惠/); assert.match(bundleFields[1], /^固定价格/); assert.match(bundleFields[2], /^标签/); assert.ok(bundleFields[3].includes('条件')); assert.equal(document.querySelectorAll('[data-offer-module-display]').length,1);
  await click(document.querySelector('[id$="style-tab"]'));
  const device=document.querySelector('header [role="group"]');assert.deepEqual([...device.querySelectorAll('button')].map(el=>el.textContent),['PC','Mobile']);await click(device.querySelectorAll('button')[1]);
  const savings=document.querySelector('[data-offer-font="savings"] input');assert.ok(savings);assert.equal(savings.type,'number');await change(savings,'22');assert.equal(current.style.mobile.typography.savings.sizePx,22);assert.equal(current.style.desktop.typography?.savings,undefined);

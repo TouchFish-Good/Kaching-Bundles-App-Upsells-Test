@@ -22,13 +22,13 @@ const baseFonts = [
   { key: 'badge', label: 'styleTypebadge', sizePx: 11, weight: 600 },
 ] as const;
 
-export function OfferStyleEditor({ value, onChange, locale, kind = 'bundles', display, onDisplayChange }: {
+export function OfferStyleEditor({ value, onChange, locale, kind = 'bundles', display, onDisplayChange, showCartVariantDetails = true }: {
+  showCartVariantDetails?: boolean;
   display?: OfferModuleConfig["display"]; onDisplayChange?: (display: NonNullable<OfferModuleConfig["display"]>) => void;
   kind?: OfferModuleKind; value: OfferDeviceStyle; onChange: (value: OfferDeviceStyle) => void; locale: string;
 }) {
   const colorFields = [...baseColorFields,
     ...(kind === 'gifts' ? [
-      { key: 'savings', label: 'styleColorsavingsPrice', fallback: '#171717' },
       { key: 'variant', label: 'styleColorvariantValue', fallback: '#171717' },
     ] : [
       { key: 'price', label: 'styleColorprice', fallback: '#171717' },
@@ -41,15 +41,14 @@ export function OfferStyleEditor({ value, onChange, locale, kind = 'bundles', di
     { key: 'lockedBackground', label: null, fallback: '#eeeeee80' },
     { key: 'lockedText', label: null, fallback: '#667085' },
     { key: 'lockedIcon', label: null, fallback: '#667085' },
-    { key: 'receiptSavings', label: null, fallback: '#171717' },
+    ...(kind === 'bundles' ? [{ key: 'receiptSavings', label: null, fallback: '#171717' }] : []),
   ];
   const fonts = [...baseFonts,
     ...(kind === 'gifts' ? [{ key: 'variant', label: 'styleTypevariantValue', sizePx: 13, weight: 400 }] : [
       { key: 'price', label: 'styleTypeprice', sizePx: 14, weight: 600 },
       { key: 'comparePrice', label: 'styleTypecomparePrice', sizePx: 12, weight: 400 },
     ]),
-    { key: 'savings', label: 'styleTypesavingsPrice', sizePx: 12, weight: 400 },
-    ...(kind === 'gifts' ? [{ key: 'receiptSavings', label: null, sizePx: 11, weight: 700 }] : []),
+    ...(kind === 'bundles' ? [{ key: 'savings', label: 'styleTypesavingsPrice', sizePx: 12, weight: 400 }] : []),
   ];
   const id = useId();
   const [openColor, setOpenColor] = useState<string | null>(null);
@@ -60,6 +59,7 @@ export function OfferStyleEditor({ value, onChange, locale, kind = 'bundles', di
   const tieredLabel = offerTierLayoutText(locale);
   const cardLayout = value.layout.cardLayout === 'list' ? 'stacked' : value.layout.cardLayout ?? (value.layout.columns === 3 ? 'horizontal' : value.layout.columns === 2 ? 'grid' : 'stacked');
   const changeLayout = (patch: Partial<OfferLayout>) => onChange({ ...value, layout: { ...value.layout, ...patch } });
+  const isStyleVisible = ({ key }: { key: string }) => key !== 'receiptSavings' || showCartVariantDetails;
   return <div className={`${styles.campaignStyleEditor} ${local.editor}`}>
     <fieldset className={styles.styleGroup}>
       <legend>{text('layout')}</legend>
@@ -86,9 +86,9 @@ export function OfferStyleEditor({ value, onChange, locale, kind = 'bundles', di
         {(['sizePx', 'radiusPx'] as const).map((key, i) => <label className={local.field} key={key}><span className={local.blurHeading}>{text(i ? 'radius' : 'imageSize')} <output>{value.image[key]}px</output></span>
           <input aria-label={text(i ? 'radius' : 'imageSize')} type="range" min={i ? 0 : Math.min(10, value.image[key])} max={Math.max(i ? 64 : 400, value.image[key])} value={value.image[key]} onChange={(event) => onChange({ ...value, image: { ...value.image, [key]: Number(event.target.value) } })} />
         </label>)}
-        <label className={local.field}><span className={local.blurHeading}>{label('styleCardRadius')} <output>{value.card?.radiusPx ?? 8}px</output></span>
+        {!(kind === 'gifts' && cardLayout === 'tiered') && <label className={local.field}><span className={local.blurHeading}>{label('styleCardRadius')} <output>{value.card?.radiusPx ?? 8}px</output></span>
           <input data-offer-card-radius aria-label={label('styleCardRadius')} type="range" min="0" max={Math.max(64, value.card?.radiusPx ?? 8)} value={value.card?.radiusPx ?? 8} onChange={event => onChange({ ...value, card: { radiusPx: Number(event.target.value) } })} />
-        </label>
+        </label>}
         <label className={local.field}><span className={local.blurHeading}>{offerBadgeRadiusTitle(locale)} <output>{value.badge?.radiusPx ?? 4}px</output></span>
           <input data-offer-badge-radius aria-label={offerBadgeRadiusTitle(locale)} type="range" min="0" max={Math.max(64, value.badge?.radiusPx ?? 4)} value={value.badge?.radiusPx ?? 4} onChange={event => onChange({ ...value, badge: { radiusPx: Number(event.target.value) } })} />
         </label>
@@ -97,7 +97,7 @@ export function OfferStyleEditor({ value, onChange, locale, kind = 'bundles', di
     <fieldset className={styles.styleGroup}>
       <legend>{label('styleColors')}</legend>
       <div className={`${styles.styleColorGrid} ${local.colors}`}>
-        {colorFields.map(({ key, label: message, fallback }) => <OfferColorPicker key={key}
+        {colorFields.filter(isStyleVisible).map(({ key, label: message, fallback }) => <OfferColorPicker key={key}
           name={fieldLabel(key, message)}
           value={value.colors?.[key] ?? ((key === "sectionTitle" || key === "title") ? value.colors?.text ?? fallback : fallback)} fallback={fallback} locale={locale} open={openColor === key}
           onOpen={(open) => setOpenColor(current => open ? key : current === key ? null : current)}
@@ -106,7 +106,7 @@ export function OfferStyleEditor({ value, onChange, locale, kind = 'bundles', di
     </fieldset>
     <fieldset className={styles.styleGroup}>
       <legend>{label('styleTypography')}</legend>
-      <div className={styles.styleTypeGrid}>{fonts.map(({ key, label: message, sizePx, weight }) => {
+      <div className={styles.styleTypeGrid}>{fonts.filter(isStyleVisible).map(({ key, label: message, sizePx, weight }) => {
         const font = value.typography?.[key] ?? { sizePx, weight };
         const name = fieldLabel(key, message);
         const setFont = (patch: Partial<typeof font>) => onChange({ ...value, typography: { ...value.typography, [key]: { ...font, ...patch } } });

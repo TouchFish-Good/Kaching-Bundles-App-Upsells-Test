@@ -1,0 +1,40 @@
+[
+  {
+    "width": 1440,
+    "surface": "React",
+    "insertion": true,
+    "variantPrice": true,
+    "label": "Special 优惠 $4.00 10%"
+  },
+  {
+    "width": 1440,
+    "surface": "2.1",
+    "label": "Save $20.00 / 50%",
+    "variantPrice": true
+  },
+  {
+    "width": 1440,
+    "surface": "3.0",
+    "label": "Save $20.00 / 50%",
+    "variantPrice": true
+  },
+  {
+    "width": 390,
+    "surface": "React",
+    "insertion": true,
+    "variantPrice": true,
+    "label": "Special 优惠 $4.00 10%"
+  },
+  {
+    "width": 390,
+    "surface": "2.1",
+    "label": "Save $20.00 / 50%",
+    "variantPrice": true
+  },
+  {
+    "width": 390,
+    "surface": "3.0",
+    "label": "Save $20.00 / 50%",
+    "variantPrice": true
+  }
+]

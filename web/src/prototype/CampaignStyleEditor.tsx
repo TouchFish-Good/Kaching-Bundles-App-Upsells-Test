@@ -98,6 +98,9 @@ export function CampaignStyleEditor({ device = 'desktop', value, onChange, autoO
   const setVariant = (patch: Partial<CampaignWidgetStyleConfig['variants']>) => onChange({ ...value, variants: { ...value.variants, ...patch } });
   const setTypography = (key: Exclude<keyof CampaignWidgetStyleConfig['typography'], 'bodyPx'>, patch: Partial<WidgetTypography>) =>
     onChange({ ...value, typography: { ...value.typography, [key]: { ...value.typography[key], ...patch } } });
+  const isStyleVisible = (key: string) => key === 'cartLine' ? value.showCartVariantDetails
+    : ['summaryLabel', 'summaryAmount', 'savingsLabel', 'savingsPrice'].includes(key) ? value.showPriceSummary
+    : true;
 
   const variantGroup = <fieldset className={styles.styleGroup}>
     <legend>{label('styleVariants', 'Variants')}</legend>
@@ -147,7 +150,7 @@ export function CampaignStyleEditor({ device = 'desktop', value, onChange, autoO
       <legend>{label('styleColors', 'Colors')}</legend>
       {colorGroups.map((group) => <section className={styles.styleColorGroup} key={group.title}>
         <h3>{label(group.title, group.title === 'styleColorGeneral' ? 'General' : group.title === 'styleColorOffer' ? 'Offer text' : group.title === 'styleColorBadge' ? 'Badge' : group.title === 'styleColorTierSavingsBadge' ? 'Tier savings badge' : group.title === 'styleColorVariants' ? 'Variants' : 'Cart and checkout')}</h3>
-        <div className={styles.styleColorGrid}>{group.keys.map((key) => {
+        <div className={styles.styleColorGrid}>{group.keys.filter(isStyleVisible).map((key) => {
           const color = colors.find((item) => item.key === key)!;
           const name = key === 'variantOriginalPrice'
             ? (i18n.language?.toLowerCase().startsWith('zh') ? '规格原价' : color.label)
@@ -187,7 +190,7 @@ export function CampaignStyleEditor({ device = 'desktop', value, onChange, autoO
 
     <fieldset className={styles.styleGroup}>
       <legend>{label('styleTypography', 'Typography')}</legend>
-      <div className={styles.styleTypeGrid}>{typography.map(({ key, label: fallbackLabel }) => <div className={styles.styleTypeRow} key={key}>
+      <div className={styles.styleTypeGrid}>{typography.filter(({ key }) => isStyleVisible(key)).map(({ key, label: fallbackLabel }) => <div className={styles.styleTypeRow} key={key}>
         <span>{key === 'variantOriginalPrice' ? (i18n.language?.toLowerCase().startsWith('zh') ? '规格原价' : fallbackLabel) : label(`styleType${key}`, fallbackLabel)}</span>
         <label>{campaignText(i18n.language ?? 'en', 'styleSize')} <input aria-label={`${fallbackLabel} size`} type="number" min="1" step="1" value={value.typography[key].sizePx} onChange={(event) => setTypography(key, { sizePx: Number(event.target.value) })} /></label>
         <label>{campaignText(i18n.language ?? 'en', 'styleWeight')} <select aria-label={`${fallbackLabel} weight`} value={value.typography[key].weight} onChange={(event) => setTypography(key, { weight: Number(event.target.value) })}>{[100, 200, 300, 400, 500, 600, 700, 800, 900].map((weight) => <option key={weight} value={weight}>{weight}</option>)}</select></label>

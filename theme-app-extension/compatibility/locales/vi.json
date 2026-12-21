@@ -34,7 +34,8 @@
       "gift_property_value": "Nhận kèm {product_title}",
       "cart_gift_badge": "Quà tặng",
       "cart_bundle_badge": "Bộ sản phẩm",
-      "cart_multi_badge": "Mua nhiều"
+      "cart_multi_badge": "Mua nhiều",
+      "bundle_discount_text": "Tiết kiệm"
     }
   },
   "appBlock": {

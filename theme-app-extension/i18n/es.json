@@ -34,7 +34,8 @@
       "gift_property_value": "Recibido con {product_title}",
       "cart_gift_badge": "Regalo",
       "cart_bundle_badge": "Paquete",
-      "cart_multi_badge": "Compra múltiple"
+      "cart_multi_badge": "Compra múltiple",
+      "bundle_discount_text": "Ahorra"
     }
   }
 }

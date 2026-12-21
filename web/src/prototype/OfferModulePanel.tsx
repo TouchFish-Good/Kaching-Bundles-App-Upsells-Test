@@ -26,7 +26,7 @@ import { ProductSoldOutBadge } from "./ProductSoldOutBadge";
 import { OfferTriggerEditor } from "./OfferTriggerEditor";
 import { OfferStyleEditor } from "./OfferStyleEditor";
 import { offerText, unpublishedProductLabel } from "./offer-messages";
-import { offerRefinementText, offerGiftLabelVariables } from "./offer-ui-copy";
+import { offerRefinementText, offerGiftLabelVariables, offerBundleLabelVariables } from "./offer-ui-copy";
 import { formatMoneyInput, parseMoney } from "./money";
 import { campaignText } from "./campaign-editor-messages";
 import type { MarketsResponse } from "./market-config";
@@ -34,6 +34,7 @@ import styles from "./offers.module.css";
 import controls from "./offer-module-controls.module.css";
 export type OfferMarketDraftTarget = { ruleId: string; marketId: string };
 type Props = {
+  showCartVariantDetails?: boolean;
   sortControl?: ReactNode;
   moneyConflicts?: OfferMoneyConflict[];
   moneyProductTitles?: Record<string, string>;
@@ -68,6 +69,7 @@ function SortableOfferRow({ id, label, children, onMove }: { id: string; label: 
   </div>;
 }
 export function OfferModulePanel({
+  showCartVariantDetails,
   sortControl,
   device: controlledDevice,
   onDeviceChange,
@@ -368,7 +370,6 @@ export function OfferModulePanel({
             </div>
             <div className={styles.moduleSettingsRow} data-offer-settings-row="display">
             <label className={styles.check}><input type="checkbox" checked={value.display?.showImage ?? true} onChange={event => onChange({ ...value, display: { labelPosition: "corner", ...value.display, showImage: event.target.checked } })} />{text("showImage")}</label>
-            {kind === "gifts" && <label className={styles.check}><input type="checkbox" checked={value.display?.showSavings !== false} onChange={event => onChange({ ...value, display: { showImage: true, labelPosition: "corner", ...value.display, showSavings: event.target.checked } })} />{offerRefinementText(locale, "showSavings")}</label>}
 
               {kind === "bundles" && labelPositionControl}
             </div>
@@ -436,21 +437,6 @@ export function OfferModulePanel({
                     />
                   </label>
                   )}
-                  <div className={styles.labelEditor}>
-                    <div className={styles.labelHeading}>
-                      <label htmlFor={`${labelInputPrefix}-${rule.ruleId}`}>{text("label")}</label>
-                      {kind === "gifts" && <div className={styles.labelVariables}>
-                        {offerGiftLabelVariables(locale).map(({token, title}) => <button type="button" key={token} data-gift-label-token={token} title={token}
-                          onClick={() => patch(rule.ruleId, {label: `${rule.label}${rule.label && !/\s$/.test(rule.label) ? " " : ""}${token}`})}>{title}</button>)}
-                      </div>}
-                    </div>
-                    <input
-                      id={`${labelInputPrefix}-${rule.ruleId}`}
-                      value={rule.label}
-                      onChange={(e) => patch(rule.ruleId, { label: e.target.value })}
-                    />
-                  </div>
-                  <OfferTriggerEditor value={rule.trigger} onChange={trigger => patch(rule.ruleId, {trigger})} tiers={tiers} locale={locale} />
                   {kind === "bundles" && (
                     <>
                       <label>
@@ -506,6 +492,21 @@ export function OfferModulePanel({
                       </label>
                     </>
                   )}
+                  <div className={styles.labelEditor}>
+                    <div className={styles.labelHeading}>
+                      <label htmlFor={`${labelInputPrefix}-${rule.ruleId}`}>{text("label")}</label>
+                      <div className={styles.labelVariables}>
+                        {(kind === "gifts" ? offerGiftLabelVariables(locale) : offerBundleLabelVariables(locale)).map(({token, title}) => <button type="button" key={token} data-gift-label-token={kind === "gifts" ? token : undefined} data-bundle-label-token={kind === "bundles" ? token : undefined} title={token}
+                          onClick={() => patch(rule.ruleId, {label: `${rule.label}${rule.label && !/\s$/.test(rule.label) ? " " : ""}${token}`})}>{title}</button>)}
+                      </div>
+                    </div>
+                    <input
+                      id={`${labelInputPrefix}-${rule.ruleId}`}
+                      value={rule.label}
+                      onChange={(e) => patch(rule.ruleId, { label: e.target.value })}
+                    />
+                  </div>
+                  <OfferTriggerEditor value={rule.trigger} onChange={trigger => patch(rule.ruleId, {trigger})} tiers={tiers} locale={locale} />
                   {kind === "bundles" && rule.discountType !== "percentage" && <div className={shared.tierMarkets}>
                     <div className={shared.tierMarketsHeading}><b>{ct("marketAmounts")}</b><span>{offerMoneyText(locale, "conversion", "", rule.discountType)}</span></div>
                     {(!markets || markets.state === "loading") && <p role="status">{ct("loadingMarkets")}</p>}
@@ -536,6 +537,7 @@ export function OfferModulePanel({
           </div>}
           {tab === "style" && <div role="tabpanel" id={`offer-${kind}-style`} aria-labelledby={`offer-${kind}-style-tab`}>
             <OfferStyleEditor
+              showCartVariantDetails={showCartVariantDetails}
               kind={kind}
               locale={locale}
               value={value.style[device]}

@@ -34,7 +34,8 @@
       "gift_property_value": "ได้รับพร้อม {product_title}",
       "cart_gift_badge": "ของแถม",
       "cart_bundle_badge": "สินค้าชุด",
-      "cart_multi_badge": "ซื้อหลายชิ้น"
+      "cart_multi_badge": "ซื้อหลายชิ้น",
+      "bundle_discount_text": "ประหยัด"
     }
   }
 }

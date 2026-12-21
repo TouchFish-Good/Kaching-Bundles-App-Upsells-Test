@@ -2,14 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setupOffers, offerCampaign, offerMarkup } from './helpers/offer-fixture.mjs';
 
-test('gift cards show only savings and hide gift quantities in the receipt', async () => {
+test('gift cards and receipts omit savings amounts while keeping the gift included', async () => {
   const h=setupOffers();await h.theme.mountBlock(h.block);
   const card=h.block.querySelector('[data-offer-rule="a"]');
   assert.ok(!card.querySelector('.qb-offer-prices b'));
   assert.ok(!card.querySelector('.qb-offer-prices del'));
-  assert.equal(card.querySelector('.qb-offer-savings')?.textContent,'Save $20.00');
+  assert.equal(Boolean(card.querySelector('.qb-offer-savings')),false);
+  assert.equal(card.dataset.included,'true');
+  assert.equal(h.block.querySelector('.qb-savings-amount').textContent,'-$40.00');
   const receipt=h.block.querySelector('.qb-offer-receipt[data-offer-role="gift"]');
-  assert.doesNotMatch(receipt.textContent,/×|\$0\.00/);assert.match(receipt.textContent,/Save \$20\.00/);
+  assert.doesNotMatch(receipt.textContent,/×|\$|Save/);assert.ok(receipt.textContent.includes('Product a'));
 });
 test('gift savings can be hidden without removing the qualifying free gift',async()=>{
   const campaign=offerCampaign();campaign.gifts.display.showSavings=false;

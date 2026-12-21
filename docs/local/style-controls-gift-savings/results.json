@@ -1,0 +1,128 @@
+[
+  {
+    "width": 1440,
+    "device": "desktop",
+    "cart": false,
+    "summary": false,
+    "result": "pass"
+  },
+  {
+    "width": 1440,
+    "device": "desktop",
+    "cart": true,
+    "summary": false,
+    "result": "pass"
+  },
+  {
+    "width": 1440,
+    "device": "desktop",
+    "cart": false,
+    "summary": true,
+    "result": "pass"
+  },
+  {
+    "width": 1440,
+    "device": "desktop",
+    "cart": true,
+    "summary": true,
+    "result": "pass"
+  },
+  {
+    "width": 1440,
+    "device": "mobile",
+    "cart": false,
+    "summary": false,
+    "result": "pass"
+  },
+  {
+    "width": 1440,
+    "device": "mobile",
+    "cart": true,
+    "summary": false,
+    "result": "pass"
+  },
+  {
+    "width": 1440,
+    "device": "mobile",
+    "cart": false,
+    "summary": true,
+    "result": "pass"
+  },
+  {
+    "width": 1440,
+    "device": "mobile",
+    "cart": true,
+    "summary": true,
+    "result": "pass"
+  },
+  {
+    "width": 1440,
+    "deviceIsolation": true,
+    "preservedValues": true,
+    "pageErrors": [],
+    "overflow": false
+  },
+  {
+    "width": 390,
+    "device": "desktop",
+    "cart": false,
+    "summary": false,
+    "result": "pass"
+  },
+  {
+    "width": 390,
+    "device": "desktop",
+    "cart": true,
+    "summary": false,
+    "result": "pass"
+  },
+  {
+    "width": 390,
+    "device": "desktop",
+    "cart": false,
+    "summary": true,
+    "result": "pass"
+  },
+  {
+    "width": 390,
+    "device": "desktop",
+    "cart": true,
+    "summary": true,
+    "result": "pass"
+  },
+  {
+    "width": 390,
+    "device": "mobile",
+    "cart": false,
+    "summary": false,
+    "result": "pass"
+  },
+  {
+    "width": 390,
+    "device": "mobile",
+    "cart": true,
+    "summary": false,
+    "result": "pass"
+  },
+  {
+    "width": 390,
+    "device": "mobile",
+    "cart": false,
+    "summary": true,
+    "result": "pass"
+  },
+  {
+    "width": 390,
+    "device": "mobile",
+    "cart": true,
+    "summary": true,
+    "result": "pass"
+  },
+  {
+    "width": 390,
+    "deviceIsolation": true,
+    "preservedValues": true,
+    "pageErrors": [],
+    "overflow": false
+  }
+]

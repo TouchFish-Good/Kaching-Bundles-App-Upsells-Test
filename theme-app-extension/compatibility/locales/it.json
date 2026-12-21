@@ -34,7 +34,8 @@
       "gift_property_value": "Ricevuto con {product_title}",
       "cart_gift_badge": "Omaggio",
       "cart_bundle_badge": "Pacchetto",
-      "cart_multi_badge": "Acquisto multiplo"
+      "cart_multi_badge": "Acquisto multiplo",
+      "bundle_discount_text": "Risparmia"
     }
   },
   "appBlock": {

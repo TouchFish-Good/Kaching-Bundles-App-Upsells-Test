@@ -180,22 +180,20 @@ test('native receipt templates interpolate variants independently from product n
  assert.doesNotMatch(gift.textContent+bundle.textContent,/\{variant_name\}/);
 });
 
-test('native receipts show discounted bundle prices and responsive gift receipt savings styles',async()=>{
+test('native receipts retain bundle prices and omit gift savings with historical styles on both devices',async()=>{
  const campaign=offerCampaign();
  campaign.gifts.style.desktop.colors={receiptSavings:'#123456'};campaign.gifts.style.desktop.typography={receiptSavings:{sizePx:19,weight:800}};
  campaign.gifts.style.mobile.colors={receiptSavings:'#654321'};campaign.gifts.style.mobile.typography={receiptSavings:{sizePx:15,weight:500}};
  const h=setupOffers({campaign});await h.theme.mountBlock(h.block);changeOfferSelection(h,'c');
  const row=()=>h.block.querySelector('.qb-offer-receipt[data-offer-role="gift"]');
- assert.equal(row().style.getPropertyValue('--qb-offer-receipt-savings-color'),'#123456');
- assert.equal(row().style.getPropertyValue('--qb-offer-receipt-savings-size'),'19px');
- assert.equal(row().style.getPropertyValue('--qb-offer-receipt-savings-weight'),'800');
+ assert.equal(Boolean(row().querySelector('.qb-offer-receipt-savings')),false);
+ assert.match(row().textContent,/Product a/);
  const bundle=h.block.querySelector('.qb-offer-receipt[data-offer-role="bundle"]');
  assert.equal(bundle.querySelector('.qb-product-price').textContent,'$10.00');
  assert.equal(bundle.querySelector('.qb-product-original').textContent,'$20.00');
  h.resize();
- assert.equal(row().style.getPropertyValue('--qb-offer-receipt-savings-color'),'#654321');
- assert.equal(row().style.getPropertyValue('--qb-offer-receipt-savings-size'),'15px');
- assert.equal(row().style.getPropertyValue('--qb-offer-receipt-savings-weight'),'500');
+ assert.equal(Boolean(row().querySelector('.qb-offer-receipt-savings')),false);
+ assert.match(row().textContent,/Product a/);
 });
 
 // Catches literal tokens and stale prices after a variant changes.
@@ -223,4 +221,29 @@ test('missing gift prices do not advertise zero amounts in badges', async () => 
   h.block.querySelector('[data-offer-variant="v-a"]').removeAttribute('data-price');
   await h.theme.mountBlock(h.block);
   assert.equal(!!h.block.querySelector('[data-offer-rule="a"] .qb-offer-label'), false);
+});
+
+test('bundle badges resolve percent and market amounts and refresh after variant changes', async () => {
+ for (const [type,value,marketAmount,want,after] of [
+  ['percentage',1000,undefined,'优惠 $2.00 / 10%','优惠 $4.00 / 10%'],
+  ['fixed_amount',500,undefined,'优惠 $5.00 / $5.00','优惠 $5.00 / $5.00'],
+  ['fixed_price',500,undefined,'优惠 $15.00 / $5.00','优惠 $35.00 / $5.00'],
+  ['fixed_price',500,1200,'优惠 $8.00 / $12.00','优惠 $28.00 / $12.00'],
+ ]) {
+  const campaign=offerCampaign();campaign.copy={'widget.bundles.discount_text':'优惠'};
+  const rule=campaign.bundles.items[0];rule.label='{discount_text} {saving_amount} / {discount_value}';rule.discountType=type;rule.discountValue=value;
+  if(marketAmount!==undefined){campaign.marketId='test-market';rule.marketOverrides={'test-market':{mode:'specified_amount',currencyCode:'USD',amountMinor:marketAmount}};}
+  const h=setupOffers({campaign});await h.theme.mountBlock(h.block);
+  const card=()=>h.block.querySelector('[data-offer-rule="c"]');
+  assert.equal(card().querySelector('.qb-offer-label').textContent,want);
+  changeOfferSelection(h,'c');const select=card().querySelector('select');Array.from(select.options).forEach(o=>o.selected=o.value==='v-c-2');select.dispatchEvent(new h.window.Event('change'));
+  assert.equal(card().querySelector('.qb-offer-label').textContent,after);
+ }
+});
+
+test('bundle badge wording stays literal and unknown prices hide only templates needing amounts',async()=>{
+ const campaign=offerCampaign();campaign.copy={'widget.bundles.discount_text':'<b>{discount_value}</b>'};campaign.bundles.items[0].label='{discount_text} {discount_value}';
+ const h=setupOffers({campaign});await h.theme.mountBlock(h.block);
+ const badge=h.block.querySelector('[data-offer-rule="c"] .qb-offer-label');assert.equal(badge.textContent,'<b>{discount_value}</b> 50%');assert.equal(badge.querySelector('*'),null);
+ const missing=offerCampaign();missing.bundles.items[0].label='{saving_amount}';const other=setupOffers({campaign:missing});other.block.querySelector('[data-offer-variant="v-c"]').removeAttribute('data-price');await other.theme.mountBlock(other.block);assert.equal(Boolean(other.block.querySelector('[data-offer-rule="c"] .qb-offer-label')),false);
 });

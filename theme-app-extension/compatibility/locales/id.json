@@ -34,7 +34,8 @@
       "gift_property_value": "Diterima bersama {product_title}",
       "cart_gift_badge": "Hadiah",
       "cart_bundle_badge": "Paket",
-      "cart_multi_badge": "Pembelian banyak"
+      "cart_multi_badge": "Pembelian banyak",
+      "bundle_discount_text": "Hemat"
     }
   },
   "appBlock": {

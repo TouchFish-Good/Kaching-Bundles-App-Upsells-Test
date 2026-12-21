@@ -34,7 +34,8 @@
       "gift_property_value": "Erhållen med {product_title}",
       "cart_gift_badge": "Gåva",
       "cart_bundle_badge": "Paket",
-      "cart_multi_badge": "Flerköp"
+      "cart_multi_badge": "Flerköp",
+      "bundle_discount_text": "Spara"
     }
   },
   "appBlock": {

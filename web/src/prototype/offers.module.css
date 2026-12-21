@@ -528,3 +528,17 @@
 .panel .labelHeading > label { flex: none; line-height: 24px; }
 .labelVariables { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
 .panel .labelVariables button { padding: 3px 6px; min-height: 24px; border: 1px solid #dedede; border-radius: 4px; background: #f6f6f6; color: #303030; font: inherit; font-size: 11px; cursor: pointer; }
+
+/* Shared caption height aligns paired controls even when label variables are present. */
+.panel .fields { align-items: start; }
+.panel .fields > label,
+.panel .fields .triggerEditor > label { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 24px auto; align-content: start; row-gap: 6px; }
+.panel .fields .labelHeading { height: 24px; align-items: center; }
+.panel .fields .labelVariables { flex-wrap: nowrap; overflow-x: auto; }
+.panel .fields .labelVariables button { flex: none; white-space: nowrap; }
+.panel .fields[data-offer-rule-fields="bundles"] .triggerEditor .variantList { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; }
+.panel .fields[data-offer-rule-fields="bundles"] .triggerEditor .variantList > label { flex: none; white-space: nowrap; }
+.group[data-offer-kind="bundles"] .card[data-offer-orientation="horizontal"] > .badge { grid-column: 1 / -1; grid-row: 2 / 3; }
+
+.panel .fields > .triggerEditor { min-width: 0; }
+.panel .fields[data-offer-rule-fields="bundles"] .triggerEditor .variantList { box-sizing: border-box; width: 100%; margin-inline: 0; }

@@ -34,7 +34,8 @@
       "gift_property_value": "Recebido com {product_title}",
       "cart_gift_badge": "Brinde",
       "cart_bundle_badge": "Kit",
-      "cart_multi_badge": "Compra múltipla"
+      "cart_multi_badge": "Compra múltipla",
+      "bundle_discount_text": "Economize"
     }
   },
   "appBlock": {

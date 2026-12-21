@@ -110,3 +110,8 @@ test('retired locked copy has no translation control or new default and preserve
   assert.equal(draft['widget.gifts.discount_text'],'Gift');
  } finally {await vite.close();}
 });
+
+test('bundle discount wording has its own localized and editable translation',async()=>{
+ const vite=await createServer({server:{middlewareMode:true,hmr:false,ws:false},appType:'custom'});
+ try{const{initialTranslationDraft}=await vite.ssrLoadModule('/src/prototype/storefront-translation-defaults.ts');const{renderStorefrontCopy}=await vite.ssrLoadModule('/src/prototype/storefront-copy.ts');const{translationCopy}=await vite.ssrLoadModule('/src/prototype/translation-preview.ts');assert.equal(initialTranslationDraft('en',{})['widget.bundles.discount_text'],'Save');assert.equal(initialTranslationDraft('zh-Hans',{})['widget.bundles.discount_text'],'优惠');assert.equal(initialTranslationDraft('en',{'widget.bundles.discount_text':'Special'})['widget.bundles.discount_text'],'Special');assert.equal(renderStorefrontCopy('widget.bundles.discount_text',{'widget.bundles.discount_text':''}),'');assert.ok(translationCopy.some(e=>e.key==='widget.bundles.discount_text'));}finally{await vite.close();}
+});

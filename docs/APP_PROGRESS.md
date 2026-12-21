@@ -2101,3 +2101,28 @@ Removed theme refresh after merchant-only source updates. Successful response st
 - 新增[参考与结果截图／测量](local/single-column-offer-images/README.md)。无删除文件。仅测试目录本地更新，未提交、推送或部署。拟提交：style: vertically center single-column offer images。
 
 - 用户已明确授权本批三份CSS、设计／进度文档及本地验收记录推送测试分支并部署测试前端／Worker。两代组件由用户发布，正式环境不改动；实际发布结果以交付回执为准。
+
+### 样式项按开关显示／移除赠品优惠金额（已获合并测试发布授权）
+
+- 第四赠品布局隐藏卡片圆角；关闭购物车明细／价格汇总时隐藏相关颜色、字号和字重，按当前PC／移动端开关联动，保留已保存值。
+- 按用户追加要求移除赠品显示优惠金额开关，赠品卡片及购物车明细不输出自动优惠金额，移除其无效样式项。捆绑保持现有金额展示；赠品自定义标签和Estimated savings总额不受影响，Function无变更。
+- 本地真实Chrome：16组开关联动／设备隔离／原值保留通过；12组React／2.1／3.0运行时通过。模拟目录和接口，无真实店铺／发布验收。已查看手机配置、预览及2.1结果；[参考、结果与文件清单](local/style-controls-gift-savings/README.md)。
+- 主题同步及web构建通过。原生三文件36项通过；Web四文件41项中40项通过，唯一失败为下述已确认原有断言。旧缺货标记断言在原HEAD仍失败（期望括号包裹Sold out，实际独立标签），不修改本批范围外的样式／文案。
+- 无删除文件、焦点CSS修改、依赖新增、数据库迁移；正式环境未改。本批尚未提交、推送或部署。拟提交：fix: condition style controls and remove gift savings display。
+
+### 捆绑标签变量与合并测试发布（已获本次推送部署授权）
+
+- 新增捆绑标签优惠文案{discount_text}、优惠金额{saving_amount}、折扣值{discount_value}。预览和两代主题按当前款式／市场／档位同步，复用已解析的金额，无新请求。10%按1000基点显示；固定金额采用当前市场配置值，与实际节省区分。
+- 翻译页新增独立widget.bundles.discount_text，默认Save／优惠，支持自定义及留空；36份原生语言资源同步，翻译样例的20%更正为2000基点。历史普通标签不重写。
+- 实际Chrome新增6组桌面／手机／React／2.1／3.0交互通过；模拟接口，无真实商家活动操作。保留修改前／结果截图和[文件范围](local/bundle-label-variables/README.md)。
+- 用户明确授权与上一批样式条件显示、移除赠品自动优惠金额一起推送测试分支并部署测试Worker／前端。两代组件由用户发布，正式环境不改动。拟提交：feat: add bundle label variables and streamline style controls。
+- web构建、Worker类型检查／构建及主题同步检查通过；最终回归和实际发布结果以交付回执为准。无数据库迁移或Function折扣计算变化。
+
+### 追加配置对齐／单列捆绑（合并本次测试发布）
+
+- 按用户追加的5项调整：赠品数量标签对齐；捆绑按类型、值、标签、触发条件排序；标签和条件对齐，自定义档位单行局部滚动；单列移除嵌套checkbox，整卡支持点击／Space／Enter，原生重绘保留焦点；价格第一行，图片／标签和商品信息第二行。
+- Chrome桌面／手机8组坐标和交互验证通过，2.1／3.0同步；修正手机下拉框撑页，无页面横向溢出。模拟接口，无真实商家发布验收。[截图及测量](local/offer-form-single-column/README.md)。
+- 与已授权的赠品自动优惠文案移除、条件显示和捆绑标签变量合并提交部署。最终提交：feat: refine offer controls and bundle labels。正式环境不改，组件由用户发布。
+
+- 最终合并校验：前端六个相关文件54项中53项通过，唯一失败为已在原HEAD确认的Sold out括号旧断言；原生及SQLite仓储四文件42项通过。web生产构建、Worker类型检查／dry-run和主题同步通过。最新8组布局／键盘浏览器检查通过，合并前的16组开关、12组赠品渲染及6组标签变量检查记录已保留。
+- 本批按用户明确“推送并部署”及后续追加范围授权执行测试分支推送和测试部署，不修改正式环境；实际提交hash、Worker版本及资源校验结果以交付回执为准。

@@ -47,6 +47,7 @@ export function setupOffers({ campaign = offerCampaign(), response, markup = off
 // Browser QA separately exercises real click, label, Space and touch behavior.
 export function changeOfferSelection(h, ruleId) {
   const input = h.block.querySelector(`[data-offer-rule="${ruleId}"] [data-offer-select]`);
+  if (!input) { h.block.querySelector(`[data-offer-rule="${ruleId}"]`).click(); return; }
   if (input.disabled) return;
   input.checked = !input.checked;
   input.dispatchEvent(new h.window.Event('change', { bubbles: true }));

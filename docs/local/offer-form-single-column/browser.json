@@ -1,0 +1,66 @@
+[
+  {
+    "width": 1440,
+    "kind": "gifts",
+    "aligned": true
+  },
+  {
+    "width": 1440,
+    "kind": "bundles",
+    "aligned": true
+  },
+  {
+    "width": 1440,
+    "surface": "2.1",
+    "noCheckbox": true,
+    "keyboard": true,
+    "rows": [
+      "1",
+      "2",
+      "2"
+    ]
+  },
+  {
+    "width": 1440,
+    "surface": "3.0",
+    "noCheckbox": true,
+    "keyboard": true,
+    "rows": [
+      "1",
+      "2",
+      "2"
+    ]
+  },
+  {
+    "width": 390,
+    "kind": "gifts",
+    "aligned": true
+  },
+  {
+    "width": 390,
+    "kind": "bundles",
+    "aligned": true
+  },
+  {
+    "width": 390,
+    "surface": "2.1",
+    "noCheckbox": true,
+    "keyboard": true,
+    "rows": [
+      "1",
+      "2",
+      "2"
+    ]
+  },
+  {
+    "width": 390,
+    "surface": "3.0",
+    "noCheckbox": true,
+    "keyboard": true,
+    "rows": [
+      "1",
+      "2",
+      "2"
+    ]
+  }
+]

@@ -34,7 +34,8 @@
       "gift_property_value": "Recebida com {product_title}",
       "cart_gift_badge": "Oferta",
       "cart_bundle_badge": "Conjunto",
-      "cart_multi_badge": "Compra múltipla"
+      "cart_multi_badge": "Compra múltipla",
+      "bundle_discount_text": "Poupe"
     }
   },
   "appBlock": {

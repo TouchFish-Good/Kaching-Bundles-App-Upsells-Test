@@ -34,7 +34,8 @@
       "gift_property_value": "Получен с {product_title}",
       "cart_gift_badge": "Подарок",
       "cart_bundle_badge": "Комплект",
-      "cart_multi_badge": "Покупка нескольких товаров"
+      "cart_multi_badge": "Покупка нескольких товаров",
+      "bundle_discount_text": "Сэкономьте"
     }
   },
   "appBlock": {

@@ -149,10 +149,10 @@ async function harness(run) {
 }
 
 function previewProps(module,kind){return {device:'desktop',locale:'en',translations:{},tiers:base.tiers,onUnlock:()=>{},mainTotal:1000,mainReady:true,currencyCode:'USD',selection:{safe:true,quoteReady:true,discounted:0,mainQualifies:true,select:()=>{},selectVariant:()=>{},groups:[{kind,module,cards:module.items.map(r=>({rule:r,product:products.find(p=>p.id===r.productId),included:true,eligible:true,ready:true,selected:[products[0].variants[0]],options:products[0].variants,count:r.quantity,original:r.quantity*1000,savings:r.quantity*1000,potentialSavings:r.quantity*1000,checked:true,selectable:true}))}]}};}
-test('gift savings-only presentation honors switch and omits card and receipt quantities',()=>harness(async({vite,render})=>{
+test('gift cards and receipts omit savings amounts even with legacy display flags',()=>harness(async({vite,render})=>{
  const{OfferPreview:StorefrontWidget,OfferReceipt}=await vite.ssrLoadModule('/src/prototype/OfferPreview.tsx');const gifts=moduleFor('gifts',[{...rule('a'),quantity:2}]);const props={...previewProps(gifts,'gifts')};
- await render(StorefrontWidget,props);const card=()=>document.querySelector('[data-rule-id="a"]');assert.ok(card().querySelector('[class*="price"]')===null,'gifts must hide prices');assert.ok(card().querySelector('del')===null);assert.match(card().querySelector('[data-offer-savings]').textContent,/20.00/);assert.doesNotMatch(card().textContent,/×/);await render(OfferReceipt,{selection:props.selection,locale:'en',currencyCode:'USD'});assert.doesNotMatch(document.querySelector('[data-offer-receipt]').textContent,/×/);assert.match(document.querySelector('[data-offer-receipt-amount]').textContent,/20.00/);
- await render(StorefrontWidget,previewProps({...gifts,display:{...gifts.display,showSavings:false},items:gifts.items.map(r=>({...r,showSavings:false}))},'gifts'));assert.equal(card().querySelector('[data-offer-savings]'),null);
+ await render(StorefrontWidget,props);const card=()=>document.querySelector('[data-rule-id="a"]');assert.ok(card().querySelector('[class*="price"]')===null,'gifts must hide prices');assert.ok(card().querySelector('del')===null);assert.equal(Boolean(card().querySelector('[data-offer-savings]')),false);assert.doesNotMatch(card().textContent,/×/);await render(OfferReceipt,{selection:props.selection,locale:'en',currencyCode:'USD'});assert.doesNotMatch(document.querySelector('[data-offer-receipt]').textContent,/×/);assert.equal(Boolean(document.querySelector('[data-offer-receipt-amount]')),false);assert.ok(document.querySelector('[data-offer-receipt-kind="gifts"]'));
+ await render(StorefrontWidget,previewProps({...gifts,display:{...gifts.display,showSavings:false},items:gifts.items.map(r=>({...r,showSavings:false}))},'gifts'));assert.equal(Boolean(card().querySelector('[data-offer-savings]')),false);
 }));
 test('device-specific price and selected border values reach preview',()=>harness(async({vite,render})=>{
  const{OfferPreview:StorefrontWidget,OfferReceipt}=await vite.ssrLoadModule('/src/prototype/OfferPreview.tsx');const bundles=moduleFor('bundles',[rule('a')]);bundles.style.desktop={...bundles.style.desktop,card:{radiusPx:19},colors:{price:'#112233',comparePrice:'#223344',savings:'#334455',variant:'#445566',selectedBorder:'#556677'},typography:{price:{sizePx:21,weight:700},variant:{sizePx:17,weight:500}}};await render(StorefrontWidget,{...previewProps(bundles,'bundles')});const group=document.querySelector('[data-offer-kind="bundles"]');for(const[name,value]of Object.entries({'card-radius':'19px','price-color':'#112233','compare-price-color':'#223344','savings-color':'#334455','variant-color':'#445566','selected-border':'#556677','price-size':'21px','price-weight':'700','variant-size':'17px'}))assert.equal(group.style.getPropertyValue('--offer-'+name),value,name);
@@ -185,7 +185,7 @@ test('gift and bundle color controls follow their configured presentation order'
  const {OfferStyleEditor}=await vite.ssrLoadModule('/src/prototype/OfferStyleEditor.tsx');
  const labels=()=>[...document.querySelectorAll('[class*="styleColorField"] summary')].map(element=>element.getAttribute('aria-label'));
  await render(OfferStyleEditor,{kind:'gifts',locale:'en',value:moduleFor('gifts',[]).style.desktop,onChange(){}});
- assert.deepEqual(labels(),['Section title color','Product title color','Badge background color','Badge text color','Savings price color','Variant value color','Card border color','Selected card border color','Eligible card background color','Locked background color','Locked text color','Locked icon color','Cart details savings amount color']);
+ assert.deepEqual(labels(),['Section title color','Product title color','Badge background color','Badge text color','Variant value color','Card border color','Selected card border color','Eligible card background color','Locked background color','Locked text color','Locked icon color']);
  await render(OfferStyleEditor,{kind:'bundles',locale:'en',value:moduleFor('bundles',[]).style.desktop,onChange(){}});
  assert.deepEqual(labels(),['Section title color','Product title color','Badge background color','Badge text color','Sale price color','Savings price color','Original price color','Card border color','Selected card border color','Eligible card background color','Locked background color','Locked text color','Locked icon color','Cart details savings amount color']);
 }));
@@ -208,8 +208,8 @@ test('effective columns select horizontal offer structure only when one card fit
     assert.ok(prices.querySelector('[data-offer-discounted]'));
     assert.ok(prices.querySelector('[data-offer-savings]'));
     assert.equal(prices.lastElementChild.tagName,'DEL');
-    assert.equal(card.querySelector('input[type="checkbox"]').dataset.visuallyHidden,width===400?'true':'false');
-    if(width===180)assert.equal(prices.firstElementChild.type,'checkbox');
+    if(width===400)assert.equal(card.querySelector('input[type="checkbox"]').dataset.visuallyHidden,'true');
+    else {assert.equal(Boolean(card.querySelector('input[type="checkbox"]')),false);assert.equal(card.getAttribute('role'),'checkbox');}
    }
   }
  }
@@ -257,11 +257,11 @@ test('single-column bundle keeps selectors with title opposite image',()=>harnes
 test('zero savings omit complete Save text in cards and gift receipt while preserving bundle price',()=>harness(async({vite,render,click})=>{
  const {OfferPreview,OfferReceipt}=await vite.ssrLoadModule('/src/prototype/OfferPreview.tsx');
  for(const kind of ['gifts','bundles']){const module=moduleFor(kind,[rule('a')]);module.style.desktop.layout.columns=1;const props=previewProps(module,kind);const card=props.selection.groups[0].cards[0];card.savings=0;card.potentialSavings=0;let selections=0;props.selection.select=()=>selections++;
- await render(OfferPreview,{...props,key:kind});assert.equal(document.querySelector('[data-offer-savings]'),null);if(kind==='bundles'){await click(document.querySelector('article'));assert.equal(selections,1);assert.equal(document.querySelector('input').dataset.visuallyHidden,'false');}
+ await render(OfferPreview,{...props,key:kind});assert.equal(Boolean(document.querySelector('[data-offer-savings]')),false);if(kind==='bundles'){await click(document.querySelector('article'));assert.equal(selections,1);assert.equal(Boolean(document.querySelector('input[type="checkbox"]')),false);}
  await render(OfferReceipt,{selection:props.selection,locale:'en',currencyCode:'USD'});assert.doesNotMatch(document.querySelector('[data-offer-receipt]').textContent,/Save/);assert.equal(!!document.querySelector('[data-offer-receipt-amount]'),kind==='bundles');}
 }));
 
-test('module display overrides legacy flags and variant image falls back to product image',()=>harness(async({vite,render})=>{const {OfferPreview}=await vite.ssrLoadModule('/src/prototype/OfferPreview.tsx');const module=moduleFor('gifts',[{...rule('a'),showImage:false}]);module.display={showImage:true,labelPosition:'below_title',showSavings:false};const props=previewProps(module,'gifts'),card=props.selection.groups[0].cards[0];card.product={...card.product,imageUrl:'/product.png'};card.selected=[{...card.selected[0],imageUrl:'/variant.png'}];await render(OfferPreview,props);assert.equal(document.querySelector('article img').getAttribute('src'),'/variant.png');assert.equal(document.querySelector('[data-offer-savings]'),null);assert.ok(document.querySelector('[class*="productDescription"] [class*="inlineBadge"]'));card.selected=[{...card.selected[0],imageUrl:null}];await render(OfferPreview,{...props});assert.equal(document.querySelector('article img').getAttribute('src'),'/product.png');module.display.showImage=false;await render(OfferPreview,{...props});assert.equal(document.querySelector('article img'),null);}));
+test('module display overrides legacy flags and variant image falls back to product image',()=>harness(async({vite,render})=>{const {OfferPreview}=await vite.ssrLoadModule('/src/prototype/OfferPreview.tsx');const module=moduleFor('gifts',[{...rule('a'),showImage:false}]);module.display={showImage:true,labelPosition:'below_title',showSavings:false};const props=previewProps(module,'gifts'),card=props.selection.groups[0].cards[0];card.product={...card.product,imageUrl:'/product.png'};card.selected=[{...card.selected[0],imageUrl:'/variant.png'}];await render(OfferPreview,props);assert.equal(document.querySelector('article img').getAttribute('src'),'/variant.png');assert.equal(Boolean(document.querySelector('[data-offer-savings]')),false);assert.ok(document.querySelector('[class*="productDescription"] [class*="inlineBadge"]'));card.selected=[{...card.selected[0],imageUrl:null}];await render(OfferPreview,{...props});assert.equal(document.querySelector('article img').getAttribute('src'),'/product.png');module.display.showImage=false;await render(OfferPreview,{...props});assert.equal(document.querySelector('article img'),null);}));
 
 test('editing one offer card skips React render of unchanged cards and keeps latest selection callback',()=>harness(async({vite,render,click})=>{
  const {OfferPreview}=await vite.ssrLoadModule('/src/prototype/OfferPreview.tsx');
@@ -341,18 +341,17 @@ test('market previews allow selection and apply specified or trusted fixed conve
  await render(Form,{discountType:'fixed_amount',discountValue:100,pricingContext:{...context,autoExchangeRate:true}});assert.equal(latest.groups[0].cards[0].ready,false);assert.equal(latest.groups[0].cards[0].checked,true);
 }));
 
-test('receipt savings use independent gift styles per device and bundle lines show sale plus original',()=>harness(async({vite,render})=>{
+test('gift receipts ignore legacy savings styles and bundle lines retain sale plus original',()=>harness(async({vite,render})=>{
  const {OfferReceipt}=await vite.ssrLoadModule('/src/prototype/OfferPreview.tsx');
  const gifts=moduleFor('gifts',[rule('a')]);
  gifts.style.desktop={...gifts.style.desktop,colors:{receiptSavings:'#123456',savings:'#abcdef'},typography:{receiptSavings:{sizePx:19,weight:800}}};
  gifts.style.mobile={...gifts.style.mobile,colors:{receiptSavings:'#654321'},typography:{receiptSavings:{sizePx:15,weight:500}}};
  const props=previewProps(gifts,'gifts');
- for(const [device,color,size,weight] of [['desktop','#123456','19px','800'],['mobile','#654321','15px','500']]){
+ for(const device of ['desktop','mobile']){
   await render(OfferReceipt,{...props,device});
   const amount=document.querySelector('[data-offer-receipt-amount]');
-  assert.equal(amount.style.getPropertyValue('--offer-receipt-savings-color'),color);
-  assert.equal(amount.style.getPropertyValue('--offer-receipt-savings-size'),size);
-  assert.equal(amount.style.getPropertyValue('--offer-receipt-savings-weight'),weight);
+  assert.equal(Boolean(amount),false);
+  assert.ok(document.querySelector('[data-offer-receipt-kind="gifts"]'));
  }
  const bundle=previewProps(moduleFor('bundles',[rule('a')]),'bundles');
  bundle.selection.groups[0].module.style.desktop.colors={receiptSavings:'#123456'};
@@ -365,19 +364,19 @@ test('receipt savings use independent gift styles per device and bundle lines sh
  assert.equal(document.querySelector('[data-offer-receipt-original]'),null);
 }));
 
-test('gift receipt savings font controls edit only their own styling',()=>harness(async({vite,render,change})=>{
+test('gift styles omit obsolete savings controls and bundle receipt color follows cart visibility',()=>harness(async({vite,render})=>{
  const {OfferStyleEditor}=await vite.ssrLoadModule('/src/prototype/OfferStyleEditor.tsx');
- let value=moduleFor('gifts',[]).style.desktop;
- const props=()=>({kind:'gifts',locale:'en',value,onChange:next=>{value=next;}});
- await render(OfferStyleEditor,props());
- const row=document.querySelector('[data-offer-font="receiptSavings"]');assert.ok(row);
- await change(row.querySelector('input'), '18');
- await render(OfferStyleEditor,props());
- await change(document.querySelector('[data-offer-font="receiptSavings"] select'),'800');
- assert.deepEqual(value.typography.receiptSavings,{sizePx:18,weight:800});
- assert.equal(value.typography.savings,undefined);
- await render(OfferStyleEditor,{...props(),kind:'bundles'});
- assert.equal(document.querySelector('[data-offer-font="receiptSavings"]'),null);
+ const value=moduleFor('gifts',[]).style.desktop;
+ const props={kind:'gifts',locale:'en',value,onChange(){}};
+ await render(OfferStyleEditor,props);
+ assert.equal(Boolean(document.querySelector('[data-offer-font="receiptSavings"]')),false);
+ assert.equal(Boolean(document.querySelector('[data-offer-font="savings"]')),false);
+ assert.equal(document.querySelector('[aria-label="Estimated savings amount color"]'),null);
+ await render(OfferStyleEditor,{...props,kind:'bundles',showCartVariantDetails:false});
+ assert.equal(document.querySelector('[aria-label="Cart details savings amount color"]'),null);
+ assert.ok(document.querySelector('[data-offer-font="savings"]'));
+ await render(OfferStyleEditor,{...props,kind:'bundles',showCartVariantDetails:true});
+ assert.ok(document.querySelector('[aria-label="Cart details savings amount color"]'));
 }));
 test('locked styles preserve transparent colors and hidden locked cards reappear when eligible',()=>harness(async({vite,render})=>{
  const {OfferPreview}=await vite.ssrLoadModule('/src/prototype/OfferPreview.tsx');
@@ -421,7 +420,7 @@ test('one bundle switches between its base and supplemental market price with th
  const {useOfferSelection}=await vite.ssrLoadModule('/src/prototype/offer-selection.ts');
  const priced={...products[0],availability:'available',variants:products[0].variants.map(v=>({...v,availability:'available',price:{amountMinor:2000,currencyCode:'EUR',currencyDecimals:2}}))};
  const tiers=[{tierId:'auto',quantity:2,label:'Auto',discountType:'fixed_price',discountValue:1000},{tierId:'market',quantity:3,label:'Market',discountType:'fixed_amount',discountValue:100,marketOverrides:{eu:{mode:'specified_amount',currencyCode:'EUR',amountMinor:200}}}];
- const bundles=moduleFor('bundles',[{...rule('a'),discountType:'fixed_price',discountValue:500,marketOverrides:{eu:{mode:'specified_amount',currencyCode:'EUR',amountMinor:1200}}}]);
+ const bundles=moduleFor('bundles',[{...rule('a'),label:'{saving_amount} / {discount_value}',discountType:'fixed_price',discountValue:500,marketOverrides:{eu:{mode:'specified_amount',currencyCode:'EUR',amountMinor:1200}}}]);
  let latest;
  function Form({quantity,discountType='fixed_price'}) {
   latest=useOfferSelection({bundles:{...bundles,items:bundles.items.map(rule=>({...rule,discountType}))},preview:{state:'ready',products:[priced]},tiers,mainProductId:'main',mainQuantity:quantity,currencyCode:'EUR',marketId:'eu',pricingContext:{primary:false,shopCurrencyCode:'USD',autoExchangeRate:false,exchangeRate:2}});
@@ -429,7 +428,9 @@ test('one bundle switches between its base and supplemental market price with th
  }
  await render(Form,{quantity:2});await click(document.querySelector('article'));
  assert.equal(latest.savings,1000,'base USD 5 becomes EUR 10 using the verified fixed rate');
+ assert.equal(document.querySelector('[class*="badge_"]').textContent,'€10.00 / €10.00');
  await render(Form,{quantity:3});assert.equal(latest.savings,800,'EUR 12 supplement applies only to the market tier');
+ assert.equal(document.querySelector('[class*="badge_"]').textContent,'€8.00 / €12.00');
  await render(Form,{quantity:2});assert.equal(latest.savings,1000);
  await render(Form,{quantity:3,discountType:'fixed_amount'});assert.equal(latest.savings,1200,'the market reduction is independent from the main discount');
  await render(Form,{quantity:2,discountType:'fixed_amount'});assert.equal(latest.savings,1000,'automatic tier uses the converted base reduction');
@@ -478,4 +479,18 @@ test('locked gift overlay carries the resolved badge without a duplicate in the 
   assert.equal(document.querySelectorAll('article [data-offer-lock-badge]').length,1);
   assert.equal([...document.querySelectorAll('article [class*="inlineBadge"]')].filter(el=>!el.closest('[data-offer-lock]')).length,0);
  }
+}));
+
+test('bundle label variables use the resolved discount value independently from savings',()=>harness(async({vite,render})=>{
+ const {OfferPreview}=await vite.ssrLoadModule('/src/prototype/OfferPreview.tsx');
+ for(const [type,value,resolved,savings,want] of [['percentage',1000,1000,100,'优惠 $1.00 / 10%'],['fixed_amount',200,300,300,'优惠 $3.00 / $3.00'],['fixed_price',200,300,700,'优惠 $7.00 / $3.00']]){
+  const module=moduleFor('bundles',[{...rule('a'),discountType:type,discountValue:value,label:'{discount_text} {saving_amount} / {discount_value}'}]);const props=previewProps(module,'bundles');props.translations={'widget.bundles.discount_text':'优惠'};Object.assign(props.selection.groups[0].cards[0],{discountValue:resolved,savings,potentialSavings:savings});
+  await render(OfferPreview,props);assert.equal(document.querySelector('[class*="badge_"]').textContent,want);
+ }
+}));
+
+test('single-column preview bundle card remains keyboard selectable without a nested checkbox',()=>harness(async({vite,render,click})=>{
+ const {OfferPreview}=await vite.ssrLoadModule('/src/prototype/OfferPreview.tsx');window.HTMLElement.prototype.getBoundingClientRect=()=>({width:180,height:200,left:0,right:180,top:0,bottom:200});const module=moduleFor('bundles',[rule('a')]);module.style.desktop.layout.columns=1;const props=previewProps(module,'bundles');
+ function Form(){const [checked,setChecked]=React.useState(false);return React.createElement(OfferPreview,{...props,selection:{...props.selection,select:(_m,_r,v)=>setChecked(v),groups:props.selection.groups.map(g=>({...g,cards:g.cards.map(c=>({...c,checked,included:checked}))}))}});}
+ await render(Form,{});const card=()=>document.querySelector('article');assert.equal(Boolean(card().querySelector('input[type="checkbox"]')),false);await act(()=>card().dispatchEvent(new window.KeyboardEvent('keydown',{key:' ',bubbles:true})));assert.equal(card().getAttribute('aria-checked'),'true');await act(()=>card().querySelector('select').dispatchEvent(new window.KeyboardEvent('keydown',{key:' ',bubbles:true})));assert.equal(card().getAttribute('aria-checked'),'true');await click(card());assert.equal(card().getAttribute('aria-checked'),'false');
 }));

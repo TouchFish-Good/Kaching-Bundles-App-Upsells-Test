@@ -34,7 +34,8 @@
       "gift_property_value": "Získáno s {product_title}",
       "cart_gift_badge": "Dárek",
       "cart_bundle_badge": "Balíček",
-      "cart_multi_badge": "Více kusů"
+      "cart_multi_badge": "Více kusů",
+      "bundle_discount_text": "Ušetřete"
     }
   }
 }

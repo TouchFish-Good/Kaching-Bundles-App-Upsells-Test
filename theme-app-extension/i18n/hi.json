@@ -34,7 +34,8 @@
       "gift_property_value": "{product_title} के साथ प्राप्त",
       "cart_gift_badge": "उपहार",
       "cart_bundle_badge": "बंडल",
-      "cart_multi_badge": "एकाधिक खरीद"
+      "cart_multi_badge": "एकाधिक खरीद",
+      "bundle_discount_text": "बचाएं"
     }
   }
 }

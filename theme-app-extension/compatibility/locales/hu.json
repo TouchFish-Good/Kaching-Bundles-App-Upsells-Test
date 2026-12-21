@@ -34,7 +34,8 @@
       "gift_property_value": "A(z) {product_title} termékhez kapott ajándék",
       "cart_gift_badge": "Ajándék",
       "cart_bundle_badge": "Csomag",
-      "cart_multi_badge": "Többdarabos vásárlás"
+      "cart_multi_badge": "Többdarabos vásárlás",
+      "bundle_discount_text": "Takarítson meg"
     }
   },
   "appBlock": {

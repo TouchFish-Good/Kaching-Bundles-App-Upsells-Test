@@ -130,3 +130,17 @@ export function offerGiftLabelVariables(locale: string) {
  const titles = giftLabelTitles[language] ?? giftLabelTitles.en;
  return ['{original_price}', '{price}', '{discount_text}'].map((token, index) => ({token, title: titles[index]}));
 }
+
+const bundleLabelTitles: Record<string, readonly [string, string]> = {
+ en: ['Savings amount', 'Discount value'], 'zh-hans': ['优惠金额', '折扣值'], 'zh-hant': ['優惠金額', '折扣值'],
+ fr: ['Montant économisé', 'Valeur de réduction'], de: ['Ersparnis', 'Rabattwert'], es: ['Importe ahorrado', 'Valor del descuento'],
+ it: ['Importo risparmiato', 'Valore dello sconto'], nl: ['Bespaard bedrag', 'Kortingswaarde'], sv: ['Sparat belopp', 'Rabattvärde'],
+ tr: ['Tasarruf tutarı', 'İndirim değeri'], 'pt-br': ['Valor economizado', 'Valor do desconto'], ja: ['割引額', '割引設定値'],
+ id: ['Jumlah penghematan', 'Nilai diskon'], ms: ['Jumlah penjimatan', 'Nilai diskaun'], th: ['จำนวนเงินที่ประหยัด', 'ค่าส่วนลด'], vi: ['Số tiền tiết kiệm', 'Giá trị giảm giá'],
+};
+export function offerBundleLabelVariables(locale: string) {
+ const lower = locale.toLowerCase();
+ const language = lower.startsWith('zh-hant') || lower === 'zh-tw' ? 'zh-hant' : lower.startsWith('zh') ? 'zh-hans' : lower.startsWith('pt') ? 'pt-br' : lower.split('-')[0];
+ const titles = bundleLabelTitles[language] ?? bundleLabelTitles.en;
+ return [offerGiftLabelVariables(locale)[2], ...['{saving_amount}', '{discount_value}'].map((token, index) => ({token, title: titles[index]}))];
+}

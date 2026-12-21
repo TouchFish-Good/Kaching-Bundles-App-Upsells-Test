@@ -185,6 +185,7 @@ export function useOfferSelection({
           count,
           original: safeMoney ? original : 0,
           savings: safeMoney ? savings : 0,
+          discountValue: discountReady ? (rule.discountType === "percentage" ? rule.discountValue : override?.mode === "specified_amount" ? override.amountMinor : rule.discountValue) : undefined,
           potentialSavings: safeMoney && Number.isSafeInteger(potentialSavings) ? potentialSavings : 0,
           included:
             safeMoney &&

@@ -34,7 +34,8 @@
       "gift_property_value": "「{product_title}」の特典",
       "cart_gift_badge": "プレゼント",
       "cart_bundle_badge": "セット商品",
-      "cart_multi_badge": "まとめ買い"
+      "cart_multi_badge": "まとめ買い",
+      "bundle_discount_text": "お得"
     }
   },
   "appBlock": {

@@ -34,7 +34,8 @@
       "gift_property_value": "{product_title}",
       "cart_gift_badge": "Gift",
       "cart_bundle_badge": "Bundle",
-      "cart_multi_badge": "Multi-buy"
+      "cart_multi_badge": "Multi-buy",
+      "bundle_discount_text": "Save"
     }
   }
 }

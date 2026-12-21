@@ -34,7 +34,8 @@
       "gift_property_value": "{product_title} ile alındı",
       "cart_gift_badge": "Hediye",
       "cart_bundle_badge": "Paket",
-      "cart_multi_badge": "Çoklu alım"
+      "cart_multi_badge": "Çoklu alım",
+      "bundle_discount_text": "tasarruf edin"
     }
   }
 }

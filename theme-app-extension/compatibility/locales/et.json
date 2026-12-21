@@ -34,7 +34,8 @@
       "gift_property_value": "Saadud tootega {product_title}",
       "cart_gift_badge": "Kingitus",
       "cart_bundle_badge": "Komplekt",
-      "cart_multi_badge": "Mitme toote ost"
+      "cart_multi_badge": "Mitme toote ost",
+      "bundle_discount_text": "Säästke"
     }
   },
   "appBlock": {
