@@ -2143,3 +2143,12 @@ Removed theme refresh after merchant-only source updates. Successful response st
 - 生产构建和diff检查通过；仅一份CSS产品文件，无JS／接口／数据／主题或焦点CSS变动，无新增低影响重复测试。尚未提交、推送或部署。拟提交：style: use three columns for bundle configuration。
 
 - 用户已明确授权本批CSS、设计／进度文档和截图验收资料一起推送测试分支并部署测试前端／Worker。正式环境不改，实际结果以交付回执为准。
+
+### 修正三列作用位置：捆绑styleLayoutChoices（本地完成）
+
+- 用户明确三列应作用于样式面板的布局图标选项区。仅捆绑styleLayoutChoices新增局部三列类，三个选项等宽排满，赠品四列保持；070737d误改的配置表单恢复两列，原360px单列规则保留。商品卡片渲染／主题代码未修改。
+- Chrome桌面1440px和手机390px各验证捆绑／赠品：列数3／4，末项铺满、选择有效、表单恢复两列，无整页溢出、pageerror或框架覆盖。模拟目录，无真实店铺操作。已查看[参考／结果截图及文件](local/bundle-layout-choices/README.md)。
+- 现有编辑器9项测试、生产构建和diff检查通过，无新增低影响重复测试、接口／数据／Function或焦点CSS变更。已修正文档并标注误改历史记录。
+- 尚未提交、推送或部署。拟提交：fix: apply three columns to bundle layout choices。
+
+- 用户已明确授权本批styleLayoutChoices三列、误改表单恢复、设计／进度文档及验收资料一起推送并部署测试前端／Worker。正式环境不改；实际提交hash和线上版本以交付回执为准。

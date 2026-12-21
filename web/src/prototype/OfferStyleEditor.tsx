@@ -63,7 +63,7 @@ export function OfferStyleEditor({ value, onChange, locale, kind = 'bundles', di
   return <div className={`${styles.campaignStyleEditor} ${local.editor}`}>
     <fieldset className={styles.styleGroup}>
       <legend>{text('layout')}</legend>
-      <div className={styles.styleLayoutChoices}>
+      <div className={`${styles.styleLayoutChoices} ${kind === 'bundles' ? local.bundleLayoutChoices : ''}`}>
         {availableLayouts.map((layout) => <label className={styles.styleLayoutChoice} key={layout}>
           <input type="radio" name={`${id}-layout`} value={layout} aria-label={layout === 'tiered' ? tieredLabel : label(`styleLayout${layout}`)} checked={cardLayout === layout} onChange={() => changeLayout({ cardLayout: layout, columns: layoutColumns[layout], ...(layout === 'tiered' ? { mode: 'grid' } : {}) })} />
           <span className={styles.styleLayoutThumbnail} data-layout={layout} aria-hidden="true">{layout === 'tiered' ? <TierGiftLayoutIcon /> : <><i /><i /><i /></>}</span>
