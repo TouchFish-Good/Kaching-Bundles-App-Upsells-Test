@@ -401,7 +401,7 @@
 .price { justify-content: space-between; color: var(--offer-price-color); font-size: var(--offer-price-size); font-weight: var(--offer-price-weight); }
 .price del { color: var(--offer-compare-price-color); font-size: var(--offer-compare-price-size); font-weight: var(--offer-compare-price-weight); }
 .savings { color: var(--offer-savings-color); font-size: var(--offer-savings-size); font-weight: var(--offer-savings-weight); }
-.card .variantDropdown select { height: auto; min-height: 0; max-height: none; line-height: 1.4; color: var(--offer-variant-color); font-size: var(--offer-variant-size); font-weight: var(--offer-variant-weight); }
+.card .variantDropdown select { width: fit-content; max-width: 100%; height: auto; min-height: 0; max-height: none; line-height: 1.4; color: var(--offer-variant-color); font-size: var(--offer-variant-size); font-weight: var(--offer-variant-weight); }
 
 /* Internal card composition follows the effective responsive column count. */
 .card[data-offer-orientation="horizontal"] { display: grid; grid-template-columns: minmax(0, min(35%, var(--offer-image-size))) minmax(0, 1fr); align-items: start; }

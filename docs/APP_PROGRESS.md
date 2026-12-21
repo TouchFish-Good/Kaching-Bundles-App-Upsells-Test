@@ -2038,3 +2038,13 @@ Removed theme refresh after merchant-only source updates. Successful response st
 - 拟提交：fix: align tier gift styles and editor controls。仅测试仓库本地更新，尚未提交、推送、部署或发布主题组件。
 
 - 用户已明确授权本批14个文件连同16语言文案核验一起推送至测试仓库codex/gifts-bundles-test，并部署测试前端及Worker。2.1／3.0主题代码一并提交，仍由用户发布组件。实际提交、发布版本与线上资源核验以本次交付回执为准。
+
+### 赠品／捆绑商品款式下拉框 fit-content（已授权推送与部署测试环境）
+
+- 按用户澄清，调整的是商品卡片上的款式选择器，不是后台配置控件。已撤回本轮对配置下拉框的临时修改，配置保持HEAD原样。预览.card .variantDropdown select及两代主题select.qb-offer-variant采用width:fit-content、max-width:100%。
+- Chrome／Playwright在1440px与390px检查赠品四种及捆绑三种布局、编辑预览与2.1／3.0原生运行时的实际款式下拉框：宽容器按内容收窄，窄容器不超出可用空间，无页面横向溢出或pageerror；单款式纯文本和主商品规格选择器不改动。使用模拟目录／接口，未修改真实商家活动。
+- Browser插件／browser技能未提供，使用已有Playwright及Chrome；参考／结果截图、测量JSON与构建日志保留在 /tmp/qb-offer-variant-fit/。web生产构建和theme:check通过；此次可逆CSS修改未新增测试。
+- 修改web/src/prototype/offers.module.css、theme-app-extension/public/app-block.css、theme-app-extension/compatibility/assets/app-block.css、docs/DESIGN_SPEC.md及本文件，无新增／删除文件或焦点CSS改动。仅测试仓库本地更新，未提交、推送、部署或发布组件。
+- 拟提交：style: fit offer variant dropdowns to content。
+
+- 用户已明确授权本批5个文件推送至测试仓库codex/gifts-bundles-test并部署测试前端／Worker；两代主题CSS一并提交，仍由用户发布SHOPLINE组件。实际提交、发布版本及线上资源一致性检查以交付回执为准。
