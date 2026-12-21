@@ -2093,3 +2093,11 @@ Removed theme refresh after merchant-only source updates. Successful response st
 - 仅测试目录本地更新，未提交、推送或部署。拟提交：style: center offer dropdowns and tier gift locks。
 
 - 用户已明确授权本批居中CSS、设计／进度文档及截图验收记录一起推送至测试分支codex/gifts-bundles-test，并部署测试Worker／前端。两代主题CSS一并提交，仍由用户发布组件；正式环境不改动。实际提交、部署版本和线上资源核验以交付回执为准。
+
+### 单列赠品／捆绑图片上下居中（已授权测试发布）
+
+- 预览单列图片／占位改为align-self:center，两代原生组件补显式单列图片居中规则。仅三份CSS及设计／进度文档更新，无JS／Worker／焦点CSS变化。
+- 实际Chrome检查桌面／手机、赠品／捆绑、预览／2.1／3.0及两种图片高度，24组检查中18组可见图片中心测量通过，6组隐藏原生赠品不计入居中验证；无横向溢出或pageerror；已查看手机结果。现有图片相关两项测试、主题同步及web构建通过，无新增测试。
+- 新增[参考与结果截图／测量](local/single-column-offer-images/README.md)。无删除文件。仅测试目录本地更新，未提交、推送或部署。拟提交：style: vertically center single-column offer images。
+
+- 用户已明确授权本批三份CSS、设计／进度文档及本地验收记录推送测试分支并部署测试前端／Worker。两代组件由用户发布，正式环境不改动；实际发布结果以交付回执为准。

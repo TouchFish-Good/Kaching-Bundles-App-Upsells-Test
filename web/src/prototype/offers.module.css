@@ -408,7 +408,7 @@
 .card[data-offer-orientation="horizontal"] { display: grid; grid-template-columns: minmax(0, min(35%, var(--offer-image-size))) minmax(0, 1fr); align-items: start; }
 .card[data-offer-orientation="horizontal"] > :where(:not(.productImage):not(.imageBlank):not(.badge):not(.lockOverlay)) { grid-column: 2; }
 .card[data-offer-orientation="horizontal"] > .productImage,
-.card[data-offer-orientation="horizontal"] > .imageBlank { grid-column: 1; grid-row: 1 / 1; align-self: start; }
+.card[data-offer-orientation="horizontal"] > .imageBlank { grid-column: 1; grid-row: 1 / 1; align-self: center; }
 .group[data-offer-kind="bundles"] .card[data-offer-orientation="horizontal"] > .bundlePriceRow { grid-column: 1 / -1; grid-row: 1; }
 .group[data-offer-kind="bundles"] .card[data-offer-orientation="horizontal"] > .productImage,
 .group[data-offer-kind="bundles"] .card[data-offer-orientation="horizontal"] > .imageBlank { grid-row: 2; }

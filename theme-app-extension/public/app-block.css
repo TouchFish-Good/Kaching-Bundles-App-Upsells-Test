@@ -319,6 +319,7 @@
 .quantity-breaks-app-block .qb-offer-select[data-visually-hidden="true"] { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .quantity-breaks-app-block .qb-offer-grid[data-effective-columns="1"] .qb-offer-card[data-offer-role="gift"][data-has-image="true"] { display: grid; grid-template-columns: minmax(0, min(35%, var(--qb-offer-image-size, 96px))) minmax(0, 1fr); align-items: center; }
 .quantity-breaks-app-block .qb-offer-grid[data-effective-columns="1"] .qb-offer-card[data-offer-role="gift"] > .qb-offer-image { width: 100%; }
+.quantity-breaks-app-block .qb-offer-grid[data-effective-columns="1"] .qb-offer-image { align-self: center; }
 .quantity-breaks-app-block .qb-offer-grid:not([data-effective-columns="1"]) .qb-offer-card { align-items: center; text-align: center; }
 .quantity-breaks-app-block .qb-offer-grid:not([data-effective-columns="1"]) .qb-offer-content, .quantity-breaks-app-block .qb-offer-grid:not([data-effective-columns="1"]) .qb-offer-description { align-items: center; }
 .quantity-breaks-app-block .qb-offer-grid:not([data-effective-columns="1"]) .qb-offer-product { order: 0; flex-direction: column; }

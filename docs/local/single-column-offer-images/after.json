@@ -1,0 +1,242 @@
+[
+  {
+    "surface": "preview",
+    "width": 1440,
+    "size": 36,
+    "kind": "gifts",
+    "delta": 0,
+    "imageHeight": 36,
+    "contentHeight": 113.59375,
+    "alignSelf": "center"
+  },
+  {
+    "surface": "preview",
+    "width": 1440,
+    "size": 36,
+    "kind": "bundles",
+    "delta": 0,
+    "imageHeight": 36,
+    "contentHeight": 63.59375,
+    "alignSelf": "center"
+  },
+  {
+    "surface": "2.1",
+    "width": 1440,
+    "size": 36,
+    "role": "gift",
+    "delta": 0,
+    "imageHeight": 0,
+    "contentHeight": 0,
+    "alignSelf": ""
+  },
+  {
+    "surface": "2.1",
+    "width": 1440,
+    "size": 36,
+    "role": "bundle",
+    "delta": -0.0078125,
+    "imageHeight": 36,
+    "contentHeight": 61.296875,
+    "alignSelf": "center"
+  },
+  {
+    "surface": "3.0",
+    "width": 1440,
+    "size": 36,
+    "role": "gift",
+    "delta": 0,
+    "imageHeight": 0,
+    "contentHeight": 0,
+    "alignSelf": ""
+  },
+  {
+    "surface": "3.0",
+    "width": 1440,
+    "size": 36,
+    "role": "bundle",
+    "delta": -0.0078125,
+    "imageHeight": 36,
+    "contentHeight": 61.296875,
+    "alignSelf": "center"
+  },
+  {
+    "surface": "preview",
+    "width": 1440,
+    "size": 140,
+    "kind": "gifts",
+    "delta": 0.0078125,
+    "imageHeight": 134.390625,
+    "contentHeight": 113.59375,
+    "alignSelf": "center"
+  },
+  {
+    "surface": "preview",
+    "width": 1440,
+    "size": 140,
+    "kind": "bundles",
+    "delta": 0.0078125,
+    "imageHeight": 134.390625,
+    "contentHeight": 63.59375,
+    "alignSelf": "center"
+  },
+  {
+    "surface": "2.1",
+    "width": 1440,
+    "size": 140,
+    "role": "gift",
+    "delta": 0.0078125,
+    "imageHeight": 140,
+    "contentHeight": 118.984375,
+    "alignSelf": "center"
+  },
+  {
+    "surface": "2.1",
+    "width": 1440,
+    "size": 140,
+    "role": "bundle",
+    "delta": 0.0078125,
+    "imageHeight": 140,
+    "contentHeight": 61.296875,
+    "alignSelf": "center"
+  },
+  {
+    "surface": "3.0",
+    "width": 1440,
+    "size": 140,
+    "role": "gift",
+    "delta": 0.0078125,
+    "imageHeight": 140,
+    "contentHeight": 118.984375,
+    "alignSelf": "center"
+  },
+  {
+    "surface": "3.0",
+    "width": 1440,
+    "size": 140,
+    "role": "bundle",
+    "delta": 0.0078125,
+    "imageHeight": 140,
+    "contentHeight": 61.296875,
+    "alignSelf": "center"
+  },
+  {
+    "surface": "preview",
+    "width": 390,
+    "size": 36,
+    "kind": "gifts",
+    "delta": 0,
+    "imageHeight": 36,
+    "contentHeight": 113.59375,
+    "alignSelf": "center"
+  },
+  {
+    "surface": "preview",
+    "width": 390,
+    "size": 36,
+    "kind": "bundles",
+    "delta": 0,
+    "imageHeight": 36,
+    "contentHeight": 63.59375,
+    "alignSelf": "center"
+  },
+  {
+    "surface": "2.1",
+    "width": 390,
+    "size": 36,
+    "role": "gift",
+    "delta": 0,
+    "imageHeight": 0,
+    "contentHeight": 0,
+    "alignSelf": ""
+  },
+  {
+    "surface": "2.1",
+    "width": 390,
+    "size": 36,
+    "role": "bundle",
+    "delta": -0.0078125,
+    "imageHeight": 36,
+    "contentHeight": 61.296875,
+    "alignSelf": "center"
+  },
+  {
+    "surface": "3.0",
+    "width": 390,
+    "size": 36,
+    "role": "gift",
+    "delta": 0,
+    "imageHeight": 0,
+    "contentHeight": 0,
+    "alignSelf": ""
+  },
+  {
+    "surface": "3.0",
+    "width": 390,
+    "size": 36,
+    "role": "bundle",
+    "delta": -0.0078125,
+    "imageHeight": 36,
+    "contentHeight": 61.296875,
+    "alignSelf": "center"
+  },
+  {
+    "surface": "preview",
+    "width": 390,
+    "size": 140,
+    "kind": "gifts",
+    "delta": 0,
+    "imageHeight": 105,
+    "contentHeight": 133.1875,
+    "alignSelf": "center"
+  },
+  {
+    "surface": "preview",
+    "width": 390,
+    "size": 140,
+    "kind": "bundles",
+    "delta": 0,
+    "imageHeight": 105,
+    "contentHeight": 83.1875,
+    "alignSelf": "center"
+  },
+  {
+    "surface": "2.1",
+    "width": 390,
+    "size": 140,
+    "role": "gift",
+    "delta": 0,
+    "imageHeight": 0,
+    "contentHeight": 0,
+    "alignSelf": ""
+  },
+  {
+    "surface": "2.1",
+    "width": 390,
+    "size": 140,
+    "role": "bundle",
+    "delta": 0.0078125,
+    "imageHeight": 140,
+    "contentHeight": 61.296875,
+    "alignSelf": "center"
+  },
+  {
+    "surface": "3.0",
+    "width": 390,
+    "size": 140,
+    "role": "gift",
+    "delta": 0,
+    "imageHeight": 0,
+    "contentHeight": 0,
+    "alignSelf": ""
+  },
+  {
+    "surface": "3.0",
+    "width": 390,
+    "size": 140,
+    "role": "bundle",
+    "delta": 0.0078125,
+    "imageHeight": 140,
+    "contentHeight": 61.296875,
+    "alignSelf": "center"
+  }
+]
