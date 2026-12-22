@@ -1,6 +1,6 @@
 export const storefrontCopy = [
   { key: "widget.bundles.discount_text", source: "Save", location: "Widget header" },
-  { key: "widget.gifts.discount_text", source: "Free", location: "Widget header" },
+  { key: "widget.gifts.discount_text", source: "FREE", location: "Widget header" },
   { key: "widget.gifts.cart_label", source: "🎁 {product_title} {variant_name}", location: "Price summary" },
   { key: "widget.bundles.cart_label", source: "Bundled products · {product_title} · {variant_name}", location: "Price summary" },
   { key: "widget.gift_property_label", source: "Gift Source", location: "Cart feedback" },

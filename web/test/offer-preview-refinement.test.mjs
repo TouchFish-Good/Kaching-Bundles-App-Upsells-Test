@@ -446,9 +446,11 @@ test('gift badge price variables update with preview data and keep translated to
  await render(OfferPreview,props);
  const badge=()=>document.querySelector('[class*="badge_"]');
  assert.equal(badge().textContent,'优惠 {price} $15.00 / $10.00');
+ assert.deepEqual([...badge().querySelectorAll('del')].map(node=>node.textContent),['$15.00','$10.00']);
  const next={...props,selection:{...props.selection,groups:[{...props.selection.groups[0],cards:props.selection.groups[0].cards.map(card=>({...card,original:2000,savings:2000,selected:[{...products[0].variants[1],compareAtPrice:{amountMinor:3000,currencyCode:'USD',currencyDecimals:2}}]}))}]}};
  await render(OfferPreview,next);
  assert.equal(badge().textContent,'优惠 {price} $30.00 / $20.00');
+ assert.deepEqual([...badge().querySelectorAll('del')].map(node=>node.textContent),['$30.00','$20.00']);
  next.selection.groups[0].cards[0]={...next.selection.groups[0].cards[0],ready:false};
  await render(OfferPreview,{...next,selection:{...next.selection}});
  assert.equal(badge(),null);
@@ -475,6 +477,7 @@ test('locked gift overlay carries the resolved badge without a duplicate in the 
   await render(OfferPreview,props);
   const lock=document.querySelector('[data-offer-lock]');assert.ok(lock);
   assert.equal(lock.querySelector('[data-offer-lock-badge]')?.textContent,'优惠 $10.00');
+  assert.equal(lock.querySelector('[data-offer-lock-badge] del')?.textContent,'$10.00');
   assert.equal(lock.querySelector('[data-offer-lock-text]'),null);
   assert.equal(document.querySelectorAll('article [data-offer-lock-badge]').length,1);
   assert.equal([...document.querySelectorAll('article [class*="inlineBadge"]')].filter(el=>!el.closest('[data-offer-lock]')).length,0);

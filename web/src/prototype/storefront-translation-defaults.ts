@@ -199,7 +199,7 @@ export function initialTranslationDraft(locale: string, saved: StorefrontTransla
   const resolvedLocale = baseLocale(locale);
   const extras: Partial<Record<string,string>> = {
     'widget.bundles.discount_text': themeWidgetDefaults[resolvedLocale as keyof typeof themeWidgetDefaults]?.app_block.widget.bundle_discount_text ?? 'Save',
-    'widget.gifts.discount_text': themeWidgetDefaults[resolvedLocale as keyof typeof themeWidgetDefaults]?.app_block.widget.gift_discount_text ?? 'Free',
+    'widget.gifts.discount_text': themeWidgetDefaults[resolvedLocale as keyof typeof themeWidgetDefaults]?.app_block.widget.gift_discount_text ?? 'FREE',
     'widget.gifts.cart_label': '🎁 {product_title} {variant_name}',
     'widget.bundles.cart_label': `${bundleCartLabels[resolvedLocale] ?? 'Bundled products'} · {product_title} · {variant_name}`,
     'widget.tier_savings_badge': tierSavingsBadgeDefaults[resolvedLocale] ?? 'Save {saving_amount}',

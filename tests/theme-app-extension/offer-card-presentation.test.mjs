@@ -207,11 +207,24 @@ test('gift badge templates use the current variant prices and merchant discount 
   await h.theme.mountBlock(h.block);
   const badge = () => h.block.querySelector('[data-offer-rule="a"] .qb-offer-label');
   assert.equal(badge().textContent, '优惠 $30.00 / $20.00');
+  assert.deepEqual([...badge().querySelectorAll('del')].map(node => node.textContent), ['$30.00', '$20.00']);
   const select = h.block.querySelector('[data-offer-rule="a"] select');
   Array.from(select.options).forEach(option => option.selected = option.value === 'v-a-2');
   select.dispatchEvent(new h.window.Event('change'));
   assert.equal(badge().textContent, '优惠 $60.00 / $40.00');
-  assert.equal(badge().querySelector('*'), null);
+  assert.deepEqual([...badge().querySelectorAll('del')].map(node => node.textContent), ['$60.00', '$40.00']);
+});
+
+test('gift badges strike only price variables and keep merchant markup and translated tokens literal', async () => {
+  const campaign = offerCampaign();
+  campaign.copy = {'widget.gifts.discount_text': '<b>Free</b> {price}'};
+  campaign.gifts.items[0].label = '<img src=x> {discount_text} {price} / {price}';
+  const h = setupOffers({campaign});
+  await h.theme.mountBlock(h.block);
+  const badge = h.block.querySelector('[data-offer-rule="a"] .qb-offer-label');
+  assert.equal(badge.textContent, '<img src=x> <b>Free</b> {price} $20.00 / $20.00');
+  assert.equal(badge.querySelector('img, b'), null);
+  assert.deepEqual([...badge.querySelectorAll('del')].map(node => node.textContent), ['$20.00', '$20.00']);
 });
 
 test('missing gift prices do not advertise zero amounts in badges', async () => {

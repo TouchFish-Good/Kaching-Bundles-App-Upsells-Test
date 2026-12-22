@@ -757,12 +757,26 @@ function formatOfferReceiptName(template, productTitle, variantName) {
 
 exports.formatOfferReceiptName = formatOfferReceiptName;
 
-// Single pass: translated wording is literal, never a nested template or HTML.
-function formatGiftLabel(template, originalPrice, price, discountText) {
+// Preserve token identity for safe rendering: only price variables are struck.
+// Merchant text and translations stay literal, never nested templates or HTML.
+function formatGiftLabelParts(template, originalPrice, price, discountText) {
   if ((template.includes('{original_price}') && originalPrice === undefined) ||
-      (template.includes('{price}') && price === undefined)) return '';
+      (template.includes('{price}') && price === undefined)) return [];
   const values = { original_price: originalPrice, price, discount_text: discountText };
-  return template.replace(/\{(original_price|price|discount_text)\}/g, (_match, key) => values[key]);
+  const parts = [];
+  let offset = 0;
+  for (const match of template.matchAll(/\{(original_price|price|discount_text)\}/g)) {
+    if (match.index > offset) parts.push({ text: template.slice(offset, match.index), strikethrough: false });
+    parts.push({ text: values[match[1]], strikethrough: match[1] !== 'discount_text' });
+    offset = match.index + match[0].length;
+  }
+  if (offset < template.length) parts.push({ text: template.slice(offset), strikethrough: false });
+  return parts;
+}
+exports.formatGiftLabelParts = formatGiftLabelParts;
+
+function formatGiftLabel(template, originalPrice, price, discountText) {
+  return formatGiftLabelParts(template, originalPrice, price, discountText).map(part => part.text).join('');
 }
 exports.formatGiftLabel = formatGiftLabel;
 
@@ -1056,15 +1070,23 @@ return exports; })();
           card.dataset.locked=String(!c.eligible);
           if(!c.eligible && display.hideUntilUnlocked)card.style.display="none";
           const referenceOriginal=c.ready?c.selected.reduce((sum,v)=>sum+(safeAmount(v.compareAtPriceMinor)?v.compareAtPriceMinor:v.priceMinor),0):null;
-          const badge=kind==='gifts'?OfferCore.formatGiftLabel(rule.label,
+          const giftLabelParts=kind==='gifts'?OfferCore.formatGiftLabelParts(rule.label,
             safeAmount(referenceOriginal)?moneyMinor(referenceOriginal,currency,locale):undefined,
             c.ready?moneyMinor(c.original,currency,locale):undefined,
-            copy('widget.gifts.discount_text',/^zh-(hant|tw)/i.test(locale)?'優惠':locale.toLowerCase().startsWith('zh')?'优惠':'Free')):OfferCore.formatBundleLabel(rule.label,
+            copy('widget.gifts.discount_text',/^zh-(hant|tw)/i.test(locale)?'優惠':locale.toLowerCase().startsWith('zh')?'优惠':'FREE')):null;
+          const badge=giftLabelParts?giftLabelParts.map(part=>part.text).join(''):OfferCore.formatBundleLabel(rule.label,
             copy('widget.bundles.discount_text',/^zh-(hant|tw)/i.test(locale)?'優惠':locale.toLowerCase().startsWith('zh')?'优惠':'Save'),
             c.ready?moneyMinor(c.displaySavings,currency,locale):undefined,
             c.ready?(rule.discountType==='percentage'?new Intl.NumberFormat(locale,{style:'percent',maximumFractionDigits:2}).format(rule.discountValue/10000):moneyMinor(c.override?.mode==='specified_amount'?c.override.amountMinor:rule.discountValue,currency,locale)):undefined);
+          const badgeElement=className=>{
+            const node=element(doc,'span',className);
+            if(giftLabelParts)for(const part of giftLabelParts)node.append(part.strikethrough
+              ?element(doc,'del','qb-offer-label-price',part.text):doc.createTextNode(part.text));
+            else node.textContent=badge;
+            return node;
+          };
           const lockBadge=kind==='gifts' && !c.eligible && labelPosition==='below_title'?badge:'';
-          if(badge && labelPosition==='corner')card.append(element(doc,'span','qb-badge qb-offer-label',badge));
+          if(badge && labelPosition==='corner')card.append(badgeElement('qb-badge qb-offer-label'));
           const image=c.selected[0]?.image || c.product?.image;
           const content=element(doc,'div',kind==='gifts'?'qb-offer-content':'qb-offer-product');
           const description=kind==='gifts'?content:element(doc,'div','qb-offer-description');
@@ -1073,7 +1095,7 @@ return exports; })();
           if(showImage && image){const img=element(doc,'img','qb-offer-image');img.src=image;img.alt='';imageParent.append(img);}
           const productTitle=element(doc,'strong','qb-offer-title',c.product?.title || copy('widget.offer_unavailable','Unavailable'));
           description.append(productTitle);
-          if(badge && !lockBadge && labelPosition==='below_title')description.append(element(doc,'span','qb-badge qb-offer-label-below',badge));
+          if(badge && !lockBadge && labelPosition==='below_title')description.append(badgeElement('qb-badge qb-offer-label-below'));
           if(kind==='bundles')content.append(description);
           const tier=c.unlockTier;
           let topLine;
@@ -1132,7 +1154,7 @@ return exports; })();
             const shackle=doc.createElementNS('http://www.w3.org/2000/svg','path');shackle.setAttribute('d','M12 23V15a12 12 0 0 1 24 0v8');shackle.setAttribute('fill','none');shackle.setAttribute('stroke','currentColor');shackle.setAttribute('stroke-width','5');
             const body=doc.createElementNS('http://www.w3.org/2000/svg','path');body.setAttribute('d','M7 22h34a4 4 0 0 1 4 4v26a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V26a4 4 0 0 1 4-4Z M24 30a4.5 4.5 0 0 0-2.5 8.24L19.5 45h9l-2-6.76A4.5 4.5 0 0 0 24 30Z');body.setAttribute('fill','currentColor');body.setAttribute('fill-rule','evenodd');icon.append(shackle,body);
             overlay.append(icon);
-            if(lockBadge){const label=element(doc,'span','qb-offer-label-below qb-offer-lock-badge',lockBadge);label.dataset.offerLockBadge='';overlay.append(label);}
+            if(lockBadge){const label=badgeElement('qb-offer-label-below qb-offer-lock-badge');label.dataset.offerLockBadge='';overlay.append(label);}
             overlay.addEventListener('click',()=>{if(overlay.disabled)return;if(kind==='bundles'){if(module.selectionMode==='single')cards.forEach(other=>other.choice.selected=false);choice.selected=true;}chooseTier(inline ? campaign.tiers.find(candidate=>candidate.quantity===quantity) || tier : tier);});
             card.append(overlay);
           }

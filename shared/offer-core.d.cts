@@ -43,6 +43,7 @@ export function offerModuleOrder(gifts?: Pick<OfferModuleConfig, 'displayOrder'>
 
 /** Gift badge amounts are formatted current-selection totals; unknown amounts hide money templates. */
 export function formatGiftLabel(template: string, originalPrice: string | undefined, price: string | undefined, discountText: string): string;
+export function formatGiftLabelParts(template: string, originalPrice: string | undefined, price: string | undefined, discountText: string): { text: string; strikethrough: boolean }[];
 
 /** Bundle badge values use current-market formatted savings and configured discount. */
 export function formatBundleLabel(template: string, discountText: string, savingAmount: string | undefined, discountValue: string | undefined): string;

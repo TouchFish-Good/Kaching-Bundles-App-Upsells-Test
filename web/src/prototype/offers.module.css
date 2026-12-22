@@ -365,6 +365,7 @@
 .badge, .inlineBadge { color: var(--offer-badge-text); background: var(--offer-badge-background); font-size: var(--offer-badge-size); font-weight: var(--offer-badge-weight); border-radius: var(--offer-badge-radius, 4px); padding: 3px 7px; max-width: 100%; }
 .badge { position: absolute; inset-inline-end: 5px; top: 0; transform: translateY(-50%); width: max-content; max-width: calc(100% - 10px); box-sizing: border-box; white-space: normal; overflow-wrap: anywhere; z-index: 3; pointer-events: none; }
 .inlineBadge { align-self: flex-start; }
+.labelPrice { color: inherit; font: inherit; text-decoration: line-through; }
 .cards { padding-top: 8px; }
 .card label.check { align-items: flex-start; }
 .card label.check input { flex-shrink: 0; margin-top: 3px; }

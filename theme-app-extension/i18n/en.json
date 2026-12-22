@@ -2,7 +2,7 @@
   "app_block": {
     "page_title": "Multi-item Discounts",
     "widget": {
-      "gift_discount_text": "Free",
+      "gift_discount_text": "FREE",
       "title": "Bundle & save",
       "tier_savings_badge": "Save {saving_amount}",
       "description": "Choose a quantity, then set each item.",

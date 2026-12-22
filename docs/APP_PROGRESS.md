@@ -1,3 +1,7 @@
+## 赠品标签价格划线与英文 FREE（本批本地更新）
+
+已将赠品原价／售价变量渲染为划线金额，英文优惠默认文案改为FREE；预览与两代主题同步，保留商家自定义或空文案。定向预览／翻译测试38项、主题测试27项、Chrome浏览器25个场景及web类型检查／构建通过，截图与检查范围见[验收记录](local/gift-label-strikethrough/README.md)。本批尚未提交、推送或部署，正式环境未修改，真实SHOPLINE主题发布后仍需实际验收。不代表整应用完成验收。
+
 ## 2026-12-09：翻译页加购结果移入预览工具栏（已获本批推送部署授权）
 
 - 将「预览加购结果」移到 previewToolbar 内、指定商品预览之后，复用 previewControl／previewControlLabel；桌面两项并排，标签与控件顶部对齐，控件同为 34px 高。手机两项各占满一行，移除原独立区域的内边距和横向排列。
@@ -2074,7 +2078,7 @@ Removed theme refresh after merchant-only source updates. Successful response st
 ### 赠品标签变量按钮移至标题右侧（本地已完成，未推送）
 
 - OfferModulePanel将labelVariables移到标签标题右侧，输入框在下方；使用useId为标题／输入框建立唯一关联。CSS保留窄屏右侧换行，无焦点伪类变更。
-- 实际Chrome检查中英、1440px／390px、变量插入及点击标签聚焦，未出现页面溢出／pageerror；已查看桌面／手机截图。现有两项相关测试及web构建通过，无新增测试。
+- 实际Chrome检查中英、1440px／390px、变量插入及点击标签聚焦，未出现页面溢出／pageerror；已查看桌面／手机截图。现有两项相关测试及web类型检查／构建通过，无新增测试。
 - 代码、样式、设计说明和本进度文档已更新，新增[截图验收记录](local/gift-label-header/README.md)及四张参考／结果截图，无删除。仅测试目录本地更新，未提交、推送或部署。拟提交：style: place gift label variables beside the field title。
 
 ### 移除Locked55／Locked文案并合并CSS及标签标题行（已授权推送、部署测试环境）
@@ -2089,7 +2093,7 @@ Removed theme refresh after merchant-only source updates. Successful response st
 
 - 多列赠品／捆绑下拉框父容器居中，保留fit-content／select100%；第四布局取消横向及避让信息的独立行，复用上图标、下标签的居中遮罩。必要最小内容高度保证图标标签不裁切，无48px底部避让留白，Locked不恢复。
 - 仅修改预览、public和生成2.1三份CSS，设计说明及进度同步；新增[截图与测量](local/centered-offer-controls/README.md)。无焦点CSS改动、无JS／Worker修改、无删除文件。
-- 实际浏览器检查1440px／390px、两列／三列、两模块、信息开／关、React及2.1／3.0，几何测量居中与边界通过，未发现横向溢出或pageerror；已查看手机结果。已有四项锁定交互测试、主题同步检查及web构建通过，未新增测试。
+- 实际浏览器检查1440px／390px、两列／三列、两模块、信息开／关、React及2.1／3.0，几何测量居中与边界通过，未发现横向溢出或pageerror；已查看手机结果。已有四项锁定交互测试、主题同步检查及web类型检查／构建通过，未新增测试。
 - 仅测试目录本地更新，未提交、推送或部署。拟提交：style: center offer dropdowns and tier gift locks。
 
 - 用户已明确授权本批居中CSS、设计／进度文档及截图验收记录一起推送至测试分支codex/gifts-bundles-test，并部署测试Worker／前端。两代主题CSS一并提交，仍由用户发布组件；正式环境不改动。实际提交、部署版本和线上资源核验以交付回执为准。
@@ -2097,7 +2101,7 @@ Removed theme refresh after merchant-only source updates. Successful response st
 ### 单列赠品／捆绑图片上下居中（已授权测试发布）
 
 - 预览单列图片／占位改为align-self:center，两代原生组件补显式单列图片居中规则。仅三份CSS及设计／进度文档更新，无JS／Worker／焦点CSS变化。
-- 实际Chrome检查桌面／手机、赠品／捆绑、预览／2.1／3.0及两种图片高度，24组检查中18组可见图片中心测量通过，6组隐藏原生赠品不计入居中验证；无横向溢出或pageerror；已查看手机结果。现有图片相关两项测试、主题同步及web构建通过，无新增测试。
+- 实际Chrome检查桌面／手机、赠品／捆绑、预览／2.1／3.0及两种图片高度，24组检查中18组可见图片中心测量通过，6组隐藏原生赠品不计入居中验证；无横向溢出或pageerror；已查看手机结果。现有图片相关两项测试、主题同步及web类型检查／构建通过，无新增测试。
 - 新增[参考与结果截图／测量](local/single-column-offer-images/README.md)。无删除文件。仅测试目录本地更新，未提交、推送或部署。拟提交：style: vertically center single-column offer images。
 
 - 用户已明确授权本批三份CSS、设计／进度文档及本地验收记录推送测试分支并部署测试前端／Worker。两代组件由用户发布，正式环境不改动；实际发布结果以交付回执为准。
@@ -2107,7 +2111,7 @@ Removed theme refresh after merchant-only source updates. Successful response st
 - 第四赠品布局隐藏卡片圆角；关闭购物车明细／价格汇总时隐藏相关颜色、字号和字重，按当前PC／移动端开关联动，保留已保存值。
 - 按用户追加要求移除赠品显示优惠金额开关，赠品卡片及购物车明细不输出自动优惠金额，移除其无效样式项。捆绑保持现有金额展示；赠品自定义标签和Estimated savings总额不受影响，Function无变更。
 - 本地真实Chrome：16组开关联动／设备隔离／原值保留通过；12组React／2.1／3.0运行时通过。模拟目录和接口，无真实店铺／发布验收。已查看手机配置、预览及2.1结果；[参考、结果与文件清单](local/style-controls-gift-savings/README.md)。
-- 主题同步及web构建通过。原生三文件36项通过；Web四文件41项中40项通过，唯一失败为下述已确认原有断言。旧缺货标记断言在原HEAD仍失败（期望括号包裹Sold out，实际独立标签），不修改本批范围外的样式／文案。
+- 主题同步及web类型检查／构建通过。原生三文件36项通过；Web四文件41项中40项通过，唯一失败为下述已确认原有断言。旧缺货标记断言在原HEAD仍失败（期望括号包裹Sold out，实际独立标签），不修改本批范围外的样式／文案。
 - 无删除文件、焦点CSS修改、依赖新增、数据库迁移；正式环境未改。本批尚未提交、推送或部署。拟提交：fix: condition style controls and remove gift savings display。
 
 ### 捆绑标签变量与合并测试发布（已获本次推送部署授权）

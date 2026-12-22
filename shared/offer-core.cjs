@@ -219,12 +219,26 @@ function formatOfferReceiptName(template, productTitle, variantName) {
 
 exports.formatOfferReceiptName = formatOfferReceiptName;
 
-// Single pass: translated wording is literal, never a nested template or HTML.
-function formatGiftLabel(template, originalPrice, price, discountText) {
+// Preserve token identity for safe rendering: only price variables are struck.
+// Merchant text and translations stay literal, never nested templates or HTML.
+function formatGiftLabelParts(template, originalPrice, price, discountText) {
   if ((template.includes('{original_price}') && originalPrice === undefined) ||
-      (template.includes('{price}') && price === undefined)) return '';
+      (template.includes('{price}') && price === undefined)) return [];
   const values = { original_price: originalPrice, price, discount_text: discountText };
-  return template.replace(/\{(original_price|price|discount_text)\}/g, (_match, key) => values[key]);
+  const parts = [];
+  let offset = 0;
+  for (const match of template.matchAll(/\{(original_price|price|discount_text)\}/g)) {
+    if (match.index > offset) parts.push({ text: template.slice(offset, match.index), strikethrough: false });
+    parts.push({ text: values[match[1]], strikethrough: match[1] !== 'discount_text' });
+    offset = match.index + match[0].length;
+  }
+  if (offset < template.length) parts.push({ text: template.slice(offset), strikethrough: false });
+  return parts;
+}
+exports.formatGiftLabelParts = formatGiftLabelParts;
+
+function formatGiftLabel(template, originalPrice, price, discountText) {
+  return formatGiftLabelParts(template, originalPrice, price, discountText).map(part => part.text).join('');
 }
 exports.formatGiftLabel = formatGiftLabel;
 

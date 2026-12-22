@@ -1,0 +1,248 @@
+[
+  {
+    "surface": "React",
+    "width": 1440,
+    "layout": "stacked",
+    "prices": [
+      "$99.00",
+      "$74.00"
+    ],
+    "strike": true
+  },
+  {
+    "surface": "2.1",
+    "width": 1440,
+    "layout": "stacked",
+    "prices": [
+      "$60.00",
+      "$40.00"
+    ],
+    "strike": true
+  },
+  {
+    "surface": "3.0",
+    "width": 1440,
+    "layout": "stacked",
+    "prices": [
+      "$60.00",
+      "$40.00"
+    ],
+    "strike": true
+  },
+  {
+    "surface": "React",
+    "width": 1440,
+    "layout": "horizontal",
+    "prices": [
+      "$99.00",
+      "$74.00"
+    ],
+    "strike": true
+  },
+  {
+    "surface": "2.1",
+    "width": 1440,
+    "layout": "horizontal",
+    "prices": [
+      "$60.00",
+      "$40.00"
+    ],
+    "strike": true
+  },
+  {
+    "surface": "3.0",
+    "width": 1440,
+    "layout": "horizontal",
+    "prices": [
+      "$60.00",
+      "$40.00"
+    ],
+    "strike": true
+  },
+  {
+    "surface": "React",
+    "width": 1440,
+    "layout": "grid",
+    "prices": [
+      "$99.00",
+      "$74.00"
+    ],
+    "strike": true
+  },
+  {
+    "surface": "2.1",
+    "width": 1440,
+    "layout": "grid",
+    "prices": [
+      "$60.00",
+      "$40.00"
+    ],
+    "strike": true
+  },
+  {
+    "surface": "3.0",
+    "width": 1440,
+    "layout": "grid",
+    "prices": [
+      "$60.00",
+      "$40.00"
+    ],
+    "strike": true
+  },
+  {
+    "surface": "React",
+    "width": 1440,
+    "layout": "tiered",
+    "prices": [
+      "$99.00",
+      "$74.00"
+    ],
+    "strike": true
+  },
+  {
+    "surface": "2.1",
+    "width": 1440,
+    "layout": "tiered",
+    "prices": [
+      "$60.00",
+      "$40.00"
+    ],
+    "strike": true
+  },
+  {
+    "surface": "3.0",
+    "width": 1440,
+    "layout": "tiered",
+    "prices": [
+      "$60.00",
+      "$40.00"
+    ],
+    "strike": true
+  },
+  {
+    "surface": "React",
+    "width": 390,
+    "layout": "stacked",
+    "prices": [
+      "$99.00",
+      "$74.00"
+    ],
+    "strike": true
+  },
+  {
+    "surface": "2.1",
+    "width": 390,
+    "layout": "stacked",
+    "prices": [
+      "$60.00",
+      "$40.00"
+    ],
+    "strike": true
+  },
+  {
+    "surface": "3.0",
+    "width": 390,
+    "layout": "stacked",
+    "prices": [
+      "$60.00",
+      "$40.00"
+    ],
+    "strike": true
+  },
+  {
+    "surface": "React",
+    "width": 390,
+    "layout": "horizontal",
+    "prices": [
+      "$99.00",
+      "$74.00"
+    ],
+    "strike": true
+  },
+  {
+    "surface": "2.1",
+    "width": 390,
+    "layout": "horizontal",
+    "prices": [
+      "$60.00",
+      "$40.00"
+    ],
+    "strike": true
+  },
+  {
+    "surface": "3.0",
+    "width": 390,
+    "layout": "horizontal",
+    "prices": [
+      "$60.00",
+      "$40.00"
+    ],
+    "strike": true
+  },
+  {
+    "surface": "React",
+    "width": 390,
+    "layout": "grid",
+    "prices": [
+      "$99.00",
+      "$74.00"
+    ],
+    "strike": true
+  },
+  {
+    "surface": "2.1",
+    "width": 390,
+    "layout": "grid",
+    "prices": [
+      "$60.00",
+      "$40.00"
+    ],
+    "strike": true
+  },
+  {
+    "surface": "3.0",
+    "width": 390,
+    "layout": "grid",
+    "prices": [
+      "$60.00",
+      "$40.00"
+    ],
+    "strike": true
+  },
+  {
+    "surface": "React",
+    "width": 390,
+    "layout": "tiered",
+    "prices": [
+      "$99.00",
+      "$74.00"
+    ],
+    "strike": true
+  },
+  {
+    "surface": "2.1",
+    "width": 390,
+    "layout": "tiered",
+    "prices": [
+      "$60.00",
+      "$40.00"
+    ],
+    "strike": true
+  },
+  {
+    "surface": "3.0",
+    "width": 390,
+    "layout": "tiered",
+    "prices": [
+      "$60.00",
+      "$40.00"
+    ],
+    "strike": true
+  },
+  {
+    "surface": "Translations",
+    "default": "FREE",
+    "customSaved": "GIFT",
+    "strike": true
+  }
+]

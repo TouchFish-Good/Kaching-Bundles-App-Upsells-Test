@@ -25,12 +25,14 @@ for(const showInfo of [false,true])test(`tier gift lock shows its own resolved b
  assert.deepEqual([...lock.children].map(el=>el.tagName.toLowerCase()),['svg','span']);
  assert.equal(!!lock.querySelector('[data-offer-lock-text]'),false);
  assert.doesNotMatch(lock.textContent,/Locked/);
- assert.equal(lock.querySelector('[data-offer-lock-badge]').textContent,'Free $20.00');
+ assert.equal(lock.querySelector('[data-offer-lock-badge]').textContent,'FREE $20.00');
+ assert.equal(lock.querySelector('[data-offer-lock-badge] del')?.textContent,'$20.00');
  assert.equal(card().querySelectorAll('.qb-offer-content .qb-offer-label-below').length,0);
  assert.equal(!!card().querySelector('select'),false);
  if(showInfo)card().querySelector('.qb-offer-title').click();else lock.click();
  assert.equal(!!card().querySelector('.qb-offer-lock'),false);
- assert.equal(card().querySelector('.qb-offer-label-below').textContent,'Free $20.00');assert.ok(card().querySelector('select'));
+ assert.equal(card().querySelector('.qb-offer-label-below').textContent,'FREE $20.00');assert.ok(card().querySelector('select'));
+ assert.equal(card().querySelector('.qb-offer-label-below del')?.textContent,'$20.00');
 });
 
 test('locked gifts below-title badge moves into the overlay while corner badge stays in its original position',async()=>{

@@ -4,7 +4,7 @@ import {
   effectiveOfferColumns,
   offerModuleOrder,
   formatOfferReceiptName,
-  formatGiftLabel,
+  formatGiftLabelParts,
   formatBundleLabel,
   offerUnlockTier,
   offerEligible,
@@ -320,13 +320,16 @@ const OfferCard = memo(function OfferCard({card, group, inline, selection, colum
                 ? new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 2 }).format(card.discountValue / 10000)
                 : formatMinorMoney(card.discountValue, currencyCode, locale)
               : undefined;
-            const label = bundle ? formatBundleLabel(card.rule.label,
-              renderStorefrontCopy("widget.bundles.discount_text", translations),
-              card.ready ? formatMinorMoney(displayedSavings, currencyCode, locale) : undefined,
-              discountValue) : formatGiftLabel(card.rule.label,
+            const giftLabelParts = bundle ? [] : formatGiftLabelParts(card.rule.label,
               referenceOriginal !== undefined && Number.isSafeInteger(referenceOriginal) ? formatMinorMoney(referenceOriginal, currencyCode, locale) : undefined,
               card.ready ? formatMinorMoney(card.original, currencyCode, locale) : undefined,
               renderStorefrontCopy("widget.gifts.discount_text", translations));
+            const label = bundle ? formatBundleLabel(card.rule.label,
+              renderStorefrontCopy("widget.bundles.discount_text", translations),
+              card.ready ? formatMinorMoney(displayedSavings, currencyCode, locale) : undefined,
+              discountValue) : giftLabelParts.map(part => part.text).join('');
+            const labelContent = bundle ? label : giftLabelParts.map((part, index) => part.strikethrough
+              ? <del key={index} className={styles.labelPrice}>{part.text}</del> : part.text);
             const lockBadge = !bundle && !card.eligible && labelPosition === "below_title" ? label : "";
             const showVariantDropdown = card.eligible && (!bundle || card.checked);
             const cardChoice = bundle && columns > 1;
@@ -368,7 +371,7 @@ const OfferCard = memo(function OfferCard({card, group, inline, selection, colum
                 }}
               >
                 {label && labelPosition === "corner" && (
-                  <span className={styles.badge}>{label}</span>
+                  <span className={styles.badge}>{labelContent}</span>
                 )}
                 {bundle && <div className={styles.bundlePriceRow} data-offer-price-row data-has-savings={displayedSavings > 0}>
                   {cardChoice && <input
@@ -400,7 +403,7 @@ const OfferCard = memo(function OfferCard({card, group, inline, selection, colum
                   {card.product?.title ?? text(preview?.state === "loading" ? "loading" : bundle ? "bundles" : "unavailable")}
                 </strong>
                 {label && !lockBadge && labelPosition === "below_title" && (
-                  <span className={styles.inlineBadge}>{label}</span>
+                  <span className={styles.inlineBadge}>{labelContent}</span>
                 )}
                 {!card.ready ? (
                   <span className={styles.availability} role="status">{preview?.state === "loading" ? text("loading") : preview?.state === "unavailable" ? offerUiText(locale, "failed") : card.product?.unavailableReason?.startsWith("unsupported_") || card.product?.reason === "unsupported_market" ? offerUiText(locale, "unsupportedMarket") : card.selected.some(v => v?.availability === "unknown") ? offerUiText(locale, "unknownStock") : offerUiText(locale, "unknownPrice")}</span>
@@ -437,7 +440,7 @@ const OfferCard = memo(function OfferCard({card, group, inline, selection, colum
                   if (!unlock) return;
                   onUnlock(unlock.quantity);
                   if (group.kind === "bundles") selection.select(group.module, card.rule, true);
-                }}><svg width="42" height="56" viewBox="0 0 48 56" aria-hidden="true"><path d="M12 23V15a12 12 0 0 1 24 0v8" fill="none" stroke="currentColor" strokeWidth="5" /><path d="M7 22h34a4 4 0 0 1 4 4v26a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V26a4 4 0 0 1 4-4Z M24 30a4.5 4.5 0 0 0-2.5 8.24L19.5 45h9l-2-6.76A4.5 4.5 0 0 0 24 30Z" fill="currentColor" fillRule="evenodd" /></svg>{lockBadge && <span className={`${styles.inlineBadge} ${styles.lockBadge}`} data-offer-lock-badge>{lockBadge}</span>}</button>}
+                }}><svg width="42" height="56" viewBox="0 0 48 56" aria-hidden="true"><path d="M12 23V15a12 12 0 0 1 24 0v8" fill="none" stroke="currentColor" strokeWidth="5" /><path d="M7 22h34a4 4 0 0 1 4 4v26a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V26a4 4 0 0 1 4-4Z M24 30a4.5 4.5 0 0 0-2.5 8.24L19.5 45h9l-2-6.76A4.5 4.5 0 0 0 24 30Z" fill="currentColor" fillRule="evenodd" /></svg>{lockBadge && <span className={`${styles.inlineBadge} ${styles.lockBadge}`} data-offer-lock-badge>{labelContent}</span>}</button>}
               </article>
             );
 }, (before, after) => before.renderKey === after.renderKey);
