@@ -407,6 +407,16 @@ test('retained stale preview metadata cannot authorize an offer quote',()=>harne
 test('all offer sliders keep title and value in a single heading',()=>harness(async({vite,render})=>{
  const {OfferStyleEditor}=await vite.ssrLoadModule('/src/prototype/OfferStyleEditor.tsx');for(const kind of ['gifts','bundles']){await render(OfferStyleEditor,{kind,locale:'en',value:moduleFor(kind,[]).style.desktop,onChange(){}});for(const range of document.querySelector('fieldset').querySelectorAll('input[type="range"]')){const label=range.closest('label');assert.ok(label.firstElementChild.querySelector('output'),range.getAttribute('aria-label'));assert.equal(label.firstElementChild.tagName,'SPAN');}}
 }));
+test('gift typography stays on one equal-width row for three or four controls',()=>harness(async({vite,render})=>{
+ const {OfferStyleEditor}=await vite.ssrLoadModule('/src/prototype/OfferStyleEditor.tsx');
+ const gifts=moduleFor('gifts',[]);
+ await render(OfferStyleEditor,{kind:'gifts',locale:'en',value:gifts.style.desktop,onChange(){}});
+ const grid=()=>document.querySelector('[class*="styleTypeGrid"]');
+ assert.equal(grid().style.gridTemplateColumns,'repeat(4, minmax(0, 1fr))');
+ gifts.style.desktop.layout.cardLayout='tiered';
+ await render(OfferStyleEditor,{kind:'gifts',locale:'en',value:gifts.style.desktop,onChange(){}});
+ assert.equal(grid().style.gridTemplateColumns,'repeat(3, minmax(0, 1fr))');
+}));
 test('hide-until-unlocked collapses the entire empty group and restores its heading with an eligible card',()=>harness(async({vite,render})=>{
  const {OfferPreview}=await vite.ssrLoadModule('/src/prototype/OfferPreview.tsx');for(const kind of ['gifts','bundles']){
  const m=moduleFor(kind,[rule('a'),rule('b')]);m.display.hideUntilUnlocked=true;const p=previewProps(m,kind);p.selection.groups[0].cards.forEach(c=>c.eligible=false);await render(OfferPreview,p);const section=()=>document.querySelector('[data-offer-kind]');assert.equal(section().hidden,true);assert.equal(section().style.display,'none');

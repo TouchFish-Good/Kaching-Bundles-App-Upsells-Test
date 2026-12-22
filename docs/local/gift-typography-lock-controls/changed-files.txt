@@ -1,0 +1,10 @@
+docs/APP_PROGRESS.md
+docs/DESIGN_SPEC.md
+docs/local/gift-typography-lock-controls/README.md
+docs/local/gift-typography-lock-controls/browser.json
+docs/local/gift-typography-lock-controls/changed-files.txt
+docs/local/gift-typography-lock-controls/stacked-390.png
+docs/local/gift-typography-lock-controls/tiered-390.png
+web/src/prototype/OfferStyleEditor.tsx
+web/src/prototype/offer-style-editor.module.css
+web/test/offer-preview-refinement.test.mjs

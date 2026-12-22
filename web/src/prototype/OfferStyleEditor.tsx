@@ -62,6 +62,7 @@ export function OfferStyleEditor({ value, onChange, locale, kind = 'bundles', di
   const isStyleVisible = ({ key }: { key: string }) =>
     !(tieredGift && ['sectionTitle', 'border', 'selectedBorder'].includes(key)) &&
     (key !== 'receiptSavings' || showCartVariantDetails);
+  const visibleFonts = fonts.filter(isStyleVisible);
   return <div className={`${styles.campaignStyleEditor} ${local.editor}`}>
     <fieldset className={styles.styleGroup}>
       <legend>{text('layout')}</legend>
@@ -72,7 +73,7 @@ export function OfferStyleEditor({ value, onChange, locale, kind = 'bundles', di
           <span className={styles.srOnly}>{layout === 'tiered' ? tieredLabel : label(`styleLayout${layout}`)}</span>
         </label>)}
       </div>
-      <div className={local.displayControls} data-offer-display-controls>
+      <div className={`${local.displayControls} ${tieredGift ? local.tieredDisplayControls : ''}`} data-offer-display-controls>
         {cardLayout !== 'tiered' && <label className={local.carousel}><span>{text('carousel')}</span><button type="button" role="switch" aria-label={text('carousel')} aria-checked={value.layout.mode === 'carousel'} onClick={() => changeLayout({ mode: value.layout.mode === 'carousel' ? 'grid' : 'carousel' })}><span /></button></label>}
         {onDisplayChange && <label className={local.carousel}><span>{offerLockText(locale, 'hide')}</span><button type="button" role="switch" data-offer-hide-locked aria-label={offerLockText(locale, 'hide')} aria-checked={display?.hideUntilUnlocked ?? false} onClick={() => onDisplayChange({showImage: true, labelPosition: 'corner', ...display, hideUntilUnlocked: !display?.hideUntilUnlocked})}><span /></button></label>}
         {onDisplayChange && <label className={local.carousel}><span>{offerLockText(locale, 'showInfo')}</span><button type="button" role="switch" data-offer-show-locked-info aria-label={offerLockText(locale, 'showInfo')} aria-checked={display?.showLockedProductInfo ?? false} onClick={() => onDisplayChange({showImage: true, labelPosition: 'corner', ...display, showLockedProductInfo: !display?.showLockedProductInfo})}><span /></button></label>}
@@ -111,7 +112,8 @@ export function OfferStyleEditor({ value, onChange, locale, kind = 'bundles', di
     </fieldset>
     <fieldset className={styles.styleGroup}>
       <legend>{label('styleTypography')}</legend>
-      <div className={styles.styleTypeGrid}>{fonts.filter(isStyleVisible).map(({ key, label: message, sizePx, weight }) => {
+      <div className={styles.styleTypeGrid} style={kind === 'gifts' ? { gridTemplateColumns: `repeat(${visibleFonts.length}, minmax(0, 1fr))` } : undefined}>
+        {visibleFonts.map(({ key, label: message, sizePx, weight }) => {
         const font = value.typography?.[key] ?? { sizePx, weight };
         const name = fieldLabel(key, message);
         const setFont = (patch: Partial<typeof font>) => onChange({ ...value, typography: { ...value.typography, [key]: { ...font, ...patch } } });
@@ -120,7 +122,8 @@ export function OfferStyleEditor({ value, onChange, locale, kind = 'bundles', di
           <label>{label('styleSize')}<input aria-label={`${name} size`} type="number" min="1" max={Math.max(72, font.sizePx)} step="1" value={font.sizePx} onChange={(event) => setFont({ sizePx: Number(event.target.value) })} /></label>
           <label>{label('styleWeight')}<select aria-label={`${name} weight`} value={font.weight} onChange={(event) => setFont({ weight: Number(event.target.value) })}>{[100, 200, 300, 400, 500, 600, 700, 800, 900].map((n) => <option key={n} value={n}>{n}</option>)}</select></label>
         </div>;
-      })}</div>
+        })}
+      </div>
     </fieldset>
   </div>;
 }

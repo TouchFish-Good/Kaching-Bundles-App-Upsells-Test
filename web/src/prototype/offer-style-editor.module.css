@@ -13,6 +13,10 @@
 .editor input[type="range"] { width: 100%; min-width: 0; height: 20px; padding: 0; border: 0; background: transparent; accent-color: #000; }
 
 .displayControls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; gap: 14px 20px; margin-top: 14px; }
+.tieredDisplayControls > .carousel:has([data-offer-hide-locked]) { grid-column: 1 / -1; }
+.tieredDisplayControls > .carousel:has([data-offer-show-locked-info]) { grid-column: 1; }
+.tieredDisplayControls > .lockBlur { grid-column: 2; }
+.tieredDisplayControls { align-items: start; }
 .editor .displayControls .carousel { min-width: 0; margin: 0; }
 .lockBlur { min-width: 0; }
 .blurHeading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
