@@ -86,9 +86,12 @@ export function OfferStyleEditor({ value, onChange, locale, kind = 'bundles', di
         {cardLayout !== 'tiered' && (['columnGapPx', 'rowGapPx'] as const).map((key, i) => <label className={local.field} key={key}><span className={local.blurHeading}>{text(i ? 'rowGap' : 'columnGap')} <output>{value.layout[key]}px</output></span>
           <input aria-label={text(i ? 'rowGap' : 'columnGap')} type="range" min="0" max="128" value={value.layout[key]} onChange={(event) => changeLayout({ [key]: Number(event.target.value) })} />
         </label>)}
-        {(['sizePx', 'radiusPx'] as const).map((key, i) => <label className={local.field} key={key}><span className={local.blurHeading}>{text(i ? 'radius' : 'imageSize')} <output>{value.image[key]}px</output></span>
-          <input aria-label={text(i ? 'radius' : 'imageSize')} type="range" min={i ? 0 : Math.min(10, value.image[key])} max={Math.max(i ? 64 : 400, value.image[key])} value={value.image[key]} onChange={(event) => onChange({ ...value, image: { ...value.image, [key]: Number(event.target.value) } })} />
-        </label>)}
+        {(['sizePx', 'radiusPx'] as const).map((key, i) => {
+          const dimension = i ? value.image.radiusPx : Math.min(200, value.image.sizePx);
+          return <label className={local.field} key={key}><span className={local.blurHeading}>{text(i ? 'radius' : 'imageSize')} <output>{dimension}px</output></span>
+            <input aria-label={text(i ? 'radius' : 'imageSize')} type="range" min={i ? 0 : Math.min(10, dimension)} max={i ? Math.max(64, dimension) : 200} value={dimension} onChange={(event) => onChange({ ...value, image: { ...value.image, [key]: Number(event.target.value) } })} />
+          </label>;
+        })}
         {!tieredGift && <label className={local.field}><span className={local.blurHeading}>{label('styleCardRadius')} <output>{value.card?.radiusPx ?? 8}px</output></span>
           <input data-offer-card-radius aria-label={label('styleCardRadius')} type="range" min="0" max={Math.max(64, value.card?.radiusPx ?? 8)} value={value.card?.radiusPx ?? 8} onChange={event => onChange({ ...value, card: { radiusPx: Number(event.target.value) } })} />
         </label>}

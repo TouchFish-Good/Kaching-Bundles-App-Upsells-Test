@@ -164,7 +164,7 @@ function OfferGroup({
     "--offer-columns": columns,
     "--offer-column-gap": `${style.layout.columnGapPx}px`,
     "--offer-row-gap": `${style.layout.rowGapPx}px`,
-    "--offer-image-size": `${style.image.sizePx}px`,
+    "--offer-image-size": `${Math.min(200, style.image.sizePx)}px`,
     "--offer-image-radius": `${style.image.radiusPx}px`,
     "--offer-card-radius": `${style.card?.radiusPx ?? 8}px`,
     "--offer-border": style.colors?.border ?? "#dedede",

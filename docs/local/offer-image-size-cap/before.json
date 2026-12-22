@@ -1,0 +1,70 @@
+[
+  {
+    "surface": "React",
+    "width": 1440,
+    "layout": "stacked",
+    "device": "desktop",
+    "kind": "gifts",
+    "max": 400,
+    "effectiveSize": "300px",
+    "radiusPreserved": true
+  },
+  {
+    "surface": "React",
+    "width": 1440,
+    "layout": "stacked",
+    "device": "desktop",
+    "kind": "bundles",
+    "max": 400,
+    "effectiveSize": "300px",
+    "radiusPreserved": true
+  },
+  {
+    "surface": "2.1",
+    "width": 1440,
+    "layout": "stacked",
+    "size": "300px",
+    "radius": "17px"
+  },
+  {
+    "surface": "3.0",
+    "width": 1440,
+    "layout": "stacked",
+    "size": "300px",
+    "radius": "17px"
+  },
+  {
+    "surface": "React",
+    "width": 390,
+    "layout": "stacked",
+    "device": "desktop",
+    "kind": "gifts",
+    "max": 400,
+    "effectiveSize": "300px",
+    "radiusPreserved": true
+  },
+  {
+    "surface": "React",
+    "width": 390,
+    "layout": "stacked",
+    "device": "desktop",
+    "kind": "bundles",
+    "max": 400,
+    "effectiveSize": "300px",
+    "radiusPreserved": true
+  },
+  {
+    "surface": "2.1",
+    "width": 390,
+    "layout": "stacked",
+    "size": "300px",
+    "radius": "17px"
+  },
+  {
+    "surface": "3.0",
+    "width": 390,
+    "layout": "stacked",
+    "size": "300px",
+    "radius": "17px"
+  }
+]

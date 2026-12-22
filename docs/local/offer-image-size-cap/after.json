@@ -1,0 +1,218 @@
+[
+  {
+    "surface": "React",
+    "width": 1440,
+    "layout": "stacked",
+    "device": "desktop",
+    "kind": "gifts",
+    "max": 200,
+    "effectiveSize": "200px",
+    "radiusPreserved": true
+  },
+  {
+    "surface": "React",
+    "width": 1440,
+    "layout": "stacked",
+    "device": "desktop",
+    "kind": "bundles",
+    "max": 200,
+    "effectiveSize": "200px",
+    "radiusPreserved": true
+  },
+  {
+    "surface": "React",
+    "width": 1440,
+    "layout": "stacked",
+    "device": "mobile",
+    "kind": "gifts",
+    "max": 200,
+    "effectiveSize": "200px",
+    "radiusPreserved": true
+  },
+  {
+    "surface": "React",
+    "width": 1440,
+    "layout": "stacked",
+    "device": "mobile",
+    "kind": "bundles",
+    "max": 200,
+    "effectiveSize": "200px",
+    "radiusPreserved": true
+  },
+  {
+    "surface": "2.1",
+    "width": 1440,
+    "layout": "stacked",
+    "size": "200px",
+    "radius": "17px"
+  },
+  {
+    "surface": "3.0",
+    "width": 1440,
+    "layout": "stacked",
+    "size": "200px",
+    "radius": "17px"
+  },
+  {
+    "surface": "React",
+    "width": 1440,
+    "layout": "tiered",
+    "device": "desktop",
+    "kind": "gifts",
+    "max": 200,
+    "effectiveSize": "200px",
+    "radiusPreserved": true
+  },
+  {
+    "surface": "React",
+    "width": 1440,
+    "layout": "tiered",
+    "device": "desktop",
+    "kind": "bundles",
+    "max": 200,
+    "effectiveSize": "200px",
+    "radiusPreserved": true
+  },
+  {
+    "surface": "React",
+    "width": 1440,
+    "layout": "tiered",
+    "device": "mobile",
+    "kind": "gifts",
+    "max": 200,
+    "effectiveSize": "200px",
+    "radiusPreserved": true
+  },
+  {
+    "surface": "React",
+    "width": 1440,
+    "layout": "tiered",
+    "device": "mobile",
+    "kind": "bundles",
+    "max": 200,
+    "effectiveSize": "200px",
+    "radiusPreserved": true
+  },
+  {
+    "surface": "2.1",
+    "width": 1440,
+    "layout": "tiered",
+    "size": "200px",
+    "radius": "17px"
+  },
+  {
+    "surface": "3.0",
+    "width": 1440,
+    "layout": "tiered",
+    "size": "200px",
+    "radius": "17px"
+  },
+  {
+    "surface": "React",
+    "width": 390,
+    "layout": "stacked",
+    "device": "desktop",
+    "kind": "gifts",
+    "max": 200,
+    "effectiveSize": "200px",
+    "radiusPreserved": true
+  },
+  {
+    "surface": "React",
+    "width": 390,
+    "layout": "stacked",
+    "device": "desktop",
+    "kind": "bundles",
+    "max": 200,
+    "effectiveSize": "200px",
+    "radiusPreserved": true
+  },
+  {
+    "surface": "React",
+    "width": 390,
+    "layout": "stacked",
+    "device": "mobile",
+    "kind": "gifts",
+    "max": 200,
+    "effectiveSize": "200px",
+    "radiusPreserved": true
+  },
+  {
+    "surface": "React",
+    "width": 390,
+    "layout": "stacked",
+    "device": "mobile",
+    "kind": "bundles",
+    "max": 200,
+    "effectiveSize": "200px",
+    "radiusPreserved": true
+  },
+  {
+    "surface": "2.1",
+    "width": 390,
+    "layout": "stacked",
+    "size": "200px",
+    "radius": "17px"
+  },
+  {
+    "surface": "3.0",
+    "width": 390,
+    "layout": "stacked",
+    "size": "200px",
+    "radius": "17px"
+  },
+  {
+    "surface": "React",
+    "width": 390,
+    "layout": "tiered",
+    "device": "desktop",
+    "kind": "gifts",
+    "max": 200,
+    "effectiveSize": "200px",
+    "radiusPreserved": true
+  },
+  {
+    "surface": "React",
+    "width": 390,
+    "layout": "tiered",
+    "device": "desktop",
+    "kind": "bundles",
+    "max": 200,
+    "effectiveSize": "200px",
+    "radiusPreserved": true
+  },
+  {
+    "surface": "React",
+    "width": 390,
+    "layout": "tiered",
+    "device": "mobile",
+    "kind": "gifts",
+    "max": 200,
+    "effectiveSize": "200px",
+    "radiusPreserved": true
+  },
+  {
+    "surface": "React",
+    "width": 390,
+    "layout": "tiered",
+    "device": "mobile",
+    "kind": "bundles",
+    "max": 200,
+    "effectiveSize": "200px",
+    "radiusPreserved": true
+  },
+  {
+    "surface": "2.1",
+    "width": 390,
+    "layout": "tiered",
+    "size": "200px",
+    "radius": "17px"
+  },
+  {
+    "surface": "3.0",
+    "width": 390,
+    "layout": "tiered",
+    "size": "200px",
+    "radius": "17px"
+  }
+]

@@ -223,7 +223,7 @@
         grid.style.setProperty('--qb-offer-columns',String(effectiveColumns));
         const selectionLayouts=[];
         grid.style.setProperty('--qb-offer-column-gap',`${device.layout.columnGapPx}px`);grid.style.setProperty('--qb-offer-row-gap',`${device.layout.rowGapPx}px`);
-        grid.style.setProperty('--qb-offer-image-size',`${device.image.sizePx}px`);grid.style.setProperty('--qb-offer-image-radius',`${device.image.radiusPx}px`);
+        grid.style.setProperty('--qb-offer-image-size',`${Math.min(200,device.image.sizePx)}px`);grid.style.setProperty('--qb-offer-image-radius',`${device.image.radiusPx}px`);
         const cards=module.items.slice().sort((a,b)=>a.displayOrder-b.displayOrder).filter(rule=>!inline || OfferCore.offerEligible(rule,campaign.tiers,quantity)).map(rule=>{
           const ref=trusted && entry.refs.find(r=>r.id===rule.productId);
           const actual=ref && native.products.get(rule.productId);

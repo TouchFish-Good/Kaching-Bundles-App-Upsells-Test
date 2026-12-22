@@ -1,0 +1,17 @@
+docs/APP_PROGRESS.md
+docs/DESIGN_SPEC.md
+docs/local/offer-image-size-cap/README.md
+docs/local/offer-image-size-cap/after-editor-1440.png
+docs/local/offer-image-size-cap/after-editor-390.png
+docs/local/offer-image-size-cap/after-theme-2.1-390.png
+docs/local/offer-image-size-cap/after-theme-3.0-390.png
+docs/local/offer-image-size-cap/after.json
+docs/local/offer-image-size-cap/before-editor-1440.png
+docs/local/offer-image-size-cap/before-editor-390.png
+docs/local/offer-image-size-cap/before.json
+docs/local/offer-image-size-cap/changed-files.txt
+scripts/theme-offer-runtime.js
+theme-app-extension/compatibility/assets/app-block.js
+theme-app-extension/public/app-block.js
+web/src/prototype/OfferPreview.tsx
+web/src/prototype/OfferStyleEditor.tsx
