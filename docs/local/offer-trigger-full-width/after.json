@@ -1,0 +1,134 @@
+[
+  {
+    "viewport": 1440,
+    "kind": "gifts",
+    "value": "only:one",
+    "selectWidth": 608,
+    "parentWidth": 608,
+    "left": 202,
+    "parentLeft": 202,
+    "right": 810,
+    "parentRight": 810
+  },
+  {
+    "viewport": 1440,
+    "kind": "gifts",
+    "value": "from:two",
+    "selectWidth": 608,
+    "parentWidth": 608,
+    "left": 202,
+    "parentLeft": 202,
+    "right": 810,
+    "parentRight": 810
+  },
+  {
+    "viewport": 1440,
+    "kind": "gifts",
+    "value": "custom",
+    "selectWidth": 608,
+    "parentWidth": 608,
+    "left": 202,
+    "parentLeft": 202,
+    "right": 810,
+    "parentRight": 810
+  },
+  {
+    "viewport": 1440,
+    "kind": "bundles",
+    "value": "only:one",
+    "selectWidth": 298,
+    "parentWidth": 298,
+    "left": 512,
+    "parentLeft": 512,
+    "right": 810,
+    "parentRight": 810
+  },
+  {
+    "viewport": 1440,
+    "kind": "bundles",
+    "value": "from:two",
+    "selectWidth": 298,
+    "parentWidth": 298,
+    "left": 512,
+    "parentLeft": 512,
+    "right": 810,
+    "parentRight": 810
+  },
+  {
+    "viewport": 1440,
+    "kind": "bundles",
+    "value": "custom",
+    "selectWidth": 298,
+    "parentWidth": 298,
+    "left": 512,
+    "parentLeft": 512,
+    "right": 810,
+    "parentRight": 810
+  },
+  {
+    "viewport": 390,
+    "kind": "gifts",
+    "value": "only:one",
+    "selectWidth": 262,
+    "parentWidth": 262,
+    "left": 82,
+    "parentLeft": 82,
+    "right": 344,
+    "parentRight": 344
+  },
+  {
+    "viewport": 390,
+    "kind": "gifts",
+    "value": "from:two",
+    "selectWidth": 262,
+    "parentWidth": 262,
+    "left": 82,
+    "parentLeft": 82,
+    "right": 344,
+    "parentRight": 344
+  },
+  {
+    "viewport": 390,
+    "kind": "gifts",
+    "value": "custom",
+    "selectWidth": 262,
+    "parentWidth": 262,
+    "left": 82,
+    "parentLeft": 82,
+    "right": 344,
+    "parentRight": 344
+  },
+  {
+    "viewport": 390,
+    "kind": "bundles",
+    "value": "only:one",
+    "selectWidth": 125,
+    "parentWidth": 125,
+    "left": 219,
+    "parentLeft": 219,
+    "right": 344,
+    "parentRight": 344
+  },
+  {
+    "viewport": 390,
+    "kind": "bundles",
+    "value": "from:two",
+    "selectWidth": 125,
+    "parentWidth": 125,
+    "left": 219,
+    "parentLeft": 219,
+    "right": 344,
+    "parentRight": 344
+  },
+  {
+    "viewport": 390,
+    "kind": "bundles",
+    "value": "custom",
+    "selectWidth": 125,
+    "parentWidth": 125,
+    "left": 219,
+    "parentLeft": 219,
+    "right": 344,
+    "parentRight": 344
+  }
+]

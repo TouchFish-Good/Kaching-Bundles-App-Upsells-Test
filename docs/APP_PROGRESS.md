@@ -2161,3 +2161,11 @@ Removed theme refresh after merchant-only source updates. Successful response st
 - 前端39项＋原生30项＝69项相关测试通过，web生产构建、主题同步和diff检查通过。低影响调整未新增重复测试。未提交、推送或部署。拟提交：style: clarify bundle labels and use white offer backgrounds。
 
 - 用户已明确授权本批文案、默认背景、两代组件代码和验收文档一起推送测试分支，并部署测试前端／Worker。正式环境不改，组件仍由用户发布；实际提交hash和线上版本以交付回执为准。
+
+### 赠品／捆绑触发条件下拉框100%宽度（已获测试发布授权）
+
+- 仅将offers.module.css中触发条件select的width:max-content改为100%，保留max-width:100%；占满所在配置列，无业务／数据／主题／焦点CSS修改。
+- Chrome1440px／390px、两模块、三种预设共12组验证通过，下拉框与父容器宽度一致、预设切换正常，无页面溢出或异常；模拟目录，未操作真实店铺。已查看[参考／结果及测量](local/offer-trigger-full-width/README.md)。
+- 生产构建及diff检查通过，低影响CSS修改未新增或重跑无关测试。尚未提交、推送或部署。拟提交：style: make offer trigger selects fill their columns。
+
+- 用户已明确授权本批CSS、设计／进度文档及参考／结果截图一起推送测试分支并部署测试前端／Worker。正式环境不改；实际提交及线上资源校验以交付回执为准。

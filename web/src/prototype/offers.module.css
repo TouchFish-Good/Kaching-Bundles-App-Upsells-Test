@@ -520,7 +520,7 @@
 .group[data-tier-gifts] .card[data-locked="true"] { min-height:88px; background:var(--offer-background,#fff); }
 
 .panel .triggerEditor > label { align-items:flex-start; }
-.panel .triggerEditor select { width:max-content; max-width:100%; }
+.panel .triggerEditor select { width:100%; max-width:100%; }
 
 .labelEditor { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .labelHeading { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
