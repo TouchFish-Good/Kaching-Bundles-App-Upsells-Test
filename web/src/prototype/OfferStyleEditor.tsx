@@ -39,7 +39,6 @@ export function OfferStyleEditor({ value, onChange, locale, kind = 'bundles', di
     { key: 'selectedBorder', label: 'styleColorborder', fallback: '#171717' },
     { key: 'eligibleBackground', label: null, fallback: '#ffffff' },
     { key: 'lockedBackground', label: null, fallback: '#eeeeee80' },
-    { key: 'lockedText', label: null, fallback: '#667085' },
     { key: 'lockedIcon', label: null, fallback: '#667085' },
     ...(kind === 'bundles' ? [{ key: 'receiptSavings', label: null, fallback: '#171717' }] : []),
   ];
@@ -54,7 +53,7 @@ export function OfferStyleEditor({ value, onChange, locale, kind = 'bundles', di
   const [openColor, setOpenColor] = useState<string | null>(null);
   const text = (key: Parameters<typeof offerText>[1]) => offerText(locale, key);
   const label = (key: CampaignEditorMessageKey) => campaignText(locale, key);
-  const fieldLabel = (key: string, message: string | null) => key === 'eligibleBackground' ? offerEligibleBackgroundTitle(locale) : key.startsWith('locked') ? offerLockText(locale, key === 'lockedBackground' ? 'background' : key === 'lockedText' ? 'text' : 'icon') : key === 'receiptSavings' ? offerReceiptSavingsTitle(locale) : key === 'price' || key === 'comparePrice' ? offerPriceTitle(locale, key === 'comparePrice') : message ? label(message as CampaignEditorMessageKey) : key === 'title' ? offerUiText(locale, 'productTitle') : text(key === 'text' ? 'textColor' : 'background');
+  const fieldLabel = (key: string, message: string | null) => key === 'eligibleBackground' ? offerEligibleBackgroundTitle(locale) : key.startsWith('locked') ? offerLockText(locale, key === 'lockedBackground' ? 'background' : 'icon') : key === 'receiptSavings' ? offerReceiptSavingsTitle(locale) : key === 'price' || key === 'comparePrice' ? offerPriceTitle(locale, key === 'comparePrice') : message ? label(message as CampaignEditorMessageKey) : key === 'title' ? offerUiText(locale, 'productTitle') : text(key === 'text' ? 'textColor' : 'background');
   const availableLayouts = kind === 'gifts' ? [...layouts, 'tiered' as const] : layouts;
   const tieredLabel = offerTierLayoutText(locale);
   const cardLayout = value.layout.cardLayout === 'list' ? 'stacked' : value.layout.cardLayout ?? (value.layout.columns === 3 ? 'horizontal' : value.layout.columns === 2 ? 'grid' : 'stacked');

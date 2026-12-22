@@ -1,0 +1,1154 @@
+[
+  {
+    "width": 1440,
+    "locale": "en",
+    "device": "desktop",
+    "kind": "gifts",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 1440,
+    "locale": "en",
+    "device": "desktop",
+    "kind": "bundles",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 1440,
+    "locale": "en",
+    "device": "mobile",
+    "kind": "gifts",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 1440,
+    "locale": "en",
+    "device": "mobile",
+    "kind": "bundles",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 1440,
+    "locale": "zh-Hans",
+    "device": "desktop",
+    "kind": "gifts",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 1440,
+    "locale": "zh-Hans",
+    "device": "desktop",
+    "kind": "bundles",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 1440,
+    "locale": "zh-Hans",
+    "device": "mobile",
+    "kind": "gifts",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 1440,
+    "locale": "zh-Hans",
+    "device": "mobile",
+    "kind": "bundles",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 1440,
+    "locale": "zh-Hant",
+    "device": "desktop",
+    "kind": "gifts",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 1440,
+    "locale": "zh-Hant",
+    "device": "desktop",
+    "kind": "bundles",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 1440,
+    "locale": "zh-Hant",
+    "device": "mobile",
+    "kind": "gifts",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 1440,
+    "locale": "zh-Hant",
+    "device": "mobile",
+    "kind": "bundles",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 1440,
+    "locale": "ja",
+    "device": "desktop",
+    "kind": "gifts",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 1440,
+    "locale": "ja",
+    "device": "desktop",
+    "kind": "bundles",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 1440,
+    "locale": "ja",
+    "device": "mobile",
+    "kind": "gifts",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 1440,
+    "locale": "ja",
+    "device": "mobile",
+    "kind": "bundles",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 1440,
+    "locale": "fr",
+    "device": "desktop",
+    "kind": "gifts",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 1440,
+    "locale": "fr",
+    "device": "desktop",
+    "kind": "bundles",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 1440,
+    "locale": "fr",
+    "device": "mobile",
+    "kind": "gifts",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 1440,
+    "locale": "fr",
+    "device": "mobile",
+    "kind": "bundles",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 1440,
+    "locale": "de",
+    "device": "desktop",
+    "kind": "gifts",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 1440,
+    "locale": "de",
+    "device": "desktop",
+    "kind": "bundles",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 1440,
+    "locale": "de",
+    "device": "mobile",
+    "kind": "gifts",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 1440,
+    "locale": "de",
+    "device": "mobile",
+    "kind": "bundles",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 1440,
+    "locale": "es",
+    "device": "desktop",
+    "kind": "gifts",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 1440,
+    "locale": "es",
+    "device": "desktop",
+    "kind": "bundles",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 1440,
+    "locale": "es",
+    "device": "mobile",
+    "kind": "gifts",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 1440,
+    "locale": "es",
+    "device": "mobile",
+    "kind": "bundles",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 1440,
+    "locale": "it",
+    "device": "desktop",
+    "kind": "gifts",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 1440,
+    "locale": "it",
+    "device": "desktop",
+    "kind": "bundles",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 1440,
+    "locale": "it",
+    "device": "mobile",
+    "kind": "gifts",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 1440,
+    "locale": "it",
+    "device": "mobile",
+    "kind": "bundles",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 1440,
+    "locale": "nl",
+    "device": "desktop",
+    "kind": "gifts",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 1440,
+    "locale": "nl",
+    "device": "desktop",
+    "kind": "bundles",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 1440,
+    "locale": "nl",
+    "device": "mobile",
+    "kind": "gifts",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 1440,
+    "locale": "nl",
+    "device": "mobile",
+    "kind": "bundles",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 1440,
+    "locale": "sv",
+    "device": "desktop",
+    "kind": "gifts",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 1440,
+    "locale": "sv",
+    "device": "desktop",
+    "kind": "bundles",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 1440,
+    "locale": "sv",
+    "device": "mobile",
+    "kind": "gifts",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 1440,
+    "locale": "sv",
+    "device": "mobile",
+    "kind": "bundles",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 1440,
+    "locale": "tr",
+    "device": "desktop",
+    "kind": "gifts",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 1440,
+    "locale": "tr",
+    "device": "desktop",
+    "kind": "bundles",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 1440,
+    "locale": "tr",
+    "device": "mobile",
+    "kind": "gifts",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 1440,
+    "locale": "tr",
+    "device": "mobile",
+    "kind": "bundles",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 1440,
+    "locale": "pt-BR",
+    "device": "desktop",
+    "kind": "gifts",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 1440,
+    "locale": "pt-BR",
+    "device": "desktop",
+    "kind": "bundles",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 1440,
+    "locale": "pt-BR",
+    "device": "mobile",
+    "kind": "gifts",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 1440,
+    "locale": "pt-BR",
+    "device": "mobile",
+    "kind": "bundles",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 1440,
+    "locale": "ms",
+    "device": "desktop",
+    "kind": "gifts",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 1440,
+    "locale": "ms",
+    "device": "desktop",
+    "kind": "bundles",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 1440,
+    "locale": "ms",
+    "device": "mobile",
+    "kind": "gifts",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 1440,
+    "locale": "ms",
+    "device": "mobile",
+    "kind": "bundles",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 1440,
+    "locale": "th",
+    "device": "desktop",
+    "kind": "gifts",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 1440,
+    "locale": "th",
+    "device": "desktop",
+    "kind": "bundles",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 1440,
+    "locale": "th",
+    "device": "mobile",
+    "kind": "gifts",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 1440,
+    "locale": "th",
+    "device": "mobile",
+    "kind": "bundles",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 1440,
+    "locale": "id",
+    "device": "desktop",
+    "kind": "gifts",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 1440,
+    "locale": "id",
+    "device": "desktop",
+    "kind": "bundles",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 1440,
+    "locale": "id",
+    "device": "mobile",
+    "kind": "gifts",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 1440,
+    "locale": "id",
+    "device": "mobile",
+    "kind": "bundles",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 1440,
+    "locale": "vi",
+    "device": "desktop",
+    "kind": "gifts",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 1440,
+    "locale": "vi",
+    "device": "desktop",
+    "kind": "bundles",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 1440,
+    "locale": "vi",
+    "device": "mobile",
+    "kind": "gifts",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 1440,
+    "locale": "vi",
+    "device": "mobile",
+    "kind": "bundles",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 390,
+    "locale": "en",
+    "device": "desktop",
+    "kind": "gifts",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 390,
+    "locale": "en",
+    "device": "desktop",
+    "kind": "bundles",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 390,
+    "locale": "en",
+    "device": "mobile",
+    "kind": "gifts",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 390,
+    "locale": "en",
+    "device": "mobile",
+    "kind": "bundles",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 390,
+    "locale": "zh-Hans",
+    "device": "desktop",
+    "kind": "gifts",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 390,
+    "locale": "zh-Hans",
+    "device": "desktop",
+    "kind": "bundles",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 390,
+    "locale": "zh-Hans",
+    "device": "mobile",
+    "kind": "gifts",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 390,
+    "locale": "zh-Hans",
+    "device": "mobile",
+    "kind": "bundles",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 390,
+    "locale": "zh-Hant",
+    "device": "desktop",
+    "kind": "gifts",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 390,
+    "locale": "zh-Hant",
+    "device": "desktop",
+    "kind": "bundles",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 390,
+    "locale": "zh-Hant",
+    "device": "mobile",
+    "kind": "gifts",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 390,
+    "locale": "zh-Hant",
+    "device": "mobile",
+    "kind": "bundles",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 390,
+    "locale": "ja",
+    "device": "desktop",
+    "kind": "gifts",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 390,
+    "locale": "ja",
+    "device": "desktop",
+    "kind": "bundles",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 390,
+    "locale": "ja",
+    "device": "mobile",
+    "kind": "gifts",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 390,
+    "locale": "ja",
+    "device": "mobile",
+    "kind": "bundles",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 390,
+    "locale": "fr",
+    "device": "desktop",
+    "kind": "gifts",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 390,
+    "locale": "fr",
+    "device": "desktop",
+    "kind": "bundles",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 390,
+    "locale": "fr",
+    "device": "mobile",
+    "kind": "gifts",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 390,
+    "locale": "fr",
+    "device": "mobile",
+    "kind": "bundles",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 390,
+    "locale": "de",
+    "device": "desktop",
+    "kind": "gifts",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 390,
+    "locale": "de",
+    "device": "desktop",
+    "kind": "bundles",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 390,
+    "locale": "de",
+    "device": "mobile",
+    "kind": "gifts",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 390,
+    "locale": "de",
+    "device": "mobile",
+    "kind": "bundles",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 390,
+    "locale": "es",
+    "device": "desktop",
+    "kind": "gifts",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 390,
+    "locale": "es",
+    "device": "desktop",
+    "kind": "bundles",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 390,
+    "locale": "es",
+    "device": "mobile",
+    "kind": "gifts",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 390,
+    "locale": "es",
+    "device": "mobile",
+    "kind": "bundles",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 390,
+    "locale": "it",
+    "device": "desktop",
+    "kind": "gifts",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 390,
+    "locale": "it",
+    "device": "desktop",
+    "kind": "bundles",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 390,
+    "locale": "it",
+    "device": "mobile",
+    "kind": "gifts",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 390,
+    "locale": "it",
+    "device": "mobile",
+    "kind": "bundles",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 390,
+    "locale": "nl",
+    "device": "desktop",
+    "kind": "gifts",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 390,
+    "locale": "nl",
+    "device": "desktop",
+    "kind": "bundles",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 390,
+    "locale": "nl",
+    "device": "mobile",
+    "kind": "gifts",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 390,
+    "locale": "nl",
+    "device": "mobile",
+    "kind": "bundles",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 390,
+    "locale": "sv",
+    "device": "desktop",
+    "kind": "gifts",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 390,
+    "locale": "sv",
+    "device": "desktop",
+    "kind": "bundles",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 390,
+    "locale": "sv",
+    "device": "mobile",
+    "kind": "gifts",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 390,
+    "locale": "sv",
+    "device": "mobile",
+    "kind": "bundles",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 390,
+    "locale": "tr",
+    "device": "desktop",
+    "kind": "gifts",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 390,
+    "locale": "tr",
+    "device": "desktop",
+    "kind": "bundles",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 390,
+    "locale": "tr",
+    "device": "mobile",
+    "kind": "gifts",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 390,
+    "locale": "tr",
+    "device": "mobile",
+    "kind": "bundles",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 390,
+    "locale": "pt-BR",
+    "device": "desktop",
+    "kind": "gifts",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 390,
+    "locale": "pt-BR",
+    "device": "desktop",
+    "kind": "bundles",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 390,
+    "locale": "pt-BR",
+    "device": "mobile",
+    "kind": "gifts",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 390,
+    "locale": "pt-BR",
+    "device": "mobile",
+    "kind": "bundles",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 390,
+    "locale": "ms",
+    "device": "desktop",
+    "kind": "gifts",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 390,
+    "locale": "ms",
+    "device": "desktop",
+    "kind": "bundles",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 390,
+    "locale": "ms",
+    "device": "mobile",
+    "kind": "gifts",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 390,
+    "locale": "ms",
+    "device": "mobile",
+    "kind": "bundles",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 390,
+    "locale": "th",
+    "device": "desktop",
+    "kind": "gifts",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 390,
+    "locale": "th",
+    "device": "desktop",
+    "kind": "bundles",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 390,
+    "locale": "th",
+    "device": "mobile",
+    "kind": "gifts",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 390,
+    "locale": "th",
+    "device": "mobile",
+    "kind": "bundles",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 390,
+    "locale": "id",
+    "device": "desktop",
+    "kind": "gifts",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 390,
+    "locale": "id",
+    "device": "desktop",
+    "kind": "bundles",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 390,
+    "locale": "id",
+    "device": "mobile",
+    "kind": "gifts",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 390,
+    "locale": "id",
+    "device": "mobile",
+    "kind": "bundles",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 390,
+    "locale": "vi",
+    "device": "desktop",
+    "kind": "gifts",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 390,
+    "locale": "vi",
+    "device": "desktop",
+    "kind": "bundles",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 390,
+    "locale": "vi",
+    "device": "mobile",
+    "kind": "gifts",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  },
+  {
+    "width": 390,
+    "locale": "vi",
+    "device": "mobile",
+    "kind": "bundles",
+    "removed": true,
+    "otherLockControls": true,
+    "legacyValuePreserved": true
+  }
+]

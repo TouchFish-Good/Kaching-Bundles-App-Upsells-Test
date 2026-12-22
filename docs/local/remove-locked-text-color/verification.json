@@ -1,0 +1,35 @@
+{
+  "targeted": {
+    "passed": 17,
+    "failed": 0
+  },
+  "expanded": {
+    "passed": 23,
+    "failed": 4
+  },
+  "baselineCommit": "e659878725745070b1a467533b0cba1836898ca7",
+  "baselineMatchingFailures": [
+    "locked gift unlocks a qualifying tier and includes all reached gift rules",
+    "locked bundle native checkbox unlocks and selects once while unready remains disabled",
+    "rechecking a previously chosen locked bundle unlocks and retains that explicit choice",
+    "locked offer has full-card unlock control, no visible option caption, and prospective savings"
+  ],
+  "browser": {
+    "passed": 128,
+    "languages": 16,
+    "viewports": [
+      1440,
+      390
+    ],
+    "devices": [
+      "desktop",
+      "mobile"
+    ],
+    "modules": [
+      "gifts",
+      "bundles"
+    ]
+  },
+  "typecheck": "passed",
+  "build": "passed"
+}
