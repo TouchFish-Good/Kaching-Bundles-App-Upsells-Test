@@ -58,8 +58,11 @@ export function OfferStyleEditor({ value, onChange, locale, kind = 'bundles', di
   const availableLayouts = kind === 'gifts' ? [...layouts, 'tiered' as const] : layouts;
   const tieredLabel = offerTierLayoutText(locale);
   const cardLayout = value.layout.cardLayout === 'list' ? 'stacked' : value.layout.cardLayout ?? (value.layout.columns === 3 ? 'horizontal' : value.layout.columns === 2 ? 'grid' : 'stacked');
+  const tieredGift = kind === 'gifts' && cardLayout === 'tiered';
   const changeLayout = (patch: Partial<OfferLayout>) => onChange({ ...value, layout: { ...value.layout, ...patch } });
-  const isStyleVisible = ({ key }: { key: string }) => key !== 'receiptSavings' || showCartVariantDetails;
+  const isStyleVisible = ({ key }: { key: string }) =>
+    !(tieredGift && ['sectionTitle', 'border', 'selectedBorder'].includes(key)) &&
+    (key !== 'receiptSavings' || showCartVariantDetails);
   return <div className={`${styles.campaignStyleEditor} ${local.editor}`}>
     <fieldset className={styles.styleGroup}>
       <legend>{text('layout')}</legend>
@@ -86,7 +89,7 @@ export function OfferStyleEditor({ value, onChange, locale, kind = 'bundles', di
         {(['sizePx', 'radiusPx'] as const).map((key, i) => <label className={local.field} key={key}><span className={local.blurHeading}>{text(i ? 'radius' : 'imageSize')} <output>{value.image[key]}px</output></span>
           <input aria-label={text(i ? 'radius' : 'imageSize')} type="range" min={i ? 0 : Math.min(10, value.image[key])} max={Math.max(i ? 64 : 400, value.image[key])} value={value.image[key]} onChange={(event) => onChange({ ...value, image: { ...value.image, [key]: Number(event.target.value) } })} />
         </label>)}
-        {!(kind === 'gifts' && cardLayout === 'tiered') && <label className={local.field}><span className={local.blurHeading}>{label('styleCardRadius')} <output>{value.card?.radiusPx ?? 8}px</output></span>
+        {!tieredGift && <label className={local.field}><span className={local.blurHeading}>{label('styleCardRadius')} <output>{value.card?.radiusPx ?? 8}px</output></span>
           <input data-offer-card-radius aria-label={label('styleCardRadius')} type="range" min="0" max={Math.max(64, value.card?.radiusPx ?? 8)} value={value.card?.radiusPx ?? 8} onChange={event => onChange({ ...value, card: { radiusPx: Number(event.target.value) } })} />
         </label>}
         <label className={local.field}><span className={local.blurHeading}>{offerBadgeRadiusTitle(locale)} <output>{value.badge?.radiusPx ?? 4}px</output></span>

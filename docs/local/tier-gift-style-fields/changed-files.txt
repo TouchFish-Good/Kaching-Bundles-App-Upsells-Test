@@ -1,0 +1,11 @@
+docs/APP_PROGRESS.md
+docs/DESIGN_SPEC.md
+docs/local/tier-gift-style-fields/README.md
+docs/local/tier-gift-style-fields/after-1440.png
+docs/local/tier-gift-style-fields/after-390.png
+docs/local/tier-gift-style-fields/after.json
+docs/local/tier-gift-style-fields/before-1440.png
+docs/local/tier-gift-style-fields/before-390.png
+docs/local/tier-gift-style-fields/before.json
+docs/local/tier-gift-style-fields/changed-files.txt
+web/src/prototype/OfferStyleEditor.tsx

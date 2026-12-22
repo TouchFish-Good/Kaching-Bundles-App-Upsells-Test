@@ -1,0 +1,114 @@
+[
+  {
+    "width": 1440,
+    "locale": "en",
+    "device": "desktop",
+    "kind": "gifts",
+    "layout": "tiered",
+    "hidden": false,
+    "counts": {
+      "sectionTitle": 1,
+      "border": 1,
+      "selectedBorder": 1
+    },
+    "valuesPreserved": true
+  },
+  {
+    "width": 1440,
+    "locale": "en",
+    "device": "mobile",
+    "kind": "gifts",
+    "layout": "tiered",
+    "hidden": false,
+    "counts": {
+      "sectionTitle": 1,
+      "border": 1,
+      "selectedBorder": 1
+    },
+    "valuesPreserved": true
+  },
+  {
+    "width": 1440,
+    "locale": "zh-Hans",
+    "device": "desktop",
+    "kind": "gifts",
+    "layout": "tiered",
+    "hidden": false,
+    "counts": {
+      "sectionTitle": 1,
+      "border": 1,
+      "selectedBorder": 1
+    },
+    "valuesPreserved": true
+  },
+  {
+    "width": 1440,
+    "locale": "zh-Hans",
+    "device": "mobile",
+    "kind": "gifts",
+    "layout": "tiered",
+    "hidden": false,
+    "counts": {
+      "sectionTitle": 1,
+      "border": 1,
+      "selectedBorder": 1
+    },
+    "valuesPreserved": true
+  },
+  {
+    "width": 390,
+    "locale": "en",
+    "device": "desktop",
+    "kind": "gifts",
+    "layout": "tiered",
+    "hidden": false,
+    "counts": {
+      "sectionTitle": 1,
+      "border": 1,
+      "selectedBorder": 1
+    },
+    "valuesPreserved": true
+  },
+  {
+    "width": 390,
+    "locale": "en",
+    "device": "mobile",
+    "kind": "gifts",
+    "layout": "tiered",
+    "hidden": false,
+    "counts": {
+      "sectionTitle": 1,
+      "border": 1,
+      "selectedBorder": 1
+    },
+    "valuesPreserved": true
+  },
+  {
+    "width": 390,
+    "locale": "zh-Hans",
+    "device": "desktop",
+    "kind": "gifts",
+    "layout": "tiered",
+    "hidden": false,
+    "counts": {
+      "sectionTitle": 1,
+      "border": 1,
+      "selectedBorder": 1
+    },
+    "valuesPreserved": true
+  },
+  {
+    "width": 390,
+    "locale": "zh-Hans",
+    "device": "mobile",
+    "kind": "gifts",
+    "layout": "tiered",
+    "hidden": false,
+    "counts": {
+      "sectionTitle": 1,
+      "border": 1,
+      "selectedBorder": 1
+    },
+    "valuesPreserved": true
+  }
+]
