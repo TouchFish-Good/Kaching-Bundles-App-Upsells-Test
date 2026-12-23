@@ -77,6 +77,7 @@ for (const kind of ['products', 'collections']) {
     await editor(async ({ requests, click, button, dialog, open, toggle, confirm, switchScope }) => {
       if (kind === 'collections') await switchScope(kind);
       assert.equal(requests.length, 0);
+      assert.equal(document.querySelector('[class*="overlapGuard"]'), null, 'idle coverage prompt is hidden');
       const title = kind === 'products' ? 'Product' : 'Collection';
       const key = kind === 'products' ? 'productIds' : 'collectionIds';
       const prefix = kind === 'products' ? 'product' : 'collection';
@@ -139,7 +140,7 @@ test('scope switch cancels a pending collection page and suppresses its coverage
     assert.ok(collectionRequests.every(call => call.signal.aborted));
     await act(async () => { for (const resolve of pages) resolve(response({ products: [products[0]], nextPageInfo: null })); });
     assert.equal(requests.length, 0);
-    assert.ok(!guard().textContent.includes('Checking'));
+    assert.equal(guard(), null, 'switching scope clears the idle coverage prompt');
   }, { collectionProducts: () => new Promise(resolve => { pages.push(resolve); }) });
 });
 

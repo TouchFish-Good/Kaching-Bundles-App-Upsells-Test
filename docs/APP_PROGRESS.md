@@ -2208,3 +2208,10 @@ Removed theme refresh after merchant-only source updates. Successful response st
 - 编辑器结构测试有已知旧颜色断言，仍要求#fff3f0，而HEAD和当前CSS均为#ffd9d9；本批只同步覆盖函数的源码结构断言，不修改用户配色或声称全部前端测试通过。
 - 按本次请求同步覆盖冲突三列展示：活动名称、折扣名称、商品名称／商品分类名称；冲突标题按范围显示对应提示，并由服务端返回冲突活动的折扣名称。用户本批修改的`quantity-breaks.module.css`及`offers.module.css`一并保留并纳入提交；无Function、2.1／3.0组件、依赖、数据库或焦点CSS变动。正式环境未改。
 - 尚未提交、推送或部署。拟提交：feat: automatically check coverage after scope selection。
+
+### 2026-12-16 隐藏未检查状态的覆盖范围提示（本地完成，待推送确认）
+
+- 移除商品范围区域在尚未执行检查时显示的“检查商品覆盖范围／启用前需验证商品范围”提示。
+- 保留“检查商品覆盖范围”手动按钮，以及自动检查中的状态、无冲突、冲突、空分类和无法核验结果。
+- 自动检查行为、保存前检查和冲突三列表格未改变；新增覆盖回归 8/8 通过，TypeScript 检查和生产构建通过。
+- 本批尚未提交、推送或部署。拟提交：`style: hide idle coverage prompt`。
