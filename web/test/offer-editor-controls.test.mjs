@@ -278,7 +278,7 @@ test('visibility and blur settings follow device selection while carousel remain
   const boxes=settings.querySelectorAll('input[type="checkbox"]');assert.equal(boxes.length,3);
   assert.equal(boxes[1].hasAttribute('data-offer-hide-locked'),true);assert.equal(boxes[2].hasAttribute('data-offer-show-locked-info'),true);
   assert.equal(settings.querySelector('[role="switch"], [data-offer-carousel]'),null);
-  const row=settings.querySelector('[data-offer-settings-row="locked-info"]');assert.equal(row.children.length,1);assert.equal(row.querySelector('input').type,'checkbox');
+  const row=settings.querySelector('[data-offer-settings-row="locked-info"]');assert.equal(row.children.length,2);assert.equal(row.querySelector('input').type,'checkbox');assert.ok(row.querySelector('[data-offer-lock-blur]'));
   assert.equal(settings.querySelector('[data-offer-lock-blur]').value,'8');
   await click(boxes[1]);await click(boxes[2]);assert.equal(current.display.hideUntilUnlocked,true);assert.equal(current.display.showLockedProductInfo,true);assert.equal(current.display.showImage,true);assert.equal(settings.querySelector('[data-offer-lock-blur]'),null);
   await click(document.getElementById(`offer-${kind}-style-tab`));const style=document.querySelector('[role="tabpanel"]');assert.equal(style.querySelector('[data-offer-hide-locked], [data-offer-show-locked-info], [role="switch"]'),null);

@@ -1,0 +1,198 @@
+[
+  {
+    "width": 1440,
+    "embedded": false,
+    "id": "schedule-starts-at",
+    "position": "left",
+    "opened": true
+  },
+  {
+    "width": 1440,
+    "embedded": false,
+    "id": "schedule-starts-at",
+    "position": "center",
+    "opened": true
+  },
+  {
+    "width": 1440,
+    "embedded": false,
+    "id": "schedule-starts-at",
+    "position": "icon",
+    "opened": true
+  },
+  {
+    "width": 1440,
+    "embedded": false,
+    "id": "schedule-ends-at",
+    "position": "left",
+    "opened": true
+  },
+  {
+    "width": 1440,
+    "embedded": false,
+    "id": "schedule-ends-at",
+    "position": "center",
+    "opened": true
+  },
+  {
+    "width": 1440,
+    "embedded": false,
+    "id": "schedule-ends-at",
+    "position": "icon",
+    "opened": true
+  },
+  {
+    "width": 1440,
+    "embedded": false,
+    "neverExpiresDisablesPicker": true,
+    "reenabledPicker": true,
+    "valueChange": true
+  },
+  {
+    "width": 1440,
+    "embedded": true,
+    "id": "schedule-starts-at",
+    "position": "left",
+    "opened": true
+  },
+  {
+    "width": 1440,
+    "embedded": true,
+    "id": "schedule-starts-at",
+    "position": "center",
+    "opened": true
+  },
+  {
+    "width": 1440,
+    "embedded": true,
+    "id": "schedule-starts-at",
+    "position": "icon",
+    "opened": true
+  },
+  {
+    "width": 1440,
+    "embedded": true,
+    "id": "schedule-ends-at",
+    "position": "left",
+    "opened": true
+  },
+  {
+    "width": 1440,
+    "embedded": true,
+    "id": "schedule-ends-at",
+    "position": "center",
+    "opened": true
+  },
+  {
+    "width": 1440,
+    "embedded": true,
+    "id": "schedule-ends-at",
+    "position": "icon",
+    "opened": true
+  },
+  {
+    "width": 1440,
+    "embedded": true,
+    "neverExpiresDisablesPicker": true,
+    "reenabledPicker": true,
+    "valueChange": true
+  },
+  {
+    "width": 390,
+    "embedded": false,
+    "id": "schedule-starts-at",
+    "position": "left",
+    "opened": true
+  },
+  {
+    "width": 390,
+    "embedded": false,
+    "id": "schedule-starts-at",
+    "position": "center",
+    "opened": true
+  },
+  {
+    "width": 390,
+    "embedded": false,
+    "id": "schedule-starts-at",
+    "position": "icon",
+    "opened": true
+  },
+  {
+    "width": 390,
+    "embedded": false,
+    "id": "schedule-ends-at",
+    "position": "left",
+    "opened": true
+  },
+  {
+    "width": 390,
+    "embedded": false,
+    "id": "schedule-ends-at",
+    "position": "center",
+    "opened": true
+  },
+  {
+    "width": 390,
+    "embedded": false,
+    "id": "schedule-ends-at",
+    "position": "icon",
+    "opened": true
+  },
+  {
+    "width": 390,
+    "embedded": false,
+    "neverExpiresDisablesPicker": true,
+    "reenabledPicker": true,
+    "valueChange": true
+  },
+  {
+    "width": 390,
+    "embedded": true,
+    "id": "schedule-starts-at",
+    "position": "left",
+    "opened": true
+  },
+  {
+    "width": 390,
+    "embedded": true,
+    "id": "schedule-starts-at",
+    "position": "center",
+    "opened": true
+  },
+  {
+    "width": 390,
+    "embedded": true,
+    "id": "schedule-starts-at",
+    "position": "icon",
+    "opened": true
+  },
+  {
+    "width": 390,
+    "embedded": true,
+    "id": "schedule-ends-at",
+    "position": "left",
+    "opened": true
+  },
+  {
+    "width": 390,
+    "embedded": true,
+    "id": "schedule-ends-at",
+    "position": "center",
+    "opened": true
+  },
+  {
+    "width": 390,
+    "embedded": true,
+    "id": "schedule-ends-at",
+    "position": "icon",
+    "opened": true
+  },
+  {
+    "width": 390,
+    "embedded": true,
+    "neverExpiresDisablesPicker": true,
+    "reenabledPicker": true,
+    "valueChange": true
+  }
+]

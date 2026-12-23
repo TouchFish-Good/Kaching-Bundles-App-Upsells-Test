@@ -32,6 +32,7 @@ import { TierDeleteDialog } from './TierDeleteDialog';
 import { CampaignProductPicker, productPickerLabels, type Product } from './CampaignProductPicker';
 import { CampaignCollectionPicker } from './CampaignCollectionPicker';
 import { toDateTimeInput, fromDateTimeInput } from "./campaign-datetime";
+import { DateTimeInput } from './DateTimeInput';
 import { getEnabledCombinationTypes, getSpecifiedMarketCombinationRows } from './combination-policy';
 import { readTranslations } from './translations-api';
 import type { StorefrontTranslations } from './storefront-copy';
@@ -571,10 +572,10 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
 
       <EditorPanel title={ct('settings')} icon={Settings2} initiallyOpen panelRef={settingsRef}>
         <div className={styles.campaignNameFields} data-campaign-name-fields>
-        <label className={styles.field}>{ct('internalName')}<input id="campaign-name" value={name} onChange={(event) => setName(event.target.value)} aria-invalid={submitted && Boolean(validationError)} placeholder="e.g. Renewal Serum multi-buy" /></label>
-        <label className={styles.field}>{ct('discountName')}<input id="campaign-discount-name" value={discountName} onChange={(event) => setDiscountName(event.target.value)} aria-invalid={submitted && Boolean(validationError)} placeholder="e.g. Buy more, save more" /></label>
+        <label className={styles.field}>{ct('internalName')}<input id="campaign-name" value={name} onChange={(event) => setName(event.target.value)} aria-invalid={submitted && Boolean(validationError)} placeholder="Renewal Serum multi-buy" /></label>
+        <label className={styles.field}>{ct('discountName')}<input id="campaign-discount-name" value={discountName} onChange={(event) => setDiscountName(event.target.value)} aria-invalid={submitted && Boolean(validationError)} placeholder="Buy more, save more" /></label>
         </div>
-        <div className={styles.scheduleFields}><label className={styles.field}>{ct('startsAt')}<input id="schedule-starts-at" type="datetime-local" required value={startsAt} onChange={(event) => setStartsAt(event.target.value)} /></label><label className={styles.field}>{ct('endsAt')}<input id="schedule-ends-at" type="datetime-local" required={!neverExpires} disabled={neverExpires} value={endsAt} onChange={(event) => setEndsAt(event.target.value)} /></label><label><input id="schedule-never-expires" type="checkbox" checked={neverExpires} onChange={(event) => { setNeverExpires(event.target.checked); if (event.target.checked) setEndsAt(""); }} />{ct('neverExpires')}</label></div>
+        <div className={styles.scheduleFields}><label className={styles.field}>{ct('startsAt')}<DateTimeInput id="schedule-starts-at" required value={startsAt} onChange={(event) => setStartsAt(event.target.value)} /></label><label className={styles.field}>{ct('endsAt')}<DateTimeInput id="schedule-ends-at" required={!neverExpires} disabled={neverExpires} value={endsAt} onChange={(event) => setEndsAt(event.target.value)} /></label><label><input id="schedule-never-expires" type="checkbox" checked={neverExpires} onChange={(event) => { setNeverExpires(event.target.checked); if (event.target.checked) setEndsAt(""); }} />{ct('neverExpires')}</label></div>
         <div className={styles.editorDivider} />
         <MarketCombinationNotice locale={i18n.language ?? 'en'} rows={specifiedMarketRows} types={enabledCombinationTypes} onLocateSource={locateCombinationSource} />
         <div className={styles.combinationControls}><label><span>{ct('otherProductDiscounts')}</span><Toggle checked={combineProduct} onChange={() => setCombineProduct(!combineProduct)} label={ct('otherProductDiscounts')} /></label><label><span>{ct('orderDiscounts')}</span><Toggle checked={combineOrder} onChange={() => setCombineOrder(!combineOrder)} label={ct('orderDiscounts')} /></label><label><span>{ct('shippingDiscounts')}</span><Toggle checked={combineShipping} onChange={() => setCombineShipping(!combineShipping)} label={ct('shippingDiscounts')} /></label></div>

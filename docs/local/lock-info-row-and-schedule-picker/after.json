@@ -1,0 +1,458 @@
+[
+  {
+    "width": 1440,
+    "lang": "zh-Hans",
+    "device": "desktop",
+    "kind": "gifts",
+    "layout": "stacked",
+    "order": [
+      "products",
+      "label",
+      "image",
+      "hide",
+      "info",
+      "blur"
+    ],
+    "sameRow": true,
+    "checkboxes": true,
+    "carouselDeviceIsolation": true,
+    "blurPreserved": true
+  },
+  {
+    "width": 1440,
+    "lang": "zh-Hans",
+    "device": "desktop",
+    "kind": "gifts",
+    "layout": "tiered",
+    "order": [
+      "products",
+      "image",
+      "hide",
+      "info",
+      "blur"
+    ],
+    "sameRow": true,
+    "checkboxes": true,
+    "carouselDeviceIsolation": true,
+    "blurPreserved": true
+  },
+  {
+    "width": 1440,
+    "lang": "zh-Hans",
+    "device": "desktop",
+    "kind": "bundles",
+    "layout": "stacked",
+    "order": [
+      "products",
+      "selection",
+      "image",
+      "label",
+      "hide",
+      "info",
+      "blur"
+    ],
+    "sameRow": true,
+    "checkboxes": true,
+    "carouselDeviceIsolation": true,
+    "blurPreserved": true
+  },
+  {
+    "width": 1440,
+    "lang": "zh-Hans",
+    "device": "mobile",
+    "kind": "gifts",
+    "layout": "stacked",
+    "order": [
+      "products",
+      "label",
+      "image",
+      "hide",
+      "info",
+      "blur"
+    ],
+    "sameRow": true,
+    "checkboxes": true,
+    "carouselDeviceIsolation": true,
+    "blurPreserved": true
+  },
+  {
+    "width": 1440,
+    "lang": "zh-Hans",
+    "device": "mobile",
+    "kind": "gifts",
+    "layout": "tiered",
+    "order": [
+      "products",
+      "image",
+      "hide",
+      "info",
+      "blur"
+    ],
+    "sameRow": true,
+    "checkboxes": true,
+    "carouselDeviceIsolation": true,
+    "blurPreserved": true
+  },
+  {
+    "width": 1440,
+    "lang": "zh-Hans",
+    "device": "mobile",
+    "kind": "bundles",
+    "layout": "stacked",
+    "order": [
+      "products",
+      "selection",
+      "image",
+      "label",
+      "hide",
+      "info",
+      "blur"
+    ],
+    "sameRow": true,
+    "checkboxes": true,
+    "carouselDeviceIsolation": true,
+    "blurPreserved": true
+  },
+  {
+    "width": 1440,
+    "lang": "en",
+    "device": "desktop",
+    "kind": "gifts",
+    "layout": "stacked",
+    "order": [
+      "products",
+      "label",
+      "image",
+      "hide",
+      "info",
+      "blur"
+    ],
+    "sameRow": true,
+    "checkboxes": true,
+    "carouselDeviceIsolation": true,
+    "blurPreserved": true
+  },
+  {
+    "width": 1440,
+    "lang": "en",
+    "device": "desktop",
+    "kind": "gifts",
+    "layout": "tiered",
+    "order": [
+      "products",
+      "image",
+      "hide",
+      "info",
+      "blur"
+    ],
+    "sameRow": true,
+    "checkboxes": true,
+    "carouselDeviceIsolation": true,
+    "blurPreserved": true
+  },
+  {
+    "width": 1440,
+    "lang": "en",
+    "device": "desktop",
+    "kind": "bundles",
+    "layout": "stacked",
+    "order": [
+      "products",
+      "selection",
+      "image",
+      "label",
+      "hide",
+      "info",
+      "blur"
+    ],
+    "sameRow": true,
+    "checkboxes": true,
+    "carouselDeviceIsolation": true,
+    "blurPreserved": true
+  },
+  {
+    "width": 1440,
+    "lang": "en",
+    "device": "mobile",
+    "kind": "gifts",
+    "layout": "stacked",
+    "order": [
+      "products",
+      "label",
+      "image",
+      "hide",
+      "info",
+      "blur"
+    ],
+    "sameRow": true,
+    "checkboxes": true,
+    "carouselDeviceIsolation": true,
+    "blurPreserved": true
+  },
+  {
+    "width": 1440,
+    "lang": "en",
+    "device": "mobile",
+    "kind": "gifts",
+    "layout": "tiered",
+    "order": [
+      "products",
+      "image",
+      "hide",
+      "info",
+      "blur"
+    ],
+    "sameRow": true,
+    "checkboxes": true,
+    "carouselDeviceIsolation": true,
+    "blurPreserved": true
+  },
+  {
+    "width": 1440,
+    "lang": "en",
+    "device": "mobile",
+    "kind": "bundles",
+    "layout": "stacked",
+    "order": [
+      "products",
+      "selection",
+      "image",
+      "label",
+      "hide",
+      "info",
+      "blur"
+    ],
+    "sameRow": true,
+    "checkboxes": true,
+    "carouselDeviceIsolation": true,
+    "blurPreserved": true
+  },
+  {
+    "width": 390,
+    "lang": "zh-Hans",
+    "device": "desktop",
+    "kind": "gifts",
+    "layout": "stacked",
+    "order": [
+      "products",
+      "label",
+      "image",
+      "hide",
+      "info",
+      "blur"
+    ],
+    "sameRow": true,
+    "checkboxes": true,
+    "carouselDeviceIsolation": true,
+    "blurPreserved": true
+  },
+  {
+    "width": 390,
+    "lang": "zh-Hans",
+    "device": "desktop",
+    "kind": "gifts",
+    "layout": "tiered",
+    "order": [
+      "products",
+      "image",
+      "hide",
+      "info",
+      "blur"
+    ],
+    "sameRow": true,
+    "checkboxes": true,
+    "carouselDeviceIsolation": true,
+    "blurPreserved": true
+  },
+  {
+    "width": 390,
+    "lang": "zh-Hans",
+    "device": "desktop",
+    "kind": "bundles",
+    "layout": "stacked",
+    "order": [
+      "products",
+      "selection",
+      "image",
+      "label",
+      "hide",
+      "info",
+      "blur"
+    ],
+    "sameRow": true,
+    "checkboxes": true,
+    "carouselDeviceIsolation": true,
+    "blurPreserved": true
+  },
+  {
+    "width": 390,
+    "lang": "zh-Hans",
+    "device": "mobile",
+    "kind": "gifts",
+    "layout": "stacked",
+    "order": [
+      "products",
+      "label",
+      "image",
+      "hide",
+      "info",
+      "blur"
+    ],
+    "sameRow": true,
+    "checkboxes": true,
+    "carouselDeviceIsolation": true,
+    "blurPreserved": true
+  },
+  {
+    "width": 390,
+    "lang": "zh-Hans",
+    "device": "mobile",
+    "kind": "gifts",
+    "layout": "tiered",
+    "order": [
+      "products",
+      "image",
+      "hide",
+      "info",
+      "blur"
+    ],
+    "sameRow": true,
+    "checkboxes": true,
+    "carouselDeviceIsolation": true,
+    "blurPreserved": true
+  },
+  {
+    "width": 390,
+    "lang": "zh-Hans",
+    "device": "mobile",
+    "kind": "bundles",
+    "layout": "stacked",
+    "order": [
+      "products",
+      "selection",
+      "image",
+      "label",
+      "hide",
+      "info",
+      "blur"
+    ],
+    "sameRow": true,
+    "checkboxes": true,
+    "carouselDeviceIsolation": true,
+    "blurPreserved": true
+  },
+  {
+    "width": 390,
+    "lang": "en",
+    "device": "desktop",
+    "kind": "gifts",
+    "layout": "stacked",
+    "order": [
+      "products",
+      "label",
+      "image",
+      "hide",
+      "info",
+      "blur"
+    ],
+    "sameRow": true,
+    "checkboxes": true,
+    "carouselDeviceIsolation": true,
+    "blurPreserved": true
+  },
+  {
+    "width": 390,
+    "lang": "en",
+    "device": "desktop",
+    "kind": "gifts",
+    "layout": "tiered",
+    "order": [
+      "products",
+      "image",
+      "hide",
+      "info",
+      "blur"
+    ],
+    "sameRow": true,
+    "checkboxes": true,
+    "carouselDeviceIsolation": true,
+    "blurPreserved": true
+  },
+  {
+    "width": 390,
+    "lang": "en",
+    "device": "desktop",
+    "kind": "bundles",
+    "layout": "stacked",
+    "order": [
+      "products",
+      "selection",
+      "image",
+      "label",
+      "hide",
+      "info",
+      "blur"
+    ],
+    "sameRow": true,
+    "checkboxes": true,
+    "carouselDeviceIsolation": true,
+    "blurPreserved": true
+  },
+  {
+    "width": 390,
+    "lang": "en",
+    "device": "mobile",
+    "kind": "gifts",
+    "layout": "stacked",
+    "order": [
+      "products",
+      "label",
+      "image",
+      "hide",
+      "info",
+      "blur"
+    ],
+    "sameRow": true,
+    "checkboxes": true,
+    "carouselDeviceIsolation": true,
+    "blurPreserved": true
+  },
+  {
+    "width": 390,
+    "lang": "en",
+    "device": "mobile",
+    "kind": "gifts",
+    "layout": "tiered",
+    "order": [
+      "products",
+      "image",
+      "hide",
+      "info",
+      "blur"
+    ],
+    "sameRow": true,
+    "checkboxes": true,
+    "carouselDeviceIsolation": true,
+    "blurPreserved": true
+  },
+  {
+    "width": 390,
+    "lang": "en",
+    "device": "mobile",
+    "kind": "bundles",
+    "layout": "stacked",
+    "order": [
+      "products",
+      "selection",
+      "image",
+      "label",
+      "hide",
+      "info",
+      "blur"
+    ],
+    "sameRow": true,
+    "checkboxes": true,
+    "carouselDeviceIsolation": true,
+    "blurPreserved": true
+  }
+]

@@ -378,15 +378,15 @@ export function OfferModulePanel({
               {kind === "bundles" ? labelPositionControl : hideLockedControl}
             </div>
             {kind === "bundles" && <div className={styles.moduleSettingsRow} data-offer-settings-row="visibility">{hideLockedControl}</div>}
-            <div className={`${styles.moduleSettingsRow} ${styles.moduleSettingsFullRow}`} data-offer-settings-row="locked-info">
+            <div className={styles.moduleSettingsRow} data-offer-settings-row="locked-info">
               <label className={styles.check}><input type="checkbox" data-offer-show-locked-info checked={value.display?.showLockedProductInfo ?? false} onChange={event => onChange({ ...value, display: { showImage: true, labelPosition: "corner", ...value.display, showLockedProductInfo: event.target.checked } })} />{offerLockText(locale, "showInfo")}</label>
-            </div>
-            {!value.display?.showLockedProductInfo && <div className={`${styles.moduleSettingsRow} ${styles.moduleSettingsFullRow}`} data-offer-settings-row="blur">
+              {!value.display?.showLockedProductInfo && <div data-offer-settings-row="blur">
               <label className={styles.moduleBlur}><span className={styles.moduleBlurHeading}>{offerLockText(locale, "blur")} <output>{value.style[device].lock?.blurPx ?? 5}px</output></span>
                 <input data-offer-lock-blur aria-label={offerLockText(locale, "blur")} type="range" min="0" max="20" value={value.style[device].lock?.blurPx ?? 5} onChange={event => onChange({ ...value, style: { ...value.style, [device]: { ...value.style[device], lock: { blurPx: Number(event.target.value) } } } })} />
               </label>
               {/^#[0-9a-f]{6}(ff)?$/i.test(value.style[device].colors?.lockedBackground ?? "#eeeeee80") && <small>{offerLockText(locale, "opaque")}</small>}
-            </div>}
+              </div>}
+            </div>
           </div>
           {loadError && (
             <p role="alert">
