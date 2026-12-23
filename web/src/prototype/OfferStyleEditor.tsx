@@ -1,12 +1,13 @@
 import { offerLockText } from './offer-lock-messages';
 import { useId, useState } from 'react';
-import type { OfferDeviceStyle, OfferLayout, OfferModuleKind, OfferModuleConfig } from '../../../shared/offer-core.mjs';
+import type { OfferDeviceStyle, OfferLayout, OfferModuleKind } from '../../../shared/offer-core.mjs';
 import { campaignText, type CampaignEditorMessageKey } from './campaign-editor-messages';
 import { offerText } from './offer-messages';
 import { offerUiText, offerPriceTitle, offerBadgeRadiusTitle, offerReceiptSavingsTitle, offerEligibleBackgroundTitle, offerTierLayoutText } from './offer-ui-copy';
 import { OfferColorPicker } from './OfferColorPicker';
 import styles from '../pages/quantity-breaks.module.css';
 import local from './offer-style-editor.module.css';
+import offerStyles from './offers.module.css';
 
 const layouts = ['stacked', 'horizontal', 'grid'] as const;
 const layoutColumns = { stacked: 1, horizontal: 3, grid: 2, tiered: 1 } as const;
@@ -22,9 +23,8 @@ const baseFonts = [
   { key: 'badge', label: 'styleTypebadge', sizePx: 11, weight: 600 },
 ] as const;
 
-export function OfferStyleEditor({ value, onChange, locale, kind = 'bundles', display, onDisplayChange, showCartVariantDetails = true }: {
+export function OfferStyleEditor({ value, onChange, locale, kind = 'bundles', showCartVariantDetails = true }: {
   showCartVariantDetails?: boolean;
-  display?: OfferModuleConfig["display"]; onDisplayChange?: (display: NonNullable<OfferModuleConfig["display"]>) => void;
   kind?: OfferModuleKind; value: OfferDeviceStyle; onChange: (value: OfferDeviceStyle) => void; locale: string;
 }) {
   const colorFields = [...baseColorFields,
@@ -73,15 +73,9 @@ export function OfferStyleEditor({ value, onChange, locale, kind = 'bundles', di
           <span className={styles.srOnly}>{layout === 'tiered' ? tieredLabel : label(`styleLayout${layout}`)}</span>
         </label>)}
       </div>
-      <div className={`${local.displayControls} ${tieredGift ? local.tieredDisplayControls : ''}`} data-offer-display-controls>
-        {cardLayout !== 'tiered' && <label className={local.carousel}><span>{text('carousel')}</span><button type="button" role="switch" aria-label={text('carousel')} aria-checked={value.layout.mode === 'carousel'} onClick={() => changeLayout({ mode: value.layout.mode === 'carousel' ? 'grid' : 'carousel' })}><span /></button></label>}
-        {onDisplayChange && <label className={local.carousel}><span>{offerLockText(locale, 'hide')}</span><button type="button" role="switch" data-offer-hide-locked aria-label={offerLockText(locale, 'hide')} aria-checked={display?.hideUntilUnlocked ?? false} onClick={() => onDisplayChange({showImage: true, labelPosition: 'corner', ...display, hideUntilUnlocked: !display?.hideUntilUnlocked})}><span /></button></label>}
-        {onDisplayChange && <label className={local.carousel}><span>{offerLockText(locale, 'showInfo')}</span><button type="button" role="switch" data-offer-show-locked-info aria-label={offerLockText(locale, 'showInfo')} aria-checked={display?.showLockedProductInfo ?? false} onClick={() => onDisplayChange({showImage: true, labelPosition: 'corner', ...display, showLockedProductInfo: !display?.showLockedProductInfo})}><span /></button></label>}
-        {!display?.showLockedProductInfo && <div className={local.lockBlur}><label className={local.field}><span className={local.blurHeading}>{offerLockText(locale, 'blur')} <output>{value.lock?.blurPx ?? 5}px</output></span>
-          <input data-offer-lock-blur aria-label={offerLockText(locale, 'blur')} type="range" min="0" max="20" value={value.lock?.blurPx ?? 5} onChange={event => onChange({...value, lock: {blurPx: Number(event.target.value)}})} />
-        </label></div>}
-      </div>
-      {!display?.showLockedProductInfo && /^#[0-9a-f]{6}(ff)?$/i.test(value.colors?.lockedBackground ?? '#eeeeee80') && <small>{offerLockText(locale, 'opaque')}</small>}
+      {cardLayout !== 'tiered' && <div className={local.displayControls} data-offer-display-controls>
+        <label className={`${local.carousel} ${offerStyles.check}`}><input type="checkbox" data-offer-carousel checked={value.layout.mode === 'carousel'} onChange={event => changeLayout({ mode: event.target.checked ? 'carousel' : 'grid' })} />{text('carousel')}</label>
+      </div>}
       <div className={`${styles.styleFieldGrid} ${local.dimensions}`}>
         {cardLayout !== 'tiered' && (['columnGapPx', 'rowGapPx'] as const).map((key, i) => <label className={local.field} key={key}><span className={local.blurHeading}>{text(i ? 'rowGap' : 'columnGap')} <output>{value.layout[key]}px</output></span>
           <input aria-label={text(i ? 'rowGap' : 'columnGap')} type="range" min="0" max="128" value={value.layout[key]} onChange={(event) => changeLayout({ [key]: Number(event.target.value) })} />

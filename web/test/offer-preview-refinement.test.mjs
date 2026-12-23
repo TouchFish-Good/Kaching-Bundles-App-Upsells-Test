@@ -391,12 +391,12 @@ test('locked styles preserve transparent colors and hidden locked cards reappear
   p.selection.groups[0].cards[0].eligible=true;await render(OfferPreview,p);assert.equal(document.querySelector('article').style.display,'');
  }
 }));
-test('lock info switch hides blur control without discarding the selected blur',()=>harness(async({vite,render,change,click})=>{
- const {OfferStyleEditor}=await vite.ssrLoadModule('/src/prototype/OfferStyleEditor.tsx');let value=moduleFor('gifts',[]).style.desktop,display={showImage:true,labelPosition:'corner'};
- const props=()=>({kind:'gifts',locale:'en',value,display,onChange:v=>value=v,onDisplayChange:d=>display=d});
- await render(OfferStyleEditor,props());const controls=document.querySelector('[data-offer-display-controls]');assert.equal(controls.querySelectorAll('[role="switch"]').length,3);assert.equal(controls.children.length,4);assert.ok(controls.children[3].querySelector('[data-offer-lock-blur]'));assert.ok(controls.children[2].querySelector('[data-offer-show-locked-info]'));assert.ok(![...document.querySelectorAll('legend')].some(el=>el.textContent==='Locked appearance'));assert.equal(document.querySelector('[data-offer-lock-blur]').value,'5');await change(document.querySelector('[data-offer-lock-blur]'),'12');
- await click(document.querySelector('[data-offer-show-locked-info]'));await render(OfferStyleEditor,props());assert.equal(document.querySelector('[data-offer-lock-blur]'),null);assert.equal(value.lock.blurPx,12);
- await click(document.querySelector('[data-offer-show-locked-info]'));await render(OfferStyleEditor,props());assert.equal(document.querySelector('[data-offer-lock-blur]').value,'12');
+test('style display controls retain carousel and leave lock visibility and blur in settings',()=>harness(async({vite,render,click})=>{
+ const {OfferStyleEditor}=await vite.ssrLoadModule('/src/prototype/OfferStyleEditor.tsx');let value=moduleFor('gifts',[]).style.desktop;value.lock={blurPx:12};
+ const props=()=>({kind:'gifts',locale:'en',value,onChange:v=>value=v});
+ await render(OfferStyleEditor,props());const controls=document.querySelector('[data-offer-display-controls]');assert.equal(controls.querySelectorAll('[role="switch"]').length,0);assert.equal(controls.children.length,1);assert.equal(controls.querySelector('[data-offer-carousel]').type,'checkbox');assert.equal(document.querySelector('[data-offer-show-locked-info], [data-offer-hide-locked], [data-offer-lock-blur]'),null);
+ await click(document.querySelector('[data-offer-carousel]'));assert.equal(value.layout.mode,'carousel');assert.equal(value.lock.blurPx,12);
+ value.layout.cardLayout='tiered';await render(OfferStyleEditor,props());assert.equal(document.querySelector('[data-offer-display-controls]'),null);assert.equal(value.lock.blurPx,12);
 }));
 test('retained stale preview metadata cannot authorize an offer quote',()=>harness(async({vite,render})=>{
  const {useOfferSelection}=await vite.ssrLoadModule('/src/prototype/offer-selection.ts');let selection;

@@ -461,6 +461,9 @@
 
 .moduleSettings { display: grid; gap: 14px; margin: 14px 0; }
 .moduleSettingsRow { align-items: center; display: grid;grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.moduleSettingsRow.moduleSettingsFullRow { grid-template-columns: minmax(0, 1fr); }
+.moduleBlurHeading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.moduleBlur input[type="range"] { width: 100%; min-width: 0; height: 20px; margin: 0; padding: 0; border: 0; background: transparent; accent-color: #000; }
 .moduleSettingsRow > label { flex: 1; }
 .moduleSettingsRow .badgePositions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
 .moduleSettingsRow .badgePositions > div { display: flex; flex-wrap: wrap; gap: 10px; }

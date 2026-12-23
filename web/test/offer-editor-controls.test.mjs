@@ -148,7 +148,7 @@ test('trigger presets preserve tier identifiers containing colons and Custom rem
   assert.deepEqual(current.tierIds, ['gid:bar:four', 'gid:bar:one']);
 }));
 
-test('style device buttons live in module header, edit devices independently and hide with Settings or collapse', () => harness(async ({ vite, render, click, change }) => {
+test('header device buttons serve settings and styles independently and hide on collapse', () => harness(async ({ vite, render, click, change }) => {
   const { OfferModulePanel } = await vite.ssrLoadModule('/src/prototype/OfferModulePanel.tsx');
   const shared = (await vite.ssrLoadModule('/src/pages/quantity-breaks.module.css')).default;
   let current = defaultOfferModule('gifts');
@@ -174,7 +174,8 @@ test('style device buttons live in module header, edit devices independently and
   assert.equal(current.style.mobile.typography.sectionTitle.sizePx, 23);
   assert.equal(current.style.desktop.typography?.sectionTitle?.sizePx ?? 16, desktopSize);
   await click(document.querySelector('[role="tab"][id$="settings-tab"]'));
-  assert.equal(header().querySelector('[role="group"]'), null);
+  assert.ok(header().querySelector('[role="group"]'));
+  assert.equal(document.querySelector('[data-offer-lock-blur]').value,'5');
   await click(document.querySelector('[role="tab"][id$="style-tab"]'));
   await click(document.querySelector('[aria-expanded]'));
   assert.equal(header().querySelector('[role="group"]'), null);
@@ -265,6 +266,26 @@ test('module primary controls share a row with Add products and bundle mode uses
       assert.equal(current.selectionMode, 'single');
     }
   }
+}));
+
+test('visibility and blur settings follow device selection while carousel remains in styles',()=>harness(async({vite,render,click,change})=>{
+ const {OfferModulePanel}=await vite.ssrLoadModule('/src/prototype/OfferModulePanel.tsx');
+ for(const kind of ['gifts','bundles']){
+  let current=defaultOfferModule(kind);current.style.mobile.layout.mode='carousel';current.style.desktop.lock={blurPx:8};current.style.mobile.lock={blurPx:11};
+  function Form(){const [value,setValue]=React.useState(current);current=value;return React.createElement(OfferModulePanel,{kind,value,onChange:setValue,tiers,locale:'en',fetcher:fetch,currencyCode:'USD',onDraftError(){}});}
+  await render(Form,{key:kind});await click(document.querySelector('[aria-expanded]'));
+  const settings=document.querySelector('[data-offer-module-display]');
+  const boxes=settings.querySelectorAll('input[type="checkbox"]');assert.equal(boxes.length,3);
+  assert.equal(boxes[1].hasAttribute('data-offer-hide-locked'),true);assert.equal(boxes[2].hasAttribute('data-offer-show-locked-info'),true);
+  assert.equal(settings.querySelector('[role="switch"], [data-offer-carousel]'),null);
+  const row=settings.querySelector('[data-offer-settings-row="locked-info"]');assert.equal(row.children.length,1);assert.equal(row.querySelector('input').type,'checkbox');
+  assert.equal(settings.querySelector('[data-offer-lock-blur]').value,'8');
+  await click(boxes[1]);await click(boxes[2]);assert.equal(current.display.hideUntilUnlocked,true);assert.equal(current.display.showLockedProductInfo,true);assert.equal(current.display.showImage,true);assert.equal(settings.querySelector('[data-offer-lock-blur]'),null);
+  await click(document.getElementById(`offer-${kind}-style-tab`));const style=document.querySelector('[role="tabpanel"]');assert.equal(style.querySelector('[data-offer-hide-locked], [data-offer-show-locked-info], [role="switch"]'),null);
+  const carousel=style.querySelector('[data-offer-carousel]');assert.equal(carousel.type,'checkbox');assert.equal(carousel.checked,false);await click(carousel);assert.equal(current.style.desktop.layout.mode,'carousel');await click(carousel);assert.equal(current.style.desktop.layout.mode,'grid');assert.equal(current.style.mobile.layout.mode,'carousel');assert.equal(style.querySelector('[data-offer-lock-blur]'),null);
+  await click(document.getElementById(`offer-${kind}-settings-tab`));await click(document.querySelector('[data-offer-show-locked-info]'));assert.equal(document.querySelector('[data-offer-lock-blur]').value,'8');await change(document.querySelector('[data-offer-lock-blur]'),'12');assert.equal(current.style.desktop.lock.blurPx,12);assert.equal(current.style.mobile.lock.blurPx,11);
+  await click(document.querySelector('header [role="group"] button:last-child'));assert.equal(document.querySelector('[data-offer-lock-blur]').value,'11');assert.equal(current.display.hideUntilUnlocked,true);
+ }
 }));
 
 test('gift label controls insert only the three supported variables and preserve merchant text',()=>harness(async({vite,render,click})=>{

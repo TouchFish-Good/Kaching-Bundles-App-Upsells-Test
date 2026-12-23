@@ -1010,11 +1010,11 @@ label:has(:global(input#schedule-never-expires)) input { cursor:pointer; }
 .storefront .imageTileBlank{display:block;width:var(--variant-tile-size);height:var(--variant-tile-size);max-width:100%;border-radius:var(--variant-tile-radius,6px);background:transparent}
 .storefront .colorTile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;width:max-content;min-width:calc(var(--variant-tile-size,48px) + 2px);min-height:0;padding:1px;border-radius:var(--variant-tile-radius,6px);text-align:center;line-height:1.25}
 .storefront .colorTile i{display:block;width:var(--variant-tile-size,48px);height:var(--variant-tile-size,48px);max-width:100%;border-radius:var(--variant-tile-radius,6px)}
-.collectionConflictNotice{position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;background:#f7f8fb;color:#242833;font-size:13px;line-height:1.45;font-weight:600;padding:5px 32px 0 !important;box-shadow:0 0 7px 5px rgb(247,248,251),0 0 14px 10px rgb(247 248 251 / 66%),0 0 20px 15px rgb(247 248 251 / 33%);}
+.collectionConflictNotice{position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;background: linear-gradient(to bottom, #f7f8fb, #fff);color:#242833;font-size:13px;line-height:1.45;font-weight:600;padding:5px 32px 0 !important;}
 .subscriptionNoticeCopy{display:flex;flex-wrap:wrap;gap:4px 16px;min-width:0;}
 .subscriptionNoticeCopy strong{color:#e11d48;font-weight:700;font-size:15px;}
 .collectionConflictNotice>.button{flex:none;}
-.subscriptionNoticeUrgent{background:#ffd9d9;color:red;box-shadow: 0px 0px 7px 5px rgb(255 217 217), 0px 0px 14px 10px rgb(255 217 217 / 66%), 0px 0px 20px 15px rgb(255 217 217 / 33%);}
+.subscriptionNoticeUrgent{color:red;}
 .collectionIssueNotice{display:block;background:#ffd9d9;color:#000}
 @media(max-width:560px){.collectionConflictNotice{flex-wrap:wrap}.collectionConflictNotice>.button{margin-left:auto}}
 .storefront .slotControls .swatchButton:disabled{color:#8b8b8b;border-color:#e5e9e7;background:#f5f6f5;cursor:not-allowed;text-decoration:line-through}

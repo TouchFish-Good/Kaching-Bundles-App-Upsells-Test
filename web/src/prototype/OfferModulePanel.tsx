@@ -26,6 +26,7 @@ import { ProductSoldOutBadge } from "./ProductSoldOutBadge";
 import { OfferTriggerEditor } from "./OfferTriggerEditor";
 import { OfferStyleEditor } from "./OfferStyleEditor";
 import { offerText, unpublishedProductLabel } from "./offer-messages";
+import { offerLockText } from "./offer-lock-messages";
 import { offerRefinementText, offerGiftLabelVariables, offerBundleLabelVariables, offerBundleDiscountTypeTitle } from "./offer-ui-copy";
 import { formatMoneyInput, parseMoney } from "./money";
 import { campaignText } from "./campaign-editor-messages";
@@ -293,7 +294,7 @@ export function OfferModulePanel({
   };
   const tieredGifts = kind === "gifts" && value.style[device].layout.cardLayout === "tiered";
   const labelPositionControl = tieredGifts ? null : (
-            <div className={`${shared.styleBadgePosition} ${styles.badgePositions}`}><span>{text("labelPosition")}</span><div>
+            <div className={`${shared.styleBadgePosition} ${styles.badgePositions}`} data-offer-label-position><span>{text("labelPosition")}</span><div>
               {(["corner", "below_title"] as const).map(position => <label key={position}><input type="radio" name={`${kind}-badge-position`} checked={(value.display?.labelPosition ?? "corner") === position} onChange={() => onChange({ ...value, display: { showImage: true, ...value.display, labelPosition: position } })} />{offerRefinementText(locale, position === "below_title" ? "belowTitle" : kind === "gifts" ? "giftBorder" : "bundleCorner")}</label>)}
             </div></div>
   );
@@ -315,6 +316,9 @@ export function OfferModulePanel({
         {text(mode)}
       </label>)}</div>
     </div>
+  );
+  const hideLockedControl = (
+    <label className={styles.check}><input type="checkbox" data-offer-hide-locked checked={value.display?.hideUntilUnlocked ?? false} onChange={event => onChange({ ...value, display: { showImage: true, labelPosition: "corner", ...value.display, hideUntilUnlocked: event.target.checked } })} />{offerLockText(locale, "hide")}</label>
   );
   return (
     <section className={styles.panel} data-offer-panel={kind} id={`offer-${kind}-panel`} tabIndex={-1} onFocus={event => { if (event.target === event.currentTarget) setExpanded(true); }}>
@@ -339,7 +343,7 @@ export function OfferModulePanel({
           )}
           <span>{title}</span>
         </button>
-        {expanded && tab === "style" && <div className={shared.styleDeviceToggle} role="group" aria-label={`${title} ${text("style")}`}>
+        {expanded && <div className={shared.styleDeviceToggle} role="group" aria-label={`${title} ${ct(tab)}`}>
           <button type="button" aria-pressed={device === "desktop"} onClick={() => setDevice("desktop")}>PC</button>
           <button type="button" aria-pressed={device === "mobile"} onClick={() => setDevice("mobile")}>Mobile</button>
         </div>}
@@ -365,14 +369,24 @@ export function OfferModulePanel({
 
           <div data-offer-module-display={kind} className={styles.moduleSettings}>
             <div className={styles.moduleSettingsRow} data-offer-settings-row="primary">
-              <div className={styles.moduleProductPicker}>{addProductsControl}</div>
+              <div className={styles.moduleProductPicker} data-offer-settings-control="products">{addProductsControl}</div>
               {kind === "gifts" ? labelPositionControl : selectionControl}
             </div>
             <div className={styles.moduleSettingsRow} data-offer-settings-row="display">
-            <label className={styles.check}><input type="checkbox" checked={value.display?.showImage ?? true} onChange={event => onChange({ ...value, display: { labelPosition: "corner", ...value.display, showImage: event.target.checked } })} />{text("showImage")}</label>
+            <label className={styles.check}><input type="checkbox" data-offer-show-image checked={value.display?.showImage ?? true} onChange={event => onChange({ ...value, display: { labelPosition: "corner", ...value.display, showImage: event.target.checked } })} />{text("showImage")}</label>
 
-              {kind === "bundles" && labelPositionControl}
+              {kind === "bundles" ? labelPositionControl : hideLockedControl}
             </div>
+            {kind === "bundles" && <div className={styles.moduleSettingsRow} data-offer-settings-row="visibility">{hideLockedControl}</div>}
+            <div className={`${styles.moduleSettingsRow} ${styles.moduleSettingsFullRow}`} data-offer-settings-row="locked-info">
+              <label className={styles.check}><input type="checkbox" data-offer-show-locked-info checked={value.display?.showLockedProductInfo ?? false} onChange={event => onChange({ ...value, display: { showImage: true, labelPosition: "corner", ...value.display, showLockedProductInfo: event.target.checked } })} />{offerLockText(locale, "showInfo")}</label>
+            </div>
+            {!value.display?.showLockedProductInfo && <div className={`${styles.moduleSettingsRow} ${styles.moduleSettingsFullRow}`} data-offer-settings-row="blur">
+              <label className={styles.moduleBlur}><span className={styles.moduleBlurHeading}>{offerLockText(locale, "blur")} <output>{value.style[device].lock?.blurPx ?? 5}px</output></span>
+                <input data-offer-lock-blur aria-label={offerLockText(locale, "blur")} type="range" min="0" max="20" value={value.style[device].lock?.blurPx ?? 5} onChange={event => onChange({ ...value, style: { ...value.style, [device]: { ...value.style[device], lock: { blurPx: Number(event.target.value) } } } })} />
+              </label>
+              {/^#[0-9a-f]{6}(ff)?$/i.test(value.style[device].colors?.lockedBackground ?? "#eeeeee80") && <small>{offerLockText(locale, "opaque")}</small>}
+            </div>}
           </div>
           {loadError && (
             <p role="alert">
@@ -541,8 +555,6 @@ export function OfferModulePanel({
               kind={kind}
               locale={locale}
               value={value.style[device]}
-              display={value.display}
-              onDisplayChange={display => onChange({...value, display})}
               onChange={(s) =>
                 onChange({ ...value, style: { ...value.style, [device]: s }, ...(kind === "gifts" && s.layout.cardLayout === "tiered" ? { display: { showImage: true, ...value.display, labelPosition: "below_title" } } : {}) })
               }

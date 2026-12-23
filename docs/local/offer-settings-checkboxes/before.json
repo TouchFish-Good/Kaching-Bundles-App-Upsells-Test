@@ -1,0 +1,22 @@
+[
+  {
+    "width": 1440,
+    "kind": "gifts",
+    "phase": "before"
+  },
+  {
+    "width": 1440,
+    "kind": "bundles",
+    "phase": "before"
+  },
+  {
+    "width": 390,
+    "kind": "gifts",
+    "phase": "before"
+  },
+  {
+    "width": 390,
+    "kind": "bundles",
+    "phase": "before"
+  }
+]
