@@ -441,6 +441,7 @@
 .collectionPriorityGuard { background:linear-gradient(180deg,#c6ffe6,#fff 43%); color:#000; text-align:center; align-content:center; }
 .collectionPriorityGuard>div { width:100%; }
 .collectionPriorityGuard>div>b,.collectionPriorityGuard .coverageConflictTable th,.collectionPriorityGuard .coverageConflictTable td { color:#000; }
+.coverageDetailsButton { display:block; margin:8px auto 0; border:1px solid currentColor; border-radius:6px; padding:7px 12px; color:inherit; background:transparent; font:inherit; font-size:12px; font-weight:700; cursor:pointer; }
 .tierEditor,.tierEditRow { border-color:#e2e2e7; }
 .tierEditRow { background:#fff; grid-template-columns:68px minmax(96px,.9fr) minmax(160px,1.45fr) minmax(118px,max-content); align-items:end; }
 .tierEditRow label:nth-child(5) { grid-column:2 / 4; }

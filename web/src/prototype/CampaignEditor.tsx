@@ -31,6 +31,7 @@ import { offerValidationMessage } from './offer-validation-messages';
 import { TierDeleteDialog } from './TierDeleteDialog';
 import { CampaignProductPicker, productPickerLabels, type Product } from './CampaignProductPicker';
 import { CampaignCollectionPicker } from './CampaignCollectionPicker';
+import { SelectionDialog } from './SelectionDialog';
 import { toDateTimeInput, fromDateTimeInput } from "./campaign-datetime";
 import { DateTimeInput } from './DateTimeInput';
 import { getEnabledCombinationTypes, getSpecifiedMarketCombinationRows } from './combination-policy';
@@ -157,11 +158,13 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
   const [checkState, setCheckState] = useState<"idle" | "checking" | "clear" | "conflict" | "unverified" | "empty">("idle");
   const [coverageConflicts, setCoverageConflicts] = useState<CampaignCoverage['conflicts']>([]);
   const [priorityNotices, setPriorityNotices] = useState<CollectionPriorityNotice[]>([]);
+  const [coverageDetails, setCoverageDetails] = useState<'priority' | null>(null);
   const coverageController = useRef<AbortController | null>(null);
   useEffect(() => () => coverageController.current?.abort(), []);
   const resetCoverage = () => {
     coverageController.current?.abort();
     coverageController.current = null;
+    setCoverageDetails(null);
     setCheckState('idle');
     setCoverageConflicts([]);
     setPriorityNotices([]);
@@ -492,6 +495,9 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
     const ids = kind === 'collections' ? selectedCollectionIds : selectedProductIds;
     if (ids.length) void checkOverlap({ kind, ids });
   };
+  const coverageDetailsButton = (count: number) => i18n.language?.toLowerCase().startsWith('zh') ? `查看详情（${count}）` : `View details (${count})`;
+  const conflictTable = (rows: CampaignCoverage['conflicts']) => <div className={styles.coverageConflictTable}><table><thead><tr><th scope="col">{ct('conflictActivityName')}</th><th scope="col">{ct('conflictDiscountName')}</th><th scope="col">{ct(rows.every((conflict) => conflict.type === 'collections') ? 'conflictCollectionName' : 'conflictProductName')}</th></tr></thead><tbody>{rows.map((conflict) => <tr key={`${conflict.campaignId}:${conflict.itemId}`}><td>{conflict.campaignName}</td><td>{conflict.discountName}</td><td>{conflict.itemName}</td></tr>)}</tbody></table></div>;
+  const priorityTable = (rows: CollectionPriorityNotice[]) => <div className={styles.coverageConflictTable}><table><thead><tr><th scope="col">{ct('conflictActivityName')}</th><th scope="col">{ct('conflictDiscountName')}</th><th scope="col">{ct('conflictProductName')}</th></tr></thead><tbody>{rows.map((notice) => <tr key={`${notice.productTitle}:${notice.campaignName}`}><td>{notice.campaignName}</td><td>{notice.discountName}</td><td>{notice.productTitle}</td></tr>)}</tbody></table></div>;
   const save = async (intent: 'draft' | 'publish' | 'update' = campaign ? 'update' : 'publish') => {
     if (saving) return;
     setSubmitted(true);
@@ -600,8 +606,8 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
     <div className={styles.editorContent}>
       <div className={styles.editorFormColumn}>
       <EditorPanel title={ct('productScope')} icon={Tag} initiallyOpen panelRef={scopeRef} headerAction={<button type="button" onClick={() => { if (scopeRef.current) scopeRef.current.open = true; void checkOverlap(); }} disabled={checkState === 'checking'}>{ct(checkState === 'checking' ? 'checking' : 'checkCoverage')}</button>}>
-        {checkState !== 'idle' && <div className={`${styles.overlapGuard} ${checkState === "clear" || checkState === "conflict" ? styles.overlapClear : ""} ${checkState === "conflict" ? styles.overlapConflict : ""}`} aria-live="polite"><div><b>{checkState === 'empty' ? collectionScopeText(i18n.language, 'empty') : ct(checkState === "clear" ? 'coverageClear' : checkState === "conflict" ? (coverageConflicts.every((conflict) => conflict.type === 'collections') ? 'coverageConflictCollectionsTitle' : 'coverageConflictProductsTitle') : checkState === "unverified" ? 'coverageUnverified' : checkState === "checking" ? 'checking' : 'checkCoverage')}</b>{checkState === "conflict" ? <div className={styles.coverageConflictTable}><table><thead><tr><th scope="col">{ct('conflictActivityName')}</th><th scope="col">{ct('conflictDiscountName')}</th><th scope="col">{ct(coverageConflicts.every((conflict) => conflict.type === 'collections') ? 'conflictCollectionName' : 'conflictProductName')}</th></tr></thead><tbody>{coverageConflicts.map((conflict) => <tr key={`${conflict.campaignId}:${conflict.itemId}`}><td>{conflict.campaignName}</td><td>{conflict.discountName}</td><td>{conflict.itemName}</td></tr>)}</tbody></table></div> : checkState === 'empty' ? <p>{collectionScopeText(i18n.language, 'activateBlocked')}</p> : null}</div></div>}
-        {priorityNotices.length > 0 && <div className={`${styles.overlapGuard} ${styles.collectionPriorityGuard}`} aria-live="polite"><div><b>{ct('collectionPriorityNotice')}</b><div className={styles.coverageConflictTable}><table><thead><tr><th scope="col">{ct('conflictActivityName')}</th><th scope="col">{ct('conflictDiscountName')}</th><th scope="col">{ct('conflictProductName')}</th></tr></thead><tbody>{priorityNotices.map((notice) => <tr key={`${notice.productTitle}:${notice.campaignName}`}><td>{notice.campaignName}</td><td>{notice.discountName}</td><td>{notice.productTitle}</td></tr>)}</tbody></table></div></div></div>}
+        {checkState !== 'idle' && <div className={`${styles.overlapGuard} ${checkState === "clear" || checkState === "conflict" ? styles.overlapClear : ""} ${checkState === "conflict" ? styles.overlapConflict : ""}`} aria-live="polite"><div><b>{checkState === 'empty' ? collectionScopeText(i18n.language, 'empty') : ct(checkState === "clear" ? 'coverageClear' : checkState === "conflict" ? (coverageConflicts.every((conflict) => conflict.type === 'collections') ? 'coverageConflictCollectionsTitle' : 'coverageConflictProductsTitle') : checkState === "unverified" ? 'coverageUnverified' : checkState === "checking" ? 'checking' : 'checkCoverage')}</b>{checkState === "conflict" ? conflictTable(coverageConflicts) : checkState === 'empty' ? <p>{collectionScopeText(i18n.language, 'activateBlocked')}</p> : null}</div></div>}
+        {priorityNotices.length > 0 && <div className={`${styles.overlapGuard} ${styles.collectionPriorityGuard}`} aria-live="polite"><div><b>{ct('collectionPriorityNotice')}</b>{priorityNotices.length > 5 ? <button type="button" className={styles.coverageDetailsButton} onClick={() => setCoverageDetails('priority')}>{coverageDetailsButton(priorityNotices.length)}</button> : priorityTable(priorityNotices)}</div></div>}
         <div className={styles.scopeOptions}>{(["Specific products", "Product collections"] as const).map((option) => <label key={option}><input type="radio" name="campaign-scope" checked={scope === option} onChange={() => changeScopeKind(option)} />{ct(({ 'Specific products': 'specificProducts', 'Product collections': 'productCollections' } as const)[option])}</label>)}</div>
             {scope === 'Specific products' && <CampaignProductPicker fetcher={fetcher} selectedIds={selectedProductIds} onChange={(ids) => changeScopeSelection('products', ids)} locale={i18n.language ?? 'en'} mode="dialog" />}
         {scope === 'Product collections' && <CampaignCollectionPicker fetcher={fetcher} selectedIds={selectedCollectionIds} onChange={(ids) => changeScopeSelection('collections', ids)} locale={i18n.language ?? 'en'} mode="dialog" />}
@@ -670,6 +676,7 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
     </div>
     {pendingDeleteId && <TierDeleteDialog title={ct('deleteTierTitle')} body={ct('deleteTierBody').replace('{tier}', tiers.find((tier) => tier.tierId === pendingDeleteId)?.label || ct('offerBar'))} cancelLabel={ct('cancelDeleteTier')} confirmLabel={ct('confirmDeleteTier')} onCancel={() => setPendingDeleteId(null)} onConfirm={confirmDeleteTier} returnFocus={deleteTriggerRef.current} />}
     {!app && dirty && <div className={styles.editorSaveBar} role="status"><Button type="button" variant="secondary" onClick={requestExit} disabled={saving}>{saveBarCopy.exit}</Button><Button type="button" onClick={() => { void save(campaign ? 'update' : 'publish'); }} disabled={saving}>{saving ? `${saveBarFinishText}...` : saveBarFinishText}</Button></div>}
+    {coverageDetails && <SelectionDialog ariaLabel={ct('collectionPriorityNotice')} title={ct('collectionPriorityNotice')} closeLabel={t('cancel')} onClose={() => setCoverageDetails(null)} footer={<button type="button" data-dialog-autofocus onClick={() => setCoverageDetails(null)}>{t('cancel')}</button>}>{priorityTable(priorityNotices)}</SelectionDialog>}
     {exitConfirmationOpen && <BridgeConfirmation title={saveBarCopy.leaveTitle} content={saveBarCopy.leaveBody} type="confirm" onCancel={() => setExitConfirmationOpen(false)} onConfirm={confirmExit} fallback={<div className={styles.modalScrim} role="presentation"><div className={styles.modal} role="dialog" aria-modal="true" aria-labelledby="exit-editor-title"><h2 id="exit-editor-title">{saveBarCopy.leaveTitle}</h2><p>{saveBarCopy.leaveBody}</p><div><Button type="button" variant="secondary" onClick={() => setExitConfirmationOpen(false)}>{saveBarCopy.cancel}</Button><Button type="button" variant="danger" onClick={confirmExit}>{saveBarCopy.leave}</Button></div></div></div>} />}
   </form>;
 }

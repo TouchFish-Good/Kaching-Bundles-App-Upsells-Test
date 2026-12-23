@@ -2255,3 +2255,9 @@ Removed theme refresh after merchant-only source updates. Successful response st
 - 指定商品优先提示和商品／分类冲突提示使用相同的 `.overlapGuard` 内部结构，只保留背景与文字颜色差异。
 - 分类覆盖检查等待覆盖接口返回后再一次性显示优先提示，避免检查中先显示优先提示、随后再显示冲突框的闪烁。
 - 相关自动覆盖回归 11/11 通过，TypeScript 检查通过。本批尚未提交、推送或部署。拟提交：`fix: align priority coverage notice rendering`。
+
+### 2026-12-16 覆盖冲突详情超过5条时改用弹窗
+
+- 商品／商品分类冲突始终直接显示完整表格；只有指定商品优先提示超过5条时才显示“查看详情（数量）”按钮，点击后在弹窗查看完整表格。
+- 两类详情分别独立控制，关闭范围或重新检查会关闭详情弹窗。相关自动覆盖测试 11/11 通过，TypeScript 检查通过。
+- 本批尚未提交、推送或部署。拟提交：`feat: open large coverage details in dialog`。
