@@ -431,7 +431,7 @@
 .selectedProduct { background:#f6f6f8; border-color:#dedee4; }
 .scopeOptions input,.exclude input { accent-color:var(--accent); }
 .overlapClear { background:#f1fbf6; }
-.overlapClear.overlapConflict {background:linear-gradient(180deg, #ffa7b8,#fff 43%); color: #e11d48; text-align: center;}
+.overlapClear.overlapConflict {background:linear-gradient(180deg, #ffa7b8,#fff 43%); color: #e11d48; text-align: center; align-content: center;}
 .overlapClear.overlapConflict >div {width: 100%;}
 .coverageConflictTable { width:100%; min-width:0; overflow-x:auto; margin-top:8px; }
 .coverageConflictTable table { width:100%; min-width:300px; border-collapse:collapse; font-size:12px; }
