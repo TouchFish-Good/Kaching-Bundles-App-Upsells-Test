@@ -114,7 +114,7 @@ export function CampaignCollectionPicker({ fetcher, selectedIds, onChange, local
       {listContent}
     </SelectionDialog>}
     {viewingSelected && <SelectionDialog ariaLabel={copy.selectedTitle} title={copy.selectedTitle} closeLabel={copy.close} onClose={() => setViewingSelected(false)} footer={<button type="button" data-dialog-autofocus onClick={() => setViewingSelected(false)}>{copy.close}</button>}>
-      <SelectorListHeader locale={locale} kind="collections" single /><ul className={styles.selectorResults}>{selectedItems.map((item) => <li key={item.id} className={styles.selectedCollectionRow} data-collection-row><div>{item.imageUrl ? <img src={item.imageUrl} alt="" /> : <span className={styles.selectorImageFallback} aria-hidden="true" />}{title(item)}</div>{kind(item)}{count(item)}<button type="button" aria-label={`${copy.remove} ${item.title}`} onClick={() => remove(item.id)}><X size={16} aria-hidden="true" /></button></li>)}</ul>
+      <SelectorListHeader locale={locale} kind="collections" single /><ul className={styles.selectorResults}>{selectedItems.map((item) => <li key={item.id} className={styles.selectedCollectionRow} data-collection-row data-coverage-conflict={conflictIds.includes(item.id) || undefined}><div>{item.imageUrl ? <img src={item.imageUrl} alt="" /> : <span className={styles.selectorImageFallback} aria-hidden="true" />}{title(item)}</div>{kind(item)}{count(item)}<button type="button" aria-label={`${copy.remove} ${item.title}`} onClick={() => remove(item.id)}><X size={16} aria-hidden="true" /></button></li>)}</ul>
     </SelectionDialog>}
   </div>;
 }

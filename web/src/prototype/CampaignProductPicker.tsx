@@ -143,7 +143,7 @@ export function CampaignProductPicker({ fetcher, selectedIds, onChange, locale, 
     </SelectionDialog>}
     {viewingSelected && <SelectionDialog portal={inlineTrigger} ariaLabel={copy.selectedTitle} title={copy.selectedTitle} closeLabel={copy.close} onClose={() => setViewingSelected(false)} footer={<button type="button" data-dialog-autofocus onClick={() => setViewingSelected(false)}>{copy.close}</button>}>
       {selectedLoadError && <p role="alert">{copy.failed} <button type="button" onClick={() => setSelectedRetry((count) => count + 1)}>{copy.retry}</button></p>}
-      <SelectorListHeader locale={locale} single /><ul className={styles.selectorResults}>{selectedItems.map((item) => <li key={item.id}><div>{item.imageUrl ? <img src={item.imageUrl} alt="" /> : <span className={styles.selectorImageFallback} aria-hidden="true" />}<span>{productTitle(item)}</span></div><button type="button" aria-label={`${copy.remove} ${item.title}`} onClick={() => remove(item.id)}><X size={16} aria-hidden="true" /></button></li>)}</ul>
+      <SelectorListHeader locale={locale} single /><ul className={styles.selectorResults}>{selectedItems.map((item) => <li key={item.id} data-coverage-conflict={conflictIds.includes(item.id) || undefined}><div>{item.imageUrl ? <img src={item.imageUrl} alt="" /> : <span className={styles.selectorImageFallback} aria-hidden="true" />}<span>{productTitle(item)}</span></div><button type="button" aria-label={`${copy.remove} ${item.title}`} onClick={() => remove(item.id)}><X size={16} aria-hidden="true" /></button></li>)}</ul>
     </SelectionDialog>}
   </Container>;
 }

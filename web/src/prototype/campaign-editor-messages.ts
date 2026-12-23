@@ -375,7 +375,7 @@ const collectionPriorityNoticeMessages: Record<keyof typeof values, string> = {
   sv: 'Följande produkter omfattas redan av aktiviteter för specifika produkter. Regeln för specifika produkter har företräde.',
   tr: 'Aşağıdaki ürünler zaten belirli ürün etkinlikleri kapsamındadır. Belirli ürün kuralı önceliklidir.',
   'pt-BR': 'Os produtos a seguir já estão cobertos por atividades de produtos específicos. A regra de produto específico tem prioridade.',
-  'zh-Hans': '以下商品已在指定商品活动，指定商品规则优先。',
+  'zh-Hans': '商品已在指定商品活动，按指定商品的折扣规则优先。',
   'zh-Hant': '以下商品已在指定商品活動，指定商品規則優先。',
 };
 const bundleDiscountMessages = {

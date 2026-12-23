@@ -2272,3 +2272,8 @@ Removed theme refresh after merchant-only source updates. Successful response st
 
 - 覆盖冲突接口返回的商品或分类 ID 传入对应选择器，只有 `data-coverage-conflict="true"` 的已选行和结果行使用冲突渐变背景；未冲突行保持原样。
 - 商品和分类选择器均已支持冲突 ID 标记，相关选择器与自动覆盖回归通过，TypeScript 检查通过。本批尚未提交、推送或部署。拟提交：`fix: highlight only conflicting scope items`。
+
+### 2026-12-16 已选商品／分类弹窗同步冲突背景
+
+- “查看已选商品／分类”弹窗中的实际冲突行也添加冲突标记，与主选择列表和已选列表保持相同背景。
+- 优先提示文案更新为“商品已在指定商品活动，按指定商品的折扣规则优先。”相关选择器测试 14/14 通过，TypeScript 检查通过。本批尚未提交、推送或部署。拟提交：`fix: mark conflicting items in selected dialogs`。
