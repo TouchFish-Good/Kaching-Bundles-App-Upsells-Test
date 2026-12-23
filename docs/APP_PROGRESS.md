@@ -2243,3 +2243,9 @@ Removed theme refresh after merchant-only source updates. Successful response st
 - 检查中状态统一显示“检查商品范围中...”并同步英语文案 `Checking product coverage...`。
 - 移除旧的“启用前需验证商品范围。”文案，避免检查中同时显示两条说明。
 - 相关测试 15/15 通过，web 生产构建通过。拟提交：`fix: clarify coverage checking status`。
+
+### 2026-12-16 拆分指定商品优先提示与商品范围冲突框
+
+- 指定商品优先提示与商品／分类范围冲突提示拆成两个独立 `.overlapGuard`；优先提示框使用 `linear-gradient(180deg,#c6ffe6,#fff 43%)`，黑色文字。
+- 商品／分类冲突框继续保留原冲突样式和三列表格。相关自动覆盖回归 11/11 通过，TypeScript 检查通过。
+- 本批尚未提交、推送或部署。拟提交：`style: separate priority and scope conflict notices`。
