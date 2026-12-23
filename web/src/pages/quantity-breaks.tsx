@@ -547,6 +547,8 @@ export function Dashboard({ campaigns, onCreate, onEdit, onBatchAction, language
   const [setupGuideOpen, setSetupGuideOpen] = useState(false);
   const setupGuide = themeSetupGuideText(i18n.language);
   const wt = (key: Parameters<typeof workspaceText>[1], params: Record<string, string | number> = {}) => workspaceText(i18n.language, key, params);
+  const endedCampaignsLabel = i18n.language?.toLowerCase().startsWith('zh') ? `${wt('statusEnded')}的${wt('campaign')}` : `${wt('statusEnded')} campaigns`;
+  const [metricFilter, setMetricFilter] = useState<Campaign['listStatus'] | 'All'>('All');
   const count = (status: CampaignStatus) => campaigns.filter((campaign) => campaign.status === status).length;
   const listCampaigns = campaigns.map((campaign) => ({ ...campaign, listStatus: normalizedListStatus(campaign) }));
   return <div className={styles.homeContent}>
@@ -554,12 +556,12 @@ export function Dashboard({ campaigns, onCreate, onEdit, onBatchAction, language
     <header className={styles.homePageHeader}><div><h1>{t('campaignTitle')}</h1><p className={styles.feedbackContact}>{t('feedbackContact')}<a href="mailto:appideasbox@gmail.com">appideasbox@gmail.com</a></p></div><div className={styles.headerButtons}>{languageControl}{onRefresh && <button type="button" data-refresh-campaigns className={styles.translationRefreshButton} disabled={refreshing || loadState !== 'ready'} aria-busy={refreshing} aria-label={t('translationRefresh')} title={t('translationRefresh')} onClick={onRefresh}><RefreshCw size={14} aria-hidden="true" /><span>{t(refreshing ? 'translationRefreshing' : 'translationRefresh')}</span></button>}<button type="button" className={styles.themeSetupGuideButton} onClick={() => setSetupGuideOpen(true)}>{setupGuide.setupGuide}</button><Button disabled={loadState !== 'ready'} onClick={onCreate}>{t('createCampaign')}</Button></div></header>
     {loadState === 'loading' && <CampaignLoading />}
     {loadState === 'error' && <div role="alert"><p>{startupLoadError(i18n.language)}</p><Button onClick={onRetry}>{t('retry')}</Button></div>}
-    {loadState === 'ready' && <><section className={styles.overviewSurface} aria-label={t('overview')}><div className={styles.metricGrid}><Metric value={String(count("Active"))} label={wt('activeCampaigns')} detail={wt('currentlyRunning')} /><Metric value={String(count("Scheduled"))} label={wt('scheduledCampaigns')} detail={wt('startingLater')} /><Metric value={String(count("Paused"))} label={wt('pausedCampaigns')} detail={wt('notShownInStore')} /><Metric value={String(campaigns.length)} label={wt('allCampaigns')} detail={wt('includingDraftsEnded')} /></div></section>
-    <CampaignListBatchOnly campaigns={listCampaigns} onEdit={onEdit} onBatchAction={onBatchAction} /></>}
+    {loadState === 'ready' && <><section className={styles.overviewSurface} aria-label={t('overview')}><div className={styles.metricGrid}><Metric value={String(count("Active"))} label={wt('activeCampaigns')} onClick={() => setMetricFilter('Active')} /><Metric value={String(count("Scheduled"))} label={wt('scheduledCampaigns')} onClick={() => setMetricFilter('Scheduled')} /><Metric value={String(count("Ended"))} label={endedCampaignsLabel} detail={wt('notShownInStore')} onClick={() => setMetricFilter('Ended')} /><Metric value={String(campaigns.length)} label={wt('allCampaigns')} onClick={() => setMetricFilter('All')} /></div></section>
+    <CampaignListBatchOnly campaigns={listCampaigns} filterStatus={metricFilter} onEdit={onEdit} onBatchAction={onBatchAction} /></>}
     {setupGuideOpen && <ThemeSetupGuideDialog language={i18n.language} onClose={() => setSetupGuideOpen(false)} />}
   </div>;
 }
-function Metric({ value, label, detail }: { value: string; label: string; detail: string }) { return <div className={styles.metric}><span>{label}</span><small>{detail}</small><strong>{value}</strong></div>; }
+function Metric({ value, label, detail, onClick }: { value: string; label: string; detail?: string; onClick?: () => void }) { return <button type="button" className={`${styles.metric} ${onClick ? styles.metricClickable : ''}`} onClick={onClick}><span>{label}</span>{detail && <small>{detail}</small>}<strong>{value}</strong></button>; }
 
 function CombinationList({ campaign, text }: { campaign: Campaign; text: (key: Parameters<typeof campaignText>[1]) => string }) {
   const combinations = [
@@ -571,12 +573,13 @@ function CombinationList({ campaign, text }: { campaign: Campaign; text: (key: P
 }
 
 
-function CampaignListBatchOnly({ campaigns, onEdit, onBatchAction }: { campaigns: Campaign[]; onEdit: (campaign: Campaign) => void; onBatchAction: (ids: string[], action: 'activate' | 'pause' | 'delete') => Promise<void> }) {
+function CampaignListBatchOnly({ campaigns, filterStatus = 'All', onEdit, onBatchAction }: { campaigns: Campaign[]; filterStatus?: Campaign['listStatus'] | 'All'; onEdit: (campaign: Campaign) => void; onBatchAction: (ids: string[], action: 'activate' | 'pause' | 'delete') => Promise<void> }) {
   const { t, i18n } = useTranslation();
   const wt = (key: Parameters<typeof workspaceText>[1], params: Record<string, string | number> = {}) => workspaceText(i18n.language, key, params);
   const ct = (key: Parameters<typeof campaignText>[1]) => campaignText(i18n.language, key);
   const [query, setQuery] = useState('');
-  const [status, setStatus] = useState<Campaign['listStatus'] | 'All'>('All');
+  const [status, setStatus] = useState<Campaign['listStatus'] | 'All'>(filterStatus);
+  useEffect(() => setStatus(filterStatus), [filterStatus]);
   const [pageSize, setPageSize] = useState(20);
   const [page, setPage] = useState(1);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());

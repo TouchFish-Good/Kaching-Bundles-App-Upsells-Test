@@ -2277,3 +2277,13 @@ Removed theme refresh after merchant-only source updates. Successful response st
 
 - “查看已选商品／分类”弹窗中的实际冲突行也添加冲突标记，与主选择列表和已选列表保持相同背景。
 - 优先提示文案更新为“商品已在指定商品活动，按指定商品的折扣规则优先。”相关选择器测试 14/14 通过，TypeScript 检查通过。本批尚未提交、推送或部署。拟提交：`fix: mark conflicting items in selected dialogs`。
+
+### 2026-12-16 首页统计卡片改为已失效活动
+
+- 首页统计不再统计不存在的独立 Paused 状态，第三张卡片改为统计 `Ended` 活动。
+- 中文显示“已失效的活动”，说明仍为“不在店铺展示”。TypeScript 检查通过。本批尚未提交、推送或部署。拟提交：`fix: count ended campaigns in dashboard`。
+
+### 2026-12-16 首页统计卡片点击筛选活动列表
+
+- 四张 `.metric` 统计卡片改为可点击：生效中、待生效、已失效和全部活动分别切换下方对应列表筛选。
+- 筛选状态由首页统计卡片同步到活动列表，列表原有手动筛选仍可继续使用。TypeScript 检查通过。本批尚未提交、推送或部署。拟提交：`feat: filter campaigns from dashboard metrics`。
