@@ -2214,4 +2214,4 @@ Removed theme refresh after merchant-only source updates. Successful response st
 - 移除商品范围区域在尚未执行检查时显示的“检查商品覆盖范围／启用前需验证商品范围”提示。
 - 保留“检查商品覆盖范围”手动按钮，以及自动检查中的状态、无冲突、冲突、空分类和无法核验结果。
 - 自动检查行为、保存前检查和冲突三列表格未改变；新增覆盖回归 8/8 通过，TypeScript 检查和生产构建通过。
-- 本批尚未提交、推送或部署。拟提交：`style: hide idle coverage prompt`。
+- 已提交并推送测试分支 `ff882bd`，测试 Worker 版本 `5d33b9a2-85fb-47ea-bf0e-13a8d6c7cadd` 已部署到 `app-test.vswwy.cn`；健康接口 200，未授权覆盖接口 401，首页 200，缺失资源 404。
