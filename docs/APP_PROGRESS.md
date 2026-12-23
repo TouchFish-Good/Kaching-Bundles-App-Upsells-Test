@@ -2237,3 +2237,9 @@ Removed theme refresh after merchant-only source updates. Successful response st
 
 - 最终 CSS 提交 `f892df0` 已推送；测试 Worker 版本 `f49e4ca3-a458-4153-9b98-9032b531056f` 已部署。
 - 线上健康接口 200，未授权覆盖接口 401，首页 200；工作区 clean。
+
+### 2026-12-16 检查中状态文案修正
+
+- 检查中状态统一显示“检查商品范围中...”并同步英语文案 `Checking product coverage...`。
+- 移除旧的“启用前需验证商品范围。”文案，避免检查中同时显示两条说明。
+- 相关测试 15/15 通过，web 生产构建通过。拟提交：`fix: clarify coverage checking status`。

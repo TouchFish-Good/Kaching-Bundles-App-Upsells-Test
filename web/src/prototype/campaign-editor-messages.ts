@@ -393,7 +393,7 @@ const bundleDiscountMessages = {
 } as const;
 const supplementalValues: Record<keyof typeof values, readonly string[]> = {
   en: ['Edit campaign','Campaign cannot be saved yet','Enter a campaign name.','Each tier needs a positive whole-number quantity.','Tier quantities must be unique.','Add at least one quantity tier.','End date must follow the start date.',
-    'Product and collection selection requires a connected SHOPLINE catalog.','Check campaign coverage','Checking...','Campaign coverage conflict','Coverage cannot be verified','No conflicting campaign found','Product coverage must be verified before activation.',
+    'Product and collection selection requires a connected SHOPLINE catalog.','Check campaign coverage','Checking product coverage...','Campaign coverage conflict','Coverage cannot be verified','No conflicting campaign found','Checking product coverage...',
     'Resolve or verify product coverage before saving.','Combination controls are locked','Specified market amounts cannot combine with other discounts.','Market amounts','Automatic conversion uses the store amount and current SHOPLINE exchange rate.','Loading store markets...',
     'Market amounts are unavailable.','No markets are configured for this store.','Currency unavailable','Disabled','Amount mode','Auto-convert store amount','Specify market amount','Market amount',
     'Specified amounts are unavailable when region and market currencies differ.','At 4 items, the 3-item tier applies to all 4 until the next tier starts at 5.','This is a preview. SHOPLINE is the final calculation authority.','Untitled campaign','Scope','Tiers','Recommended','Combination','None','on','off'],
@@ -438,7 +438,7 @@ const supplementalValues: Record<keyof typeof values, readonly string[]> = {
     'Valores indisponíveis.','Nenhum mercado configurado.','Moeda indisponível','Desativado','Modo de valor','Conversão automática','Definir valor','Valor do mercado',
     'Valor específico indisponível com moedas diferentes.','Com 4 itens, a faixa de 3 vale para todos os 4 até a próxima.','Só prévia. SHOPLINE calcula o desconto final.','Campanha sem nome','Produtos','Faixas','Recomendado','Combinação','Nenhum','ligado','desligado'],
   'zh-Hans': ['编辑活动','活动暂时无法保存','请输入活动名称。','每档数量必须为正整数。','档位数量不能重复。','请至少添加一个数量档位。','结束时间必须晚于开始时间。',
-    '选择商品或分类需要先接入 SHOPLINE 商品目录。','检查商品覆盖范围','检查中...','商品范围冲突','暂时无法验证覆盖范围','未发现冲突','启用前需验证商品范围。',
+    '选择商品或分类需要先接入 SHOPLINE 商品目录。','检查商品覆盖范围','检查商品范围中...','商品范围冲突','暂时无法验证覆盖范围','未发现冲突','检查商品范围中...',
     '保存前请解决或验证商品范围。','折扣叠加已锁定','指定市场金额不能与其他折扣叠加。','市场金额','自动换算使用店铺金额和 SHOPLINE 当前汇率。','正在加载店铺市场...',
     '市场金额暂不可用。','当前店铺未配置市场。','币种不可用','已停用','金额方式','按店铺金额自动换算','指定市场金额','市场金额',
     '地区与市场币种不一致时不能指定金额。','购买 4 件时，购买 3 件档位应用于全部 4 件，直到下一档从 5 件开始。','此处仅供预览，实际折扣以 SHOPLINE 结账计算为准。','未命名活动','商品范围','档位','推荐','叠加','无','开启','关闭'],
