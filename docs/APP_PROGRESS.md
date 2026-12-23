@@ -2267,3 +2267,8 @@ Removed theme refresh after merchant-only source updates. Successful response st
 - “商品范围”和“检查商品覆盖范围”按钮放入同一标题行，标题行宽度100%，使用 `justify-content: space-between`。
 - 冲突商品／商品分类的已选项和选择结果行使用冲突渐变背景；优先提示弹窗表格文字保持黑色；“优先提示＋查看详情（数量）”改为左右布局。
 - 相关自动覆盖测试 11/11 通过，TypeScript 检查通过。本批尚未提交、推送或部署。拟提交：`style: align scope coverage controls and details`。
+
+### 2026-12-16 仅标记实际冲突的商品／分类行
+
+- 覆盖冲突接口返回的商品或分类 ID 传入对应选择器，只有 `data-coverage-conflict="true"` 的已选行和结果行使用冲突渐变背景；未冲突行保持原样。
+- 商品和分类选择器均已支持冲突 ID 标记，相关选择器与自动覆盖回归通过，TypeScript 检查通过。本批尚未提交、推送或部署。拟提交：`fix: highlight only conflicting scope items`。

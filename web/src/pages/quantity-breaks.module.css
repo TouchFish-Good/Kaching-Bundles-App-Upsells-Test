@@ -1320,4 +1320,4 @@ label:has(:global(input#schedule-never-expires)) input { cursor:pointer; }
 
 .collectionPriorityGuardWithButton>div { display:flex; align-items:center; justify-content:space-between; gap:12px; }
 .collectionPriorityGuardWithButton .coverageDetailsButton { flex:none; margin:0; }
-.editorPanelWithAction:has(.overlapConflict) .scopePickerSelected li,.editorPanelWithAction:has(.overlapConflict) .selectorResults>li { background:linear-gradient(180deg,#ffa7b8,#ffefef); }
+.editorPanelWithAction:has(.overlapConflict) .scopePickerSelected li[data-coverage-conflict="true"],.editorPanelWithAction:has(.overlapConflict) .selectorResults>li[data-coverage-conflict="true"] { background:linear-gradient(180deg,#ffa7b8,#ffefef); }
