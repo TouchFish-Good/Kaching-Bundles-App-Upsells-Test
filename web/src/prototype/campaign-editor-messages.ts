@@ -366,17 +366,17 @@ const nameCoverageMessages: Record<keyof typeof values, Record<typeof nameCovera
   'zh-Hant': { internalName: '名稱（僅您可見）', discountName: '折扣名稱（顯示在購物車/結帳頁面）', discountNameRequired: '請填寫購物車和結帳頁面顯示的折扣名稱。', coverageConflictTitle: '商品範圍衝突：', coverageConflictProductsTitle: '以下商品已參與其他折扣活動，無法重複新增。', coverageConflictCollectionsTitle: '以下商品分類已參與其他折扣活動，無法重複新增。', conflictActivityName: '活動名稱', conflictDiscountName: '折扣名稱', conflictProductName: '商品名稱', conflictCollectionName: '商品分類名稱' },
 };
 const collectionPriorityNoticeMessages: Record<keyof typeof values, string> = {
-  en: '{product} is already covered by the specified-product campaign {campaign}. The specified-product rule takes priority.',
-  fr: '{product} est deja couvert par la campagne de produits specifies {campaign}. La regle de produit specifique est prioritaire.',
-  de: '{product} wird bereits durch die Kampagne fur bestimmte Produkte {campaign} abgedeckt. Die Regel fur bestimmte Produkte hat Vorrang.',
-  es: '{product} ya esta cubierto por la campana de productos especificos {campaign}. La regla de producto especifico tiene prioridad.',
-  it: '{product} e gia coperto dalla campagna per prodotti specifici {campaign}. La regola per prodotto specifico ha priorita.',
-  nl: '{product} valt al onder de campagne voor specifieke producten {campaign}. De regel voor specifieke producten heeft voorrang.',
-  sv: '{product} omfattas redan av kampanjen for specifika produkter {campaign}. Regeln for specifika produkter har foretrade.',
-  tr: '{product} zaten belirli urun kampanyasi {campaign} kapsaminda. Belirli urun kurali onceliklidir.',
-  'pt-BR': '{product} ja esta coberto pela campanha de produtos especificos {campaign}. A regra de produto especifico tem prioridade.',
-  'zh-Hans': '商品 {product} 已在指定商品活动“{campaign}”中生效，指定商品规则优先。',
-  'zh-Hant': '商品 {product} 已在指定商品活動「{campaign}」中生效，指定商品規則優先。',
+  en: 'The following products are already covered by specified-product activities. The specified-product rule takes priority.',
+  fr: 'Les produits suivants sont déjà couverts par des activités de produits spécifiés. La règle de produit spécifié est prioritaire.',
+  de: 'Die folgenden Produkte sind bereits durch Aktivitäten für bestimmte Produkte abgedeckt. Die Regel für bestimmte Produkte hat Vorrang.',
+  es: 'Los siguientes productos ya están cubiertos por actividades de productos específicos. La regla de producto específico tiene prioridad.',
+  it: 'I seguenti prodotti sono già coperti da attività per prodotti specifici. La regola del prodotto specifico ha la priorità.',
+  nl: 'De volgende producten vallen al onder activiteiten voor specifieke producten. De regel voor specifieke producten heeft voorrang.',
+  sv: 'Följande produkter omfattas redan av aktiviteter för specifika produkter. Regeln för specifika produkter har företräde.',
+  tr: 'Aşağıdaki ürünler zaten belirli ürün etkinlikleri kapsamındadır. Belirli ürün kuralı önceliklidir.',
+  'pt-BR': 'Os produtos a seguir já estão cobertos por atividades de produtos específicos. A regra de produto específico tem prioridade.',
+  'zh-Hans': '以下商品已在指定商品活动，指定商品规则优先。',
+  'zh-Hant': '以下商品已在指定商品活動，指定商品規則優先。',
 };
 const bundleDiscountMessages = {
   en: { bundleAmountOff: 'Amount off entire bundle', bundleFixedPrice: 'Fixed price for entire bundle', amountOffTotal: 'Amount off entire bundle', fixedPriceTotal: 'Fixed price for entire bundle' },

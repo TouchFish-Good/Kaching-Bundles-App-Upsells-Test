@@ -90,6 +90,7 @@ for (const kind of ['products', 'collections']) {
       await toggle(`${title} 1`);
       await confirm(1);
       assert.equal(requests.length, 1);
+      assert.doesNotMatch(document.body.textContent, /Product coverage must be verified before activation|启用前需验证商品范围/);
       assert.deepEqual(requests.at(-1).candidate.scope[key], [`${prefix}-1`]);
       assert.equal(requests.at(-1).candidate.scope.kind, kind);
       await open(kind);
@@ -156,4 +157,23 @@ test('failed automatic coverage can retry manually; unmount cancels a pending re
     await unmount();
     assert.equal(requests[1].signal.aborted, true);
   }, { coverage: (_call, n) => n === 1 ? Promise.reject(new Error('Network unavailable')) : new Promise(() => {}) });
+});
+
+test('switching back to a scope with saved selections automatically rechecks that scope', async () => {
+  await editor(async ({ requests, switchScope, open, toggle, confirm }) => {
+    await switchScope('collections');
+    await open('collections');
+    await toggle('Collection 1');
+    await confirm(1);
+    assert.equal(requests.length, 1);
+    await switchScope('products');
+    assert.equal(requests.length, 1);
+    await open('products');
+    await toggle('Product 1');
+    await confirm(1);
+    assert.equal(requests.length, 2);
+    await switchScope('collections');
+    assert.equal(requests.length, 3);
+    assert.deepEqual(requests.at(-1).candidate.scope, { kind: 'collections', collectionIds: ['collection-1'], excludedProductIds: [] });
+  });
 });

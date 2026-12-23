@@ -430,7 +430,7 @@
 .statusUnverified { color:#8a5b13; background:#fff2d6; }
 .selectedProduct { background:#f6f6f8; border-color:#dedee4; }
 .scopeOptions input,.exclude input { accent-color:var(--accent); }
-.overlapClear { border-color:#abdfc9; background:#f1fbf6; }
+.overlapClear { background:#f1fbf6; }
 .overlapClear.overlapConflict {background:linear-gradient(180deg, #ffa7b8,#fff 43%); }
 .overlapClear.overlapConflict >div {width: 100%;}
 .coverageConflictTable { width:100%; min-width:0; overflow-x:auto; margin-top:8px; }
@@ -438,6 +438,8 @@
 .coverageConflictTable th,.coverageConflictTable td { padding:7px 8px; text-align:left; vertical-align:top; }
 .coverageConflictTable th { color:#e11d48;  font-weight:700; text-align: center; }
 .coverageConflictTable td { color:#e11d48; overflow-wrap:anywhere;  text-align: center;}
+.collectionPriorityNotice { margin-top:8px; color:#e11d48; text-align:center; }
+.collectionPriorityNotice>p { margin:0 0 8px; color:#e11d48; text-align:center; }
 .tierEditor,.tierEditRow { border-color:#e2e2e7; }
 .tierEditRow { background:#fff; grid-template-columns:68px minmax(96px,.9fr) minmax(160px,1.45fr) minmax(118px,max-content); align-items:end; }
 .tierEditRow label:nth-child(5) { grid-column:2 / 4; }

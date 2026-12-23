@@ -23,7 +23,7 @@ test("collection coverage reports specified-product precedence without treating 
   try {
     const { findCollectionPriorityNotices } = await vite.ssrLoadModule("/src/prototype/coverage.ts");
     const campaigns = [{ id: "direct", name: "Direct offer", products: "1 selected product", scope: { kind: "products", productIds: ["p1"], excludedProductIds: [] }, status: "Active" }];
-    assert.deepEqual(findCollectionPriorityNotices(campaigns, [{ id: "p1", title: "Product A" }]), [{ productTitle: "Product A", campaignName: "Direct offer" }]);
+    assert.deepEqual(findCollectionPriorityNotices(campaigns, [{ id: "p1", title: "Product A" }]), [{ productTitle: "Product A", campaignName: "Direct offer", discountName: "Direct offer" }]);
   } finally {
     await vite.close();
   }

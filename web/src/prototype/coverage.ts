@@ -2,7 +2,7 @@ import type { Campaign } from "./model";
 
 export type PrototypeScope = "All products" | "Specific products" | "Product collections";
 export type PrototypeCoverage = { state: "clear" | "conflict" | "unverified"; campaigns: Campaign[] };
-export type CollectionPriorityNotice = { productTitle: string; campaignName: string };
+export type CollectionPriorityNotice = { productTitle: string; campaignName: string; discountName: string };
 
 export function findPrototypeCoverageConflicts(
   campaigns: Campaign[],
@@ -24,7 +24,7 @@ export function findCollectionPriorityNotices(campaigns: Campaign[], products: A
   const notices: CollectionPriorityNotice[] = [];
   for (const product of products) {
     for (const campaign of directCampaigns) {
-      if (campaign.scope?.productIds?.includes(product.id)) notices.push({ productTitle: product.title, campaignName: campaign.name });
+      if (campaign.scope?.productIds?.includes(product.id)) notices.push({ productTitle: product.title, campaignName: campaign.name, discountName: campaign.discountName?.trim() || campaign.name });
     }
   }
   return notices;
