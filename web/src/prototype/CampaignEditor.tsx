@@ -440,7 +440,7 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
         const products = await loadSelectedCollectionProducts(fetcher, ids, controller.signal);
         if (!current()) return 'blocked';
         if (!products.length) { setCheckState('empty'); setCoverageConflicts([]); return 'empty'; }
-        setPriorityNotices(findCollectionPriorityNotices(campaigns, products, campaign?.id));
+        const nextPriorityNotices = findCollectionPriorityNotices(campaigns, products, campaign?.id);
         const result = await checkCampaignCoverage({
           id: campaign?.id,
           scope: { kind: 'collections', collectionIds: ids, excludedProductIds: [] },
@@ -449,6 +449,7 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
           neverExpires,
         }, fetcher, controller.signal);
         if (!current()) return 'blocked';
+        setPriorityNotices(nextPriorityNotices);
         setCoverageConflicts(result.conflicts);
         setCheckState(result.state);
         return result.state === 'clear' ? 'clear' : 'blocked';
@@ -600,7 +601,7 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
       <div className={styles.editorFormColumn}>
       <EditorPanel title={ct('productScope')} icon={Tag} initiallyOpen panelRef={scopeRef} headerAction={<button type="button" onClick={() => { if (scopeRef.current) scopeRef.current.open = true; void checkOverlap(); }} disabled={checkState === 'checking'}>{ct(checkState === 'checking' ? 'checking' : 'checkCoverage')}</button>}>
         {checkState !== 'idle' && <div className={`${styles.overlapGuard} ${checkState === "clear" || checkState === "conflict" ? styles.overlapClear : ""} ${checkState === "conflict" ? styles.overlapConflict : ""}`} aria-live="polite"><div><b>{checkState === 'empty' ? collectionScopeText(i18n.language, 'empty') : ct(checkState === "clear" ? 'coverageClear' : checkState === "conflict" ? (coverageConflicts.every((conflict) => conflict.type === 'collections') ? 'coverageConflictCollectionsTitle' : 'coverageConflictProductsTitle') : checkState === "unverified" ? 'coverageUnverified' : checkState === "checking" ? 'checking' : 'checkCoverage')}</b>{checkState === "conflict" ? <div className={styles.coverageConflictTable}><table><thead><tr><th scope="col">{ct('conflictActivityName')}</th><th scope="col">{ct('conflictDiscountName')}</th><th scope="col">{ct(coverageConflicts.every((conflict) => conflict.type === 'collections') ? 'conflictCollectionName' : 'conflictProductName')}</th></tr></thead><tbody>{coverageConflicts.map((conflict) => <tr key={`${conflict.campaignId}:${conflict.itemId}`}><td>{conflict.campaignName}</td><td>{conflict.discountName}</td><td>{conflict.itemName}</td></tr>)}</tbody></table></div> : checkState === 'empty' ? <p>{collectionScopeText(i18n.language, 'activateBlocked')}</p> : null}</div></div>}
-        {priorityNotices.length > 0 && <div className={`${styles.overlapGuard} ${styles.collectionPriorityGuard}`} aria-live="polite"><div className={styles.collectionPriorityNotice}><p>{ct('collectionPriorityNotice')}</p><div className={styles.coverageConflictTable}><table><thead><tr><th scope="col">{ct('conflictActivityName')}</th><th scope="col">{ct('conflictDiscountName')}</th><th scope="col">{ct('conflictProductName')}</th></tr></thead><tbody>{priorityNotices.map((notice) => <tr key={`${notice.productTitle}:${notice.campaignName}`}><td>{notice.campaignName}</td><td>{notice.discountName}</td><td>{notice.productTitle}</td></tr>)}</tbody></table></div></div></div>}
+        {priorityNotices.length > 0 && <div className={`${styles.overlapGuard} ${styles.collectionPriorityGuard}`} aria-live="polite"><div><b>{ct('collectionPriorityNotice')}</b><div className={styles.coverageConflictTable}><table><thead><tr><th scope="col">{ct('conflictActivityName')}</th><th scope="col">{ct('conflictDiscountName')}</th><th scope="col">{ct('conflictProductName')}</th></tr></thead><tbody>{priorityNotices.map((notice) => <tr key={`${notice.productTitle}:${notice.campaignName}`}><td>{notice.campaignName}</td><td>{notice.discountName}</td><td>{notice.productTitle}</td></tr>)}</tbody></table></div></div></div>}
         <div className={styles.scopeOptions}>{(["Specific products", "Product collections"] as const).map((option) => <label key={option}><input type="radio" name="campaign-scope" checked={scope === option} onChange={() => changeScopeKind(option)} />{ct(({ 'Specific products': 'specificProducts', 'Product collections': 'productCollections' } as const)[option])}</label>)}</div>
             {scope === 'Specific products' && <CampaignProductPicker fetcher={fetcher} selectedIds={selectedProductIds} onChange={(ids) => changeScopeSelection('products', ids)} locale={i18n.language ?? 'en'} mode="dialog" />}
         {scope === 'Product collections' && <CampaignCollectionPicker fetcher={fetcher} selectedIds={selectedCollectionIds} onChange={(ids) => changeScopeSelection('collections', ids)} locale={i18n.language ?? 'en'} mode="dialog" />}

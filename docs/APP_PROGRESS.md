@@ -2249,3 +2249,9 @@ Removed theme refresh after merchant-only source updates. Successful response st
 - 指定商品优先提示与商品／分类范围冲突提示拆成两个独立 `.overlapGuard`；优先提示框使用 `linear-gradient(180deg,#c6ffe6,#fff 43%)`，黑色文字。
 - 商品／分类冲突框继续保留原冲突样式和三列表格。相关自动覆盖回归 11/11 通过，TypeScript 检查通过。
 - 本批尚未提交、推送或部署。拟提交：`style: separate priority and scope conflict notices`。
+
+### 2026-12-16 消除优先提示闪烁并统一冲突框结构
+
+- 指定商品优先提示和商品／分类冲突提示使用相同的 `.overlapGuard` 内部结构，只保留背景与文字颜色差异。
+- 分类覆盖检查等待覆盖接口返回后再一次性显示优先提示，避免检查中先显示优先提示、随后再显示冲突框的闪烁。
+- 相关自动覆盖回归 11/11 通过，TypeScript 检查通过。本批尚未提交、推送或部署。拟提交：`fix: align priority coverage notice rendering`。
