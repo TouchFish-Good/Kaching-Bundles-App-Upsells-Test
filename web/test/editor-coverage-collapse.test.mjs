@@ -26,7 +26,7 @@ test('coverage check remains available when scope is collapsed and opens the sco
     panel.open = false;
     const button = [...document.querySelectorAll('button')].find((item) => item.textContent === 'Check campaign coverage');
     assert.ok(button);
-    assert.equal(panel.contains(button), false, 'the check action must remain rendered outside closed details');
+    assert.equal(panel.contains(button), true, 'the check action must stay beside the product scope title');
     await act(() => button.click());
     assert.equal(panel.open, true);
     assert.ok(panel.querySelector('[class*="overlapGuard"]'));

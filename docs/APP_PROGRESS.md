@@ -2261,3 +2261,9 @@ Removed theme refresh after merchant-only source updates. Successful response st
 - 商品／商品分类冲突始终直接显示完整表格；只有指定商品优先提示超过5条时才显示“查看详情（数量）”按钮，点击后在弹窗查看完整表格。
 - 两类详情分别独立控制，关闭范围或重新检查会关闭详情弹窗。相关自动覆盖测试 11/11 通过，TypeScript 检查通过。
 - 本批尚未提交、推送或部署。拟提交：`feat: open large coverage details in dialog`。
+
+### 2026-12-16 商品范围标题与覆盖检查按钮同行布局
+
+- “商品范围”和“检查商品覆盖范围”按钮放入同一标题行，标题行宽度100%，使用 `justify-content: space-between`。
+- 冲突商品／商品分类的已选项和选择结果行使用冲突渐变背景；优先提示弹窗表格文字保持黑色；“优先提示＋查看详情（数量）”改为左右布局。
+- 相关自动覆盖测试 11/11 通过，TypeScript 检查通过。本批尚未提交、推送或部署。拟提交：`style: align scope coverage controls and details`。

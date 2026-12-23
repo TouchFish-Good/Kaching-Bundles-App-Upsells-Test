@@ -94,10 +94,10 @@ function EditorPanel({ title, icon: Icon, children, initiallyOpen = false, panel
   headerAction?: React.ReactNode;
 }) {
   const panel = <details className={styles.editorPanel} open={initiallyOpen} ref={panelRef}>
-    <summary><ChevronDown size={16} aria-hidden="true" />{Icon && <Icon size={16} aria-hidden="true" />}<span>{title}</span></summary>
+    <summary><ChevronDown size={16} aria-hidden="true" />{Icon && <Icon size={16} aria-hidden="true" />}<span>{title}</span>{headerAction && <div className={styles.editorPanelHeaderAction}>{headerAction}</div>}</summary>
     <div className={styles.editorPanelBody}>{children}</div>
   </details>;
-  return headerAction ? <div className={styles.editorPanelWithAction}>{panel}<div className={styles.editorPanelHeaderAction}>{headerAction}</div></div> : panel;
+  return headerAction ? <div className={styles.editorPanelWithAction}>{panel}</div> : panel;
 }
 
 function SortableTierRow({ tier, children, onKeyboardMove, label, hint }: { tier: EditorTier; children: React.ReactNode; onKeyboardMove: (direction: -1 | 1) => void; label: string; hint: string }) {
@@ -607,7 +607,7 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
       <div className={styles.editorFormColumn}>
       <EditorPanel title={ct('productScope')} icon={Tag} initiallyOpen panelRef={scopeRef} headerAction={<button type="button" onClick={() => { if (scopeRef.current) scopeRef.current.open = true; void checkOverlap(); }} disabled={checkState === 'checking'}>{ct(checkState === 'checking' ? 'checking' : 'checkCoverage')}</button>}>
         {checkState !== 'idle' && <div className={`${styles.overlapGuard} ${checkState === "clear" || checkState === "conflict" ? styles.overlapClear : ""} ${checkState === "conflict" ? styles.overlapConflict : ""}`} aria-live="polite"><div><b>{checkState === 'empty' ? collectionScopeText(i18n.language, 'empty') : ct(checkState === "clear" ? 'coverageClear' : checkState === "conflict" ? (coverageConflicts.every((conflict) => conflict.type === 'collections') ? 'coverageConflictCollectionsTitle' : 'coverageConflictProductsTitle') : checkState === "unverified" ? 'coverageUnverified' : checkState === "checking" ? 'checking' : 'checkCoverage')}</b>{checkState === "conflict" ? conflictTable(coverageConflicts) : checkState === 'empty' ? <p>{collectionScopeText(i18n.language, 'activateBlocked')}</p> : null}</div></div>}
-        {priorityNotices.length > 0 && <div className={`${styles.overlapGuard} ${styles.collectionPriorityGuard}`} aria-live="polite"><div><b>{ct('collectionPriorityNotice')}</b>{priorityNotices.length > 5 ? <button type="button" className={styles.coverageDetailsButton} onClick={() => setCoverageDetails('priority')}>{coverageDetailsButton(priorityNotices.length)}</button> : priorityTable(priorityNotices)}</div></div>}
+        {priorityNotices.length > 0 && <div className={`${styles.overlapGuard} ${styles.collectionPriorityGuard} ${priorityNotices.length > 5 ? styles.collectionPriorityGuardWithButton : ''}`} aria-live="polite"><div><b>{ct('collectionPriorityNotice')}</b>{priorityNotices.length > 5 ? <button type="button" className={styles.coverageDetailsButton} onClick={() => setCoverageDetails('priority')}>{coverageDetailsButton(priorityNotices.length)}</button> : priorityTable(priorityNotices)}</div></div>}
         <div className={styles.scopeOptions}>{(["Specific products", "Product collections"] as const).map((option) => <label key={option}><input type="radio" name="campaign-scope" checked={scope === option} onChange={() => changeScopeKind(option)} />{ct(({ 'Specific products': 'specificProducts', 'Product collections': 'productCollections' } as const)[option])}</label>)}</div>
             {scope === 'Specific products' && <CampaignProductPicker fetcher={fetcher} selectedIds={selectedProductIds} onChange={(ids) => changeScopeSelection('products', ids)} locale={i18n.language ?? 'en'} mode="dialog" />}
         {scope === 'Product collections' && <CampaignCollectionPicker fetcher={fetcher} selectedIds={selectedCollectionIds} onChange={(ids) => changeScopeSelection('collections', ids)} locale={i18n.language ?? 'en'} mode="dialog" />}
