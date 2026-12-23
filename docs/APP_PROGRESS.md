@@ -2232,3 +2232,8 @@ Removed theme refresh after merchant-only source updates. Successful response st
 
 - 功能提交 `0df4043`，CSS 后续同步提交 `661f05f`、`b599dd9`、`44c3e2b`，均已推送测试分支。
 - 最新测试 Worker 版本 `f9371239-aab7-4c73-b59a-061dbb4d4a45` 已部署到 `app-test.vswwy.cn`。健康接口 200，未授权覆盖接口 401，首页 200，缺失资源 404。
+
+### 2026-12-16 指定商品优先提示最终 CSS 发布回执
+
+- 最终 CSS 提交 `f892df0` 已推送；测试 Worker 版本 `f49e4ca3-a458-4153-9b98-9032b531056f` 已部署。
+- 线上健康接口 200，未授权覆盖接口 401，首页 200；工作区 clean。
