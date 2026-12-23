@@ -2227,3 +2227,8 @@ Removed theme refresh after merchant-only source updates. Successful response st
 - 指定商品与商品分类切换时，若目标范围已有选择，立即使用目标范围当前ID自动检查覆盖范围；原有选择确认、移除、手动检查和保存前检查不变。
 - 优先提示补充折扣名称字段；自动切换、优先表格和覆盖回归共27项通过，web生产构建通过。
 - 本批尚未提交、推送或部署。拟提交：`feat: detail collection priority coverage notices`。
+
+### 2026-12-16 指定商品优先提示表格发布回执
+
+- 功能提交 `0df4043`，CSS 后续同步提交 `661f05f`、`b599dd9`、`44c3e2b`，均已推送测试分支。
+- 最新测试 Worker 版本 `f9371239-aab7-4c73-b59a-061dbb4d4a45` 已部署到 `app-test.vswwy.cn`。健康接口 200，未授权覆盖接口 401，首页 200，缺失资源 404。
