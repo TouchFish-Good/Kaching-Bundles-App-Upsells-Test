@@ -2287,3 +2287,8 @@ Removed theme refresh after merchant-only source updates. Successful response st
 
 - 四张 `.metric` 统计卡片改为可点击：生效中、待生效、已失效和全部活动分别切换下方对应列表筛选。
 - 筛选状态由首页统计卡片同步到活动列表，列表原有手动筛选仍可继续使用。TypeScript 检查通过。本批尚未提交、推送或部署。拟提交：`feat: filter campaigns from dashboard metrics`。
+
+### 2026-12-16 移除已失效卡片说明文案
+
+- 首页“已失效的活动”统计卡片移除“不在店铺展示”说明，只保留标题和数量。
+- 本批 CSS 工作区未检测到额外 diff；TypeScript 检查待构建时确认。拟提交：`style: simplify ended campaign metric`。
