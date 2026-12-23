@@ -21,5 +21,14 @@
   "build": "passed",
   "structureKnownFailure": "existing conflict background assertion expects #fff3f0, both HEAD and current use #ffd9d9",
   "liveShopline": "not tested",
-  "deployment": "not performed"
+  "deployment": {
+    "commit": "ec6c00e",
+    "workerVersion": "b5dde118-c51d-493d-9a38-72116a49ad21",
+    "domain": "https://app-test.vswwy.cn",
+    "health": 200,
+    "unauthCoverage": 401,
+    "index": 200,
+    "indexShaMatched": true,
+    "missingAsset": 404
+  }
 }
