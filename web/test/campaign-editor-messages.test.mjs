@@ -44,7 +44,7 @@ test('campaign creation labels exist in all eleven application languages', async
     const locales = ['en', 'fr', 'de', 'es', 'it', 'nl', 'sv', 'tr', 'pt-BR', 'zh-Hans', 'zh-Hant'];
     const keys = Object.keys(campaignEditorMessages.en).sort();
     assert.ok(keys.length >= 50);
-    for (const key of ['internalName', 'discountName', 'discountNameRequired', 'coverageConflictTitle', 'conflictActivityName', 'conflictProductName']) assert.ok(keys.includes(key), key);
+    for (const key of ['internalName', 'discountName', 'discountNameRequired', 'coverageConflictTitle', 'coverageConflictProductsTitle', 'coverageConflictCollectionsTitle', 'conflictActivityName', 'conflictDiscountName', 'conflictProductName', 'conflictCollectionName']) assert.ok(keys.includes(key), key);
     for (const key of ['marketAmounts', 'coverageUnavailable', 'saveError', 'tierRule', 'previewAuthority', 'endRequired', 'neverExpires']) assert.ok(keys.includes(key), key);
     for (const key of ['styleBadgePosition', 'styleBadgeBelow', 'styleColorvariantSelectedBorder', 'styleColoraddButtonBackground', 'styleTypecartLine']) assert.ok(keys.includes(key), key);
     for (const key of ['copyTier', 'deleteTier', 'deleteTierTitle', 'deleteTierBody', 'confirmDeleteTier', 'cancelDeleteTier']) assert.ok(keys.includes(key), key);

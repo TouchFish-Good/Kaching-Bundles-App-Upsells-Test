@@ -919,7 +919,7 @@ describe('Worker route contracts', () => {
   it('reports each included overlapping product with its active campaign name', async () => {
     const repository = new D1CampaignRepository(testEnv.DB);
     const existing: CampaignDraft = {
-      id: 'activity-a', name: 'Activity A', status: 'draft', startsAt: '2026-10-28T00:00:00.000Z',
+      id: 'activity-a', name: 'Activity A', discountName: 'Activity discount', status: 'draft', startsAt: '2026-10-28T00:00:00.000Z',
       scope: { kind: 'products', productIds: ['product-a', 'product-excluded'], excludedProductIds: [] },
       tiers: [{ tierId: 'tier-1', displayOrder: 0, quantity: 1, discountType: 'none' }],
       combinesWith: { orderDiscounts: false, productDiscounts: false, shippingDiscounts: false },
@@ -939,7 +939,7 @@ describe('Worker route contracts', () => {
 
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual({ state: 'conflict', conflicts: [
-      { campaignId: 'activity-a', campaignName: 'Activity A', itemId: 'product-a', itemName: 'Product A', type: 'products' },
+      { campaignId: 'activity-a', campaignName: 'Activity A', discountName: 'Activity discount', itemId: 'product-a', itemName: 'Product A', type: 'products' },
     ] });
   });
 
@@ -962,7 +962,7 @@ describe('Worker route contracts', () => {
     }), testEnv, createExecutionContext());
 
     expect(response.status).toBe(200);
-    await expect(response.json()).resolves.toMatchObject({ state: 'conflict', conflicts: [{ itemId: 'product-a', itemName: 'product-a' }] });
+    await expect(response.json()).resolves.toMatchObject({ state: 'conflict', conflicts: [{ itemId: 'product-a', itemName: 'product-a', discountName: 'Activity A' }] });
   });
 
   it('keeps a conflicting collection campaign paused and returns the shared collection title', async () => {

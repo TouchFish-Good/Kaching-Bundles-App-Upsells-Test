@@ -1,0 +1,29 @@
+{
+  "fixture": "real CampaignEditor; mocked authenticated API and catalog; no real store modifications",
+  "results": [
+    {
+      "mode": "before",
+      "width": 1440,
+      "requests": 0,
+      "pageErrors": []
+    },
+    {
+      "mode": "before",
+      "width": 390,
+      "requests": 0,
+      "pageErrors": []
+    },
+    {
+      "mode": "after",
+      "width": 1440,
+      "requests": 7,
+      "pageErrors": []
+    },
+    {
+      "mode": "after",
+      "width": 390,
+      "requests": 7,
+      "pageErrors": []
+    }
+  ]
+}

@@ -72,6 +72,7 @@ test('saving a campaign automatically checks product coverage', async () => {
     const confirm = [...document.querySelectorAll('button')].find((button) => button.textContent === 'Select 1 item');
     await act(() => confirm.click());
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+    assert.equal(coverageRequests, 1, 'confirming products checks coverage before saving');
     const name = document.getElementById('campaign-name');
     const discountName = document.getElementById('campaign-discount-name');
     const startsAt = document.getElementById('schedule-starts-at');
@@ -80,7 +81,7 @@ test('saving a campaign automatically checks product coverage', async () => {
     assert.ok(save);
     await act(() => save.click());
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
-    assert.equal(coverageRequests, 1);
+    assert.equal(coverageRequests, 2);
     assert.equal(saved, 1);
     await act(() => root.unmount());
   } finally {
@@ -109,9 +110,9 @@ test('saving a collection campaign blocks on a collection coverage conflict and 
       fetcher: async (url, options) => {
         if (url.includes('/campaigns/coverage')) {
           coverageCandidate = JSON.parse(options.body).campaign;
-          return { ok: true, json: async () => ({ state: 'conflict', conflicts: [{ campaignId: 'c2', campaignName: 'Active collection campaign', itemId: 'collection-1', itemName: 'Winter collection', type: 'collections' }] }) };
+          return { ok: true, json: async () => ({ state: 'conflict', conflicts: [{ campaignId: 'c2', campaignName: 'Active collection campaign', discountName: 'Collection discount', itemId: 'collection-1', itemName: 'Winter collection', type: 'collections' }] }) };
         }
-        if (url.includes('/collections/collection-1/products')) return { ok: true, json: async () => ({ products: [], nextPageInfo: null }) };
+        if (url.includes('/collections/collection-1/products')) return { ok: true, json: async () => ({ products: [{ id: 'product-1', title: 'Winter serum' }], nextPageInfo: null }) };
         if (url.includes('/collections/collection-1')) return { ok: true, json: async () => ({ collection: { id: 'collection-1', title: 'Winter collection', kind: 'manual', imageUrl: null } }) };
         if (url.startsWith('/api/quantity-breaks/collections')) return { ok: true, json: async () => ({ collections: [], nextPageInfo: null }) };
         return { ok: true, json: async () => ({ shopCurrencyCode: 'USD', markets: [] }) };
@@ -127,6 +128,7 @@ test('saving a collection campaign blocks on a collection coverage conflict and 
     assert.deepEqual(coverageCandidate.scope, { kind: 'collections', collectionIds: ['collection-1'], excludedProductIds: [] });
     assert.equal(saved, 0);
     assert.match(document.body.textContent, /Active collection campaign/);
+    assert.match(document.body.textContent, /Collection discount/);
     assert.match(document.body.textContent, /Winter collection/);
     assert.match(document.body.textContent, /Product collections/);
     await act(() => root.unmount());

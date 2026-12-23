@@ -193,6 +193,7 @@ function overlappingProductIds(left: CampaignDraft['scope'], right: CampaignDraf
 type CoverageDetail = {
   campaignId: string;
   campaignName: string;
+  discountName: string;
   itemId: string;
   itemName: string;
   type: 'products' | 'collections';
@@ -242,7 +243,7 @@ async function describeCoverageDetails(repository: D1CampaignRepository, session
       else names = new Map((await getCampaignProducts(session, ids)).products.map((product) => [product.id, product.title]));
     } catch { /* IDs remain a usable fallback when a title lookup is unavailable. */ }
     const type: CoverageDetail['type'] = collectionConflict ? 'collections' : 'products';
-    details.push(...ids.map((itemId) => ({ campaignId: other.id, campaignName: other.name, itemId, itemName: names.get(itemId) ?? itemId, type })));
+    details.push(...ids.map((itemId) => ({ campaignId: other.id, campaignName: other.name, discountName: other.discountName?.trim() || other.name, itemId, itemName: names.get(itemId) ?? itemId, type })));
   }
   return details;
 }

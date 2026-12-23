@@ -189,9 +189,9 @@ test('campaign editor separates the internal and checkout discount names and ren
   const css = await readFile(new URL('../src/pages/quantity-breaks.module.css', import.meta.url), 'utf8');
   assert.match(source, /id="campaign-name"[\s\S]*id="campaign-discount-name"/);
   assert.match(source, /checkCampaignCoverage\(/);
-  assert.match(source, /scope === 'Product collections'[\s\S]*?loadSelectedCollectionProducts[\s\S]*?checkCampaignCoverage\(\{[\s\S]*?kind: 'collections'[\s\S]*?collectionIds: selectedCollectionIds/);
+  assert.match(source, /if \(kind === 'collections'\)[\s\S]*?loadSelectedCollectionProducts[\s\S]*?checkCampaignCoverage\(\{[\s\S]*?kind: 'collections'[\s\S]*?collectionIds: ids/);
   assert.match(source, /key=\{`\$\{conflict\.campaignId\}:\$\{conflict\.itemId\}`\}/);
-  assert.match(source, /<thead>[\s\S]*conflictActivityName[\s\S]*coverageConflicts\.every\(\(conflict\) => conflict\.type === 'collections'\) \? 'productCollections' : 'conflictProductName'/);
+  assert.match(source, /<thead>[\s\S]*conflictActivityName[\s\S]*conflictDiscountName[\s\S]*coverageConflicts\.every\(\(conflict\) => conflict\.type === 'collections'\) \? 'conflictCollectionName' : 'conflictProductName'/);
   assert.match(css, /\.overlapClear\.overlapConflict\s*\{[^}]*background:#fff3f0/);
   assert.match(css, /\.coverageConflictTable\s*\{[^}]*overflow-x:auto/);
 });

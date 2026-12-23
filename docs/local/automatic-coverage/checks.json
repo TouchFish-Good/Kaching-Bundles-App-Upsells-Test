@@ -1,0 +1,25 @@
+{
+  "functional": {
+    "files": 9,
+    "tests": 37,
+    "pass": 37,
+    "fail": 0
+  },
+  "newRegression": {
+    "headEditor": {
+      "tests": 5,
+      "pass": 1,
+      "fail": 4
+    },
+    "current": {
+      "tests": 5,
+      "pass": 5,
+      "fail": 0
+    }
+  },
+  "typescript": "passed",
+  "build": "passed",
+  "structureKnownFailure": "existing conflict background assertion expects #fff3f0, both HEAD and current use #ffd9d9",
+  "liveShopline": "not tested",
+  "deployment": "not performed"
+}

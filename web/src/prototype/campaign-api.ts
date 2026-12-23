@@ -39,12 +39,12 @@ export type CampaignCoverageCandidate = {
 };
 export type CampaignCoverage = {
   state: 'clear' | 'conflict' | 'unverified';
-  conflicts: Array<{ campaignId: string; campaignName: string; itemId: string; itemName: string; type: 'products' | 'collections' }>;
+  conflicts: Array<{ campaignId: string; campaignName: string; discountName: string; itemId: string; itemName: string; type: 'products' | 'collections' }>;
 };
 
-export async function checkCampaignCoverage(candidate: CampaignCoverageCandidate, fetcher: Fetcher = fetch): Promise<CampaignCoverage> {
+export async function checkCampaignCoverage(candidate: CampaignCoverageCandidate, fetcher: Fetcher = fetch, signal?: AbortSignal): Promise<CampaignCoverage> {
   return request<CampaignCoverage>('/api/quantity-breaks/campaigns/coverage', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ campaign: candidate }),
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ campaign: candidate }), signal,
   }, fetcher);
 }
 

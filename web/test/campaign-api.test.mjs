@@ -44,11 +44,13 @@ test('campaign API requests structured coverage conflicts', async () => {
   const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
   try {
     const { checkCampaignCoverage } = await vite.ssrLoadModule('/src/prototype/campaign-api.ts');
+    const controller = new AbortController();
     const result = await checkCampaignCoverage({ id: 'editing', scope: { kind: 'products', productIds: ['product-a'], excludedProductIds: [] }, startsAt: '2026-10-28T00:00:00.000Z' }, async (url, options) => {
       assert.equal(url, '/api/quantity-breaks/campaigns/coverage');
+      assert.equal(options.signal, controller.signal);
       assert.deepEqual(JSON.parse(options.body), { campaign: { id: 'editing', scope: { kind: 'products', productIds: ['product-a'], excludedProductIds: [] }, startsAt: '2026-10-28T00:00:00.000Z' } });
       return { ok: true, json: async () => ({ state: 'conflict', conflicts: [{ campaignId: 'activity-a', campaignName: 'Activity A', itemId: 'product-a', itemName: 'Product A', type: 'products' }] }) };
-    });
+    }, controller.signal);
     assert.equal(result.conflicts[0].itemName, 'Product A');
   } finally { await vite.close(); }
 });

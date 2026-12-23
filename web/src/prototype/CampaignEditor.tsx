@@ -63,14 +63,15 @@ type EditorTier = Tier & { tierId: string };
 type CollectionProduct = { id: string; title: string };
 type PreviewPricingState = { state: 'loading' | 'ready' | 'unavailable'; amountsByVariant?: Record<string, number>; unavailableVariantIds?: string[]; currencyCode?: string; isPrimaryMarket?: boolean; shopCurrencyCode?: string; autoExchangeRate?: boolean; exchangeRate?: number | null };
 
-async function loadSelectedCollectionProducts(fetcher: typeof fetch, collectionIds: string[]): Promise<CollectionProduct[]> {
+async function loadSelectedCollectionProducts(fetcher: typeof fetch, collectionIds: string[], signal?: AbortSignal): Promise<CollectionProduct[]> {
   const products = new Map<string, CollectionProduct>();
   for (const collectionId of collectionIds) {
     const seenCursors = new Set<string>();
     let pageInfo: string | null = null;
     do {
       const query = pageInfo ? `?page_info=${encodeURIComponent(pageInfo)}` : '';
-      const response = await fetcher(`/api/quantity-breaks/collections/${encodeURIComponent(collectionId)}/products${query}`, { credentials: 'same-origin' });
+      signal?.throwIfAborted();
+      const response = await fetcher(`/api/quantity-breaks/collections/${encodeURIComponent(collectionId)}/products${query}`, { credentials: 'same-origin', signal });
       if (!response.ok) throw new Error('Collection products are unavailable.');
       const page = await response.json() as { products?: CollectionProduct[]; nextPageInfo?: string | null };
       if (!Array.isArray(page.products)) throw new Error('Collection products are unavailable.');
@@ -156,6 +157,15 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
   const [checkState, setCheckState] = useState<"idle" | "checking" | "clear" | "conflict" | "unverified" | "empty">("idle");
   const [coverageConflicts, setCoverageConflicts] = useState<CampaignCoverage['conflicts']>([]);
   const [priorityNotices, setPriorityNotices] = useState<CollectionPriorityNotice[]>([]);
+  const coverageController = useRef<AbortController | null>(null);
+  useEffect(() => () => coverageController.current?.abort(), []);
+  const resetCoverage = () => {
+    coverageController.current?.abort();
+    coverageController.current = null;
+    setCheckState('idle');
+    setCoverageConflicts([]);
+    setPriorityNotices([]);
+  };
   const [submitted, setSubmitted] = useState(false);
   const [startsAt, setStartsAt] = useState(toDateTimeInput(campaign?.startsAt));
   const [endsAt, setEndsAt] = useState(toDateTimeInput(campaign?.endsAt));
@@ -409,31 +419,41 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
     } catch (error) { setMarketAmountErrors((current) => ({ ...current, [key]: value.trim() ? (error as Error).message : marketMoneyAmountRequired(i18n.language) })); }
   };
   const toggleRecommended = (index: number) => setTiers((current) => current.map((tier, item) => ({ ...tier, recommended: item === index && !current[index]?.recommended })));
-  const checkOverlap = async (): Promise<'clear' | 'empty' | 'blocked'> => {
+  const checkOverlap = async (selection?: { kind: 'products' | 'collections'; ids: string[] }): Promise<'clear' | 'empty' | 'blocked'> => {
+    coverageController.current?.abort();
+    const controller = new AbortController();
+    coverageController.current = controller;
+    const current = () => coverageController.current === controller && !controller.signal.aborted;
+    const kind = selection?.kind ?? (scope === 'Product collections' ? 'collections' : 'products');
+    const ids = [...(selection?.ids ?? (kind === 'collections' ? selectedCollectionIds : selectedProductIds))];
     setCheckState("checking");
+    setCoverageConflicts([]);
     setPriorityNotices([]);
-    if (scope === 'Product collections') {
-      if (!selectedCollectionIds.length) {
+    if (kind === 'collections') {
+      if (!ids.length) {
         setCheckState('idle');
         setCoverageConflicts([]);
         notify(collectionScopeText(i18n.language, 'select'), 'notice');
         return 'blocked';
       }
       try {
-        const products = await loadSelectedCollectionProducts(fetcher, selectedCollectionIds);
+        const products = await loadSelectedCollectionProducts(fetcher, ids, controller.signal);
+        if (!current()) return 'blocked';
         if (!products.length) { setCheckState('empty'); setCoverageConflicts([]); return 'empty'; }
         setPriorityNotices(findCollectionPriorityNotices(campaigns, products, campaign?.id));
         const result = await checkCampaignCoverage({
           id: campaign?.id,
-          scope: { kind: 'collections', collectionIds: selectedCollectionIds, excludedProductIds: [] },
+          scope: { kind: 'collections', collectionIds: ids, excludedProductIds: [] },
           startsAt: fromDateTimeInput(startsAt, campaign?.startsAt),
           endsAt: neverExpires ? undefined : fromDateTimeInput(endsAt, campaign?.endsAt),
           neverExpires,
-        }, fetcher);
+        }, fetcher, controller.signal);
+        if (!current()) return 'blocked';
         setCoverageConflicts(result.conflicts);
         setCheckState(result.state);
         return result.state === 'clear' ? 'clear' : 'blocked';
       } catch {
+        if (!current()) return 'blocked';
         setCoverageConflicts([]);
         setCheckState('unverified');
         return 'blocked';
@@ -442,19 +462,27 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
     try {
       const result = await checkCampaignCoverage({
         id: campaign?.id,
-        scope: { kind: 'products', productIds: selectedProductIds, excludedProductIds: [] },
+        scope: { kind: 'products', productIds: ids, excludedProductIds: [] },
         startsAt: fromDateTimeInput(startsAt, campaign?.startsAt),
         endsAt: neverExpires ? undefined : fromDateTimeInput(endsAt, campaign?.endsAt),
         neverExpires,
-      }, fetcher);
+      }, fetcher, controller.signal);
+      if (!current()) return 'blocked';
       setCoverageConflicts(result.conflicts);
       setCheckState(result.state);
       return result.state === 'clear' ? 'clear' : 'blocked';
     } catch {
+      if (!current()) return 'blocked';
       setCoverageConflicts([]);
       setCheckState('unverified');
       return 'blocked';
     }
+  };
+  const changeScopeSelection = (kind: 'products' | 'collections', ids: string[]) => {
+    if (kind === 'products') setSelectedProductIds(ids);
+    else setSelectedCollectionIds(ids);
+    resetCoverage();
+    if (ids.length) void checkOverlap({ kind, ids });
   };
   const save = async (intent: 'draft' | 'publish' | 'update' = campaign ? 'update' : 'publish') => {
     if (saving) return;
@@ -564,10 +592,10 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
     <div className={styles.editorContent}>
       <div className={styles.editorFormColumn}>
       <EditorPanel title={ct('productScope')} icon={Tag} initiallyOpen panelRef={scopeRef} headerAction={<button type="button" onClick={() => { if (scopeRef.current) scopeRef.current.open = true; void checkOverlap(); }} disabled={checkState === 'checking'}>{ct(checkState === 'checking' ? 'checking' : 'checkCoverage')}</button>}>
-        <div className={`${styles.overlapGuard} ${checkState === "clear" || checkState === "conflict" ? styles.overlapClear : ""} ${checkState === "conflict" ? styles.overlapConflict : ""}`} aria-live="polite"><div><b>{checkState === 'empty' ? collectionScopeText(i18n.language, 'empty') : ct(checkState === "clear" ? 'coverageClear' : checkState === "conflict" ? 'coverageConflictTitle' : checkState === "unverified" ? 'coverageUnverified' : checkState === "checking" ? 'checking' : 'checkCoverage')}</b>{checkState === "conflict" ? <div className={styles.coverageConflictTable}><table><thead><tr><th scope="col">{ct('conflictActivityName')}</th><th scope="col">{ct(coverageConflicts.every((conflict) => conflict.type === 'collections') ? 'productCollections' : 'conflictProductName')}</th></tr></thead><tbody>{coverageConflicts.map((conflict) => <tr key={`${conflict.campaignId}:${conflict.itemId}`}><td>{conflict.campaignName}</td><td>{conflict.itemName}</td></tr>)}</tbody></table></div> : <p>{checkState === 'empty' ? collectionScopeText(i18n.language, 'activateBlocked') : ct('coverageDescription')}</p>}{priorityNotices.map((notice) => <p key={`${notice.productTitle}:${notice.campaignName}`}>{ct('collectionPriorityNotice').replace('{product}', notice.productTitle).replace('{campaign}', notice.campaignName)}</p>)}</div></div>
-        <div className={styles.scopeOptions}>{(["Specific products", "Product collections"] as const).map((option) => <label key={option}><input type="radio" name="campaign-scope" checked={scope === option} onChange={() => { setScope(option); setCheckState("idle"); setCoverageConflicts([]); setPriorityNotices([]); }} />{ct(({ 'Specific products': 'specificProducts', 'Product collections': 'productCollections' } as const)[option])}</label>)}</div>
-            {scope === 'Specific products' && <CampaignProductPicker fetcher={fetcher} selectedIds={selectedProductIds} onChange={(ids) => { setSelectedProductIds(ids); setCheckState('idle'); setCoverageConflicts([]); setPriorityNotices([]); }} locale={i18n.language ?? 'en'} mode="dialog" />}
-        {scope === 'Product collections' && <CampaignCollectionPicker fetcher={fetcher} selectedIds={selectedCollectionIds} onChange={(ids) => { setSelectedCollectionIds(ids); setCheckState('idle'); setCoverageConflicts([]); setPriorityNotices([]); }} locale={i18n.language ?? 'en'} mode="dialog" />}
+        <div className={`${styles.overlapGuard} ${checkState === "clear" || checkState === "conflict" ? styles.overlapClear : ""} ${checkState === "conflict" ? styles.overlapConflict : ""}`} aria-live="polite"><div><b>{checkState === 'empty' ? collectionScopeText(i18n.language, 'empty') : ct(checkState === "clear" ? 'coverageClear' : checkState === "conflict" ? (coverageConflicts.every((conflict) => conflict.type === 'collections') ? 'coverageConflictCollectionsTitle' : 'coverageConflictProductsTitle') : checkState === "unverified" ? 'coverageUnverified' : checkState === "checking" ? 'checking' : 'checkCoverage')}</b>{checkState === "conflict" ? <div className={styles.coverageConflictTable}><table><thead><tr><th scope="col">{ct('conflictActivityName')}</th><th scope="col">{ct('conflictDiscountName')}</th><th scope="col">{ct(coverageConflicts.every((conflict) => conflict.type === 'collections') ? 'conflictCollectionName' : 'conflictProductName')}</th></tr></thead><tbody>{coverageConflicts.map((conflict) => <tr key={`${conflict.campaignId}:${conflict.itemId}`}><td>{conflict.campaignName}</td><td>{conflict.discountName}</td><td>{conflict.itemName}</td></tr>)}</tbody></table></div> : <p>{checkState === 'empty' ? collectionScopeText(i18n.language, 'activateBlocked') : ct('coverageDescription')}</p>}{priorityNotices.map((notice) => <p key={`${notice.productTitle}:${notice.campaignName}`}>{ct('collectionPriorityNotice').replace('{product}', notice.productTitle).replace('{campaign}', notice.campaignName)}</p>)}</div></div>
+        <div className={styles.scopeOptions}>{(["Specific products", "Product collections"] as const).map((option) => <label key={option}><input type="radio" name="campaign-scope" checked={scope === option} onChange={() => { setScope(option); resetCoverage(); }} />{ct(({ 'Specific products': 'specificProducts', 'Product collections': 'productCollections' } as const)[option])}</label>)}</div>
+            {scope === 'Specific products' && <CampaignProductPicker fetcher={fetcher} selectedIds={selectedProductIds} onChange={(ids) => changeScopeSelection('products', ids)} locale={i18n.language ?? 'en'} mode="dialog" />}
+        {scope === 'Product collections' && <CampaignCollectionPicker fetcher={fetcher} selectedIds={selectedCollectionIds} onChange={(ids) => changeScopeSelection('collections', ids)} locale={i18n.language ?? 'en'} mode="dialog" />}
       </EditorPanel>
 
       <EditorPanel title={ct('settings')} icon={Settings2} initiallyOpen panelRef={settingsRef}>
