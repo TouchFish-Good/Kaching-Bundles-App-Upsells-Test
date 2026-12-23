@@ -431,12 +431,12 @@
 .selectedProduct { background:#f6f6f8; border-color:#dedee4; }
 .scopeOptions input,.exclude input { accent-color:var(--accent); }
 .overlapClear { background:#f1fbf6; }
-.overlapClear.overlapConflict {background:linear-gradient(180deg, #ffa7b8,#fff 43%);     color: #e11d48;}
+.overlapClear.overlapConflict {background:linear-gradient(180deg, #ffa7b8,#fff 43%); color: #e11d48; text-align: center;}
 .overlapClear.overlapConflict >div {width: 100%;}
 .coverageConflictTable { width:100%; min-width:0; overflow-x:auto; margin-top:8px; }
 .coverageConflictTable table { width:100%; min-width:300px; border-collapse:collapse; font-size:12px; }
 .coverageConflictTable th,.coverageConflictTable td { padding:7px 8px; text-align:left; vertical-align:top; }
-.coverageConflictTable th { color:#e11d48;  font-weight:700; text-align: center; }
+.coverageConflictTable th { color:#e11d48;  font-weight:700; text-align: center;  width: calc(100% / 3); }
 .coverageConflictTable td { color:#e11d48; overflow-wrap:anywhere;  text-align: center;}
 .collectionPriorityNotice { margin-top:8px; color:#e11d48; text-align:center; }
 .collectionPriorityNotice>p { margin:0 0 8px; color:#e11d48; text-align:center; }
