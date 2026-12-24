@@ -152,7 +152,7 @@ test('translation copy follows the seven requested groups and cart outcome contr
   const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
   try {
     const { translationCopy } = await vite.ssrLoadModule('/src/prototype/translation-preview.ts');
-    const { translationEditorLabel } = await vite.ssrLoadModule('/src/prototype/translation-editor-labels.ts');
+    const { translationEditorLabelLines } = await vite.ssrLoadModule('/src/prototype/translation-editor-labels.ts');
     const { APP_LOCALES } = await vite.ssrLoadModule('/src/prototype/admin-locale.ts');
     assert.equal(translationCopy.length, 21);
     for (const key of ['widget.gifts.title', 'widget.bundles.title']) assert.ok(translationCopy.some(entry => entry.key === key && entry.location === 'Widget header'));
@@ -160,9 +160,10 @@ test('translation copy follows the seven requested groups and cart outcome contr
     assert.deepEqual([...new Set(translationCopy.map((entry) => entry.location))], ['Widget header', 'Offer badge', 'Cart details', 'Price summary', 'Cart button', 'Tier selection', 'Variant selection']);
     assert.deepEqual(translationCopy.filter((entry) => entry.location === 'Offer badge').map((entry) => entry.key), ['widget.tier_discount_text', 'widget.gifts.discount_text', 'widget.bundles.discount_text', 'widget.tier_savings_badge']);
     assert.deepEqual(translationCopy.filter((entry) => entry.location === 'Cart button').map((entry) => entry.key), ['widget.add_to_cart', 'widget.cart_failure', 'widget.cart_success', 'widget.cart_uncertain']);
-    assert.equal(translationEditorLabel('zh-Hans', 'widget.total', 'fallback'), '折扣总价');
-    assert.equal(translationEditorLabel('zh-Hans', 'widget.cart_failure', 'fallback'), '加购失败提示，展示在加购按钮下方');
-    assert.notEqual(translationEditorLabel('en', 'widget.total', 'fallback'), '折扣总价');
+    assert.deepEqual(translationEditorLabelLines('zh-Hans', 'widget.title', 'fallback'), ['多件折扣']);
+    assert.deepEqual(translationEditorLabelLines('zh-Hans', 'widget.gifts.cart_label', 'fallback'), ['赠品', '商品标题：{product_title}          商品规格：{variant_name}']);
+    assert.deepEqual(translationEditorLabelLines('zh-Hans', 'widget.sold_out', 'fallback'), ['缺货', '所选款式缺货时显示在加购按钮上；开启购物车规格明细时也标注在对应明细中。']);
+    assert.notDeepEqual(translationEditorLabelLines('en', 'widget.title', 'fallback'), ['区域标题 · 多件折扣']);
     for (const locale of APP_LOCALES) {
       const messages = JSON.parse(await readFile(new URL(`../src/locales/${locale}.json`, import.meta.url), 'utf8'));
       for (const key of ['translationCartResult', 'translationCartSuccess', 'translationCartFailure', 'translationCartUncertain', 'translationCartNoStock', 'translationGroupRegionTitle', 'translationGroupOfferBadge', 'translationGroupCartDetails', 'translationGroupPriceSummary', 'translationGroupCartAction', 'translationGroupTierSelection', 'translationGroupVariantSelection']) assert.ok(messages[key]?.trim(), `${locale}: ${key}`);

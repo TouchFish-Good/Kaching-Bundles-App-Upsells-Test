@@ -869,3 +869,7 @@ const unpublishedLabels: Record<AdminLocale, string> = {"en": "Unpublished", "fr
 export function unpublishedProductLabel(locale: string): string {
   return unpublishedLabels[locale as AdminLocale] ?? unpublishedLabels.en;
 }
+
+export function isUnpublishedProductStatus(status: string | undefined): boolean {
+  return ['draft', 'archived', 'unpublished', 'inactive', 'unactive', 'hidden', 'unlisted'].includes(status?.trim().toLowerCase() ?? '');
+}

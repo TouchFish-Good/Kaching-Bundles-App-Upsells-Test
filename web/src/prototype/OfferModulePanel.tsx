@@ -25,7 +25,7 @@ import { OfferVariantPicker } from "./OfferVariantPicker";
 import { ProductSoldOutBadge } from "./ProductSoldOutBadge";
 import { OfferTriggerEditor } from "./OfferTriggerEditor";
 import { OfferStyleEditor } from "./OfferStyleEditor";
-import { offerText, unpublishedProductLabel } from "./offer-messages";
+import { offerText, unpublishedProductLabel, isUnpublishedProductStatus } from "./offer-messages";
 import { offerLockText } from "./offer-lock-messages";
 import { offerRefinementText, offerGiftLabelVariables, offerBundleLabelVariables, offerBundleDiscountTypeTitle } from "./offer-ui-copy";
 import { formatMoneyInput, parseMoney } from "./money";
@@ -414,7 +414,7 @@ export function OfferModulePanel({
                   {kind === "bundles" && <span data-offer-index={index + 1}>#{index + 1} </span>}
                   {product?.title ??
                     text(loadError ? "unavailable" : "loading")}
-                  {["draft", "archived"].includes(product?.status ?? "") && <span data-product-unpublished="true" className={styles.soldOutBadge}>{unpublishedProductLabel(locale)}</span>}
+                  {isUnpublishedProductStatus(product?.status) && <span data-product-unpublished="true" className={styles.soldOutBadge}>{unpublishedProductLabel(locale)}</span>}
                   <ProductSoldOutBadge product={product} />
                 <span className={styles.legendAction}>
                   <span data-offer-replace={rule.ruleId}><CampaignProductPicker fetcher={fetcher} selectedIds={[rule.productId]} locale={locale} mode="dialog" lazy inlineTrigger compactTrigger selectionLimit={1} showSelectedItems={false}

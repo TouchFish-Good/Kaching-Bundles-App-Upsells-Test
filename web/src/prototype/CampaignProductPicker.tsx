@@ -6,7 +6,7 @@ import offerStyles from './offers.module.css';
 import { SelectionDialog } from './SelectionDialog';
 import { SelectorListHeader } from './SelectorListHeader';
 import { ProductSoldOutBadge } from './ProductSoldOutBadge';
-import { unpublishedProductLabel } from './offer-messages';
+import { unpublishedProductLabel, isUnpublishedProductStatus } from './offer-messages';
 
 export type ProductVariant = { id: string; title: string; price: number; compareAtPrice: number | null; options: Array<{ name: string; value: string }>; imageUrl: string | null; inventory: number; inventoryPolicy: 'deny' | 'continue'; inventoryTracker?: boolean; available: boolean };
 export type Product = { status?: string; id: string; title: string; imageUrl: string | null; optionNames?: string[]; variants?: ProductVariant[] };
@@ -36,7 +36,7 @@ export function CampaignProductPicker({ fetcher, selectedIds, productsOverride, 
   const productTitle = (item: Product) => (
     <span className={styles.productTitleWithStatus}>
       <span>{item.title}</span>
-      {["draft", "archived"].includes(item.status ?? "") && (
+      {isUnpublishedProductStatus(item.status) && (
         <span data-product-unpublished className={styles.unpublishedBadge}>
           {locale === 'zh-Hans' || locale === 'zh-Hant' ? '已下架' : unpublishedProductLabel(locale)}
         </span>

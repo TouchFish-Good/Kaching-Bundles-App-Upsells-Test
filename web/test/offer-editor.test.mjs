@@ -186,6 +186,15 @@ test("editor preview automatically includes both gifts at four and only A at two
       1,
     );
   }));
+
+test('tier label variables render their translated values instead of placeholder tokens',()=>harness(async({vite,render})=>{
+ const {StorefrontWidget}=await vite.ssrLoadModule('/src/prototype/StorefrontWidget.tsx');
+ await render(StorefrontWidget,{...base,tiers:[{...base.tiers[0],tag:'{discount_text} {saving_amount} {discount_value}',discountType:'percentage',discountPercent:10,discountValue:10}],translations:{'widget.tier_discount_text':'Save'},offerPreview:{state:'ready',products}});
+ const tag=document.querySelector('[class*="tierTag"]');
+ assert.ok(tag);
+ assert.doesNotMatch(tag.textContent,/\{discount_text\}|\{saving_amount\}|\{discount_value\}/);
+ assert.match(tag.textContent,/Save/);
+}));
 test("bundle choices support multiple cancel, variant totals and explicit empty localized title", () =>
   harness(async ({ vite, render, click, change }) => {
     const { StorefrontWidget } = await vite.ssrLoadModule(
@@ -1355,7 +1364,7 @@ test('draft accessory products are hidden even with available priced variants',(
 
 test('editor retains unpublished product settings and annotates the rule legend',()=>harness(async({vite,render,click})=>{
  const {OfferModulePanel}=await vite.ssrLoadModule('/src/prototype/OfferModulePanel.tsx');
- await render(OfferModulePanel,{kind:'bundles',value:moduleFor('bundles',[rule('a')]),onChange:()=>{},tiers:base.tiers,locale:'zh-Hans',fetcher:async()=>json({products:pickerProducts().map(p=>({...p,status:'draft'})),missingIds:[]}),currencyCode:'USD',onDraftError:()=>{}});
+ await render(OfferModulePanel,{kind:'bundles',value:moduleFor('bundles',[rule('a')]),onChange:()=>{},tiers:base.tiers,locale:'zh-Hans',fetcher:async()=>json({products:pickerProducts().map(p=>({...p,status:'unpublished'})),missingIds:[]}),currencyCode:'USD',onDraftError:()=>{}});
  await click(document.querySelector('[aria-expanded]'));await settle();
  assert.equal(document.querySelector('fieldset legend [data-product-unpublished]').textContent,'下架');
  assert.match(document.querySelector('fieldset legend [data-product-unpublished]').className,/soldOutBadge/);
