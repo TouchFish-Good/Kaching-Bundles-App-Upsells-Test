@@ -24,6 +24,7 @@ test('image-only variant settings appear only for original variant images', () =
 test('tier savings badge styling follows the display toggle', () => {
   assert.match(styleEditor, /\['tierSavingsBadgeBackground', 'tierSavingsBadgeText', 'tierSavingsBadge'\]\.includes\(key\) \? value\.showTierSavingsBadge/);
   assert.match(styleEditor, /value\.showTierSavingsBadge && <label className=\{styles\.field\}>\{tierSavingsBadgeRadiusLabel\(\)\}/);
+  assert.match(styleEditor, /colorGroups\.filter\(\(group\) => group\.keys\.some\(isStyleVisible\)\)\.map/);
 });
 
 test('long storefront translations use a wrapping, auto-growing multiline control', () => {

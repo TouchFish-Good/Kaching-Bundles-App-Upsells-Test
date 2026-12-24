@@ -150,7 +150,7 @@ export function CampaignStyleEditor({ device = 'desktop', value, onChange, autoO
 
     <fieldset className={styles.styleGroup}>
       <legend>{label('styleColors', 'Colors')}</legend>
-      {colorGroups.map((group) => <section className={styles.styleColorGroup} key={group.title}>
+      {colorGroups.filter((group) => group.keys.some(isStyleVisible)).map((group) => <section className={styles.styleColorGroup} key={group.title}>
         <h3>{label(group.title, group.title === 'styleColorGeneral' ? 'General' : group.title === 'styleColorOffer' ? 'Offer text' : group.title === 'styleColorBadge' ? 'Badge' : group.title === 'styleColorTierSavingsBadge' ? 'Tier savings badge' : group.title === 'styleColorVariants' ? 'Variants' : 'Cart and checkout')}</h3>
         <div className={styles.styleColorGrid}>{group.keys.filter(isStyleVisible).map((key) => {
           const color = colors.find((item) => item.key === key)!;
