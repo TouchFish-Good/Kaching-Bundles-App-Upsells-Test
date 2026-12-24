@@ -527,10 +527,10 @@
 .panel .triggerEditor select { width:100%; max-width:100%; }
 
 .labelEditor { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.labelHeading { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
+.labelHeading { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; }
 .panel .labelHeading > label { flex: none; line-height: 24px; }
 .labelVariables { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
-.panel .labelVariables button { padding: 3px 6px; min-height: 24px; border: 1px solid #dedede; border-radius: 4px; background: #f6f6f6; color: #303030; font: inherit; font-size: 11px; cursor: pointer; }
+.panel .labelVariables button,.labelVariables button { padding: 3px 6px; min-height: 24px; border: 1px solid #dedede; border-radius: 4px; background: #f6f6f6; color: #303030; font: inherit; font-size: 11px; cursor: pointer; }
 
 /* Shared caption height aligns paired controls even when label variables are present. */
 .panel .fields { align-items: start; }
