@@ -154,10 +154,10 @@ test('rule summary lists enabled discount combinations one per row and includes 
     assert.doesNotMatch(html, /This is for preview only; actual discounts are calculated by SHOPLINE checkout\./);
     const source = await readFile(new URL('../src/prototype/CampaignEditor.tsx', import.meta.url), 'utf8');
     assert.match(source, /<section className=\{styles\.ruleSummary\}><dl>/);
-    assert.match(source, /summaryScope[\s\S]*summaryCombination[\s\S]*summaryTiers/);
+    assert.match(source, /summaryScope[\s\S]*storeDiscountCombinationTitle[\s\S]*summaryTiers/);
     assert.match(source, /<th>\{ct\('tierLabel'\)\}<\/th>/);
     assert.doesNotMatch(source, /<th>\{ct\('offerBar'\)\} \{ct\('tierLabel'\)\}<\/th>/);
-    const combination = html.match(/<dt>Combination<\/dt><dd>([\s\S]*?)<\/dd>/)?.[1] ?? '';
+    const combination = html.match(/<dt>Combine with store discounts<\/dt><dd>([\s\S]*?)<\/dd>/)?.[1] ?? '';
     assert.deepEqual([...combination.matchAll(/<span>([^<]+)<\/span>/g)].map((match) => match[1]), ['Product discounts', 'Order discounts', 'Shipping discounts']);
     assert.match(html, /<dt>Starts at<\/dt><dd><time dateTime="2026-11-04T10:00:00\.000Z">/);
     assert.match(html, /<dt>Ends at<\/dt><dd><time dateTime="2026-11-05T10:00:00\.000Z">/);
