@@ -623,7 +623,7 @@ label:has(:global(input#schedule-never-expires)) input { cursor:pointer; }
 .editorFormColumn,.editorPreviewColumn { display:grid;gap:8px;min-width:0 }
 .editorPreviewColumn { position:sticky;top:16px;align-content:start;max-height:calc(100vh - 32px);overflow-y:auto }
 .editorPanel { position:relative; min-width:0; border:1px solid #dedede; border-radius:8px; background:#fff; overflow:hidden; }
-.editorPanel summary { display:flex; align-items:center; gap:10px; min-height:54px; padding:0 16px; list-style:none; color:#303030; font-size:14px; font-weight:650; cursor:pointer; }
+.editorPanel summary { display:flex; align-items:center; gap:10px; padding:0 16px; list-style:none; color:#303030; font-size:14px; font-weight:650; cursor:pointer; }
 .editorPanelWithAction { min-width:0; }
 .editorPanelWithAction .editorPanel summary { width:100%; }
 .editorPanelHeaderAction { display:flex; align-items:center; margin-left:auto; }
