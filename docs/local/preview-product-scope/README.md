@@ -1,6 +1,6 @@
 # 指定商品预览范围验收
 
-本批实现创建／编辑页“指定商品预览”的候选商品范围同步。修改尚未提交、推送或部署，接口使用本地测试夹具，不代表真实 SHOPLINE 商家数据验收。
+本批实现创建／编辑页“指定商品预览”的候选商品范围同步。代码已提交并推送到测试分支，测试 Worker 已部署；接口回归使用本地测试夹具，不代表真实 SHOPLINE 商家数据验收。
 
 行为规则：
 
@@ -18,4 +18,4 @@ npx tsc --noEmit
 node --test --test-concurrency=1 test/campaign-preview-source.test.mjs test/editor-preview-product.test.mjs
 ```
 
-结果：4 个定向测试通过，TypeScript 检查和生产构建通过。构建仅出现现有的动态导入及大 chunk 提示，没有新增错误。
+结果：4 个定向测试通过，TypeScript 检查和生产构建通过。构建仅出现现有的动态导入及大 chunk 提示，没有新增错误。测试 Worker 版本为 `14e311bb-87e1-479f-af35-832e70eddac6`，健康接口返回 200。
