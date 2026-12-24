@@ -92,7 +92,7 @@
 .rule > legend {
   font-size: 15px;
   font-weight: 600;
-  max-width: 85%;
+  max-width: calc(100% - 28px);
   overflow-wrap: anywhere;
 }
 .remove {
@@ -133,6 +133,7 @@
   padding: 6px;
   border-radius: 5px;
 }
+.variantSingleValue { display: block; min-width: 0; padding: 6px; color: var(--offer-text, #303030); overflow-wrap: anywhere; }
 .device {
   display: flex;
   gap: 4px;
@@ -459,7 +460,7 @@
 .group[data-offer-kind="bundles"] .card[data-offer-orientation="vertical"] .productDescription > :is(.variantDropdown, .variantValue) { order: 6; }
 .group[data-offer-kind="bundles"] .card[data-offer-orientation="vertical"] .productDescription > .variantDropdown { width: fit-content; justify-self: center; align-self: center; }
 
-.moduleSettings { display: grid; gap: 14px; margin: 14px 0; }
+.moduleSettings { display: grid; gap: 10px; }
 .moduleSettingsRow { align-items: center; display: grid;grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .moduleBlurHeading { display: flex; align-items: center; gap: 8px; }
 .moduleBlur input[type="range"] { width: 100%; min-width: 0; height: 20px; margin: 0; padding: 0; border: 0; background: transparent; accent-color: #000; }

@@ -1291,7 +1291,7 @@ label:has(:global(input#schedule-never-expires)) input { cursor:pointer; }
 .productTitleWithStatus { display:inline-flex; align-items:center; gap:6px; min-width:0; max-width:100%; vertical-align:middle; }
 .productTitleWithStatus:has(> [data-variant-sold-out]) { flex-wrap:wrap; row-gap:3px; }
 .productTitleWithStatus > span:first-child { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.productTitleWithStatus > .unpublishedBadge,.collectionEmptyBadge { display:inline-block; flex:none; overflow:visible; padding:4px 5px; border-radius:4px; background:linear-gradient(180deg, #fa6985, #fff8f9 199%); color:#bd002a; font-size:14px; font-weight:600; line-height:16px; white-space:nowrap; }
+.productTitleWithStatus > .unpublishedBadge,.collectionEmptyBadge { display:inline-block; flex:none; overflow:visible; padding:4px 5px; border-radius:4px; background:linear-gradient(180deg, #fa6985, #fff8f9 199%); color:#bd002a; font-size:11px; font-weight:600; line-height:16px; white-space:nowrap; }
 .collectionProductCount { display:block; text-align:center; white-space:nowrap; font-variant-numeric:tabular-nums; }
 .collectionProductCount > span:not(.collectionEmptyBadge) { display:inline-block; flex:none; overflow:visible; padding:4px 5px; border-radius:4px; background:#f4f4f4; color:#303030; font-size:14px; font-weight:600; line-height:16px; white-space:nowrap; }
 .selectorListHeader { display:grid; grid-template-columns:18px minmax(0,1fr); gap:10px; align-items:center; padding:10px 4px; margin-top:12px; border-bottom:1px solid #e5ece8; color:#65736e; font-size:12px; line-height:18px; }

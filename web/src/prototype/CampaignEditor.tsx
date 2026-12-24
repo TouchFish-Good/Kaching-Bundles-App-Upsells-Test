@@ -50,6 +50,8 @@ import styles from "../pages/quantity-breaks.module.css";
 import { defaultOfferModule, validateOfferModule } from '../../../shared/offer-core.mjs';
 import { OfferModulePanel, type OfferMarketDraftTarget } from './OfferModulePanel';
 import { useOfferModulePreview } from './offer-preview-client';
+import { offerBundleLabelVariables } from './offer-ui-copy';
+import offerStyles from './offers.module.css';
 
 type Props = {
   fetcher: typeof fetch;
@@ -658,7 +660,15 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
           <label>{ct('discountType')}<select id={`tier-discount-${index}`} value={tier.discountType ?? (tier.discountPercent ? "percentage" : "none")} onChange={(event) => changeDiscountType(index, event.target.value as Tier["discountType"])}><option value="none">{ct('originalPrice')}</option><option value="percentage">{ct('percentageOff')}</option><option value="fixed_amount">{ct('amountOff')}</option><option value="fixed_price">{ct('fixedPrice')}</option><option value="bundle_fixed_amount">{ct('bundleAmountOff')}</option><option value="bundle_fixed_price">{ct('bundleFixedPrice')}</option></select></label>
           {(tier.discountType ?? (tier.discountPercent ? "percentage" : "none")) === "percentage" && <label>{ct('discountValue')}<input type="number" min="0" max="100" step="1" value={tier.discountValue ?? tier.discountPercent} onChange={(event) => updateTier(index, { discountValue: Number(event.target.value), discountPercent: Number(event.target.value) })} /></label>}
           {['fixed_amount', 'fixed_price', 'bundle_fixed_amount', 'bundle_fixed_price'].includes(tier.discountType ?? '') && <label>{ct(tier.discountType === 'fixed_amount' ? 'amountOffEach' : tier.discountType === 'fixed_price' ? 'fixedPriceEach' : tier.discountType === 'bundle_fixed_amount' ? 'amountOffTotal' : 'fixedPriceTotal')} ({shopCurrencyCode}{markets.state === "ready" ? "" : " demo"})<input id={`tier-amount-${index}`} type="text" inputMode="decimal" value={amountDrafts[tier.tierId] ?? (tier.discountValue === undefined ? "" : formatMoneyInput(tier.discountValue, shopCurrencyCode))} onChange={(event) => changeAmount(index, event.target.value, tier.discountType)} aria-invalid={Boolean(amountErrors[tier.tierId])} />{amountErrors[tier.tierId] && <small role="alert">{amountErrors[tier.tierId]}</small>}</label>}
-          <label>{ct('badgeText')}<input value={tier.tag ?? ""} placeholder="Most popular" onChange={(event) => updateTier(index, { tag: event.target.value })} /></label>
+          <div className={offerStyles.labelEditor}>
+            <div className={offerStyles.labelHeading}>
+              <label htmlFor={`tier-tag-${index}`}>{ct('badgeText')}</label>
+              <div className={offerStyles.labelVariables}>
+                {offerBundleLabelVariables(i18n.language ?? 'en').map(({ token, title }) => <button type="button" key={token} data-tier-label-token={token} title={token} onClick={() => updateTier(index, { tag: `${tier.tag ?? ''}${tier.tag && !/\s$/.test(tier.tag) ? ' ' : ''}${token}` })}>{title}</button>)}
+              </div>
+            </div>
+            <input id={`tier-tag-${index}`} value={tier.tag ?? ""} placeholder="Most popular" onChange={(event) => updateTier(index, { tag: event.target.value })} />
+          </div>
           <div className={styles.tierDefaultSelection}><span>{ct('defaultSelected')}</span><Toggle checked={Boolean(tier.recommended)} onChange={() => toggleRecommended(index)} label={ct('defaultSelected')} /></div>
         </div>
         {['fixed_amount', 'fixed_price', 'bundle_fixed_amount', 'bundle_fixed_price'].includes(tier.discountType ?? '') && <div className={styles.tierMarkets}>

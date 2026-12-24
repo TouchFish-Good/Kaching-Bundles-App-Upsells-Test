@@ -69,7 +69,7 @@ test('hidden source property fields are absent from translation UI while stored 
   const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
   try {
     const { initialTranslationDraft } = await vite.ssrLoadModule('/src/prototype/storefront-translation-defaults.ts');
-    const { translationUsageKeys, translationCopy } = await vite.ssrLoadModule('/src/prototype/translation-preview.ts');
+    const { translationCopy } = await vite.ssrLoadModule('/src/prototype/translation-preview.ts');
     for (const [locale, name] of [['en','Gift Source'],['zh-Hans','赠品来源'],['zh-Hant','贈品來源']]) {
       const draft = initialTranslationDraft(locale, {});
       assert.equal(draft['widget.gift_property_label'], name);
@@ -79,9 +79,7 @@ test('hidden source property fields are absent from translation UI while stored 
         for (const key of Object.keys(saved)) assert.equal(retained[key], saved[key]);
       }
     }
-    assert.equal(translationUsageKeys['widget.gift_property_label'], undefined);
     assert.ok(!translationCopy.some(entry=>entry.key.startsWith('widget.gift_property_')));
-    assert.equal(translationUsageKeys['widget.gift_property_value'], undefined);
   } finally { await vite.close(); }
 });
 

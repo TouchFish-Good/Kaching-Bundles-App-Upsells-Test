@@ -1357,7 +1357,8 @@ test('editor retains unpublished product settings and annotates the rule legend'
  const {OfferModulePanel}=await vite.ssrLoadModule('/src/prototype/OfferModulePanel.tsx');
  await render(OfferModulePanel,{kind:'bundles',value:moduleFor('bundles',[rule('a')]),onChange:()=>{},tiers:base.tiers,locale:'zh-Hans',fetcher:async()=>json({products:pickerProducts().map(p=>({...p,status:'draft'})),missingIds:[]}),currencyCode:'USD',onDraftError:()=>{}});
  await click(document.querySelector('[aria-expanded]'));await settle();
- assert.match(document.querySelector('fieldset legend').textContent,/Product a.*（下架）/);
+ assert.equal(document.querySelector('fieldset legend [data-product-unpublished]').textContent,'下架');
+ assert.match(document.querySelector('fieldset legend [data-product-unpublished]').className,/soldOutBadge/);
  assert.ok(document.querySelector('fieldset button'));
 }));
 
@@ -1477,6 +1478,17 @@ test('variant dialog shows a sold-out badge only for confirmed sold-out stock an
  const dialog=document.querySelector('[role="dialog"]');const badge=dialog.querySelector('[data-variant-sold-out]');assert.ok(badge);assert.equal(badge.textContent,'Sold out');
  assert.equal(dialog.querySelectorAll('[data-variant-sold-out]').length,1);assert.doesNotMatch(dialog.textContent,/\(Sold out\)/);
  assert.equal(badge.closest('label').querySelector('input').disabled,false);
+}));
+
+test('variant picker hides the selector when only one variant is available',()=>harness(async({vite,render})=>{
+ const {OfferVariantPicker}=await vite.ssrLoadModule('/src/prototype/OfferVariantPicker.tsx');
+ const variants=[
+  {id:'available',title:'Available size',options:[],price:10,available:true,inventory:4,inventoryTracker:true,inventoryPolicy:'deny'},
+  {id:'sold',title:'Sold size',options:[],price:10,available:false,inventory:0,inventoryTracker:true,inventoryPolicy:'deny'},
+ ];
+ await render(OfferVariantPicker,{product:{id:'p',title:'Product',variants},selected:['available','sold'],onChange(){},locale:'en'});
+ assert.equal(document.querySelectorAll('[data-variant-list] input').length,0);
+ assert.equal(document.querySelector('[data-variant-value]').textContent,'Available size');
 }));
 
 test("gift and bundle titles show Sold out only when every product variant is confirmed sold out", () =>

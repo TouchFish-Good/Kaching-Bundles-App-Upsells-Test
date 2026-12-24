@@ -854,7 +854,14 @@ const dictionaries: Record<AdminLocale, Record<Key, string>> = {
   },
 };
 
+const labelText: Record<AdminLocale, string> = {
+  en: 'Label text', fr: 'Texte du label', de: 'Labeltext', es: 'Texto de la etiqueta', it: 'Testo dell’etichetta', nl: 'Labeltekst',
+  sv: 'Etikettext', tr: 'Etiket metni', 'pt-BR': 'Texto do rótulo', 'zh-Hans': '标签文案', 'zh-Hant': '標籤文案', ms: 'Teks label',
+  th: 'ข้อความป้ายกำกับ', id: 'Teks label', vi: 'Nội dung nhãn', ja: 'ラベル文言',
+};
+
 export function offerText(locale: string, key: Key): string {
+  if (key === 'label') return labelText[locale as AdminLocale] ?? labelText.en;
   return (dictionaries[locale as AdminLocale] ?? en)[key];
 }
 

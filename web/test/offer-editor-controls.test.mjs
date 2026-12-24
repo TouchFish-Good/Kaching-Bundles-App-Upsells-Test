@@ -294,6 +294,7 @@ test('gift label controls insert only the three supported variables and preserve
  const fetcher=async()=>new Response(JSON.stringify({products:[],missingIds:[]}));
  function Form(){const [value,setValue]=React.useState({...defaultOfferModule('gifts'),items:[{ruleId:'a',productId:'a',allowedVariantIds:[],quantity:1,label:'Special',labelPosition:'corner',showImage:true,discountType:'fixed_price',discountValue:0,trigger:{type:'tiers',tierIds:['gid:bar:two']}}]});current=value;return React.createElement(OfferModulePanel,{kind:'gifts',value,onChange:setValue,tiers,locale:'zh-Hans',fetcher,currencyCode:'USD',onDraftError(){}});}
  await render(Form,{});await click(document.querySelector('[aria-expanded]'));await settle();
+ assert.match(document.querySelector('[data-gift-label-token]').parentElement.parentElement.textContent,/标签文案/);
  const buttons=[...document.querySelectorAll('[data-gift-label-token]')];
  assert.equal(buttons.length,3);
  for(const button of buttons)await click(button);

@@ -11,6 +11,8 @@ import styles from './offers.module.css';
 export function OfferVariantPicker({ product, selected, onChange, locale, action }: { action?: ReactNode; product?: Product; selected: string[]; onChange: (ids: string[]) => void; locale: string }) {
   const [open, setOpen] = useState(false);
   const variants = product?.variants ?? [];
+  const availableVariants = variants.filter((variant) => variant.available !== false);
+  const compactVariant = availableVariants.length <= 1;
   const variantLabel = (variant: NonNullable<Product['variants']>[number]) => {
     const name = variant.title || variant.options?.map(option => option.value).join(' / ') || variant.id;
     return <span className={styles.variantNameWithBadge}><span>{name}</span>{isVariantSoldOut(variant) && <SoldOutBadge />}</span>;
@@ -21,7 +23,9 @@ export function OfferVariantPicker({ product, selected, onChange, locale, action
   const list = <ul className={`${shared.selectorResults} ${styles.variantDialogList}`} data-variant-list>{variants.map(v => <li key={v.id}><label><input type="checkbox" checked={selected.includes(v.id)} onChange={e => toggle(v.id, e.target.checked)} />{v.imageUrl ? <img src={v.imageUrl} alt="" /> : <span className={shared.selectorImageFallback} aria-hidden="true" />}<span>{variantLabel(v)}</span></label></li>)}</ul>;
   return <fieldset className={styles.variantList}>
     <legend><span className={styles.variantHeading}><span>{offerText(locale, 'variants')}</span>{variants.length > 5 && <button type="button" className={shared.scopePickerView} onClick={() => setOpen(true)}>{title}</button>}</span>{action}</legend>
-    {variants.length <= 5 && <div data-variant-list>{variants.map(v => <label key={v.id}><input type="checkbox" checked={selected.includes(v.id)} onChange={e => toggle(v.id, e.target.checked)} />{variantLabel(v)}</label>)}</div>}
+    {compactVariant
+      ? (availableVariants[0] ?? variants.find((variant) => selected.includes(variant.id)) ?? variants[0]) && <div className={styles.variantSingleValue} data-variant-value>{variantLabel(availableVariants[0] ?? variants.find((variant) => selected.includes(variant.id)) ?? variants[0]!)}</div>
+      : variants.length <= 5 && <div data-variant-list>{variants.map(v => <label key={v.id}><input type="checkbox" checked={selected.includes(v.id)} onChange={e => toggle(v.id, e.target.checked)} />{variantLabel(v)}</label>)}</div>}
     {!selected.length && <span role="alert">{offerText(locale, 'noVariants')}</span>}
     {open && <SelectionDialog ariaLabel={title} title={`${product?.title ?? ''} · ${title}`} closeLabel={labels.close} onClose={() => setOpen(false)} footer={<button type="button" data-dialog-autofocus onClick={() => setOpen(false)}>{labels.close}</button>}>{list}</SelectionDialog>}
   </fieldset>;

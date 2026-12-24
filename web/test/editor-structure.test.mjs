@@ -103,6 +103,7 @@ test("campaign editor follows the reference section order with per-tier controls
     assert.match(html, /Layout/);
     assert.match(html, /Card spacing/);
     assert.match(html, /Image size/);
+    for (const token of ['{discount_text}', '{saving_amount}', '{discount_value}']) assert.match(html, new RegExp(`data-tier-label-token="${token.replace(/[{}]/g, '\\$&')}"`));
     assert.doesNotMatch(html, /Allow mixed variants/);
     assert.doesNotMatch(html, /Show stock status/);
   } finally {
