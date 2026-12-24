@@ -7,7 +7,8 @@ type PreviewSource = {
   productIds: string[];
   collectionIds: string[];
 };
-type Result = { key: string; state: 'loading' | 'ready' | 'empty' | 'error'; product?: Product; emptyReason?: 'no-collection' | 'empty-collection' };
+type PreviewLookup = { product?: Product; products?: Product[] };
+type Result = { key: string; state: 'loading' | 'ready' | 'empty' | 'error'; product?: Product; products?: Product[]; emptyReason?: 'no-collection' | 'empty-collection' };
 
 // Scope selection owns the automatic preview. The key also hides stale content
 // during the render before effect cleanup, including fetchers that ignore abort.
@@ -28,14 +29,27 @@ export function useCampaignPreviewProduct({ fetcher, scope, productIds, collecti
     setResult({ key, state: 'loading' });
     void (async () => {
       if (scope !== 'Product collections') {
-        const id = scope === 'Specific products' ? productIds[0] : undefined;
-        const page = await read(id ? `/api/quantity-breaks/products?ids=${encodeURIComponent(id)}` : '/api/quantity-breaks/products?limit=1');
-        if (!Array.isArray(page.products)) throw Error('Invalid preview products');
-        return id ? page.products.find((product: Product) => product.id === id) : page.products[0];
+        const ids = scope === 'Specific products' ? productIds : [];
+        const fetchedProducts: Product[] = [];
+        if (ids.length) {
+          for (let index = 0; index < ids.length; index += 500) {
+            const page = await read(`/api/quantity-breaks/products?ids=${encodeURIComponent(ids.slice(index, index + 500).join(','))}`);
+            if (!Array.isArray(page.products)) throw Error('Invalid preview products');
+            fetchedProducts.push(...page.products as Product[]);
+          }
+        } else {
+          const page = await read('/api/quantity-breaks/products?limit=1');
+          if (!Array.isArray(page.products)) throw Error('Invalid preview products');
+          fetchedProducts.push(...page.products as Product[]);
+        }
+        const productsById = new Map(fetchedProducts.map((product) => [product.id, product]));
+        const products = ids.length ? ids.map((id) => productsById.get(id)).filter((product): product is Product => Boolean(product)) : fetchedProducts;
+        return { product: products[0], products: ids.length ? products : undefined };
       }
 
       const productsById = new Map<string, Product>();
       let firstProduct: Product | undefined;
+      let firstAvailableProduct: Product | undefined;
       for (const collectionId of collectionIds) {
         let cursor: string | null = null;
         const seenCursors = new Set<string>();
@@ -54,7 +68,7 @@ export function useCampaignPreviewProduct({ fetcher, scope, productIds, collecti
             const product = productsById.get(id);
             if (!product) continue;
             firstProduct ??= product;
-            if (product.variants?.some(variant => variant.available === true)) return product;
+            if (!firstAvailableProduct && product.variants?.some(variant => variant.available === true)) firstAvailableProduct = product;
           }
           const next = page.nextPageInfo;
           if (next != null && (typeof next !== 'string' || !next || seenCursors.has(next))) {
@@ -64,9 +78,10 @@ export function useCampaignPreviewProduct({ fetcher, scope, productIds, collecti
           if (cursor) seenCursors.add(cursor);
         } while (cursor);
       }
-      return firstProduct;
-    })().then(product => {
-      if (!controller.signal.aborted) setResult({ key, product, state: product ? 'ready' : 'empty', ...(!product && scope === 'Product collections' ? { emptyReason: collectionIds.length ? 'empty-collection' as const : 'no-collection' as const } : {}) });
+      return { product: firstAvailableProduct ?? firstProduct, products: [...productsById.values()] };
+    })().then((value: PreviewLookup) => {
+      const { product, products } = value;
+      if (!controller.signal.aborted) setResult({ key, product, products, state: product ? 'ready' : 'empty', ...(!product && scope === 'Product collections' ? { emptyReason: collectionIds.length ? 'empty-collection' as const : 'no-collection' as const } : {}) });
     }).catch(() => {
       if (!controller.signal.aborted) setResult({ key, state: 'error' });
     });
@@ -74,8 +89,8 @@ export function useCampaignPreviewProduct({ fetcher, scope, productIds, collecti
   }, [fetcher, key, revision]);
   const chooseProduct = useCallback((product: Product) => {
     request.current?.abort();
-    setResult({ key, product, state: 'ready' });
+    setResult((current) => ({ key, product, products: current.products, state: 'ready' }));
   }, [key]);
   const retry = useCallback(() => setRevision(value => value + 1), []);
-  return { ...(result.key === key ? result : { state: 'loading' as const, product: undefined, emptyReason: undefined }), chooseProduct, retry };
+  return { ...(result.key === key ? result : { state: 'loading' as const, product: undefined, products: undefined, emptyReason: undefined }), chooseProduct, retry };
 }

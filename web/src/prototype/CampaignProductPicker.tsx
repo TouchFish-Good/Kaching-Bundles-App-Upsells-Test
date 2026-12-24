@@ -29,9 +29,9 @@ const previewLabels = {
 };
 
 export function productPickerLabels(locale: string) { return { ...(labels[locale] ?? labels.en), ...(previewLabels[locale as keyof typeof previewLabels] ?? previewLabels.en) }; }
-type Props = { fetcher: typeof fetch; selectedIds: string[]; onChange: (ids: string[]) => void; locale: string; onPreviewProduct?: (product: Product) => void; inputId?: string; pageSize?: number; autoPreviewFirst?: boolean; mode?: 'inline' | 'dialog'; selectionLimit?: number; triggerLabel?: string; compactTrigger?: boolean; showSelectedItems?: boolean; excludedIds?: string[]; lazy?: boolean; triggerIcon?: ReactNode; inlineTrigger?: boolean; conflictIds?: string[] };
+type Props = { fetcher: typeof fetch; selectedIds: string[]; productsOverride?: Product[]; onChange: (ids: string[]) => void; locale: string; onPreviewProduct?: (product: Product) => void; inputId?: string; pageSize?: number; autoPreviewFirst?: boolean; mode?: 'inline' | 'dialog'; selectionLimit?: number; triggerLabel?: string; compactTrigger?: boolean; showSelectedItems?: boolean; excludedIds?: string[]; lazy?: boolean; triggerIcon?: ReactNode; inlineTrigger?: boolean; conflictIds?: string[] };
 
-export function CampaignProductPicker({ fetcher, selectedIds, onChange, locale, onPreviewProduct, inputId = 'campaign-product-search', pageSize = 50, autoPreviewFirst = false, mode = 'inline', selectionLimit, triggerLabel, compactTrigger = false, showSelectedItems = true, excludedIds = [], lazy = false, triggerIcon, inlineTrigger = false, conflictIds = [] }: Props) {
+export function CampaignProductPicker({ fetcher, selectedIds, productsOverride, onChange, locale, onPreviewProduct, inputId = 'campaign-product-search', pageSize = 50, autoPreviewFirst = false, mode = 'inline', selectionLimit, triggerLabel, compactTrigger = false, showSelectedItems = true, excludedIds = [], lazy = false, triggerIcon, inlineTrigger = false, conflictIds = [] }: Props) {
   const copy = productPickerLabels(locale);
   const productTitle = (item: Product) => (
     <span className={styles.productTitleWithStatus}>
@@ -65,6 +65,11 @@ export function CampaignProductPicker({ fetcher, selectedIds, onChange, locale, 
   useEffect(() => {
     if (!active) return;
     const controller = new AbortController();
+    if (productsOverride !== undefined) {
+      const scopedSelected = productsOverride.filter((product) => selectedIds.includes(product.id));
+      if (scopedSelected.length) setSelected((current) => ({ ...current, ...Object.fromEntries(scopedSelected.map((product) => [product.id, product])) }));
+      return () => controller.abort();
+    }
     const ids = selectedIds.filter((id) => !selected[id]);
     if (!ids.length) return () => controller.abort();
     setSelectedLoadError(false);
@@ -81,6 +86,13 @@ export function CampaignProductPicker({ fetcher, selectedIds, onChange, locale, 
 
   useEffect(() => {
     if (!active) return;
+    if (productsOverride !== undefined) {
+      const normalized = search.trim().toLowerCase();
+      setProducts(normalized ? productsOverride.filter((product) => product.title.toLowerCase().includes(normalized)) : productsOverride);
+      setNextPageInfo(null);
+      setState('ready');
+      return;
+    }
     const controller = new AbortController();
     setState('loading');
     const url = new URL('/api/quantity-breaks/products', window.location.origin);
@@ -92,7 +104,7 @@ export function CampaignProductPicker({ fetcher, selectedIds, onChange, locale, 
       .then((page) => { if (!controller.signal.aborted) { setProducts(page.products.slice(0, pageSize)); setNextPageInfo(page.nextPageInfo); setState('ready'); } })
       .catch(() => { if (!controller.signal.aborted) setState('error'); });
     return () => controller.abort();
-  }, [fetcher, search, pageIndex, cursors, retry, pageSize, active]);
+  }, [fetcher, search, pageIndex, cursors, retry, pageSize, active, productsOverride]);
 
   useEffect(() => {
     if (autoPreviewFirst && !selectedIds.length && products[0]) onPreviewProduct?.(products[0]);

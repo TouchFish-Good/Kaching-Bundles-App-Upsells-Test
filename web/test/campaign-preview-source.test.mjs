@@ -17,6 +17,7 @@ test('preview follows initial catalog, ordered selection and collection detail, 
   if(u.pathname.includes('/collections/empty/'))return Response.json({products:[]});
   if(u.pathname.includes('/collections/'))return Response.json({products:[{id:'member',title:'Summary only'}]});
   const id=u.searchParams.get('ids');
+  if(id && id.includes(','))return Response.json({products:id.split(',').map(product).map(item=>({...item, title:item.id}))});
   if(id==='missing')return Response.json({products:[],missingIds:['missing']});
   if(id==='error')throw Error('network unavailable');
   if(id==='slow')return new Promise(r=>{release=()=>r(Response.json({products:[product('slow')]}))});
@@ -28,6 +29,7 @@ test('preview follows initial catalog, ordered selection and collection detail, 
   const render=async props=>act(async()=>root.render(React.createElement(App,{scope:'Specific products',productIds:[],collectionIds:[],...props})));
   await render({});assert.equal(current.product.id,'catalog-first');
   await render({productIds:['b','a']});assert.equal(current.product.id,'b');
+  assert.deepEqual(current.products.map(item=>item.id), ['b','a']);
   await render({productIds:['slow']});assert.equal(current.product,undefined,'old product clears while the latest scope loads');
   await render({productIds:['a']});assert.equal(current.product.id,'a');
   await act(async()=>release());assert.equal(current.product.id,'a');
@@ -91,11 +93,15 @@ test('collection previews search ordered products and pages before falling back 
     const render = collectionIds => act(async () => root.render(React.createElement(Probe, { collectionIds })));
     await render(['empty', 'mixed', 'later']);
     assert.equal(current.product?.id, 'stock');
-    assert.equal(calls.some(url => url.includes('/later/')), false, 'the first eligible collection wins');
+    assert.equal(new Set(current.products.map(product => product.id)).size, 3, 'collection products are merged and deduplicated');
+    assert.deepEqual(new Set(current.products.map(product => product.id)), new Set(['sold', 'stock', 'later-stock']));
+    assert.equal(calls.some(url => url.includes('/later/')), true, 'all selected collections are loaded');
     await render(['empty', 'sold', 'later']);
     assert.equal(current.product?.id, 'later-stock');
+    assert.deepEqual(new Set(current.products.map(product => product.id)), new Set(['sold', 'later-stock']));
     await render(['empty', 'sold', 'sold-later']);
     assert.equal(current.product?.id, 'sold');
+    assert.deepEqual(new Set(current.products.map(product => product.id)), new Set(['sold', 'sold-later']));
     await render(['empty', 'empty-too']);
     assert.equal(current.state, 'empty');
     assert.equal(current.emptyReason, 'empty-collection');
@@ -103,7 +109,8 @@ test('collection previews search ordered products and pages before falling back 
     await render(['paged', 'later']);
     assert.equal(current.product?.id, 'stock');
     assert.ok(calls.some(url => url.includes('page_info=page-two')));
-    assert.equal(calls.some(url => url.includes('/later/')), false);
+    assert.equal(calls.some(url => url.includes('/later/')), true);
+    assert.deepEqual(new Set(current.products.map(product => product.id)), new Set(['sold', 'stock', 'later-stock']));
     await render(['sold', 'failed']);
     assert.equal(current.state, 'error', 'a failed lookup must not imply all products are sold out');
   } finally {
