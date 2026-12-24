@@ -98,6 +98,7 @@ export function CampaignStyleEditor({ device = 'desktop', value, onChange, autoO
   const setVariant = (patch: Partial<CampaignWidgetStyleConfig['variants']>) => onChange({ ...value, variants: { ...value.variants, ...patch } });
   const setTypography = (key: Exclude<keyof CampaignWidgetStyleConfig['typography'], 'bodyPx'>, patch: Partial<WidgetTypography>) =>
     onChange({ ...value, typography: { ...value.typography, [key]: { ...value.typography[key], ...patch } } });
+  const imageVariantStyle = value.variants.selectorStyle === 'image';
   const isStyleVisible = (key: string) => key === 'cartLine' ? value.showCartVariantDetails
     : ['summaryLabel', 'summaryAmount', 'savingsLabel', 'savingsPrice'].includes(key) ? value.showPriceSummary
     : true;
@@ -108,14 +109,14 @@ export function CampaignStyleEditor({ device = 'desktop', value, onChange, autoO
       <label><input type="checkbox" checked={value.variants.showSelectors} onChange={(event) => setVariant({ showSelectors: event.target.checked })} />{label('styleShowSelectors', 'Show variant selectors')}</label>
       <label><input type="checkbox" checked={value.showCartVariantDetails} onChange={(event) => onChange({ ...value, showCartVariantDetails: event.target.checked })} />{visibilityLabel('cart')}</label>
       <label><input type="checkbox" checked={value.showPriceSummary} onChange={(event) => onChange({ ...value, showPriceSummary: event.target.checked })} />{visibilityLabel('summary')}</label>
-      <label className={styles.styleCheck}><input type="checkbox" checked={value.variants.showImageColorValue} onChange={(event) => setVariant({ showImageColorValue: event.target.checked })} />{label('styleShowColorValue', 'Show color value below image')}</label>
+      {imageVariantStyle && <label className={styles.styleCheck}><input type="checkbox" checked={value.variants.showImageColorValue} onChange={(event) => setVariant({ showImageColorValue: event.target.checked })} />{label('styleShowColorValue', 'Show color value below image')}</label>}
       <label><input type="checkbox" checked={value.showTierSavingsBadge} onChange={(event) => onChange({ ...value, showTierSavingsBadge: event.target.checked })} />{tierSavingsBadgeLabel()}</label>
     </div>
     <div className={styles.styleFieldGrid}>
       <label className={styles.field}>{label('styleVariantDisplay', 'Variant display')}<select value={value.variants.selectorStyle} onChange={(event) => setVariant({ selectorStyle: event.target.value as CampaignWidgetStyleConfig['variants']['selectorStyle'] })}><option value="dropdown">{label('styleDropdown', 'Dropdown')}</option><option value="image">{label('styleImages', 'Original variant images')}</option><option value="text">{label('styleText', 'Text values')}</option></select></label>
       <label className={styles.field}>{label('styleDefaultSelection', 'Default selection')}<select value={value.variants.defaultSelection} onChange={(event) => setVariant({ defaultSelection: event.target.value as CampaignWidgetStyleConfig['variants']['defaultSelection'] })}><option value="first_available">{label('styleFirstAvailable', 'First available')}</option><option value="none">{label('styleNoPreselection', 'No preselection')}</option></select></label>
-      <label className={styles.field}>{label('styleImageSize', 'Image size')} <output>{value.variants.imageSizePx}px</output><input type="range" min="10" max="96" value={value.variants.imageSizePx} onChange={(event) => setVariant({ imageSizePx: Number(event.target.value) })} /></label>
-      <label className={styles.field}>{label('styleImageRadius', 'Image radius')} <output>{value.variants.imageRadiusPx}px</output><input type="range" min="0" max="24" value={value.variants.imageRadiusPx} onChange={(event) => setVariant({ imageRadiusPx: Number(event.target.value) })} /></label>
+      {imageVariantStyle && <label className={styles.field}>{label('styleImageSize', 'Image size')} <output>{value.variants.imageSizePx}px</output><input type="range" min="10" max="96" value={value.variants.imageSizePx} onChange={(event) => setVariant({ imageSizePx: Number(event.target.value) })} /></label>}
+      {imageVariantStyle && <label className={styles.field}>{label('styleImageRadius', 'Image radius')} <output>{value.variants.imageRadiusPx}px</output><input type="range" min="0" max="24" value={value.variants.imageRadiusPx} onChange={(event) => setVariant({ imageRadiusPx: Number(event.target.value) })} /></label>}
     </div>
   </fieldset>;
 
