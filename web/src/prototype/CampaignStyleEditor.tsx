@@ -99,7 +99,8 @@ export function CampaignStyleEditor({ device = 'desktop', value, onChange, autoO
   const setTypography = (key: Exclude<keyof CampaignWidgetStyleConfig['typography'], 'bodyPx'>, patch: Partial<WidgetTypography>) =>
     onChange({ ...value, typography: { ...value.typography, [key]: { ...value.typography[key], ...patch } } });
   const imageVariantStyle = value.variants.selectorStyle === 'image';
-  const isStyleVisible = (key: string) => key === 'cartLine' ? value.showCartVariantDetails
+  const isStyleVisible = (key: string) => ['tierSavingsBadgeBackground', 'tierSavingsBadgeText', 'tierSavingsBadge'].includes(key) ? value.showTierSavingsBadge
+    : key === 'cartLine' ? value.showCartVariantDetails
     : ['summaryLabel', 'summaryAmount', 'savingsLabel', 'savingsPrice'].includes(key) ? value.showPriceSummary
     : true;
 
@@ -139,7 +140,7 @@ export function CampaignStyleEditor({ device = 'desktop', value, onChange, autoO
       <div className={styles.styleFieldGrid}>
         <label className={styles.field}>{label('styleCardRadius', 'Card radius')} <output>{value.card.radiusPx}px</output><input type="range" min="0" max="24" value={value.card.radiusPx} onChange={(event) => setCard({ radiusPx: Number(event.target.value) })} /></label>
         <label className={styles.field}>{label('styleCardSpacing', 'Card spacing')} <output>{value.card.gapPx}px</output><input type="range" min="0" max="32" value={value.card.gapPx} onChange={(event) => setCard({ gapPx: Number(event.target.value) })} /></label>
-        <label className={styles.field}>{tierSavingsBadgeRadiusLabel()} <output>{value.card.tierSavingsBadgeRadiusPx}px</output><input type="range" min="0" max="50" value={value.card.tierSavingsBadgeRadiusPx} onChange={(event) => setCard({ tierSavingsBadgeRadiusPx: Number(event.target.value) })} /></label>
+        {value.showTierSavingsBadge && <label className={styles.field}>{tierSavingsBadgeRadiusLabel()} <output>{value.card.tierSavingsBadgeRadiusPx}px</output><input type="range" min="0" max="50" value={value.card.tierSavingsBadgeRadiusPx} onChange={(event) => setCard({ tierSavingsBadgeRadiusPx: Number(event.target.value) })} /></label>}
         <div className={styles.styleBadgePosition}><span>{label('styleBadgePosition', 'Badge position')}</span><div>
         <label><input type="radio" name="badge-position" value="corner" checked={value.badgePosition === 'corner'} onChange={() => onChange({ ...value, badgePosition: 'corner' })} />{label('styleBadgeCorner', 'Top right')}</label>
         <label><input type="radio" name="badge-position" value="below_subtitle" checked={value.badgePosition === 'below_subtitle'} onChange={() => onChange({ ...value, badgePosition: 'below_subtitle' })} />{label('styleBadgeBelow', 'Below subtitle')}</label>

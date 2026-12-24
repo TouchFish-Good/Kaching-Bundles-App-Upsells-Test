@@ -21,6 +21,11 @@ test('image-only variant settings appear only for original variant images', () =
   assert.match(styleEditor, /imageVariantStyle && <label className=\{styles\.field\}>\{label\('styleImageRadius'/);
 });
 
+test('tier savings badge styling follows the display toggle', () => {
+  assert.match(styleEditor, /\['tierSavingsBadgeBackground', 'tierSavingsBadgeText', 'tierSavingsBadge'\]\.includes\(key\) \? value\.showTierSavingsBadge/);
+  assert.match(styleEditor, /value\.showTierSavingsBadge && <label className=\{styles\.field\}>\{tierSavingsBadgeRadiusLabel\(\)\}/);
+});
+
 test('long storefront translations use a wrapping, auto-growing multiline control', () => {
   assert.match(translations, /<textarea[^>]*ref=\{resizeTranslation\}/);
   assert.match(translations, /onInput=\{\(event\) => resizeTranslation\(event\.currentTarget\)\}/);
