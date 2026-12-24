@@ -12,7 +12,7 @@ const clear = { state: 'clear', conflicts: [] };
 const products = [1, 2].map(n => ({ id: `product-${n}`, title: `Product ${n}`, imageUrl: null }));
 const collections = [1, 2].map(n => ({ id: `collection-${n}`, title: `Collection ${n}`, kind: 'manual', productsCount: 1, imageUrl: null }));
 
-async function editor(run, { coverage = async () => response(clear), collectionProducts, campaigns = [], onSave = async () => {} } = {}) {
+async function editor(run, { coverage = async () => response(clear), collectionProducts, campaigns = [], campaign = null, strictMode = false, editorKey, onSave = async () => {} } = {}) {
   const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
   const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/quantity-breaks/new?lang=en' });
   const names = ['window', 'document', 'HTMLElement', 'ResizeObserver', 'IS_REACT_ACT_ENVIRONMENT'];
@@ -48,8 +48,8 @@ async function editor(run, { coverage = async () => response(clear), collectionP
       return response({ shopCurrencyCode: 'USD', markets: [] });
     };
     root = createRoot(document.getElementById('root'));
-    let props = { campaign: null, campaigns, onCancel() {}, onSave, notify() {}, fetcher };
-    const rerender = async updates => { props = { ...props, ...updates }; await act(() => root.render(React.createElement(CampaignEditor, props))); };
+    let props = { campaign, campaigns, onCancel() {}, onSave, notify() {}, fetcher, editorKey };
+    const rerender = async updates => { props = { ...props, ...updates }; await act(() => root.render(strictMode ? React.createElement(React.StrictMode, null, React.createElement(CampaignEditor, { ...props, key: props.editorKey })) : React.createElement(CampaignEditor, { ...props, key: props.editorKey }))); };
     await rerender({});
     const click = async element => { assert.ok(element, 'expected clickable control'); await act(() => element.click()); };
     const button = (label, parent = document) => [...parent.querySelectorAll('button')].find(b => b.textContent === label);
@@ -317,4 +317,49 @@ test('a late canceled response never creates a cache entry', async () => {
     await switchScope('products');
     assert.equal(requests.length, 2, 'returning to canceled scope must make a fresh request');
   }, { coverage: (_call, n) => n === 1 ? new Promise(resolve => { resolveOld = resolve; }) : response(clear) });
+});
+
+
+const savedCampaign = kind => ({
+  id: 'existing', name: 'Saved offer', discountName: 'Saved discount', status: 'Active',
+  scope: kind === 'collections' ? { kind, collectionIds: ['collection-1'], excludedProductIds: [] } : { kind, productIds: ['product-1'], excludedProductIds: [] },
+  tiers: [{ tierId: 'tier-1', quantity: 1, label: 'Single', discountPercent: 0 }],
+  startsAt: '2026-12-01T10:00:00.000Z', neverExpires: true, products: '1 item', schedule: '', updated: '',
+});
+
+for (const kind of ['products', 'collections']) {
+  test(`${kind}: opening a saved campaign checks coverage; reentering performs a fresh check`, async () => {
+    await editor(async ({ requests, rerender }) => {
+      assert.equal(requests.length, 1, 'saved scope is checked on entry without editing');
+      assert.equal(requests[0].candidate.id, 'existing');
+      assert.deepEqual(requests[0].candidate.scope, savedCampaign(kind).scope);
+      assert.ok(document.querySelector('button[data-coverage-state="conflict"]'));
+      assert.match(document.body.textContent, /Existing overlap/);
+      await rerender({ campaigns: [] });
+      assert.equal(requests.length, 1, 'ordinary rerenders do not repeat the check');
+      await rerender({ editorKey: 'reopened-editor' });
+      assert.equal(requests.length, 2, 'reopening creates a new editor and cannot reuse old cache');
+    }, {
+      campaign: savedCampaign(kind),
+      coverage: () => response({ state: 'conflict', conflicts: [{ campaignId: 'other', campaignName: 'Existing overlap', discountName: 'Other discount', itemId: kind === 'collections' ? 'collection-1' : 'product-1', itemName: 'Saved scope item', type: kind }] }),
+    });
+  });
+}
+
+test('saved scope entry survives StrictMode effect cleanup and cancels on departure', async () => {
+  await editor(async ({ requests, unmount }) => {
+    assert.ok(requests.length >= 1, 'opening starts coverage under StrictMode');
+    const active = requests.filter(request => !request.signal.aborted);
+    assert.equal(active.length, 1, 'effect replay leaves exactly one active request');
+    assert.ok(document.querySelector('button[data-coverage-state="checking"]'));
+    await unmount();
+    assert.ok(requests.every(request => request.signal.aborted));
+  }, { campaign: savedCampaign('products'), strictMode: true, coverage: () => new Promise(() => {}) });
+});
+
+test('an existing campaign without selected IDs does not send an empty automatic request', async () => {
+  await editor(async ({ requests }) => {
+    assert.equal(requests.length, 0);
+    assert.ok(document.querySelector('button[data-coverage-state="idle"]'));
+  }, { campaign: { ...savedCampaign('products'), scope: { kind: 'products', productIds: [], excludedProductIds: [] } } });
 });

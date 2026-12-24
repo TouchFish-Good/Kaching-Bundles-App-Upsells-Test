@@ -1,0 +1,69 @@
+{
+  "fixture": "Real React CampaignEditor with mocked catalog and coverage; saved campaign route query exercises editor entry. No authenticated store operations.",
+  "results": [
+    {
+      "before": true,
+      "width": 1440,
+      "kind": "products",
+      "coverageRequests": 0,
+      "pageErrors": [],
+      "overflow": false
+    },
+    {
+      "before": true,
+      "width": 1440,
+      "kind": "collections",
+      "coverageRequests": 0,
+      "pageErrors": [],
+      "overflow": false
+    },
+    {
+      "before": true,
+      "width": 390,
+      "kind": "products",
+      "coverageRequests": 0,
+      "pageErrors": [],
+      "overflow": false
+    },
+    {
+      "before": true,
+      "width": 390,
+      "kind": "collections",
+      "coverageRequests": 0,
+      "pageErrors": [],
+      "overflow": false
+    },
+    {
+      "before": false,
+      "width": 1440,
+      "kind": "products",
+      "coverageRequests": 3,
+      "pageErrors": [],
+      "overflow": false
+    },
+    {
+      "before": false,
+      "width": 1440,
+      "kind": "collections",
+      "coverageRequests": 3,
+      "pageErrors": [],
+      "overflow": false
+    },
+    {
+      "before": false,
+      "width": 390,
+      "kind": "products",
+      "coverageRequests": 3,
+      "pageErrors": [],
+      "overflow": false
+    },
+    {
+      "before": false,
+      "width": 390,
+      "kind": "collections",
+      "coverageRequests": 3,
+      "pageErrors": [],
+      "overflow": false
+    }
+  ]
+}

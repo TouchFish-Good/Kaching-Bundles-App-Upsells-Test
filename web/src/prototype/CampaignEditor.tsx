@@ -496,12 +496,13 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
     resetCoverage();
     setScope(option);
   };
-  const previousCoverageInput = useRef({ key: coverageKey, context: coverageContext, revision: coverageSelectionRevision, fetcher });
+  const previousCoverageInput = useRef<{ key: string; context: string; revision: number; fetcher: typeof fetcher } | null>(null);
   useEffect(() => {
     const previous = previousCoverageInput.current;
     previousCoverageInput.current = { key: coverageKey, context: coverageContext, revision: coverageSelectionRevision, fetcher };
-    if (previous.key === coverageKey && previous.revision === coverageSelectionRevision && previous.fetcher === fetcher) return;
-    if (previous.context !== coverageContext || previous.fetcher !== fetcher) coverageCache.clear();
+    if (!previous && !campaign) return;
+    if (previous?.key === coverageKey && previous.revision === coverageSelectionRevision && previous.fetcher === fetcher && !coverageController.current?.signal.aborted) return;
+    if (previous && (previous.context !== coverageContext || previous.fetcher !== fetcher)) coverageCache.clear();
     resetCoverage();
     const ids = coverageCandidate.scope.kind === 'collections' ? selectedCollectionIds : selectedProductIds;
     if (ids.length) void checkOverlap(true);
