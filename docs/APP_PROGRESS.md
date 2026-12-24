@@ -1,3 +1,7 @@
+## 同步编辑器叠加区域间距（本批已获推送部署授权）
+
+原样发布用户修改：删除设置内叠加区域上方editorDivider，将combinationTitle上边距设为16px、combinationControls上边距由16px改为7px。未改优惠配置或主题／Function。8项相关测试（包含构建内联CSS一致性）、web类型检查和web构建通过。真实Chrome桌面1440px／手机390px修改前后4组对照通过，三种开关可正常切换，无横向溢出或页面异常；截图见[本批记录](local/editor-combination-spacing-release/README.md)。用户已明确授权本批推送并部署测试环境，实际提交及版本以交付回执为准。
+
 ## 规则摘要显示叠加主站折扣（本批已获推送部署授权）
 
 右侧 `.ruleSummary` 的叠加字段改用与设置区相同的多语言标题“叠加主站折扣”（英文 `Combine with store discounts`），商品／订单／运费折扣明细保持不变。连同用户当前编辑器占位文案和 CSS 修改一起发布测试环境。

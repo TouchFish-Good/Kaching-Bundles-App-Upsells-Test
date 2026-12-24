@@ -1,0 +1,49 @@
+{
+  "fixture": "Real React CampaignEditor with mocked directory/market APIs; no store mutation",
+  "results": [
+    {
+      "before": true,
+      "width": 1440,
+      "styles": {
+        "marginTop": "0px",
+        "previousDivider": true,
+        "controlsMargin": "16px"
+      },
+      "overflow": false,
+      "pageErrors": []
+    },
+    {
+      "before": true,
+      "width": 390,
+      "styles": {
+        "marginTop": "0px",
+        "previousDivider": true,
+        "controlsMargin": "16px"
+      },
+      "overflow": false,
+      "pageErrors": []
+    },
+    {
+      "before": false,
+      "width": 1440,
+      "styles": {
+        "marginTop": "16px",
+        "previousDivider": false,
+        "controlsMargin": "7px"
+      },
+      "overflow": false,
+      "pageErrors": []
+    },
+    {
+      "before": false,
+      "width": 390,
+      "styles": {
+        "marginTop": "16px",
+        "previousDivider": false,
+        "controlsMargin": "7px"
+      },
+      "overflow": false,
+      "pageErrors": []
+    }
+  ]
+}
