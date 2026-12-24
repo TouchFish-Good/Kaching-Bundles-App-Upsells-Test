@@ -23,8 +23,9 @@ const baseFonts = [
   { key: 'badge', label: 'styleTypebadge', sizePx: 11, weight: 600 },
 ] as const;
 
-export function OfferStyleEditor({ value, onChange, locale, kind = 'bundles', showCartVariantDetails = true }: {
+export function OfferStyleEditor({ value, onChange, locale, kind = 'bundles', showCartVariantDetails = true, showImage = true }: {
   showCartVariantDetails?: boolean;
+  showImage?: boolean;
   kind?: OfferModuleKind; value: OfferDeviceStyle; onChange: (value: OfferDeviceStyle) => void; locale: string;
 }) {
   const colorFields = [...baseColorFields,
@@ -80,7 +81,7 @@ export function OfferStyleEditor({ value, onChange, locale, kind = 'bundles', sh
         {cardLayout !== 'tiered' && (['columnGapPx', 'rowGapPx'] as const).map((key, i) => <label className={local.field} key={key}><span className={local.blurHeading}>{text(i ? 'rowGap' : 'columnGap')} <output>{value.layout[key]}px</output></span>
           <input aria-label={text(i ? 'rowGap' : 'columnGap')} type="range" min="0" max="128" value={value.layout[key]} onChange={(event) => changeLayout({ [key]: Number(event.target.value) })} />
         </label>)}
-        {(['sizePx', 'radiusPx'] as const).map((key, i) => {
+        {showImage && (['sizePx', 'radiusPx'] as const).map((key, i) => {
           const dimension = i ? value.image.radiusPx : Math.min(200, value.image.sizePx);
           return <label className={local.field} key={key}><span className={local.blurHeading}>{text(i ? 'radius' : 'imageSize')} <output>{dimension}px</output></span>
             <input aria-label={text(i ? 'radius' : 'imageSize')} type="range" min={i ? 0 : Math.min(10, dimension)} max={i ? Math.max(64, dimension) : 200} value={dimension} onChange={(event) => onChange({ ...value, image: { ...value.image, [key]: Number(event.target.value) } })} />

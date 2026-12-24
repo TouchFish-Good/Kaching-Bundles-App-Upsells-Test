@@ -181,6 +181,17 @@ test('offer color controls keep only the last opened picker expanded',()=>harnes
  await click(first);assert.equal(first.closest('details').hasAttribute('open'),true);
  await click(second);assert.equal(first.closest('details').hasAttribute('open'),false);assert.equal(second.closest('details').hasAttribute('open'),true);
 }));
+
+test('offer image size and radius follow the display image setting',()=>harness(async({vite,render})=>{
+ const {OfferStyleEditor}=await vite.ssrLoadModule('/src/prototype/OfferStyleEditor.tsx');
+ const value=moduleFor('gifts',[]).style.desktop;
+ await render(OfferStyleEditor,{kind:'gifts',locale:'en',value,onChange(){},showImage:false});
+ assert.equal([...document.querySelectorAll('label')].some(label=>label.textContent.includes('Image size')),false);
+ assert.equal([...document.querySelectorAll('label')].some(label=>label.textContent.includes('Image radius')),false);
+ await render(OfferStyleEditor,{kind:'gifts',locale:'en',value,onChange(){},showImage:true});
+ assert.equal([...document.querySelectorAll('label')].some(label=>label.textContent.includes('Image size')),true);
+ assert.equal([...document.querySelectorAll('label')].some(label=>label.textContent.includes('Image radius')),true);
+}));
 test('gift and bundle color controls follow their configured presentation order',()=>harness(async({vite,render})=>{
  const {OfferStyleEditor}=await vite.ssrLoadModule('/src/prototype/OfferStyleEditor.tsx');
  const labels=()=>[...document.querySelectorAll('[class*="styleColorField"] summary')].map(element=>element.getAttribute('aria-label'));
