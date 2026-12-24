@@ -1,6 +1,6 @@
 # 档位标签变量验收
 
-本批在档位标签文案右侧增加 `{discount_text}`、`{saving_amount}`、`{discount_value}` 三个变量按钮，并将赠品／捆绑字段名称改为“标签文案”。用户最新 `web/src/prototype/offers.module.css` 已纳入本批，正式环境未修改。下架商品 legend 使用缺货徽标样式；只有至少两个可售款式时才显示款式选择控件。
+本批在档位标签文案右侧增加 `{discount_text}`、`{saving_amount}`、`{discount_value}` 三个变量按钮，并将赠品／捆绑字段名称改为“标签文案”。用户最新 `web/src/prototype/offers.module.css` 已纳入本批，正式环境未修改。下架商品 legend 使用缺货徽标样式；只有至少两个可售款式时才显示款式选择控件。代码已推送测试分支，Worker 版本为 `34a5b2f9-469a-4647-ae82-34d57949d2b5`。
 
 验证覆盖：
 
