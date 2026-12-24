@@ -153,5 +153,14 @@
   "translationUsageChoice": "Değer seçilmeden önce varyant açılır listesinde.",
   "translationUsageTier": "Özel başlık yoksa kademe başlığı olarak.",
   "translationUsageUncertain": "Sonuç doğrulanamazsa düğmenin altında; yeniden denemeden önce sepeti kontrol edin.",
-  "groupTierSelection": "Kademe seçimi"
+  "groupTierSelection": "Kademe seçimi",
+  "translationGroupRegionTitle": "Bölge başlıkları",
+  "translationGroupOfferBadge": "Etiket metni",
+  "translationGroupCartDetails": "Sepet ayrıntıları",
+  "translationGroupPriceSummary": "Fiyat özeti",
+  "translationGroupCartAction": "Sepet işlemi",
+  "translationGroupCartFeedback": "Sepet geri bildirimi",
+  "translationGroupTierSelection": "Kademe",
+  "translationGroupVariantSelection": "Varyant seçimi",
+  "translationGroupCheckout": "Ödeme notu"
 }

@@ -608,7 +608,7 @@ label:has(:global(input#schedule-never-expires)) input { cursor:pointer; }
 /* Campaign configuration follows the reference's compact, sequential disclosure layout. */
 .referenceEditor { width:100%; margin:0 auto; font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif; }
 .editorTopbar { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:18px; }
-.editorTopbar h1 { margin:3px 0 0; font-size:20px; line-height:26px; font-weight:650; }
+.editorTopbar h1 { margin:0; font-size:20px; line-height:26px; font-weight:650; }
 .editorTopbar .eyebrow { color:#616161; font-size:11px; }
 .editorTopbar .headerButtons { align-items:center; gap:7px; }
 .editorTopbar .adminLanguage { margin-right:6px; }

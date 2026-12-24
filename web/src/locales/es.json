@@ -153,5 +153,14 @@
   "translationUsageChoice": "En el desplegable de variantes antes de elegir un valor.",
   "translationUsageTier": "Como título del tramo si no tiene un título personalizado.",
   "translationUsageUncertain": "Debajo del botón si no se confirma el resultado; revisar el carrito antes de reintentar.",
-  "groupTierSelection": "Selección de tramo"
+  "groupTierSelection": "Selección de tramo",
+  "translationGroupRegionTitle": "Títulos de sección",
+  "translationGroupOfferBadge": "Texto de etiqueta",
+  "translationGroupCartDetails": "Detalles del carrito",
+  "translationGroupPriceSummary": "Resumen de precios",
+  "translationGroupCartAction": "Acción del carrito",
+  "translationGroupCartFeedback": "Resultado del carrito",
+  "translationGroupTierSelection": "Tramo",
+  "translationGroupVariantSelection": "Selección de variantes",
+  "translationGroupCheckout": "Nota de pago"
 }

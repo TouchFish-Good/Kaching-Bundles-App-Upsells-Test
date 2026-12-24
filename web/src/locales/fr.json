@@ -153,5 +153,14 @@
   "translationUsageChoice": "Dans la liste des variantes avant de choisir une valeur.",
   "translationUsageTier": "Titre du palier lorsqu’aucun titre personnalisé n’est défini.",
   "translationUsageUncertain": "Sous le bouton panier si le résultat est incertain ; vérifier le panier avant de réessayer.",
-  "groupTierSelection": "Sélection du palier"
+  "groupTierSelection": "Sélection du palier",
+  "translationGroupRegionTitle": "Titres de section",
+  "translationGroupOfferBadge": "Texte du badge",
+  "translationGroupCartDetails": "Détails du panier",
+  "translationGroupPriceSummary": "Récapitulatif des prix",
+  "translationGroupCartAction": "Action du panier",
+  "translationGroupCartFeedback": "Retour du panier",
+  "translationGroupTierSelection": "Palier",
+  "translationGroupVariantSelection": "Sélection des variantes",
+  "translationGroupCheckout": "Note de paiement"
 }

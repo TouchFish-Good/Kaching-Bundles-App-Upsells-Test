@@ -153,5 +153,14 @@
   "translationUsageChoice": "Na lista de variantes antes de selecionar um valor.",
   "translationUsageTier": "Como título da faixa quando não há título personalizado.",
   "translationUsageUncertain": "Abaixo do botão se o resultado não for confirmado; confira o carrinho antes de tentar novamente.",
-  "groupTierSelection": "Seleção da faixa"
+  "groupTierSelection": "Seleção da faixa",
+  "translationGroupRegionTitle": "Títulos de seção",
+  "translationGroupOfferBadge": "Texto da etiqueta",
+  "translationGroupCartDetails": "Detalhes do carrinho",
+  "translationGroupPriceSummary": "Resumo de preços",
+  "translationGroupCartAction": "Ação do carrinho",
+  "translationGroupCartFeedback": "Feedback do carrinho",
+  "translationGroupTierSelection": "Faixa",
+  "translationGroupVariantSelection": "Seleção de variantes",
+  "translationGroupCheckout": "Nota do checkout"
 }

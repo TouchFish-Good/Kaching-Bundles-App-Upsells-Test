@@ -9,15 +9,16 @@ test("storefront copy only exposes merchant-editable storefront text and permits
   try {
     const { storefrontCopy, renderStorefrontCopy, validateTranslation } = await vite.ssrLoadModule("/src/prototype/storefront-copy.ts");
     assert.ok(storefrontCopy.some((entry) => entry.key === "widget.title" && entry.location === "Widget header"));
-    assert.ok(storefrontCopy.some((entry) => entry.key === "widget.tier_savings_badge" && entry.location === "Widget header" && entry.source.includes("{saving_amount}")));
+    assert.ok(storefrontCopy.some((entry) => entry.key === "widget.tier_savings_badge" && entry.location === "Offer badge" && entry.source.includes("{saving_amount}")));
     assert.ok(storefrontCopy.some((entry) => entry.key === "widget.add_to_cart" && entry.source.includes("{quantity}") && entry.source.includes("{price}")));
     assert.equal(storefrontCopy.some((entry) => /widget\.(color|size|stock_shortage|item_option)/.test(entry.key)), false);
     assert.equal(storefrontCopy.some((entry) => /tier.label|tier.subtitle|tier.badge/.test(entry.key)), false);
+    assert.ok(storefrontCopy.some((entry) => entry.key === "widget.tier_discount_text" && entry.source === "Save"));
     assert.equal(renderStorefrontCopy("widget.add_to_cart", {}, { quantity: 3, price: "$90.00" }), "Add 3 to cart · $90.00");
     assert.equal(renderStorefrontCopy("widget.title", { "widget.title": "Acheter plus" }), "Acheter plus");
     assert.equal(renderStorefrontCopy("widget.title", { "widget.title": "" }), "");
     assert.equal(renderStorefrontCopy("widget.title", {}), "Bundle & save");
-    assert.equal(renderStorefrontCopy("widget.tier_savings_badge", { "widget.tier_savings_badge": "Save {saving_amount}" }, { saving_amount: "$40.00" }), "Save $40.00");
+    assert.equal(renderStorefrontCopy("widget.tier_savings_badge", { "widget.tier_savings_badge": "{discount_text} {saving_amount} {discount_value}" }, { saving_amount: "$40.00", discount_text: "Save", discount_value: "10%" }), "Save $40.00 10%");
     assert.equal(renderStorefrontCopy("widget.add_to_cart", { "widget.add_to_cart": "Ajouter {quantity} au panier" }, { quantity: 3, price: "$90.00" }), "Ajouter 3 au panier");
     assert.equal(validateTranslation("widget.add_to_cart", "Ajouter {quantity} au panier"), "");
     assert.equal(validateTranslation("widget.add_to_cart", "Ajouter {quantity} au panier · {price}"), "");

@@ -153,5 +153,14 @@
   "translationUsageChoice": "In a variant dropdown before a value is selected.",
   "translationUsageTier": "As the tier title when the campaign has no custom title for that tier.",
   "translationUsageUncertain": "Below the cart button when the cart result cannot be confirmed; check the cart before retrying.",
-  "groupTierSelection": "Tier selection"
+  "groupTierSelection": "Tier selection",
+  "translationGroupRegionTitle": "Region titles",
+  "translationGroupOfferBadge": "Badge copy",
+  "translationGroupCartDetails": "Cart details",
+  "translationGroupPriceSummary": "Price summary",
+  "translationGroupCartAction": "Cart action",
+  "translationGroupCartFeedback": "Cart feedback",
+  "translationGroupTierSelection": "Tier selection",
+  "translationGroupVariantSelection": "Variant selection",
+  "translationGroupCheckout": "Checkout note"
 }

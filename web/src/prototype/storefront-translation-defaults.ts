@@ -197,16 +197,18 @@ const bundleCartLabels: Record<string,string> = {
 export function initialTranslationDraft(locale: string, saved: StorefrontTranslations): StorefrontTranslations {
   const localized = defaults[baseLocale(locale)];
   const resolvedLocale = baseLocale(locale);
+  const themeWidget = themeWidgetDefaults[resolvedLocale as keyof typeof themeWidgetDefaults]?.app_block.widget as Record<string, string> | undefined;
+  const localizedTierBadge = themeWidget?.tier_savings_badge ?? tierSavingsBadgeDefaults[resolvedLocale] ?? 'Save {saving_amount}';
   const extras: Partial<Record<string,string>> = {
-    'widget.bundles.discount_text': themeWidgetDefaults[resolvedLocale as keyof typeof themeWidgetDefaults]?.app_block.widget.bundle_discount_text ?? 'Save',
-    'widget.gifts.discount_text': themeWidgetDefaults[resolvedLocale as keyof typeof themeWidgetDefaults]?.app_block.widget.gift_discount_text ?? 'FREE',
+    'widget.bundles.discount_text': themeWidget?.bundle_discount_text ?? 'Save',
+    'widget.gifts.discount_text': themeWidget?.gift_discount_text ?? 'FREE',
+    'widget.tier_discount_text': (themeWidget?.tier_discount_text ?? localizedTierBadge.replace(/\s*\{saving_amount\}/, '').trim()) || 'Save',
     'widget.gifts.cart_label': '🎁 {product_title} {variant_name}',
     'widget.bundles.cart_label': `${bundleCartLabels[resolvedLocale] ?? 'Bundled products'} · {product_title} · {variant_name}`,
     'widget.tier_savings_badge': tierSavingsBadgeDefaults[resolvedLocale] ?? 'Save {saving_amount}',
     'widget.checkout_note': checkoutNoteDefaults[resolvedLocale],
     ...(runtimeDefaults[resolvedLocale] ?? {}),
   };
-  const themeWidget = themeWidgetDefaults[resolvedLocale as keyof typeof themeWidgetDefaults]?.app_block.widget;
   const initial = Object.fromEntries(storefrontCopy.map((entry) => [
     entry.key,
     localized?.[defaultCopyOrder.indexOf(entry.key)] ?? extras[entry.key] ?? (themeWidget as Record<string,string> | undefined)?.[entry.key.replace('widget.', '')] ?? entry.source,

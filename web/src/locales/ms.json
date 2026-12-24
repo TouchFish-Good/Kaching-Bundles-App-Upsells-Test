@@ -153,5 +153,14 @@
   "translationUsageChoice": "Dalam senarai varian sebelum nilai dipilih.",
   "translationUsageTier": "Sebagai tajuk peringkat apabila tiada tajuk tersuai.",
   "translationUsageUncertain": "Di bawah butang jika hasil tidak dapat disahkan; semak troli sebelum mencuba semula.",
-  "groupTierSelection": "Pilihan peringkat"
+  "groupTierSelection": "Pilihan peringkat",
+  "translationGroupRegionTitle": "Tajuk bahagian",
+  "translationGroupOfferBadge": "Teks label",
+  "translationGroupCartDetails": "Butiran troli",
+  "translationGroupPriceSummary": "Ringkasan harga",
+  "translationGroupCartAction": "Tindakan troli",
+  "translationGroupCartFeedback": "Maklum balas troli",
+  "translationGroupTierSelection": "Peringkat",
+  "translationGroupVariantSelection": "Pilihan varian",
+  "translationGroupCheckout": "Nota pembayaran"
 }

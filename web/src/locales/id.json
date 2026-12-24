@@ -153,5 +153,14 @@
   "translationUsageChoice": "Dalam daftar varian sebelum nilai dipilih.",
   "translationUsageTier": "Sebagai judul tingkat jika tidak ada judul khusus.",
   "translationUsageUncertain": "Di bawah tombol jika hasil tidak dapat dikonfirmasi; periksa keranjang sebelum mencoba lagi.",
-  "groupTierSelection": "Pilihan tingkat"
+  "groupTierSelection": "Pilihan tingkat",
+  "translationGroupRegionTitle": "Judul bagian",
+  "translationGroupOfferBadge": "Teks label",
+  "translationGroupCartDetails": "Rincian keranjang",
+  "translationGroupPriceSummary": "Ringkasan harga",
+  "translationGroupCartAction": "Aksi keranjang",
+  "translationGroupCartFeedback": "Umpan balik keranjang",
+  "translationGroupTierSelection": "Tingkat",
+  "translationGroupVariantSelection": "Pilihan varian",
+  "translationGroupCheckout": "Catatan checkout"
 }

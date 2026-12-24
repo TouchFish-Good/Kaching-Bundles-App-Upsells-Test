@@ -153,5 +153,14 @@
   "translationUsageChoice": "使用下拉规格选择器且尚未选择规格值时显示。",
   "translationUsageTier": "活动未自定义该档位标题时，用作档位标题。",
   "translationUsageUncertain": "无法确认购物车操作结果时，显示在加购按钮下方；提示买家先检查购物车再重试。",
-  "groupTierSelection": "档位选择"
+  "groupTierSelection": "档位选择",
+  "translationGroupRegionTitle": "区域标题",
+  "translationGroupOfferBadge": "标签文案",
+  "translationGroupCartDetails": "购物车规格明细",
+  "translationGroupPriceSummary": "价格汇总",
+  "translationGroupCartAction": "购物车操作",
+  "translationGroupCartFeedback": "购物车反馈",
+  "translationGroupTierSelection": "档位",
+  "translationGroupVariantSelection": "规格选择",
+  "translationGroupCheckout": "结账提示"
 }

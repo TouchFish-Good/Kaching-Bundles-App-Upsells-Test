@@ -153,5 +153,14 @@
   "translationUsageChoice": "バリエーションのドロップダウンで値を選ぶ前に表示。",
   "translationUsageTier": "段階のカスタムタイトルがない場合にタイトルとして使用。",
   "translationUsageUncertain": "カート操作の結果を確認できない場合、ボタンの下に表示。再試行前にカートを確認するよう案内。",
-  "groupTierSelection": "数量段階の選択"
+  "groupTierSelection": "数量段階の選択",
+  "translationGroupRegionTitle": "セクションタイトル",
+  "translationGroupOfferBadge": "ラベル文言",
+  "translationGroupCartDetails": "カート詳細",
+  "translationGroupPriceSummary": "価格概要",
+  "translationGroupCartAction": "カート操作",
+  "translationGroupCartFeedback": "カートフィードバック",
+  "translationGroupTierSelection": "ティア",
+  "translationGroupVariantSelection": "バリエーション選択",
+  "translationGroupCheckout": "チェックアウト注記"
 }

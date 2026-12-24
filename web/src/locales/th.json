@@ -153,5 +153,14 @@
   "translationUsageChoice": "ในรายการตัวเลือกแบบเลื่อนลงก่อนเลือกค่า",
   "translationUsageTier": "ใช้เป็นชื่อระดับเมื่อไม่มีชื่อที่กำหนดเอง",
   "translationUsageUncertain": "ใต้ปุ่มเมื่อยืนยันผลรถเข็นไม่ได้ ให้ตรวจสอบรถเข็นก่อนลองอีกครั้ง",
-  "groupTierSelection": "การเลือกระดับ"
+  "groupTierSelection": "การเลือกระดับ",
+  "translationGroupRegionTitle": "ชื่อส่วน",
+  "translationGroupOfferBadge": "ข้อความป้ายกำกับ",
+  "translationGroupCartDetails": "รายละเอียดรถเข็น",
+  "translationGroupPriceSummary": "สรุปราคา",
+  "translationGroupCartAction": "การทำงานของรถเข็น",
+  "translationGroupCartFeedback": "ผลลัพธ์รถเข็น",
+  "translationGroupTierSelection": "ระดับ",
+  "translationGroupVariantSelection": "การเลือกตัวเลือกสินค้า",
+  "translationGroupCheckout": "หมายเหตุการชำระเงิน"
 }

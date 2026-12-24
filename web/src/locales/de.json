@@ -153,5 +153,14 @@
   "translationUsageChoice": "In der Variantenliste, solange kein Wert gewählt ist.",
   "translationUsageTier": "Als Staffeltitel, wenn kein eigener Titel festgelegt wurde.",
   "translationUsageUncertain": "Unter dem Warenkorbbutton bei unbestätigtem Ergebnis; vor erneutem Versuch den Warenkorb prüfen.",
-  "groupTierSelection": "Staffelauswahl"
+  "groupTierSelection": "Staffelauswahl",
+  "translationGroupRegionTitle": "Bereichstitel",
+  "translationGroupOfferBadge": "Badge-Text",
+  "translationGroupCartDetails": "Warenkorbdetails",
+  "translationGroupPriceSummary": "Preisübersicht",
+  "translationGroupCartAction": "Warenkorb-Aktion",
+  "translationGroupCartFeedback": "Warenkorb-Feedback",
+  "translationGroupTierSelection": "Staffel",
+  "translationGroupVariantSelection": "Variantenauswahl",
+  "translationGroupCheckout": "Checkout-Hinweis"
 }

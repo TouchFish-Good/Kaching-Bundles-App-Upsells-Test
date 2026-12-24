@@ -616,7 +616,7 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
 
   return <form className={styles.referenceEditor} onSubmit={(event) => { event.preventDefault(); void save(); }}>
     <header className={styles.editorTopbar}>
-      <div><span className={styles.eyebrow}>{campaign ? ct('editCampaign') : t('createCampaign')}</span><h1>{campaign?.name ?? t('campaignTitle')}</h1></div>
+      <div><h1>{campaign ? ct('editCampaign') : t('createCampaign')}</h1></div>
       <div className={styles.headerButtons}>{languageControl}{!campaign && <button type="button" className={styles.editorDraft} onClick={() => { void save('draft'); }} disabled={saving}>{t('saveDraft')}</button>}<Button type="button" variant="secondary" onClick={requestExit} disabled={saving}>{saveBarCopy.exit}</Button></div>
     </header>
     {submitted && validationError && <div className={styles.errorSummary} role="alert" tabIndex={-1}><b>{ct('saveError')}</b><a href={`#${errorTarget}`}>{validationError}</a></div>}

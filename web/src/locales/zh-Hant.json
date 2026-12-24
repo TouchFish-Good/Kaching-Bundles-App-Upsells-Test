@@ -153,5 +153,14 @@
   "translationUsageChoice": "使用下拉規格選擇器且尚未選擇規格值時顯示。",
   "translationUsageTier": "活動未自訂該級距標題時，用作級距標題。",
   "translationUsageUncertain": "無法確認購物車操作結果時，顯示在按鈕下方；提示買家先檢查購物車再重試。",
-  "groupTierSelection": "級距選擇"
+  "groupTierSelection": "級距選擇",
+  "translationGroupRegionTitle": "區域標題",
+  "translationGroupOfferBadge": "標籤文案",
+  "translationGroupCartDetails": "購物車規格明細",
+  "translationGroupPriceSummary": "價格摘要",
+  "translationGroupCartAction": "購物車操作",
+  "translationGroupCartFeedback": "購物車回饋",
+  "translationGroupTierSelection": "級距",
+  "translationGroupVariantSelection": "規格選擇",
+  "translationGroupCheckout": "結帳提示"
 }

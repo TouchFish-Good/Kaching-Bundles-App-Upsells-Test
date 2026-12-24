@@ -153,5 +153,14 @@
   "translationUsageChoice": "Nel menu varianti prima di selezionare un valore.",
   "translationUsageTier": "Come titolo della fascia se manca un titolo personalizzato.",
   "translationUsageUncertain": "Sotto il pulsante se l’esito è incerto; controllare il carrello prima di riprovare.",
-  "groupTierSelection": "Selezione della fascia"
+  "groupTierSelection": "Selezione della fascia",
+  "translationGroupRegionTitle": "Titoli delle sezioni",
+  "translationGroupOfferBadge": "Testo del badge",
+  "translationGroupCartDetails": "Dettagli del carrello",
+  "translationGroupPriceSummary": "Riepilogo prezzi",
+  "translationGroupCartAction": "Azione carrello",
+  "translationGroupCartFeedback": "Feedback carrello",
+  "translationGroupTierSelection": "Fascia",
+  "translationGroupVariantSelection": "Selezione varianti",
+  "translationGroupCheckout": "Nota di pagamento"
 }

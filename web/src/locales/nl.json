@@ -153,5 +153,14 @@
   "translationUsageChoice": "In de variantkeuzelijst voordat een waarde is gekozen.",
   "translationUsageTier": "Als staffeltitel als er geen aangepaste titel is.",
   "translationUsageUncertain": "Onder de knop bij een onbevestigd resultaat; controleer de winkelwagen voor een nieuwe poging.",
-  "groupTierSelection": "Staffelselectie"
+  "groupTierSelection": "Staffelselectie",
+  "translationGroupRegionTitle": "Sectietitels",
+  "translationGroupOfferBadge": "Labeltekst",
+  "translationGroupCartDetails": "Winkelwagendetails",
+  "translationGroupPriceSummary": "Prijsoverzicht",
+  "translationGroupCartAction": "Winkelwagenactie",
+  "translationGroupCartFeedback": "Winkelwagenfeedback",
+  "translationGroupTierSelection": "Staffel",
+  "translationGroupVariantSelection": "Variantselectie",
+  "translationGroupCheckout": "Checkoutnotitie"
 }

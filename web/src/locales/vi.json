@@ -153,5 +153,14 @@
   "translationUsageChoice": "Trong danh sách biến thể trước khi chọn giá trị.",
   "translationUsageTier": "Dùng làm tiêu đề mức khi chưa có tiêu đề tùy chỉnh.",
   "translationUsageUncertain": "Dưới nút khi không xác nhận được kết quả; kiểm tra giỏ hàng trước khi thử lại.",
-  "groupTierSelection": "Chọn mức"
+  "groupTierSelection": "Chọn mức",
+  "translationGroupRegionTitle": "Tiêu đề khu vực",
+  "translationGroupOfferBadge": "Nội dung nhãn",
+  "translationGroupCartDetails": "Chi tiết giỏ hàng",
+  "translationGroupPriceSummary": "Tóm tắt giá",
+  "translationGroupCartAction": "Thao tác giỏ hàng",
+  "translationGroupCartFeedback": "Phản hồi giỏ hàng",
+  "translationGroupTierSelection": "Mức",
+  "translationGroupVariantSelection": "Chọn biến thể",
+  "translationGroupCheckout": "Ghi chú thanh toán"
 }

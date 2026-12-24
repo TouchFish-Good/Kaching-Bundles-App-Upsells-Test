@@ -1,3 +1,9 @@
+## 翻译页文案分组与标签变量（本批本地更新）
+
+翻译页按“区域标题 → 标签文案 → 购物车规格明细 → 价格汇总 → 购物车操作／反馈 → 档位 → 规格选择 → 结账提示”展示。区域标题包含多件折扣、赠品、捆绑商品；标签文案包含档位／赠品／捆绑的优惠文案与档位优惠标签；价格汇总使用“Discounted subtotal”和“Calculated at checkout”。折扣标签支持 `{discount_text}`、`{saving_amount}`、`{discount_value}`，档位预览会实际替换这三个变量。
+
+翻译页默认字段、16种应用语言分组标题、旧字段回退及本地预览均已同步。24项翻译／默认值／预览定向测试、web类型检查和生产构建通过。本批尚未提交、推送或部署，正式环境未修改。[验收记录](local/translation-copy-groups/README.md)
+
 ## 同步编辑器叠加区域间距（本批已获推送部署授权）
 
 原样发布用户修改：删除设置内叠加区域上方editorDivider，将combinationTitle上边距设为16px、combinationControls上边距由16px改为7px。未改优惠配置或主题／Function。8项相关测试（包含构建内联CSS一致性）、web类型检查和web构建通过。真实Chrome桌面1440px／手机390px修改前后4组对照通过，三种开关可正常切换，无横向溢出或页面异常；截图见[本批记录](local/editor-combination-spacing-release/README.md)。用户已明确授权本批推送并部署测试环境，实际提交及版本以交付回执为准。

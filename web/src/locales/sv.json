@@ -153,5 +153,14 @@
   "translationUsageChoice": "I variantlistan innan ett värde valts.",
   "translationUsageTier": "Som nivårubrik om en egen rubrik saknas.",
   "translationUsageUncertain": "Under knappen vid obekräftat resultat; kontrollera varukorgen innan du försöker igen.",
-  "groupTierSelection": "Val av nivå"
+  "groupTierSelection": "Val av nivå",
+  "translationGroupRegionTitle": "Områdesrubriker",
+  "translationGroupOfferBadge": "Etiketttext",
+  "translationGroupCartDetails": "Varukorgsdetaljer",
+  "translationGroupPriceSummary": "Prissammanfattning",
+  "translationGroupCartAction": "Varukorgsåtgärd",
+  "translationGroupCartFeedback": "Varukorgsfeedback",
+  "translationGroupTierSelection": "Nivå",
+  "translationGroupVariantSelection": "Variantval",
+  "translationGroupCheckout": "Kassanotis"
 }
