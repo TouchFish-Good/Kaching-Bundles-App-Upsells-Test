@@ -429,6 +429,7 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
     const current = () => coverageController.current === controller && !controller.signal.aborted;
     const kind = selection?.kind ?? (scope === 'Product collections' ? 'collections' : 'products');
     const ids = [...(selection?.ids ?? (kind === 'collections' ? selectedCollectionIds : selectedProductIds))];
+    setCoverageDetails(null);
     setCheckState("checking");
     setCoverageConflicts([]);
     setPriorityNotices([]);
@@ -491,10 +492,12 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
   const changeScopeKind = (option: 'Specific products' | 'Product collections') => {
     setScope(option);
     resetCoverage();
-    const kind = option === 'Product collections' ? 'collections' : 'products';
-    const ids = kind === 'collections' ? selectedCollectionIds : selectedProductIds;
-    if (ids.length) void checkOverlap({ kind, ids });
   };
+  const coverageButtonLabel = checkState === 'checking' ? ct('checking')
+    : checkState === 'clear' ? ct('coverageButtonClear')
+      : checkState === 'conflict' ? ct('coverageButtonConflict')
+        : checkState === 'unverified' ? ct('coverageUnverified')
+          : checkState === 'empty' ? collectionScopeText(i18n.language ?? 'en', 'empty') : ct('checkCoverage');
   const coverageDetailsButton = (count: number) => i18n.language?.toLowerCase().startsWith('zh') ? `查看详情（${count}）` : `View details (${count})`;
   const conflictTable = (rows: CampaignCoverage['conflicts']) => <div className={styles.coverageConflictTable}><table><thead><tr><th scope="col">{ct('conflictActivityName')}</th><th scope="col">{ct('conflictDiscountName')}</th><th scope="col">{ct(rows.every((conflict) => conflict.type === 'collections') ? 'conflictCollectionName' : 'conflictProductName')}</th></tr></thead><tbody>{rows.map((conflict) => <tr key={`${conflict.campaignId}:${conflict.itemId}`}><td>{conflict.campaignName}</td><td>{conflict.discountName}</td><td>{conflict.itemName}</td></tr>)}</tbody></table></div>;
   const priorityTable = (rows: CollectionPriorityNotice[]) => <div className={styles.coverageConflictTable}><table><thead><tr><th scope="col">{ct('conflictActivityName')}</th><th scope="col">{ct('conflictDiscountName')}</th><th scope="col">{ct('conflictProductName')}</th></tr></thead><tbody>{rows.map((notice) => <tr key={`${notice.productTitle}:${notice.campaignName}`}><td>{notice.campaignName}</td><td>{notice.discountName}</td><td>{notice.productTitle}</td></tr>)}</tbody></table></div>;
@@ -605,8 +608,8 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
     {submitted && validationError && <div className={styles.errorSummary} role="alert" tabIndex={-1}><b>{ct('saveError')}</b><a href={`#${errorTarget}`}>{validationError}</a></div>}
     <div className={styles.editorContent}>
       <div className={styles.editorFormColumn}>
-      <EditorPanel title={ct('productScope')} icon={Tag} initiallyOpen panelRef={scopeRef} headerAction={<button type="button" onClick={() => { if (scopeRef.current) scopeRef.current.open = true; void checkOverlap(); }} disabled={checkState === 'checking'}>{ct(checkState === 'checking' ? 'checking' : 'checkCoverage')}</button>}>
-        {checkState !== 'idle' && <div className={`${styles.overlapGuard} ${checkState === "clear" || checkState === "conflict" ? styles.overlapClear : ""} ${checkState === "conflict" ? styles.overlapConflict : ""}`} aria-live="polite"><div><b>{checkState === 'empty' ? collectionScopeText(i18n.language, 'empty') : ct(checkState === "clear" ? 'coverageClear' : checkState === "conflict" ? (coverageConflicts.every((conflict) => conflict.type === 'collections') ? 'coverageConflictCollectionsTitle' : 'coverageConflictProductsTitle') : checkState === "unverified" ? 'coverageUnverified' : checkState === "checking" ? 'checking' : 'checkCoverage')}</b>{checkState === "conflict" ? conflictTable(coverageConflicts) : checkState === 'empty' ? <p>{collectionScopeText(i18n.language, 'activateBlocked')}</p> : null}</div></div>}
+      <EditorPanel title={ct('productScope')} icon={Tag} initiallyOpen panelRef={scopeRef} headerAction={<button type="button" data-coverage-state={checkState} aria-live="polite" aria-busy={checkState === 'checking'} title={checkState === 'empty' ? collectionScopeText(i18n.language ?? 'en', 'activateBlocked') : undefined} onClick={() => { if (scopeRef.current) scopeRef.current.open = true; void checkOverlap(); }} disabled={checkState === 'checking'}>{coverageButtonLabel}</button>}>
+        {checkState === 'conflict' && <div className={`${styles.overlapGuard} ${styles.overlapClear} ${styles.overlapConflict}`} aria-live="polite"><div><b>{ct(coverageConflicts.every((conflict) => conflict.type === 'collections') ? 'coverageConflictCollectionsTitle' : 'coverageConflictProductsTitle')}</b>{conflictTable(coverageConflicts)}</div></div>}
         {priorityNotices.length > 0 && <div className={`${styles.overlapGuard} ${styles.collectionPriorityGuard} ${priorityNotices.length > 5 ? styles.collectionPriorityGuardWithButton : ''}`} aria-live="polite"><div><b>{ct('collectionPriorityNotice')}</b>{priorityNotices.length > 5 ? <button type="button" className={styles.coverageDetailsButton} onClick={() => setCoverageDetails('priority')}>{coverageDetailsButton(priorityNotices.length)}</button> : priorityTable(priorityNotices)}</div></div>}
         <div className={styles.scopeOptions}>{(["Specific products", "Product collections"] as const).map((option) => <label key={option}><input type="radio" name="campaign-scope" checked={scope === option} onChange={() => changeScopeKind(option)} />{ct(({ 'Specific products': 'specificProducts', 'Product collections': 'productCollections' } as const)[option])}</label>)}</div>
             {scope === 'Specific products' && <CampaignProductPicker fetcher={fetcher} selectedIds={selectedProductIds} conflictIds={coverageConflicts.filter((conflict) => conflict.type === 'products').map((conflict) => conflict.itemId)} onChange={(ids) => changeScopeSelection('products', ids)} locale={i18n.language ?? 'en'} mode="dialog" />}

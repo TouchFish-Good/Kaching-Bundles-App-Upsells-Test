@@ -19,7 +19,7 @@ test('coverage check remains available when scope is collapsed and opens the sco
     const root = createRoot(document.getElementById('root'));
     await act(() => root.render(React.createElement(CampaignEditor, {
       campaign: null, campaigns: [], onCancel: () => {}, onSave: async () => {}, notify: () => {},
-      fetcher: async () => ({ ok: true, json: async () => ({ shopCurrencyCode: 'USD', markets: [] }) }),
+      fetcher: async (url) => ({ ok: true, json: async () => url.includes('/campaigns/coverage') ? { state: 'clear', conflicts: [] } : { shopCurrencyCode: 'USD', markets: [] } }),
     })));
     const panel = [...document.querySelectorAll('details')].find((item) => item.querySelector('summary')?.textContent.includes('Product scope'));
     assert.ok(panel);
@@ -29,8 +29,10 @@ test('coverage check remains available when scope is collapsed and opens the sco
     assert.equal(panel.contains(button), true, 'the check action must stay beside the product scope title');
     await act(() => button.click());
     assert.equal(panel.open, true);
-    assert.ok(panel.querySelector('[class*="overlapGuard"]'));
-    assert.ok(panel.querySelector('[class*="overlapGuard"]').compareDocumentPosition(panel.querySelector('[class*="scopeOptions"]')) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING);
+    assert.equal(panel.querySelector('[class*="overlapGuard"]'), null);
+    assert.equal(button.dataset.coverageState, 'clear');
+    assert.equal(button.textContent, 'Selected products do not overlap with other discounts');
+    assert.equal(button.disabled, false);
     await act(() => root.unmount());
   } finally {
     Object.assign(globalThis, previous);

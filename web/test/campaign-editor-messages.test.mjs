@@ -62,6 +62,14 @@ test('campaign creation labels exist in all eleven application languages', async
     assert.equal(campaignText('zh-Hans', 'endRequired'), '请填写结束时间。');
     assert.equal(campaignText('zh-Hans', 'neverExpires'), '永不过期');
     assert.equal(campaignText('zh-Hans', 'checking'), '检查商品范围中...');
+    assert.equal(campaignText('zh-Hans', 'coverageButtonClear'), '所选商品未与其他折扣重叠');
+    assert.equal(campaignText('zh-Hans', 'coverageButtonConflict'), '商品范围有折扣重叠');
+    for (const locale of [...locales, 'id', 'ja', 'ms', 'th', 'vi']) {
+      for (const key of ['coverageButtonClear', 'coverageButtonConflict']) {
+        assert.ok(campaignText(locale, key).trim());
+        if (locale !== 'en') assert.notEqual(campaignText(locale, key), campaignText('en', key), `${locale}/${key}`);
+      }
+    }
     for (const locale of ['id', 'ja', 'ms', 'th', 'vi']) {
       assert.notEqual(campaignText(locale, 'endsAt'), campaignText('en', 'endsAt'), locale);
       assert.notEqual(campaignText(locale, 'endRequired'), campaignText('en', 'endRequired'), locale);

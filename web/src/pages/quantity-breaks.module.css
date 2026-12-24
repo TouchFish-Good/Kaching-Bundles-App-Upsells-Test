@@ -630,6 +630,8 @@ label:has(:global(input#schedule-never-expires)) input { cursor:pointer; }
 .editorPanelHeaderAction button { min-height:34px; padding:5px 9px; border:1px solid #d3d3d3; border-radius:5px; background:#fff; color:#303030; font-weight:600; font-size:11px; line-height:1.25; font-family:inherit; cursor:pointer; }
 .editorPanelHeaderAction button:hover { background:#f5f5f5; }
 .editorPanelHeaderAction button:disabled { opacity:.6; cursor:wait; }
+.editorPanelHeaderAction button[data-coverage-state="clear"] { background:#f1fbf6; }
+.editorPanelHeaderAction button[data-coverage-state="conflict"] { background:linear-gradient(180deg,#ffa7b8,#ffefef); color:#e11d48; }
 .editorPanel summary::-webkit-details-marker { display:none; }
 .editorPanel summary svg:first-child { flex:0 0 auto; transform:rotate(-90deg); transition:transform .16s; }
 .editorPanel[open] summary svg:first-child { transform:rotate(0); }

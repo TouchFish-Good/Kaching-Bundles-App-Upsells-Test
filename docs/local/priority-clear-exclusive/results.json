@@ -1,0 +1,33 @@
+{
+  "fixture": "Real CampaignEditor, mocked catalog and coverage API; no real store operations",
+  "result": [
+    {
+      "before": true,
+      "width": 1440,
+      "clearVisible": true,
+      "priorityVisible": true,
+      "pageErrors": []
+    },
+    {
+      "before": true,
+      "width": 390,
+      "clearVisible": true,
+      "priorityVisible": true,
+      "pageErrors": []
+    },
+    {
+      "before": false,
+      "width": 1440,
+      "clearVisible": false,
+      "priorityVisible": true,
+      "pageErrors": []
+    },
+    {
+      "before": false,
+      "width": 390,
+      "clearVisible": false,
+      "priorityVisible": true,
+      "pageErrors": []
+    }
+  ]
+}

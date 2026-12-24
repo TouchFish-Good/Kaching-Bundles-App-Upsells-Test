@@ -12,7 +12,7 @@ const clear = { state: 'clear', conflicts: [] };
 const products = [1, 2].map(n => ({ id: `product-${n}`, title: `Product ${n}`, imageUrl: null }));
 const collections = [1, 2].map(n => ({ id: `collection-${n}`, title: `Collection ${n}`, kind: 'manual', productsCount: 1, imageUrl: null }));
 
-async function editor(run, { coverage = async () => response(clear), collectionProducts } = {}) {
+async function editor(run, { coverage = async () => response(clear), collectionProducts, campaigns = [] } = {}) {
   const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
   const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/quantity-breaks/new?lang=en' });
   const names = ['window', 'document', 'HTMLElement', 'ResizeObserver', 'IS_REACT_ACT_ENVIRONMENT'];
@@ -48,7 +48,7 @@ async function editor(run, { coverage = async () => response(clear), collectionP
       return response({ shopCurrencyCode: 'USD', markets: [] });
     };
     root = createRoot(document.getElementById('root'));
-    await act(() => root.render(React.createElement(CampaignEditor, { campaign: null, campaigns: [], onCancel() {}, onSave: async () => {}, notify() {}, fetcher })));
+    await act(() => root.render(React.createElement(CampaignEditor, { campaign: null, campaigns, onCancel() {}, onSave: async () => {}, notify() {}, fetcher })));
     const click = async element => { assert.ok(element, 'expected clickable control'); await act(() => element.click()); };
     const button = (label, parent = document) => [...parent.querySelectorAll('button')].find(b => b.textContent === label);
     const dialog = () => document.querySelector('[role="dialog"]');
@@ -90,6 +90,10 @@ for (const kind of ['products', 'collections']) {
       await toggle(`${title} 1`);
       await confirm(1);
       assert.equal(requests.length, 1);
+      const resultButton = document.querySelector('button[data-coverage-state="clear"]');
+      assert.equal(resultButton.textContent, 'Selected products do not overlap with other discounts');
+      assert.equal(resultButton.disabled, false);
+      assert.equal(document.querySelector('[class*="overlapGuard"]'), null);
       assert.doesNotMatch(document.body.textContent, /Product coverage must be verified before activation|启用前需验证商品范围/);
       assert.deepEqual(requests.at(-1).candidate.scope[key], [`${prefix}-1`]);
       assert.equal(requests.at(-1).candidate.scope.kind, kind);
@@ -116,15 +120,17 @@ test('an old response cannot overwrite newer coverage even when transport ignore
     await open('products');
     await toggle('Product 1');
     await confirm(1);
-    assert.match(guard().textContent, /Checking/);
+    assert.equal(document.querySelector('button[data-coverage-state="checking"]').textContent, 'Checking product coverage...');
+    assert.equal(guard(), null);
     await open('products');
     await toggle('Product 2');
     await confirm(2);
     assert.equal(requests[0].signal.aborted, true);
-    const latest = guard().textContent;
+    const latest = document.querySelector('button[data-coverage-state]').textContent;
     await act(async () => resolveOld(response({ state: 'conflict', conflicts: [{ campaignId: 'other', campaignName: 'Older conflicting campaign', discountName: 'Older discount', itemId: 'product-1', itemName: 'Product 1', type: 'products' }] })));
-    assert.equal(guard().textContent, latest);
-    assert.doesNotMatch(guard().textContent, /Older conflicting campaign/);
+    assert.equal(document.querySelector('button[data-coverage-state]').textContent, latest);
+    assert.equal(guard(), null);
+    assert.doesNotMatch(document.body.textContent, /Older conflicting campaign/);
   }, { coverage: (_call, n) => n === 1 ? new Promise(resolve => { resolveOld = resolve; }) : response(clear) });
 });
 
@@ -150,8 +156,10 @@ test('failed automatic coverage can retry manually; unmount cancels a pending re
     await open('products');
     await toggle('Product 1');
     await confirm(1);
-    assert.match(guard().textContent, /could not|unable|verify|verified|unavailable/i);
-    await click(button('Check campaign coverage'));
+    assert.equal(guard(), null);
+    const retry = document.querySelector('button[data-coverage-state="unverified"]');
+    assert.match(retry.textContent, /could not|unable|verify|verified|unavailable/i);
+    await click(retry);
     assert.equal(requests.length, 2);
     assert.equal(requests[1].signal.aborted, false);
     await unmount();
@@ -159,7 +167,7 @@ test('failed automatic coverage can retry manually; unmount cancels a pending re
   }, { coverage: (_call, n) => n === 1 ? Promise.reject(new Error('Network unavailable')) : new Promise(() => {}) });
 });
 
-test('switching back to a scope with saved selections automatically rechecks that scope', async () => {
+test('switching scope restores the idle button until confirmed selection or manual check', async () => {
   await editor(async ({ requests, switchScope, open, toggle, confirm }) => {
     await switchScope('collections');
     await open('collections');
@@ -173,7 +181,63 @@ test('switching back to a scope with saved selections automatically rechecks tha
     await confirm(1);
     assert.equal(requests.length, 2);
     await switchScope('collections');
+    assert.equal(requests.length, 2, 'switching alone does not start a check');
+    const retry = document.querySelector('button[data-coverage-state="idle"]');
+    assert.equal(retry.textContent, 'Check campaign coverage');
+    await act(() => retry.click());
     assert.equal(requests.length, 3);
     assert.deepEqual(requests.at(-1).candidate.scope, { kind: 'collections', collectionIds: ['collection-1'], excludedProductIds: [] });
   });
+});
+
+for (const state of ['clear', 'conflict']) {
+  test(`collection priority notice hides only the clear result (${state})`, async () => {
+    await editor(async ({ switchScope, open, toggle, confirm }) => {
+      await switchScope('collections');
+      await open('collections');
+      await toggle('Collection 1');
+      await confirm(1);
+      const priority = document.querySelector('[class*="collectionPriorityGuard"]');
+      assert.ok(priority);
+      assert.match(priority.textContent, /Direct product discount/);
+      assert.doesNotMatch(document.body.textContent, /No conflicting campaign found/);
+      assert.equal(document.querySelectorAll('[class*="overlapGuard"]').length, state === 'clear' ? 1 : 2);
+      assert.equal(document.querySelector('button[data-coverage-state]').disabled, false);
+      if (state === 'conflict') assert.match(document.body.textContent, /Conflicting collection campaign/);
+    }, {
+      campaigns: [{ id: 'direct', name: 'Direct product campaign', discountName: 'Direct product discount', status: 'Active', scope: { kind: 'products', productIds: ['product-1'], excludedProductIds: [] } }],
+      coverage: async () => response({ state, conflicts: state === 'conflict' ? [{ campaignId: 'other', campaignName: 'Conflicting collection campaign', discountName: 'Collection discount', itemId: 'collection-1', itemName: 'Collection 1', type: 'collections' }] : [] }),
+    });
+  });
+}
+
+for (const kind of ['products', 'collections']) {
+  test(`${kind}: conflict result is shown on a clickable button with an inline table`, async () => {
+    await editor(async ({ switchScope, open, toggle, confirm, requests, click }) => {
+      if (kind === 'collections') await switchScope(kind);
+      await open(kind);
+      await toggle(kind === 'products' ? 'Product 1' : 'Collection 1');
+      await confirm(1);
+      const resultButton = document.querySelector('button[data-coverage-state="conflict"]');
+      assert.equal(resultButton.textContent, 'Product scope overlaps with other discounts');
+      assert.equal(resultButton.disabled, false);
+      assert.equal(document.querySelectorAll('[class*="overlapGuard"] table tbody tr').length, 1);
+      await click(resultButton);
+      assert.equal(requests.length, 2, 'the result button can trigger a fresh check');
+    }, { coverage: async () => response({ state: 'conflict', conflicts: [{ campaignId: 'other', campaignName: 'Other campaign', discountName: 'Other discount', itemId: kind === 'products' ? 'product-1' : 'collection-1', itemName: 'Conflicting item', type: kind }] }) });
+  });
+}
+
+test('empty collections keep the explanation on the button without a coverage guard', async () => {
+  await editor(async ({ switchScope, open, toggle, confirm, requests }) => {
+    await switchScope('collections');
+    await open('collections');
+    await toggle('Collection 1');
+    await confirm(1);
+    const resultButton = document.querySelector('button[data-coverage-state="empty"]');
+    assert.ok(resultButton);
+    assert.match(resultButton.title, /Cannot activate/);
+    assert.equal(document.querySelector('[class*="overlapGuard"]'), null);
+    assert.equal(requests.length, 0);
+  }, { collectionProducts: async () => response({ products: [], nextPageInfo: null }) });
 });

@@ -324,7 +324,7 @@ const tierActionValues: Record<keyof typeof values, readonly [string, string, st
 };
 const scheduleExtensionKeys = ['endRequired', 'neverExpires'] as const;
 const nameCoverageKeys = ['internalName', 'discountName', 'discountNameRequired', 'coverageConflictTitle', 'coverageConflictProductsTitle', 'coverageConflictCollectionsTitle', 'conflictActivityName', 'conflictDiscountName', 'conflictProductName', 'conflictCollectionName'] as const;
-export type CampaignEditorMessageKey = 'previewCountry' | 'styleColorvariantSelectedBackground' | 'styleColorvariantSelectedText' | 'styleTypesavingsLabel' | BaseMessageKey | typeof supplementalKeys[number] | typeof styleExtensionKeys[number] | typeof detailKeys[number] | typeof splitTypeKeys[number] | typeof summaryColorKeys[number] | typeof styleRefinementKeys[number] | typeof statusStyleKeys[number] | typeof tierActionKeys[number] | typeof tierDragKeys[number] | typeof scheduleExtensionKeys[number] | typeof nameCoverageKeys[number] | typeof tierSavingsBadgeStyleKeys[number] | 'specifiedMarket' | 'marketPriceLoading' | 'marketPriceUnavailable' | 'marketConversionUnavailable' | 'startRequired' | 'collectionPriorityNotice' | 'marketCombinationNotice' | keyof typeof bundleDiscountMessages.en;
+export type CampaignEditorMessageKey = keyof typeof coverageButtonMessages.en | 'previewCountry' | 'styleColorvariantSelectedBackground' | 'styleColorvariantSelectedText' | 'styleTypesavingsLabel' | BaseMessageKey | typeof supplementalKeys[number] | typeof styleExtensionKeys[number] | typeof detailKeys[number] | typeof splitTypeKeys[number] | typeof summaryColorKeys[number] | typeof styleRefinementKeys[number] | typeof statusStyleKeys[number] | typeof tierActionKeys[number] | typeof tierDragKeys[number] | typeof scheduleExtensionKeys[number] | typeof nameCoverageKeys[number] | typeof tierSavingsBadgeStyleKeys[number] | 'specifiedMarket' | 'marketPriceLoading' | 'marketPriceUnavailable' | 'marketConversionUnavailable' | 'startRequired' | 'collectionPriorityNotice' | 'marketCombinationNotice' | keyof typeof bundleDiscountMessages.en;
 const scheduleExtensionValues: Record<keyof typeof values, readonly [string, string]> = {
   en: ['Enter an end time or select Never expires.', 'Never expires'],
   fr: ['Saisissez une heure de fin ou sélectionnez Sans expiration.', 'Sans expiration'],
@@ -553,7 +553,78 @@ const marketConversionRestrictions: Record<string, string> = {
   "vi": "Giảm giá theo số tiền thị trường không cộng dồn với giảm giá cửa hàng tại thị trường đó."
 };
 
+const coverageButtonMessages = {
+  "en": {
+    "coverageButtonClear": "Selected products do not overlap with other discounts",
+    "coverageButtonConflict": "Product scope overlaps with other discounts"
+  },
+  "zh-Hans": {
+    "coverageButtonClear": "所选商品未与其他折扣重叠",
+    "coverageButtonConflict": "商品范围有折扣重叠"
+  },
+  "zh-Hant": {
+    "coverageButtonClear": "所選商品未與其他折扣重疊",
+    "coverageButtonConflict": "商品範圍有折扣重疊"
+  },
+  "fr": {
+    "coverageButtonClear": "Les produits sélectionnés ne chevauchent pas d’autres remises",
+    "coverageButtonConflict": "Le périmètre des produits chevauche d’autres remises"
+  },
+  "de": {
+    "coverageButtonClear": "Ausgewählte Produkte überschneiden sich nicht mit anderen Rabatten",
+    "coverageButtonConflict": "Produktbereich überschneidet sich mit anderen Rabatten"
+  },
+  "es": {
+    "coverageButtonClear": "Los productos seleccionados no se solapan con otros descuentos",
+    "coverageButtonConflict": "El alcance de productos se solapa con otros descuentos"
+  },
+  "it": {
+    "coverageButtonClear": "I prodotti selezionati non si sovrappongono ad altri sconti",
+    "coverageButtonConflict": "L’ambito dei prodotti si sovrappone ad altri sconti"
+  },
+  "nl": {
+    "coverageButtonClear": "Geselecteerde producten overlappen niet met andere kortingen",
+    "coverageButtonConflict": "Productbereik overlapt met andere kortingen"
+  },
+  "sv": {
+    "coverageButtonClear": "Valda produkter överlappar inte med andra rabatter",
+    "coverageButtonConflict": "Produktomfånget överlappar med andra rabatter"
+  },
+  "tr": {
+    "coverageButtonClear": "Seçilen ürünler diğer indirimlerle çakışmıyor",
+    "coverageButtonConflict": "Ürün kapsamı diğer indirimlerle çakışıyor"
+  },
+  "pt-BR": {
+    "coverageButtonClear": "Os produtos selecionados não se sobrepõem a outros descontos",
+    "coverageButtonConflict": "O escopo de produtos se sobrepõe a outros descontos"
+  },
+  "id": {
+    "coverageButtonClear": "Produk yang dipilih tidak tumpang tindih dengan diskon lain",
+    "coverageButtonConflict": "Cakupan produk tumpang tindih dengan diskon lain"
+  },
+  "ja": {
+    "coverageButtonClear": "選択した商品は他の割引と重複していません",
+    "coverageButtonConflict": "商品範囲が他の割引と重複しています"
+  },
+  "ms": {
+    "coverageButtonClear": "Produk dipilih tidak bertindih dengan diskaun lain",
+    "coverageButtonConflict": "Skop produk bertindih dengan diskaun lain"
+  },
+  "th": {
+    "coverageButtonClear": "สินค้าที่เลือกไม่ทับซ้อนกับส่วนลดอื่น",
+    "coverageButtonConflict": "ขอบเขตสินค้าทับซ้อนกับส่วนลดอื่น"
+  },
+  "vi": {
+    "coverageButtonClear": "Sản phẩm đã chọn không trùng với ưu đãi khác",
+    "coverageButtonConflict": "Phạm vi sản phẩm trùng với ưu đãi khác"
+  }
+} as const;
+
 export function campaignText(locale: string, key: CampaignEditorMessageKey, params: Record<string, string | number> = {}): string {
+  if (key in coverageButtonMessages.en) {
+    const language = Object.keys(coverageButtonMessages).find(code => code.toLowerCase() === locale.toLowerCase()) as keyof typeof coverageButtonMessages | undefined;
+    return coverageButtonMessages[language ?? 'en'][key as keyof typeof coverageButtonMessages.en];
+  }
   if (key === 'marketConversion') {
     const language = Object.keys(campaignEditorMessages).find(code => code.toLowerCase() === locale.toLowerCase()) as keyof typeof values | undefined;
     const base = language ? campaignEditorMessages[language].marketConversion : addedLocaleCampaignMessages[locale.toLowerCase()]?.marketConversion ?? campaignEditorMessages.en.marketConversion;

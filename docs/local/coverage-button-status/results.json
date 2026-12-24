@@ -1,0 +1,45 @@
+{
+  "fixture": "Real CampaignEditor with mocked authenticated catalog/coverage API; no real store operations",
+  "result": [
+    {
+      "before": true,
+      "width": 1440,
+      "requests": 2,
+      "colors": {},
+      "pageErrors": []
+    },
+    {
+      "before": true,
+      "width": 390,
+      "requests": 2,
+      "colors": {},
+      "pageErrors": []
+    },
+    {
+      "before": false,
+      "width": 1440,
+      "requests": 3,
+      "colors": {
+        "clear": "rgb(241, 251, 246)",
+        "conflict": {
+          "background": "linear-gradient(rgb(255, 167, 184), rgb(255, 239, 239))",
+          "color": "rgb(225, 29, 72)"
+        }
+      },
+      "pageErrors": []
+    },
+    {
+      "before": false,
+      "width": 390,
+      "requests": 3,
+      "colors": {
+        "clear": "rgb(241, 251, 246)",
+        "conflict": {
+          "background": "linear-gradient(rgb(255, 167, 184), rgb(255, 239, 239))",
+          "color": "rgb(225, 29, 72)"
+        }
+      },
+      "pageErrors": []
+    }
+  ]
+}
