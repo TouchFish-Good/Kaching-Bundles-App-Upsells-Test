@@ -2,7 +2,7 @@
 
 区域标题字段去掉“区域标题 ·”前缀；赠品／捆绑购物车规格明细改为两行显示，第一行是模块名称，第二行是商品标题与商品规格；缺货字段增加所选款式缺货时的展示说明。所有字段描述继续覆盖 16 种应用语言。
 
-商品下架徽标现在识别 `draft`、`archived`、`unpublished`、`inactive`、`unactive`、`hidden` 和 `unlisted` 状态，并在赠品／捆绑 legend 使用缺货同款徽标。档位标签变量会在前台渲染时替换为优惠文案、优惠金额和折扣值，不再直接显示占位符。本批尚未提交、推送或部署，正式环境未修改。[验收记录](local/tier-label-variables/README.md)
+商品下架徽标现在识别 `draft`、`archived`、`unpublished`、`inactive`、`unactive`、`hidden` 和 `unlisted` 状态，并在赠品／捆绑 legend 使用缺货同款徽标。档位标签变量会在前台渲染时替换为优惠文案、优惠金额和折扣值，不再直接显示占位符。代码已提交 `70ad027` 并推送测试分支，测试 Worker 已部署版本 `b5bf442a-42b6-4a99-9863-e3b61bac6a5e`，健康接口和首页返回 200。正式环境未修改。[验收记录](local/tier-label-variables/README.md)
 
 ## 款式可售数量与下架徽标（本批本地更新）
 
