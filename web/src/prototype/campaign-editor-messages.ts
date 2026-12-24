@@ -324,7 +324,7 @@ const tierActionValues: Record<keyof typeof values, readonly [string, string, st
 };
 const scheduleExtensionKeys = ['endRequired', 'neverExpires'] as const;
 const nameCoverageKeys = ['internalName', 'discountName', 'discountNameRequired', 'coverageConflictTitle', 'coverageConflictProductsTitle', 'coverageConflictCollectionsTitle', 'conflictActivityName', 'conflictDiscountName', 'conflictProductName', 'conflictCollectionName'] as const;
-export type CampaignEditorMessageKey = keyof typeof coverageButtonMessages.en | 'previewCountry' | 'styleColorvariantSelectedBackground' | 'styleColorvariantSelectedText' | 'styleTypesavingsLabel' | BaseMessageKey | typeof supplementalKeys[number] | typeof styleExtensionKeys[number] | typeof detailKeys[number] | typeof splitTypeKeys[number] | typeof summaryColorKeys[number] | typeof styleRefinementKeys[number] | typeof statusStyleKeys[number] | typeof tierActionKeys[number] | typeof tierDragKeys[number] | typeof scheduleExtensionKeys[number] | typeof nameCoverageKeys[number] | typeof tierSavingsBadgeStyleKeys[number] | 'specifiedMarket' | 'marketPriceLoading' | 'marketPriceUnavailable' | 'marketConversionUnavailable' | 'startRequired' | 'collectionPriorityNotice' | 'marketCombinationNotice' | keyof typeof bundleDiscountMessages.en;
+export type CampaignEditorMessageKey = 'storeDiscountCombinationTitle' | keyof typeof coverageButtonMessages.en | 'previewCountry' | 'styleColorvariantSelectedBackground' | 'styleColorvariantSelectedText' | 'styleTypesavingsLabel' | BaseMessageKey | typeof supplementalKeys[number] | typeof styleExtensionKeys[number] | typeof detailKeys[number] | typeof splitTypeKeys[number] | typeof summaryColorKeys[number] | typeof styleRefinementKeys[number] | typeof statusStyleKeys[number] | typeof tierActionKeys[number] | typeof tierDragKeys[number] | typeof scheduleExtensionKeys[number] | typeof nameCoverageKeys[number] | typeof tierSavingsBadgeStyleKeys[number] | 'specifiedMarket' | 'marketPriceLoading' | 'marketPriceUnavailable' | 'marketConversionUnavailable' | 'startRequired' | 'collectionPriorityNotice' | 'marketCombinationNotice' | keyof typeof bundleDiscountMessages.en;
 const scheduleExtensionValues: Record<keyof typeof values, readonly [string, string]> = {
   en: ['Enter an end time or select Never expires.', 'Never expires'],
   fr: ['Saisissez une heure de fin ou sélectionnez Sans expiration.', 'Sans expiration'],
@@ -620,7 +620,27 @@ const coverageButtonMessages = {
   }
 } as const;
 
+const storeDiscountCombinationTitles: Record<string, string> = {
+  en: 'Combine with store discounts',
+  fr: 'Cumuler avec les remises de la boutique',
+  de: 'Mit Shop-Rabatten kombinieren',
+  es: 'Combinar con descuentos de la tienda',
+  it: 'Cumula con gli sconti del negozio',
+  nl: 'Combineren met winkelkortingen',
+  sv: 'Kombinera med butikens rabatter',
+  tr: 'Mağaza indirimleriyle birleştir',
+  'pt-br': 'Acumular com descontos da loja',
+  'zh-hans': '叠加主站折扣',
+  'zh-hant': '疊加主站折扣',
+  id: 'Gabungkan dengan diskon toko',
+  ja: 'ストア割引と併用',
+  ms: 'Gabungkan dengan diskaun kedai',
+  th: 'ใช้ร่วมกับส่วนลดของร้านค้า',
+  vi: 'Kết hợp với ưu đãi của cửa hàng',
+};
+
 export function campaignText(locale: string, key: CampaignEditorMessageKey, params: Record<string, string | number> = {}): string {
+  if (key === 'storeDiscountCombinationTitle') return storeDiscountCombinationTitles[locale.toLowerCase()] ?? storeDiscountCombinationTitles.en;
   if (key in coverageButtonMessages.en) {
     const language = Object.keys(coverageButtonMessages).find(code => code.toLowerCase() === locale.toLowerCase()) as keyof typeof coverageButtonMessages | undefined;
     return coverageButtonMessages[language ?? 'en'][key as keyof typeof coverageButtonMessages.en];

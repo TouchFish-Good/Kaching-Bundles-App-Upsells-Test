@@ -1,0 +1,37 @@
+{
+  "fixture": "Real React editor in Chrome; mocked catalog, coverage and session. No real SHOPLINE validation or mutation.",
+  "results": [
+    {
+      "before": true,
+      "width": 1440,
+      "coverageRequests": 2,
+      "collectionLoads": 3,
+      "pageErrors": [],
+      "overflow": false
+    },
+    {
+      "before": true,
+      "width": 390,
+      "coverageRequests": 2,
+      "collectionLoads": 3,
+      "pageErrors": [],
+      "overflow": false
+    },
+    {
+      "before": false,
+      "width": 1440,
+      "coverageRequests": 8,
+      "collectionLoads": 12,
+      "pageErrors": [],
+      "overflow": false
+    },
+    {
+      "before": false,
+      "width": 390,
+      "coverageRequests": 8,
+      "collectionLoads": 12,
+      "pageErrors": [],
+      "overflow": false
+    }
+  ]
+}

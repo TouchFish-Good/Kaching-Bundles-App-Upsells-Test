@@ -1,0 +1,257 @@
+{
+  "fixture": "Real React CampaignEditor, mocked catalog and market responses. No store operations.",
+  "results": [
+    {
+      "before": true,
+      "width": 1440,
+      "locale": "en",
+      "heading": null,
+      "pageErrors": []
+    },
+    {
+      "before": true,
+      "width": 1440,
+      "locale": "zh-Hans",
+      "heading": null,
+      "pageErrors": []
+    },
+    {
+      "before": true,
+      "width": 390,
+      "locale": "en",
+      "heading": null,
+      "pageErrors": []
+    },
+    {
+      "before": true,
+      "width": 390,
+      "locale": "zh-Hans",
+      "heading": null,
+      "pageErrors": []
+    },
+    {
+      "before": false,
+      "width": 1440,
+      "locale": "en",
+      "heading": "Combine with store discounts",
+      "pageErrors": []
+    },
+    {
+      "before": false,
+      "width": 1440,
+      "locale": "fr",
+      "heading": "Cumuler avec les remises de la boutique",
+      "pageErrors": []
+    },
+    {
+      "before": false,
+      "width": 1440,
+      "locale": "de",
+      "heading": "Mit Shop-Rabatten kombinieren",
+      "pageErrors": []
+    },
+    {
+      "before": false,
+      "width": 1440,
+      "locale": "es",
+      "heading": "Combinar con descuentos de la tienda",
+      "pageErrors": []
+    },
+    {
+      "before": false,
+      "width": 1440,
+      "locale": "it",
+      "heading": "Cumula con gli sconti del negozio",
+      "pageErrors": []
+    },
+    {
+      "before": false,
+      "width": 1440,
+      "locale": "nl",
+      "heading": "Combineren met winkelkortingen",
+      "pageErrors": []
+    },
+    {
+      "before": false,
+      "width": 1440,
+      "locale": "sv",
+      "heading": "Kombinera med butikens rabatter",
+      "pageErrors": []
+    },
+    {
+      "before": false,
+      "width": 1440,
+      "locale": "tr",
+      "heading": "Mağaza indirimleriyle birleştir",
+      "pageErrors": []
+    },
+    {
+      "before": false,
+      "width": 1440,
+      "locale": "pt-BR",
+      "heading": "Acumular com descontos da loja",
+      "pageErrors": []
+    },
+    {
+      "before": false,
+      "width": 1440,
+      "locale": "zh-Hans",
+      "heading": "叠加主站折扣",
+      "pageErrors": []
+    },
+    {
+      "before": false,
+      "width": 1440,
+      "locale": "zh-Hant",
+      "heading": "疊加主站折扣",
+      "pageErrors": []
+    },
+    {
+      "before": false,
+      "width": 1440,
+      "locale": "id",
+      "heading": "Gabungkan dengan diskon toko",
+      "pageErrors": []
+    },
+    {
+      "before": false,
+      "width": 1440,
+      "locale": "ja",
+      "heading": "ストア割引と併用",
+      "pageErrors": []
+    },
+    {
+      "before": false,
+      "width": 1440,
+      "locale": "ms",
+      "heading": "Gabungkan dengan diskaun kedai",
+      "pageErrors": []
+    },
+    {
+      "before": false,
+      "width": 1440,
+      "locale": "th",
+      "heading": "ใช้ร่วมกับส่วนลดของร้านค้า",
+      "pageErrors": []
+    },
+    {
+      "before": false,
+      "width": 1440,
+      "locale": "vi",
+      "heading": "Kết hợp với ưu đãi của cửa hàng",
+      "pageErrors": []
+    },
+    {
+      "before": false,
+      "width": 390,
+      "locale": "en",
+      "heading": "Combine with store discounts",
+      "pageErrors": []
+    },
+    {
+      "before": false,
+      "width": 390,
+      "locale": "fr",
+      "heading": "Cumuler avec les remises de la boutique",
+      "pageErrors": []
+    },
+    {
+      "before": false,
+      "width": 390,
+      "locale": "de",
+      "heading": "Mit Shop-Rabatten kombinieren",
+      "pageErrors": []
+    },
+    {
+      "before": false,
+      "width": 390,
+      "locale": "es",
+      "heading": "Combinar con descuentos de la tienda",
+      "pageErrors": []
+    },
+    {
+      "before": false,
+      "width": 390,
+      "locale": "it",
+      "heading": "Cumula con gli sconti del negozio",
+      "pageErrors": []
+    },
+    {
+      "before": false,
+      "width": 390,
+      "locale": "nl",
+      "heading": "Combineren met winkelkortingen",
+      "pageErrors": []
+    },
+    {
+      "before": false,
+      "width": 390,
+      "locale": "sv",
+      "heading": "Kombinera med butikens rabatter",
+      "pageErrors": []
+    },
+    {
+      "before": false,
+      "width": 390,
+      "locale": "tr",
+      "heading": "Mağaza indirimleriyle birleştir",
+      "pageErrors": []
+    },
+    {
+      "before": false,
+      "width": 390,
+      "locale": "pt-BR",
+      "heading": "Acumular com descontos da loja",
+      "pageErrors": []
+    },
+    {
+      "before": false,
+      "width": 390,
+      "locale": "zh-Hans",
+      "heading": "叠加主站折扣",
+      "pageErrors": []
+    },
+    {
+      "before": false,
+      "width": 390,
+      "locale": "zh-Hant",
+      "heading": "疊加主站折扣",
+      "pageErrors": []
+    },
+    {
+      "before": false,
+      "width": 390,
+      "locale": "id",
+      "heading": "Gabungkan dengan diskon toko",
+      "pageErrors": []
+    },
+    {
+      "before": false,
+      "width": 390,
+      "locale": "ja",
+      "heading": "ストア割引と併用",
+      "pageErrors": []
+    },
+    {
+      "before": false,
+      "width": 390,
+      "locale": "ms",
+      "heading": "Gabungkan dengan diskaun kedai",
+      "pageErrors": []
+    },
+    {
+      "before": false,
+      "width": 390,
+      "locale": "th",
+      "heading": "ใช้ร่วมกับส่วนลดของร้านค้า",
+      "pageErrors": []
+    },
+    {
+      "before": false,
+      "width": 390,
+      "locale": "vi",
+      "heading": "Kết hợp với ưu đãi của cửa hàng",
+      "pageErrors": []
+    }
+  ]
+}

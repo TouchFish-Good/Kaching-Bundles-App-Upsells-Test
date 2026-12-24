@@ -53,13 +53,14 @@ test('saving a campaign automatically checks product coverage', async () => {
     const { CampaignEditor } = await vite.ssrLoadModule('/src/prototype/CampaignEditor.tsx');
     let saved = 0;
     let coverageRequests = 0;
+    let rejectCoverage = false;
     const root = createRoot(document.getElementById('root'));
     await act(() => root.render(React.createElement(CampaignEditor, {
       campaign: null, campaigns: [], onCancel: () => {}, onSave: async () => { saved += 1; }, notify: () => {},
       fetcher: async (url) => {
         if (url.includes('/campaigns/coverage')) {
           coverageRequests += 1;
-          return { ok: true, json: async () => ({ state: 'clear', conflicts: [] }) };
+          return { ok: true, json: async () => rejectCoverage ? { state: 'conflict', conflicts: [{ campaignId: 'other', campaignName: 'New overlap', discountName: 'Other discount', itemId: 'product-1', itemName: 'Winter serum', type: 'products' }] } : { state: 'clear', conflicts: [] } };
         }
         return { ok: true, json: async () => url.includes('/products') ? { products: [{ id: 'product-1', title: 'Winter serum', imageUrl: null }], nextPageInfo: null, missingIds: [] } : { shopCurrencyCode: 'USD', markets: [] } };
       },
@@ -79,11 +80,18 @@ test('saving a campaign automatically checks product coverage', async () => {
     const discountName = document.getElementById('campaign-discount-name');
     const startsAt = document.getElementById('schedule-starts-at');
     await act(async () => { Simulate.change(name, { target: { value: 'Winter offer' } }); Simulate.change(discountName, { target: { value: 'Winter offer at checkout' } }); Simulate.change(startsAt, { target: { value: '2026-12-01T10:00' } }); });
+    assert.equal(coverageRequests, 2, 'changing schedule checks automatically');
     const save = [...document.querySelectorAll('button')].find((button) => button.textContent === 'Create');
     assert.ok(save);
+    rejectCoverage = true;
+    await act(() => save.click());
+    assert.equal(coverageRequests, 3, 'saving bypasses cached clear');
+    assert.equal(saved, 0, 'newly detected conflict blocks saving');
+    assert.match(document.body.textContent, /New overlap/);
+    rejectCoverage = false;
     await act(() => save.click());
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
-    assert.equal(coverageRequests, 2);
+    assert.equal(coverageRequests, 4, 'retrying save also forces a fresh check');
     assert.equal(saved, 1);
     await act(() => root.unmount());
   } finally {

@@ -21,7 +21,8 @@ import { defaultCampaignWidgetConfig, normalizeCampaignWidgetConfig, type Campai
 import { campaignText, type CampaignEditorMessageKey } from './campaign-editor-messages';
 import { Button, Toggle } from "./ui";
 import { findCollectionPriorityNotices, type CollectionPriorityNotice, type PrototypeScope } from "./coverage";
-import { checkCampaignCoverage, type CampaignCoverage } from "./campaign-api";
+import { checkCampaignCoverage, type CampaignCoverage, type CampaignCoverageCandidate } from "./campaign-api";
+import { createCoverageCheckCache, coverageContextKey, coverageRequestKey, type CoverageCheckSnapshot } from './coverage-check-cache';
 import { validateTierPricing } from "./tier-pricing";
 import { formatMoneyInput, parseMoney } from "./money";
 import { setMarketOverrideMode, validateMarketOverrides, type MarketsResponse } from "./market-config";
@@ -160,6 +161,8 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
   const [priorityNotices, setPriorityNotices] = useState<CollectionPriorityNotice[]>([]);
   const [coverageDetails, setCoverageDetails] = useState<'priority' | null>(null);
   const coverageController = useRef<AbortController | null>(null);
+  const [coverageSelectionRevision, setCoverageSelectionRevision] = useState(0);
+  const [coverageCache] = useState(() => createCoverageCheckCache(() => Date.now()));
   useEffect(() => () => coverageController.current?.abort(), []);
   const resetCoverage = () => {
     coverageController.current?.abort();
@@ -332,6 +335,16 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
   const specifiedMarketRows = getSpecifiedMarketCombinationRows(tiers, Object.fromEntries((markets.data?.markets ?? []).map((market) => [market.id, market.name])), bundles, markets.state === 'ready' ? markets.data?.markets.filter(market => market.enabled).map(market => market.id) : undefined);
   const summaryStartsAt = fromDateTimeInput(startsAt, campaign?.startsAt);
   const summaryEndsAt = neverExpires ? undefined : fromDateTimeInput(endsAt, campaign?.endsAt);
+  const coverageCandidate: CampaignCoverageCandidate = {
+    id: campaign?.id,
+    scope: scope === 'Product collections'
+      ? { kind: 'collections', collectionIds: selectedCollectionIds, excludedProductIds: [] }
+      : { kind: 'products', productIds: selectedProductIds, excludedProductIds: [] },
+    startsAt: summaryStartsAt, endsAt: summaryEndsAt, neverExpires,
+  };
+  const coverageContext = useMemo(() => coverageContextKey(previewSessionKey, campaign?.id, campaigns), [previewSessionKey, campaign?.id, campaigns]);
+  const coverageKey = coverageRequestKey(coverageContext, coverageCandidate);
+
   const editorSnapshot = JSON.stringify({ name, discountName, scope, selectedProductIds, selectedCollectionIds, tiers, startsAt, endsAt, neverExpires, combineOrder, combineProduct, combineShipping, widget, gifts, bundles, giftDraftError, bundleDraftError });
   if (initialSnapshotRef.current === null) initialSnapshotRef.current = editorSnapshot;
   const dirty = initialSnapshotRef.current !== editorSnapshot;
@@ -422,77 +435,77 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
     } catch (error) { setMarketAmountErrors((current) => ({ ...current, [key]: value.trim() ? (error as Error).message : marketMoneyAmountRequired(i18n.language) })); }
   };
   const toggleRecommended = (index: number) => setTiers((current) => current.map((tier, item) => ({ ...tier, recommended: item === index && !current[index]?.recommended })));
-  const checkOverlap = async (selection?: { kind: 'products' | 'collections'; ids: string[] }): Promise<'clear' | 'empty' | 'blocked'> => {
+  const checkOverlap = async (useCache = false): Promise<'clear' | 'empty' | 'blocked'> => {
     coverageController.current?.abort();
     const controller = new AbortController();
     coverageController.current = controller;
     const current = () => coverageController.current === controller && !controller.signal.aborted;
-    const kind = selection?.kind ?? (scope === 'Product collections' ? 'collections' : 'products');
-    const ids = [...(selection?.ids ?? (kind === 'collections' ? selectedCollectionIds : selectedProductIds))];
+    const kind = coverageCandidate.scope.kind;
+    const ids = [...(kind === 'collections' ? selectedCollectionIds : selectedProductIds)];
     setCoverageDetails(null);
-    setCheckState("checking");
+    const applySnapshot = (snapshot: CoverageCheckSnapshot) => {
+      setCoverageConflicts(snapshot.conflicts);
+      setPriorityNotices(snapshot.priorityNotices);
+      setCheckState(snapshot.state);
+      return snapshot.state === 'clear' ? 'clear' : snapshot.state === 'empty' ? 'empty' : 'blocked';
+    };
+    const cached = useCache ? coverageCache.get(coverageKey) : undefined;
+    if (cached) return applySnapshot(cached);
+    // A failed forced refresh must not leave a previous success reusable.
+    coverageCache.delete(coverageKey);
+    setCheckState('checking');
     setCoverageConflicts([]);
     setPriorityNotices([]);
-    if (kind === 'collections') {
-      if (!ids.length) {
-        setCheckState('idle');
-        setCoverageConflicts([]);
-        notify(collectionScopeText(i18n.language, 'select'), 'notice');
-        return 'blocked';
-      }
-      try {
-        const products = await loadSelectedCollectionProducts(fetcher, ids, controller.signal);
-        if (!current()) return 'blocked';
-        if (!products.length) { setCheckState('empty'); setCoverageConflicts([]); return 'empty'; }
-        const nextPriorityNotices = findCollectionPriorityNotices(campaigns, products, campaign?.id);
-        const result = await checkCampaignCoverage({
-          id: campaign?.id,
-          scope: { kind: 'collections', collectionIds: ids, excludedProductIds: [] },
-          startsAt: fromDateTimeInput(startsAt, campaign?.startsAt),
-          endsAt: neverExpires ? undefined : fromDateTimeInput(endsAt, campaign?.endsAt),
-          neverExpires,
-        }, fetcher, controller.signal);
-        if (!current()) return 'blocked';
-        setPriorityNotices(nextPriorityNotices);
-        setCoverageConflicts(result.conflicts);
-        setCheckState(result.state);
-        return result.state === 'clear' ? 'clear' : 'blocked';
-      } catch {
-        if (!current()) return 'blocked';
-        setCoverageConflicts([]);
-        setCheckState('unverified');
-        return 'blocked';
-      }
+    if (kind === 'collections' && !ids.length) {
+      setCheckState('idle');
+      notify(collectionScopeText(i18n.language ?? 'en', 'select'), 'notice');
+      return 'blocked';
     }
     try {
-      const result = await checkCampaignCoverage({
-        id: campaign?.id,
-        scope: { kind: 'products', productIds: ids, excludedProductIds: [] },
-        startsAt: fromDateTimeInput(startsAt, campaign?.startsAt),
-        endsAt: neverExpires ? undefined : fromDateTimeInput(endsAt, campaign?.endsAt),
-        neverExpires,
-      }, fetcher, controller.signal);
+      let nextPriorityNotices: CollectionPriorityNotice[] = [];
+      if (kind === 'collections') {
+        const products = await loadSelectedCollectionProducts(fetcher, ids, controller.signal);
+        if (!current()) return 'blocked';
+        if (!products.length) {
+          const snapshot: CoverageCheckSnapshot = { state: 'empty', conflicts: [], priorityNotices: [] };
+          coverageCache.set(coverageKey, snapshot);
+          return applySnapshot(snapshot);
+        }
+        nextPriorityNotices = findCollectionPriorityNotices(campaigns, products, campaign?.id);
+      }
+      const result = await checkCampaignCoverage(coverageCandidate, fetcher, controller.signal);
       if (!current()) return 'blocked';
-      setCoverageConflicts(result.conflicts);
-      setCheckState(result.state);
-      return result.state === 'clear' ? 'clear' : 'blocked';
+      const snapshot: CoverageCheckSnapshot = { ...result, priorityNotices: nextPriorityNotices };
+      coverageCache.set(coverageKey, snapshot);
+      return applySnapshot(snapshot);
     } catch {
       if (!current()) return 'blocked';
       setCoverageConflicts([]);
+      setPriorityNotices([]);
       setCheckState('unverified');
       return 'blocked';
     }
   };
   const changeScopeSelection = (kind: 'products' | 'collections', ids: string[]) => {
+    resetCoverage();
     if (kind === 'products') setSelectedProductIds(ids);
     else setSelectedCollectionIds(ids);
-    resetCoverage();
-    if (ids.length) void checkOverlap({ kind, ids });
+    setCoverageSelectionRevision(revision => revision + 1);
   };
   const changeScopeKind = (option: 'Specific products' | 'Product collections') => {
-    setScope(option);
     resetCoverage();
+    setScope(option);
   };
+  const previousCoverageInput = useRef({ key: coverageKey, context: coverageContext, revision: coverageSelectionRevision, fetcher });
+  useEffect(() => {
+    const previous = previousCoverageInput.current;
+    previousCoverageInput.current = { key: coverageKey, context: coverageContext, revision: coverageSelectionRevision, fetcher };
+    if (previous.key === coverageKey && previous.revision === coverageSelectionRevision && previous.fetcher === fetcher) return;
+    if (previous.context !== coverageContext || previous.fetcher !== fetcher) coverageCache.clear();
+    resetCoverage();
+    const ids = coverageCandidate.scope.kind === 'collections' ? selectedCollectionIds : selectedProductIds;
+    if (ids.length) void checkOverlap(true);
+  }, [coverageKey, coverageSelectionRevision, fetcher]);
   const coverageButtonLabel = checkState === 'checking' ? ct('checking')
     : checkState === 'clear' ? ct('coverageButtonClear')
       : checkState === 'conflict' ? ct('coverageButtonConflict')
@@ -623,8 +636,9 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
         </div>
         <div className={styles.scheduleFields}><label className={styles.field}>{ct('startsAt')}<DateTimeInput id="schedule-starts-at" required value={startsAt} onChange={(event) => setStartsAt(event.target.value)} /></label><label className={styles.field}>{ct('endsAt')}<DateTimeInput id="schedule-ends-at" required={!neverExpires} disabled={neverExpires} value={endsAt} onChange={(event) => setEndsAt(event.target.value)} /></label><label><input id="schedule-never-expires" type="checkbox" checked={neverExpires} onChange={(event) => { setNeverExpires(event.target.checked); if (event.target.checked) setEndsAt(""); }} />{ct('neverExpires')}</label></div>
         <div className={styles.editorDivider} />
+        <h3 id="store-discount-combination-title" className={styles.combinationTitle}>{ct('storeDiscountCombinationTitle')}</h3>
         <MarketCombinationNotice locale={i18n.language ?? 'en'} rows={specifiedMarketRows} types={enabledCombinationTypes} onLocateSource={locateCombinationSource} />
-        <div className={styles.combinationControls}><label><span>{ct('otherProductDiscounts')}</span><Toggle checked={combineProduct} onChange={() => setCombineProduct(!combineProduct)} label={ct('otherProductDiscounts')} /></label><label><span>{ct('orderDiscounts')}</span><Toggle checked={combineOrder} onChange={() => setCombineOrder(!combineOrder)} label={ct('orderDiscounts')} /></label><label><span>{ct('shippingDiscounts')}</span><Toggle checked={combineShipping} onChange={() => setCombineShipping(!combineShipping)} label={ct('shippingDiscounts')} /></label></div>
+        <div role="group" aria-labelledby="store-discount-combination-title" className={styles.combinationControls}><label><span>{ct('otherProductDiscounts')}</span><Toggle checked={combineProduct} onChange={() => setCombineProduct(!combineProduct)} label={ct('otherProductDiscounts')} /></label><label><span>{ct('orderDiscounts')}</span><Toggle checked={combineOrder} onChange={() => setCombineOrder(!combineOrder)} label={ct('orderDiscounts')} /></label><label><span>{ct('shippingDiscounts')}</span><Toggle checked={combineShipping} onChange={() => setCombineShipping(!combineShipping)} label={ct('shippingDiscounts')} /></label></div>
       </EditorPanel>
 
       <EditorPanel title={ct('style')} icon={Paintbrush} panelRef={styleRef} headerAction={<div className={styles.styleDeviceToggle} role="group" aria-label={ct('style')}><button type="button" aria-pressed={activeStyleDevice === 'desktop'} onClick={() => selectStyleDevice('desktop')}>PC</button><button type="button" aria-pressed={activeStyleDevice === 'mobile'} onClick={() => selectStyleDevice('mobile')}>{t('mobile', { defaultValue: 'Mobile' })}</button></div>}>

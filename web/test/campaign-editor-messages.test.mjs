@@ -65,7 +65,7 @@ test('campaign creation labels exist in all eleven application languages', async
     assert.equal(campaignText('zh-Hans', 'coverageButtonClear'), '所选商品未与其他折扣重叠');
     assert.equal(campaignText('zh-Hans', 'coverageButtonConflict'), '商品范围有折扣重叠');
     for (const locale of [...locales, 'id', 'ja', 'ms', 'th', 'vi']) {
-      for (const key of ['coverageButtonClear', 'coverageButtonConflict']) {
+      for (const key of ['coverageButtonClear', 'coverageButtonConflict', 'storeDiscountCombinationTitle']) {
         assert.ok(campaignText(locale, key).trim());
         if (locale !== 'en') assert.notEqual(campaignText(locale, key), campaignText('en', key), `${locale}/${key}`);
       }
@@ -76,6 +76,9 @@ test('campaign creation labels exist in all eleven application languages', async
       assert.notEqual(campaignText(locale, 'neverExpires'), campaignText('en', 'neverExpires'), locale);
     }
     assert.equal(campaignText('zh-Hans', 'styleColorborder'), '选中卡片边框');
+    assert.equal(campaignText('zh-Hans', 'storeDiscountCombinationTitle'), '叠加主站折扣');
+    assert.equal(campaignText('en', 'storeDiscountCombinationTitle'), 'Combine with store discounts');
+    assert.equal(campaignText('unknown', 'storeDiscountCombinationTitle'), 'Combine with store discounts');
     assert.equal(campaignText('unknown', 'styleLayout'), 'Layout');
   } finally { await vite.close(); }
 });

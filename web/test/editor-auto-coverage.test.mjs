@@ -12,7 +12,7 @@ const clear = { state: 'clear', conflicts: [] };
 const products = [1, 2].map(n => ({ id: `product-${n}`, title: `Product ${n}`, imageUrl: null }));
 const collections = [1, 2].map(n => ({ id: `collection-${n}`, title: `Collection ${n}`, kind: 'manual', productsCount: 1, imageUrl: null }));
 
-async function editor(run, { coverage = async () => response(clear), collectionProducts, campaigns = [] } = {}) {
+async function editor(run, { coverage = async () => response(clear), collectionProducts, campaigns = [], onSave = async () => {} } = {}) {
   const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
   const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/quantity-breaks/new?lang=en' });
   const names = ['window', 'document', 'HTMLElement', 'ResizeObserver', 'IS_REACT_ACT_ENVIRONMENT'];
@@ -48,7 +48,9 @@ async function editor(run, { coverage = async () => response(clear), collectionP
       return response({ shopCurrencyCode: 'USD', markets: [] });
     };
     root = createRoot(document.getElementById('root'));
-    await act(() => root.render(React.createElement(CampaignEditor, { campaign: null, campaigns, onCancel() {}, onSave: async () => {}, notify() {}, fetcher })));
+    let props = { campaign: null, campaigns, onCancel() {}, onSave, notify() {}, fetcher };
+    const rerender = async updates => { props = { ...props, ...updates }; await act(() => root.render(React.createElement(CampaignEditor, props))); };
+    await rerender({});
     const click = async element => { assert.ok(element, 'expected clickable control'); await act(() => element.click()); };
     const button = (label, parent = document) => [...parent.querySelectorAll('button')].find(b => b.textContent === label);
     const dialog = () => document.querySelector('[role="dialog"]');
@@ -63,7 +65,7 @@ async function editor(run, { coverage = async () => response(clear), collectionP
     const guard = () => document.querySelector('[class*="overlapGuard"]');
     const switchScope = async kind => click(document.querySelectorAll('input[name="campaign-scope"]')[kind === 'collections' ? 1 : 0]);
     const unmount = async () => { await act(() => root.unmount()); unmounted = true; };
-    await run({ requests, collectionRequests, click, button, dialog, open, toggle, confirm, guard, switchScope, unmount });
+    await run({ requests, collectionRequests, click, button, dialog, open, toggle, confirm, guard, switchScope, unmount, rerender });
   } finally {
     if (root && !unmounted) await act(() => root.unmount());
     Object.assign(globalThis, previous);
@@ -167,7 +169,7 @@ test('failed automatic coverage can retry manually; unmount cancels a pending re
   }, { coverage: (_call, n) => n === 1 ? Promise.reject(new Error('Network unavailable')) : new Promise(() => {}) });
 });
 
-test('switching scope restores the idle button until confirmed selection or manual check', async () => {
+test('switching scope restores cached results; manual check bypasses the cache', async () => {
   await editor(async ({ requests, switchScope, open, toggle, confirm }) => {
     await switchScope('collections');
     await open('collections');
@@ -181,9 +183,9 @@ test('switching scope restores the idle button until confirmed selection or manu
     await confirm(1);
     assert.equal(requests.length, 2);
     await switchScope('collections');
-    assert.equal(requests.length, 2, 'switching alone does not start a check');
-    const retry = document.querySelector('button[data-coverage-state="idle"]');
-    assert.equal(retry.textContent, 'Check campaign coverage');
+    assert.equal(requests.length, 2, 'the previously checked collection is cached');
+    const retry = document.querySelector('button[data-coverage-state="clear"]');
+    assert.equal(retry.textContent, 'Selected products do not overlap with other discounts');
     await act(() => retry.click());
     assert.equal(requests.length, 3);
     assert.deepEqual(requests.at(-1).candidate.scope, { kind: 'collections', collectionIds: ['collection-1'], excludedProductIds: [] });
@@ -240,4 +242,79 @@ test('empty collections keep the explanation on the button without a coverage gu
     assert.equal(document.querySelector('[class*="overlapGuard"]'), null);
     assert.equal(requests.length, 0);
   }, { collectionProducts: async () => response({ products: [], nextPageInfo: null }) });
+});
+
+
+test('identical confirmed selection reuses cache; changed schedule and expired cache recheck', async () => {
+  const originalNow = Date.now;
+  let time = originalNow();
+  Date.now = () => time;
+  try {
+    await editor(async ({ requests, open, toggle, confirm, switchScope }) => {
+      await open('products'); await toggle('Product 1'); await confirm(1);
+      await open('products'); await confirm(1);
+      assert.equal(requests.length, 1, 'reconfirming same IDs uses cache');
+      await act(() => Simulate.change(document.getElementById('schedule-starts-at'), { target: { value: '2027-02-01T10:00' } }));
+      assert.equal(requests.length, 2, 'schedule change automatically rechecks');
+      await switchScope('collections');
+      time += 30_000;
+      await switchScope('products');
+      assert.equal(requests.length, 3, '30 second boundary expires cache');
+    });
+  } finally { Date.now = originalNow; }
+});
+
+test('failed forced refresh invalidates cached success and failures are never restored', async () => {
+  await editor(async ({ requests, open, toggle, confirm, switchScope, click }) => {
+    await open('products'); await toggle('Product 1'); await confirm(1);
+    await click(document.querySelector('button[data-coverage-state="clear"]'));
+    assert.ok(document.querySelector('button[data-coverage-state="unverified"]'));
+    await switchScope('collections'); await switchScope('products');
+    assert.equal(requests.length, 3, 'failed refresh cannot restore the old clear snapshot');
+    await switchScope('collections'); await switchScope('products');
+    assert.equal(requests.length, 4, 'automatic failure is not cached either');
+  }, { coverage: (_call, n) => n === 1 ? response(clear) : Promise.reject(new Error('Network unavailable')) });
+});
+
+test('campaign context and store changes invalidate cached and displayed results', async () => {
+  const other = { id: 'other', name: 'Other', discountName: 'Other discount', status: 'Active', revision: 1, scope: { kind: 'products', productIds: ['product-2'] } };
+  await editor(async ({ requests, open, toggle, confirm, rerender, switchScope }) => {
+    await open('products'); await toggle('Product 1'); await confirm(1);
+    await switchScope('collections'); await switchScope('products');
+    assert.equal(requests.length, 1);
+    await rerender({ campaigns: [{ ...other, status: 'Expired', revision: 2 }] });
+    assert.equal(requests.length, 2);
+    await rerender({ previewSessionKey: 'another-store:session' });
+    assert.equal(requests.length, 3);
+  }, { campaigns: [other] });
+});
+
+test('restoring cached collection conflict retains priority table without collection coverage lookup', async () => {
+  await editor(async ({ requests, collectionRequests, switchScope, open, toggle, confirm }) => {
+    await switchScope('collections'); await open('collections'); await toggle('Collection 1'); await confirm(1);
+    assert.equal(document.querySelectorAll('[class*="overlapGuard"] table').length, 2);
+    await switchScope('products');
+    const before = collectionRequests.length;
+    await switchScope('collections');
+    assert.equal(requests.length, 1);
+    // Switching still performs the independent product preview lookup, but no coverage lookup.
+    assert.equal(collectionRequests.length - before, 1);
+    assert.ok(document.querySelector('button[data-coverage-state="conflict"]'));
+    assert.equal(document.querySelectorAll('[class*="overlapGuard"] table').length, 2);
+    assert.match(document.body.textContent, /Direct product discount/);
+  }, {
+    campaigns: [{ id: 'direct', name: 'Direct campaign', discountName: 'Direct product discount', status: 'Active', scope: { kind: 'products', productIds: ['product-1'] } }],
+    coverage: () => response({ state: 'conflict', conflicts: [{ campaignId: 'other', campaignName: 'Other collection', discountName: 'Other', itemId: 'collection-1', itemName: 'Collection 1', type: 'collections' }] }),
+  });
+});
+
+test('a late canceled response never creates a cache entry', async () => {
+  let resolveOld;
+  await editor(async ({ requests, open, toggle, confirm, switchScope }) => {
+    await open('products'); await toggle('Product 1'); await confirm(1);
+    await switchScope('collections');
+    await act(async () => resolveOld(response(clear)));
+    await switchScope('products');
+    assert.equal(requests.length, 2, 'returning to canceled scope must make a fresh request');
+  }, { coverage: (_call, n) => n === 1 ? new Promise(resolve => { resolveOld = resolve; }) : response(clear) });
 });

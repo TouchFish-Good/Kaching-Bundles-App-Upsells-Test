@@ -1,0 +1,27 @@
+MODIFIED docs/DESIGN_SPEC.md
+MODIFIED docs/APP_PROGRESS.md
+MODIFIED web/src/prototype/CampaignEditor.tsx
+ADDED web/src/prototype/coverage-check-cache.ts
+MODIFIED web/test/editor-auto-coverage.test.mjs
+MODIFIED web/test/editor-coverage-collapse.test.mjs
+ADDED web/test/coverage-check-cache.test.mjs
+ADDED docs/local/coverage-check-cache/README.md
+ADDED docs/local/coverage-check-cache/after-initial-1440.png
+ADDED docs/local/coverage-check-cache/after-initial-390.png
+ADDED docs/local/coverage-check-cache/after-rechecked-1440.png
+ADDED docs/local/coverage-check-cache/after-rechecked-390.png
+ADDED docs/local/coverage-check-cache/after-restored-1440.png
+ADDED docs/local/coverage-check-cache/after-restored-390.png
+ADDED docs/local/coverage-check-cache/before-initial-1440.png
+ADDED docs/local/coverage-check-cache/before-initial-390.png
+ADDED docs/local/coverage-check-cache/before-restored-1440.png
+ADDED docs/local/coverage-check-cache/before-restored-390.png
+ADDED docs/local/coverage-check-cache/browser-check.mjs
+ADDED docs/local/coverage-check-cache/results.json
+ADDED docs/local/coverage-check-cache/changed-files.txt
+MODIFIED web/src/pages/quantity-breaks.module.css (user approved concurrent combinationControls layout / spacing / border changes; new 13px / 700 combination title)
+APPROVED COMMIT feat: cache scope checks and label store discount combinations
+DELETIONS none
+MODIFIED web/src/prototype/campaign-editor-messages.ts
+MODIFIED web/test/campaign-editor-messages.test.mjs
+ADDED docs/local/store-discount-combination-title/ (browser evidence)
