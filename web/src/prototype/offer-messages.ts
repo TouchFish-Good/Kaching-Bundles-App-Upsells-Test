@@ -871,5 +871,7 @@ export function unpublishedProductLabel(locale: string): string {
 }
 
 export function isUnpublishedProductStatus(status: string | undefined): boolean {
-  return ['draft', 'archived', 'unpublished', 'inactive', 'unactive', 'hidden', 'unlisted'].includes(status?.trim().toLowerCase() ?? '');
+  const normalized = status?.trim().toLowerCase() ?? '';
+  return ['draft', 'archived', 'unpublished', 'inactive', 'unactive', 'hidden', 'unlisted'].includes(normalized)
+    || /(?:draft|archiv|unpublish|inactive|unactive|hidden|unlist|not[_ -]?for[_ -]?sale|offline|removed)/.test(normalized);
 }

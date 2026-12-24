@@ -117,7 +117,7 @@ function imageUrl(value: unknown): string | null {
 
 function product(raw: unknown): Record<string, unknown> {
   if (!raw || typeof raw !== 'object') throw new Error('SHOPLINE product response is invalid.');
-  const source = raw as { id?: unknown; title?: unknown; status?: unknown; image?: unknown; options?: unknown; variants?: unknown };
+  const source = raw as { id?: unknown; title?: unknown; status?: unknown; product_status?: unknown; publication_status?: unknown; published?: unknown; image?: unknown; options?: unknown; variants?: unknown };
   const id = String(source.id ?? '');
   if (!validId(id)) throw new Error('SHOPLINE product response has an invalid ID.');
   const optionNames = Array.isArray(source.options)
@@ -147,7 +147,9 @@ function product(raw: unknown): Record<string, unknown> {
       imageUrl: imageUrl(variant.image), inventory, inventoryPolicy, ...(inventoryTracker === undefined ? {} : { inventoryTracker }), available,
     }];
   }) : [];
-  return { id, title: typeof source.title === 'string' ? source.title : id, ...(typeof source.status === 'string' ? { status: source.status } : {}), imageUrl: imageUrl(source.image), variants, ...(optionNames.length ? { optionNames } : {}) };
+  const statusValue = [source.status, source.product_status, source.publication_status].find((value): value is string => typeof value === 'string' && value.trim().length > 0);
+  const status = statusValue ?? (source.published === false ? 'unpublished' : undefined);
+  return { id, title: typeof source.title === 'string' ? source.title : id, ...(status ? { status } : {}), imageUrl: imageUrl(source.image), variants, ...(optionNames.length ? { optionNames } : {}) };
 }
 
 function collection(raw: unknown, fallbackKind?: 'manual' | 'smart'): Record<string, unknown> {
