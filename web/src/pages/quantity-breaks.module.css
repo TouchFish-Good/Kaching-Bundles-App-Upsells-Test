@@ -623,7 +623,7 @@ label:has(:global(input#schedule-never-expires)) input { cursor:pointer; }
 .editorFormColumn,.editorPreviewColumn { display:grid;gap:8px;min-width:0 }
 .editorPreviewColumn { position:sticky;top:16px;align-content:start;max-height:calc(100vh - 32px);overflow-y:auto }
 .editorPanel { position:relative; min-width:0; border:1px solid #dedede; border-radius:8px; background:#fff; overflow:hidden; }
-.editorPanel summary { display:flex; align-items:center; gap:10px; padding:0 16px; list-style:none; color:#303030; font-size:14px; font-weight:650; cursor:pointer; }
+.editorPanel summary { display:flex; align-items:center; gap:10px; min-height:54px; padding:0 16px; list-style:none; color:#303030; font-size:14px; font-weight:650; cursor:pointer; }
 .editorPanelWithAction { min-width:0; }
 .editorPanelWithAction .editorPanel summary { width:100%; }
 .editorPanelHeaderAction { display:flex; align-items:center; margin-left:auto; }
@@ -898,7 +898,7 @@ label:has(:global(input#schedule-never-expires)) input { cursor:pointer; }
 .styleColorGroup h3{margin:0 0 10px;font-size:12px;font-weight:700}
 .styleColorField{display:grid;gap:5px;min-width:0;font-size:12px;color:#383838}
 .styleColorControl{position:relative;min-width:0}
-.styleColorControl summary{display:flex;align-items:center;gap:5px;height:34px;padding:3px 6px;border:1px solid #d7d7d7;border-radius:5px;list-style:none;cursor:pointer;background:#fff}
+.styleColorControl summary{display:flex;align-items:center;gap:5px;height:34px; min-height: auto;padding:3px 6px;border:1px solid #d7d7d7;border-radius:5px;list-style:none;cursor:pointer;background:#fff}
 .styleColorControl summary::-webkit-details-marker{display:none}
 .styleColorControl summary>span:nth-child(2){min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px;font-variant-numeric:tabular-nums}
 .styleColorControl summary{user-select:none}
