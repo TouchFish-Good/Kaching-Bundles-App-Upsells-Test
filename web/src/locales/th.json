@@ -73,6 +73,7 @@
   "widgetLivePreview": "ตัวอย่างแบบสด",
   "widgetDesktopCanvas": "พื้นที่ตัวอย่างเดสก์ท็อป",
   "widgetMobileCanvas": "พื้นที่ตัวอย่างมือถือ 390px",
+  "mobile": "มือถือ",
   "widgetEnglishDefault": "ค่าเริ่มต้นภาษาอังกฤษ",
   "widgetDesktop": "เดสก์ท็อป",
   "widgetMobile": "มือถือ",
