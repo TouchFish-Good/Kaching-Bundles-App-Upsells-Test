@@ -385,8 +385,8 @@
 .card .lockOverlay {
   position: absolute; inset: 0; z-index: 2; border: 0; border-radius: inherit;
   background: var(--offer-locked-background, #eeeeee80); backdrop-filter: var(--offer-lock-filter, blur(5px)); -webkit-backdrop-filter: var(--offer-lock-filter, blur(5px));
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 12px; color: var(--offer-locked-text, #667085); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; justify-content: space-evenly;
+ color: var(--offer-locked-text, #667085); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
 }
 .card .lockOverlay:disabled { cursor: not-allowed; }
 
@@ -479,7 +479,7 @@
 .ruleActions .remove { position: static; flex-shrink: 0; }
 .fields[data-offer-rule-fields="gifts"] > .triggerEditor { grid-column: 1 / -1; }
 
-.card .lockOverlay svg { color: var(--offer-locked-icon, #667085); }
+.card .lockOverlay svg { width: 42px; height: 42px; color: var(--offer-locked-icon, #667085); }
 .legendAction { display: inline-block; vertical-align: middle; margin-left: 10px; }
 .legendAction > span > span { margin-top: 0; display: inline-flex; }
 
