@@ -106,11 +106,14 @@ test('reports stock rejection when a previously available variant sells out duri
 test('keeps other cart errors failed and unreadable successful responses uncertain', async () => {
   for (const response of [
     new Response(JSON.stringify({ message: 'Invalid request', description: 'stock service unavailable' }), { status: 422 }),
-    new Response('<html>Unavailable</html>', { status: 503 }),
+    new Response('<html>Unavailable</html>', { status: 400 }),
   ]) {
     const result = await theme.addBundle(['black-s'], variants, async () => response, async () => ({ items: [] }));
     assert.equal(result.status, 'failed');
   }
+  const lost = await theme.addBundle(['black-s'], variants, async () => new Response('Unavailable', {status:503}), async () => ({items:[]}));
+  assert.equal(lost.status, 'uncertain');
+  assert.equal(typeof lost.resolve, 'function');
   const result = await theme.addBundle(['black-s'], variants, async () => new Response('invalid json'), async () => ({ items: [] }));
   assert.equal(result.status, 'uncertain');
 });

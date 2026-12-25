@@ -40,7 +40,7 @@ test("selects a usable preview market and resolves fixed amounts in that market"
     const auto = { ...base, marketOverrides: { jp: { mode: "auto_convert" } } };
     assert.deepEqual(resolveMarketPreviewTier(auto, "us", primary), { status: "ready", tier: auto });
     assert.deepEqual(resolveMarketPreviewTier(auto, "jp", japanWithFixedRate), { status: "auto_convert", tier: { ...auto, discountValue: 7 } });
-    assert.deepEqual(resolveMarketPreviewTier(auto, "jp", japanWithLiveRate), { status: "auto_convert", tier: auto });
+    assert.deepEqual(resolveMarketPreviewTier(auto, "jp", japanWithLiveRate), { status: "unavailable", tier: auto });
   } finally { await vite.close(); }
 });
 

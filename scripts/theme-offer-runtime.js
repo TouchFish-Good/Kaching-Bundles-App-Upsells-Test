@@ -68,6 +68,15 @@
     if (all.some(i => i.role !== 'main' && mainIds.has(i.id))) throw Error('Conflicting roles');
     return [...grouped.values()];
   }
+  async function boundedCartRequest(work) {
+    if (typeof setTimeout !== 'function') return work();
+    const controller=typeof scope.AbortController==='function'?new scope.AbortController():null;
+    let timer;
+    const deadline=new Promise((_,reject)=>{timer=setTimeout(()=>{controller?.abort();reject(Error('Cart deadline'));},8000);});
+    try{return await Promise.race([work(controller?.signal),deadline]);}
+    finally{clearTimeout(timer);}
+  }
+
   async function addComposite(items, fetcher, cartReader) {
     const expected = compositeQuantities({items});
     if (!expected || !items.length) return {status:'invalid'};
@@ -75,24 +84,17 @@
       const response = await fetcher('/api/carts/ajax-cart',{method:'GET',credentials:'same-origin',headers:{Accept:'application/json'},...(signal?{signal}:{})});
       return response.ok ? response.json() : null;
     });
-    async function bounded(work) {
-      const controller=typeof scope.AbortController==='function'?new scope.AbortController():null;
-      let timer;
-      const deadline=new Promise((_,reject)=>{timer=setTimeout(()=>{controller?.abort();reject(Error('Cart deadline'));},8000);});
-      try{return await Promise.race([work(controller?.signal),deadline]);}
-      finally{clearTimeout(timer);}
-    }
     let before = null;
-    try { before = compositeQuantities(await bounded(read)); } catch (_) { /* unknown pre-write state */ }
+    try { before = compositeQuantities(await boundedCartRequest(read)); } catch (_) { /* unknown pre-write state */ }
     async function confirm() {
       let cart = null;
-      try { cart = await bounded(read); } catch (_) { /* read only, never retry writes */ }
+      try { cart = await boundedCartRequest(read); } catch (_) { /* read only, never retry writes */ }
       const after = compositeQuantities(cart);
       const confirmed = before && after && [...expected].every(([key,q]) => (after.get(key)||0) - (before.get(key)||0) >= q);
       return confirmed ? {status:'added',cartResponse:cart} : {status:'uncertain',resolve:confirm};
     }
     try {
-      const {response,body}=await bounded(async signal=>{
+      const {response,body}=await boundedCartRequest(async signal=>{
         const response=await fetcher('/cart/add',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json',Accept:'application/json'},...(signal?{signal}:{}),body:JSON.stringify({items:items.map(({id,quantity,properties})=>({id,quantity,properties}))})});
         let body=null;
         try{body=await response.json();}catch(_){ /* unreadable write result */ }

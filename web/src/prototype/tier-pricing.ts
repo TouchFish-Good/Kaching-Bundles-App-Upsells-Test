@@ -13,6 +13,22 @@ export function validateTierPricing(tier: Tier, _variantPrices: number[] = []): 
   return "";
 }
 
+// Match the theme's proportional allocation, including remainder order.
+export function allocateTierPrices(prices: number[], tier: Tier | undefined, total: number): number[] {
+  if (!tier || validateTierPricing(tier)) return prices;
+  if (tier.discountType !== 'bundle_fixed_amount' && tier.discountType !== 'bundle_fixed_price') {
+    return prices.map(price => calculateTierPricing([price], tier).discounted);
+  }
+  const sum = prices.reduce((a, b) => a + b, 0);
+  if (!sum) return prices;
+  const result = prices.map(price => Number(BigInt(price) * BigInt(total) / BigInt(sum)));
+  let remainder = total - result.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < prices.length && remainder; i++) {
+    if (prices[i]) { result[i]++; remainder--; }
+  }
+  return result;
+}
+
 export function calculateTierPricing(variantPrices: number[], tier: Tier): TierPrice {
   const error = validateTierPricing(tier, variantPrices);
   if (error) throw new Error(error);

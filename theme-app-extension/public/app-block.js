@@ -66,9 +66,10 @@
     const validation = validateSelections(selections, variants);
     if (validation.reason) return { status: 'invalid', reason: validation.reason, id: validation.id };
     const items = buildCartItems(selections, variants, badgeContext);
-    const readCart = cartReader || (async () => {
+    const readCart = cartReader || (async signal => {
       const response = await fetcher('/api/carts/ajax-cart', {
         method: 'GET',
+        ...(signal ? { signal } : {}),
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         credentials: 'same-origin',
       });
@@ -76,27 +77,32 @@
       return response.json();
     });
     async function snapshot() {
-      try { return cartQuantities(await readCart()); } catch (_) { return null; }
+      try { return cartQuantities(await boundedCartRequest(readCart)); } catch (_) { return null; }
     }
     const before = await snapshot();
     async function confirmUncertain() {
       let cart = null;
-      try { cart = await readCart(); } catch (_) { /* A failed read cannot confirm a write. */ }
+      try { cart = await boundedCartRequest(readCart); } catch (_) { /* A failed read cannot confirm a write. */ }
       const after = cartQuantities(cart);
-      if (!before || !after) return { status: 'uncertain' };
+      if (!before || !after) return { status: 'uncertain', resolve: confirmUncertain };
       const confirmed = items.every(({ id, quantity }) =>
         (after.get(id) || 0) - (before.get(id) || 0) >= quantity);
-      return confirmed ? { status: 'added', cartResponse: cart } : { status: 'uncertain' };
+      return confirmed ? { status: 'added', cartResponse: cart } : { status: 'uncertain', resolve: confirmUncertain };
     }
     try {
-      const response = await fetcher('/cart/add', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ items }),
+      const { response, body } = await boundedCartRequest(async signal => {
+        const response = await fetcher('/cart/add', {
+          method: 'POST',
+          ...(signal ? { signal } : {}),
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({ items }),
+        });
+        let body = null;
+        try { body = await response.json(); } catch (_) { /* Confirm unreadable results from the cart. */ }
+        return { response, body };
       });
-      let body = null;
-      try { body = await response.json(); } catch (_) { /* Keep unreadable results on the existing failure/confirmation path. */ }
       if (cartStockRejected(response, body)) return { status: 'invalid', reason: 'unavailable', httpStatus: response.status };
+      if (response.status >= 500 || response.status === 408) return confirmUncertain();
       if (!response.ok) return { status: 'failed', httpStatus: response.status };
       const returned = Array.isArray(body?.items) ? body.items : [];
       const complete = items.every((item) => returned.some((line) =>
@@ -255,7 +261,8 @@
   function allocateBundleTotal(values, target) {
     const total = values.reduce((sum, value) => sum + value, 0);
     if (!total) return values.map(() => 0);
-    const allocated = values.map((value) => Math.floor(target * value / total));
+    if (!safeAmount(target)) return values.map(() => NaN);
+    const allocated = values.map(value => Number(BigInt(target) * BigInt(value) / BigInt(total)));
     let remainder = target - allocated.reduce((sum, value) => sum + value, 0);
     for (let index = 0; remainder > 0 && values.length > 0; index = (index + 1) % values.length) {
       if (values[index] > 0) { allocated[index] += 1; remainder -= 1; }
@@ -863,6 +870,15 @@ return exports; })();
     if (all.some(i => i.role !== 'main' && mainIds.has(i.id))) throw Error('Conflicting roles');
     return [...grouped.values()];
   }
+  async function boundedCartRequest(work) {
+    if (typeof setTimeout !== 'function') return work();
+    const controller=typeof scope.AbortController==='function'?new scope.AbortController():null;
+    let timer;
+    const deadline=new Promise((_,reject)=>{timer=setTimeout(()=>{controller?.abort();reject(Error('Cart deadline'));},8000);});
+    try{return await Promise.race([work(controller?.signal),deadline]);}
+    finally{clearTimeout(timer);}
+  }
+
   async function addComposite(items, fetcher, cartReader) {
     const expected = compositeQuantities({items});
     if (!expected || !items.length) return {status:'invalid'};
@@ -870,24 +886,17 @@ return exports; })();
       const response = await fetcher('/api/carts/ajax-cart',{method:'GET',credentials:'same-origin',headers:{Accept:'application/json'},...(signal?{signal}:{})});
       return response.ok ? response.json() : null;
     });
-    async function bounded(work) {
-      const controller=typeof scope.AbortController==='function'?new scope.AbortController():null;
-      let timer;
-      const deadline=new Promise((_,reject)=>{timer=setTimeout(()=>{controller?.abort();reject(Error('Cart deadline'));},8000);});
-      try{return await Promise.race([work(controller?.signal),deadline]);}
-      finally{clearTimeout(timer);}
-    }
     let before = null;
-    try { before = compositeQuantities(await bounded(read)); } catch (_) { /* unknown pre-write state */ }
+    try { before = compositeQuantities(await boundedCartRequest(read)); } catch (_) { /* unknown pre-write state */ }
     async function confirm() {
       let cart = null;
-      try { cart = await bounded(read); } catch (_) { /* read only, never retry writes */ }
+      try { cart = await boundedCartRequest(read); } catch (_) { /* read only, never retry writes */ }
       const after = compositeQuantities(cart);
       const confirmed = before && after && [...expected].every(([key,q]) => (after.get(key)||0) - (before.get(key)||0) >= q);
       return confirmed ? {status:'added',cartResponse:cart} : {status:'uncertain',resolve:confirm};
     }
     try {
-      const {response,body}=await bounded(async signal=>{
+      const {response,body}=await boundedCartRequest(async signal=>{
         const response=await fetcher('/cart/add',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json',Accept:'application/json'},...(signal?{signal}:{}),body:JSON.stringify({items:items.map(({id,quantity,properties})=>({id,quantity,properties}))})});
         let body=null;
         try{body=await response.json();}catch(_){ /* unreadable write result */ }
@@ -1320,9 +1329,16 @@ return exports; })();
     let selectedTier = campaign.tiers.find(tier=>tier.tierId===saved.tierId) || campaign.tiers.find((tier) => tier.recommended) || campaign.tiers[0];
     // A presentation capacity, not a campaign/checkout quantity cap. Huge tiers
     // stay visible at their exact quantity and unavailable until representable.
-    const maxQuantity = Math.min(100, Math.max(...campaign.tiers.map((tier) => tier.quantity)));
-    const canChoose = () => activeConfig().variants?.showSelectors !== false && catalog.optionNames.length > 0;
-    const manual = canChoose() && activeConfig().variants?.defaultSelection === 'none';
+    const pageSize = 100, capacity = 10000;
+    const maxQuantity = Math.max(0, ...campaign.tiers.map(tier => tier.quantity <= capacity ? tier.quantity : 0));
+    const multiple = catalog.variants.filter(isSellableVariant).length > 1;
+    const manual = activeConfig().variants?.defaultSelection === 'none' &&
+      (multiple || (activeConfig().variants?.showSelectors !== false && catalog.optionNames.length > 0));
+    const canChoose = () => catalog.optionNames.length > 0 &&
+      (activeConfig().variants?.showSelectors !== false || manual);
+    const partials = saved.partialOptions || [];
+    saved.partialOptions = partials;
+    let page = 0;
     for (let index = selections.length; index < maxQuantity; index++) selections[index] = manual ? null : firstAvailable.id;
     // Use the theme language as a default, independently of the merchant's dropdown wording.
     const optionPrompt = staticCopy['widget.choose_option'];
@@ -1378,21 +1394,41 @@ return exports; })();
     let tierOffers=[];
     block.append(choices, ...(offers.hasModules?[offers.container]:[]), summary, button, status);
 
+    function optionsAt(index) {
+      return partials[index] || catalog.variants.find(variant => variant.id === selections[index])?.options || {};
+    }
+    function matches(variant, values) {
+      return Object.keys(values).every(key => variant.options[key] === values[key]);
+    }
     function availableForOption(index, name, value) {
-      const selected = catalog.variants.find((variant) => variant.id === selections[index]);
+      const selected = optionsAt(index);
       const earlier = catalog.optionNames.slice(0, catalog.optionNames.indexOf(name));
-      return catalog.variants.some((variant) => isSellableVariant(variant) && variant.options[name] === value &&
-        earlier.every((option) => !selected || variant.options[option] === selected.options[option]));
+      return catalog.variants.some(variant => isSellableVariant(variant) && variant.options[name] === value &&
+        earlier.every(option => !selected[option] || variant.options[option] === selected[option]));
     }
     function chooseVariant(index, name, value) {
-      const current = catalog.variants.find((variant) => variant.id === selections[index]);
-      const wanted = { ...(current?.options || {}), [name]: value };
-      const exact = resolveVariant(catalog.variants, wanted);
-      const earlier = catalog.optionNames.slice(0, catalog.optionNames.indexOf(name));
-      const fallback = catalog.variants.find((variant) => isSellableVariant(variant) && variant.options[name] === value &&
-        earlier.every((option) => !current || variant.options[option] === current.options[option]));
-      selections[index] = (exact || fallback)?.id || null;
-      if (activeConfig().variants?.allowMixedVariants === false) selections.fill(selections[index]);
+      const current = optionsAt(index);
+      let wanted = { ...current, [name]: value };
+      let selected = resolveVariant(catalog.variants, wanted);
+      if (!selected) {
+        const earlier = catalog.optionNames.slice(0, catalog.optionNames.indexOf(name));
+        const candidates = catalog.variants.filter(variant => variant.options[name] === value &&
+          earlier.every(option => !current[option] || variant.options[option] === current[option]));
+        if (!manual) selected = candidates.find(isSellableVariant);
+        else if (!candidates.some(v => matches(v, wanted))) {
+          wanted = Object.fromEntries(earlier.filter(key => current[key]).map(key => [key, current[key]]));
+          wanted[name] = value;
+          if (!candidates.length) wanted = { [name]: value };
+        }
+      }
+      selections[index] = selected?.id ?? null;
+      partials[index] = selected || !manual ? null : wanted;
+      if (activeConfig().variants?.allowMixedVariants === false) {
+        selections.fill(selections[index]);
+        partials.length = selections.length;
+        partials.fill(partials[index]);
+      }
+      saved.cartResult = null;
       status.textContent = '';
       render();
     }
@@ -1411,7 +1447,7 @@ return exports; })();
       const config = activeConfig();
       const selectorStyle = config.variants?.selectorStyle || 'dropdown';
       const values = [...new Set(catalog.variants.map((variant) => variant.options[name]).filter(Boolean))];
-      const selected = catalog.variants.find((variant) => variant.id === selections[index]);
+      const selected = optionsAt(index);
       const optionIndex = catalog.optionNames.indexOf(name);
       const usesImages = selectorStyle === 'image' && optionIndex === 0;
       const row = element(doc, 'div', 'qb-option');
@@ -1420,13 +1456,18 @@ return exports; })();
         const select = element(doc, 'select', 'qb-select');
         select.dataset.slotIndex = String(index);
         select.dataset.optionName = name;
-          select.setAttribute('aria-label', copy('widget.item_option', 'Item {index}: {option}', { index: index + 1, option: name }));
-          if (!selected) select.append(element(doc, 'option', '', copy('widget.choose_option', 'Choose an option')));
+        select.setAttribute('aria-label', copy('widget.item_option', 'Item {index}: {option}', { index: index + 1, option: name }));
+        if (!selected[name]) {
+          const prompt = element(doc, 'option', '', copy('widget.choose_option', 'Choose an option'));
+          prompt.value = '';
+          prompt.disabled = prompt.selected = true;
+          select.append(prompt);
+        }
         for (const value of values) {
           const soldOut = !availableForOption(index, name, value);
-          const option = element(doc, 'option', '', `${value}${soldOut ? ' (Sold out)' : ''}`);
+          const option = element(doc, 'option', '', `${value}${soldOut ? ` (${copy('widget.sold_out', 'Sold out')})` : ''}`);
           option.value = value;
-          option.selected = selected?.options[name] === value;
+          option.selected = selected[name] === value;
           select.append(option);
         }
         select.addEventListener('change', () => chooseVariant(index, name, select.value));
@@ -1444,7 +1485,7 @@ return exports; })();
           const soldOut = !availableForOption(index, name, value);
           choice.classList.toggle('qb-value-sold-out', soldOut);
           choice.setAttribute('aria-label', `${copy('widget.item_option', 'Item {index}: {option}', { index: index + 1, option: name })}: ${value}`);
-          choice.setAttribute('aria-pressed', String(selected?.options[name] === value));
+          choice.setAttribute('aria-pressed', String(selected[name] === value));
           if (usesImages) {
             if (image) { const img = element(doc, 'img'); img.src = image; img.alt = ''; choice.prepend(img); }
           }
@@ -1465,14 +1506,13 @@ return exports; })();
       const quantity = selectedTier.quantity;
       saved.tierId=selectedTier.tierId;
       let accessory=offers.render(quantity);
-      if (!canChoose()) {
-        for (let i = 0; i < selections.length; i++) selections[i] ??= firstAvailable.id;
-      }
-      const visible = visibleSelections(selections, quantity);
+      const tooLarge = quantity > capacity;
+      const visible = tooLarge ? [] : visibleSelections(selections, quantity);
       const selectedIds = visible.filter(id => id != null);
       const incomplete = quantity <= maxQuantity && selectedIds.length < quantity;
-      const validity = quantity>100 ? {reason:'unrenderable'} : validateSelections(visible, catalog.variants);
-      const unavailable = !catalog.variants.some(isSellableVariant) || validity.reason === 'unavailable'
+      const validity = tooLarge ? {reason:'unrenderable'} : validateSelections(visible, catalog.variants);
+      const unavailable = (incomplete && visible.some((id, i) => !id && partials[i] && !catalog.variants.some(v => isSellableVariant(v) && matches(v, partials[i]))))
+        || !catalog.variants.some(isSellableVariant) || validity.reason === 'unavailable'
         || (incomplete && selectedIds.length > 0 && validateSelections(selectedIds, catalog.variants).reason === 'unavailable');
       const marketOverride = campaign.marketId ? selectedTier.marketOverrides?.[campaign.marketId] : undefined;
       const preview = validity.reason ? null : discountTotal(selectedTier, visible, catalog.variants, currency, shopCurrency, marketOverride);
@@ -1487,7 +1527,7 @@ return exports; })();
         header.setAttribute('aria-pressed', String(tier.tierId === selectedTier.tierId));
         const tierSelections = visibleSelections(selections, tier.quantity);
         const tierMarketOverride = campaign.marketId ? tier.marketOverrides?.[campaign.marketId] : undefined;
-        const tierPreview = tier.quantity>100 || validateSelections(tierSelections, catalog.variants).reason ? null : discountTotal(tier, tierSelections, catalog.variants, currency, shopCurrency, tierMarketOverride);
+        const tierPreview = tier.quantity>capacity || validateSelections(tierSelections, catalog.variants).reason ? null : discountTotal(tier, tierSelections, catalog.variants, currency, shopCurrency, tierMarketOverride);
         const tierPricing = tierPreview?.total == null ? null : calculateSummary(tier, tierSelections, catalog.variants, tierMarketOverride, currency);
         const tierDiscountText = copy('widget.tier_discount_text', staticCopy['widget.bundles.discount_text'] || 'Save');
         const tierDiscountValue = tier.discountType === 'percentage'
@@ -1510,9 +1550,25 @@ return exports; })();
         if (tierTag) header.append(element(doc, 'span', 'qb-badge', tierTag));
         header.addEventListener('click', () => { selectedTier = tier; status.textContent = ''; render(); });
         card.append(header);
-        if (quantity<=100 && tier.tierId === selectedTier.tierId && canChoose()) {
+        if (!tooLarge && tier.tierId === selectedTier.tierId && canChoose()) {
           const slots = element(doc, 'div', 'qb-slots');
-          for (let index = 0; index < quantity; index++) {
+          const pages = Math.ceil(quantity / pageSize);
+          page = Math.min(page, pages - 1);
+          if (pages > 1) {
+            const pager = element(doc, 'div', 'qb-summary-row');
+            for (const delta of [-1, 1]) {
+              const control = element(doc, 'button', '', delta < 0 ? '‹' : '›');
+              control.type = 'button';
+              control.dataset.slotPage = String(page + delta);
+              control.disabled = page + delta < 0 || page + delta >= pages;
+              control.setAttribute('aria-label', delta < 0 ? copy('widget.offer_previous', 'Previous') : copy('widget.offer_next', 'Next'));
+              control.addEventListener('click', () => { page += delta; render(); });
+              if (delta > 0) pager.append(element(doc, 'span', '', `${page + 1} / ${pages}`));
+              pager.append(control);
+            }
+            slots.append(pager);
+          }
+          for (let index = page * pageSize; index < Math.min(quantity, (page + 1) * pageSize); index++) {
             const slot = element(doc, 'fieldset', 'qb-slot');
             slot.append(element(doc, 'legend', '', `#${index + 1}`));
             renderSelectedVariantPrice(slot, index);
@@ -1553,7 +1609,9 @@ return exports; })();
       const showTotals = !incomplete && !unavailable && Boolean(summaryPricing);
       originalRow.hidden = savingsRow.hidden = totalRow.hidden = !showTotals;
       const safeComposite=summaryPricing && [summaryPricing.original+accessory.original,summaryPricing.discounted+accessory.discounted,summaryPricing.savings+accessory.savings,quantity+accessory.quantity].every(safeAmount);
-      const accessoryActive=accessory.safe && safeComposite;
+      // The main exchange rate may be deferred even when the accessory quote is verified.
+      const deferred = preview?.total === null && [preview.original + accessory.original, quantity + accessory.quantity].every(safeAmount);
+      const accessoryActive = accessory.safe && !unavailable && !tooLarge && (incomplete || deferred || safeComposite);
       if (!incomplete && !accessoryActive && accessory.quantity > 0) accessory = offers.invalidate();
       for(const line of accessoryActive?accessory.lines:[]) {
         const row=element(doc,'div','qb-summary-row qb-offer-receipt');row.dataset.offerRole=line.role;
@@ -1601,7 +1659,7 @@ return exports; })();
         if(input.dataset.offerSlot===giftFocus.slot && input.closest('[data-offer-rule]')?.dataset.offerRule===giftFocus.rule){input.focus({preventScroll:true});break;}
       }
       const result=saved.cartResult;
-      status.textContent = incomplete && !transaction ? '' : result?.status === 'added' ? copy('widget.cart_success', '{quantity} items were added as {lines} cart lines.', {quantity:result.quantity,lines:result.lines}) : transaction?.status==='uncertain' || result?.status==='uncertain'
+      status.textContent = tooLarge && !transaction ? copy('widget.offer_unavailable', 'Unavailable') : incomplete && !transaction ? '' : result?.status === 'added' ? copy('widget.cart_success', '{quantity} items were added as {lines} cart lines.', {quantity:result.quantity,lines:result.lines}) : transaction?.status==='uncertain' || result?.status==='uncertain'
         ? copy('widget.cart_uncertain', 'We could not confirm your cart. Check it before trying again.') : result?.status==='invalid'
           ? copy('widget.no_stock', 'Not enough available variants for this quantity.') : result?.status==='failed' ? copy('widget.cart_failure', 'Bundle could not be added. Your selections have been kept so you can retry.') : '';
     }
@@ -1649,12 +1707,11 @@ return exports; })();
       const useComposite=offers.enabled;
       const context = scope.crypto?.randomUUID?.() || `qb-${Date.now()}-${Math.random().toString(36).slice(2)}`;
       const items=useComposite?buildCompositeItems(mainItems,accessory.safe && safeComposite?accessory.lines:[],{campaignId:campaign.id,productId,productHandle:block.dataset.productHandle || '',context,shopHandle:campaign.shopHandle || shop || scope.Shopline?.handle,campaignName:campaign.name,productTitle:block.dataset.productTitle || block.dataset.productHandle || productId}):buildCartItems(selectedItems,catalog.variants,{campaignId:campaign.id,productId,shopHandle:campaign.shopHandle || shop || scope.Shopline?.handle,campaignName:campaign.name});
-      const transaction=useComposite?{status:'pending',items,productId,productHandle:block.dataset.productHandle || '',themeVersion:block.dataset.themeVersion,fetcher}:null;
-      if(transaction)saved.transaction=transaction;
+      const transaction={status:'pending',items,productId,productHandle:block.dataset.productHandle || '',themeVersion:block.dataset.themeVersion,fetcher};
+      saved.transaction=transaction;
       const result = useComposite?await addComposite(items,fetcher):await addBundle(selectedItems,catalog.variants,fetcher,undefined,{campaignId:campaign.id,productId,shopHandle:campaign.shopHandle || shop || scope.Shopline?.handle,campaignName:campaign.name});
       adding = false;
       await settleCart(result,items,transaction);
-      if(!transaction && result.status==='uncertain')button.disabled=true;
     });
     async function settleCart(result,items,transaction) {
       if(transaction && saved.transaction!==transaction)return;

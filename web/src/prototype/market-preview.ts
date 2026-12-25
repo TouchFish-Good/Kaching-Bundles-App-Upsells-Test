@@ -24,10 +24,10 @@ export function resolveMarketPreviewTier(tier: Tier, marketId: string, market?: 
   if (!fixedTypes.has(tier.discountType ?? 'percentage')) return { status: 'ready', tier };
   const override = tier.marketOverrides?.[marketId];
   if (override?.mode === 'specified_amount') {
-    if (!Number.isSafeInteger(override.amountMinor) || (override.amountMinor ?? -1) < 0) return { status: 'unavailable', tier };
+    if ((market?.marketCurrencyCode && market.marketCurrencyCode !== override.currencyCode) || !Number.isSafeInteger(override.amountMinor) || (override.amountMinor ?? -1) < 0) return { status: 'unavailable', tier };
     return { status: 'ready', tier: { ...tier, discountValue: override.amountMinor } };
   }
-  if (market?.primary) return { status: 'ready', tier };
+  if (market?.primary || (market?.shopCurrencyCode && market.shopCurrencyCode === market.marketCurrencyCode)) return { status: 'ready', tier };
   const convertedAmount = Number.isSafeInteger(tier.discountValue) ? fixedRateAmount(tier.discountValue!, market ?? { primary: false, autoExchangeRate: true, exchangeRate: null }) : null;
-  return { status: 'auto_convert', tier: convertedAmount === null ? tier : { ...tier, discountValue: convertedAmount } };
+  return convertedAmount === null ? { status: 'unavailable', tier } : { status: 'auto_convert', tier: { ...tier, discountValue: convertedAmount } };
 }

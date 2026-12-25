@@ -23,7 +23,8 @@ for (const mobile of [false, true]) test('main progress excludes gifts and prese
     field.dispatchEvent(new window.Event('change'));
   };
   assert.equal(button.textContent, 'オプションを選択（0/3）');
-  assert.equal(block.querySelector('.qb-summary').hidden, true);
+  assert.equal(block.querySelector('.qb-summary').hidden, false);
+  assert.equal(block.querySelectorAll('.qb-offer-receipt').length, 2);
   assert.equal(block.querySelector('.qb-badge')?.textContent, 'Save 20%');
   changeOfferSelection(h, 'c');
   pick(2);
@@ -31,7 +32,7 @@ for (const mobile of [false, true]) test('main progress excludes gifts and prese
   assert.equal(button.disabled, true);
   assert.equal(block.querySelector('.qb-summary').hidden, false);
   assert.equal(block.querySelector('.qb-product-row').textContent, 'S × 1$10.00');
-  assert.equal(block.querySelector('.qb-offer-receipt'), null);
+  assert.equal(block.querySelectorAll('.qb-offer-receipt').length, 3);
   assert.equal(block.querySelector('.qb-checkout-note').hidden, true);
   pick(0);
   assert.equal(block.querySelector('.qb-product-row').textContent, 'S × 2$20.00');
@@ -53,4 +54,14 @@ test('a product without option controls does not require manual input', async ()
   await theme.mountBlock(block);
   assert.equal(block.querySelector('.qb-add').disabled, false);
   assert.equal(block.querySelector('.qb-product-price').textContent, '$24.00');
+});
+
+test('an unfinished single SKU remains selectable if mobile hides controls', async () => {
+  const campaign = offerCampaign();
+  campaign.widget = { variants: { defaultSelection: 'none' }, mobile: { variants: { showSelectors: false } } };
+  const h = setupOffers({ campaign });
+  await h.theme.mountBlock(h.block);
+  h.resize();
+  assert.ok(h.block.querySelector('select[data-slot-index="0"]'));
+  assert.equal(h.block.querySelector('.qb-add').disabled, true);
 });

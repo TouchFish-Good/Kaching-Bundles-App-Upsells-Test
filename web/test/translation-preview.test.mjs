@@ -99,7 +99,8 @@ test('translation preview shows inline cart outcomes without examples or real ca
     assert.equal(cart.textContent, 'Chosen 0 of 3');
     assert.match(widget.querySelector('[data-tier-selected="true"]').textContent, /Save 20%/);
     assert.equal(cart.disabled, true);
-    assert.equal(widget.querySelector('[class*="bundleSummary"]'), null);
+    assert.ok(widget.querySelector('[data-offer-receipt-kind="gifts"]'));
+    assert.equal(widget.querySelector('[class*="grandTotal"]'), null);
     const chooseItem = index => act(() => {
       const select = widget.querySelectorAll('fieldset[class*="variantSlot"] select')[index];
       select.value = 'Small';

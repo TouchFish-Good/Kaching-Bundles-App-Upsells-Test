@@ -26,11 +26,32 @@ export function hasPurchasableOption(
 export function extendSlotsWithInventory(current: (SlotSelection | null)[], quantity: number, variants: StockVariant[]): (SlotSelection | null)[] {
   if (!Number.isSafeInteger(quantity) || quantity < 1) throw new RangeError("Quantity must be a positive integer.");
   const result = current.slice();
-  while (result.length < quantity) {
-    const next = variants.find((variant) => !isVariantSoldOut(variant) && (variant.inventoryTracker === false || variant.inventoryPolicy === "continue" || result.filter((slot) => slot && sameOptions(slot, variantOptions(variant))).length < variant.inventory));
-    result.push(next ? { ...variantOptions(next) } : null);
+  // Consume each SKU's remaining stock in catalog order without rescanning every new slot.
+  for (const variant of variants) {
+    if (result.length >= quantity) break;
+    if (isVariantSoldOut(variant)) continue;
+    const options = variantOptions(variant);
+    const remaining = variant.inventoryTracker === false || variant.inventoryPolicy === 'continue'
+      ? quantity
+      : variant.inventory - current.filter(slot => slot && sameOptions(slot, options)).length;
+    for (let i = 0; i < remaining && result.length < quantity; i++) result.push({ ...options });
   }
+  while (result.length < quantity) result.push(null);
   return result;
+}
+
+// Preserve explicit choices only. Changing an earlier option can invalidate later values.
+export function chooseManualOptions(current: SlotSelection | null, patch: Partial<SlotSelection>, variants: StockVariant[], names: string[]): SlotSelection {
+  const entry = Object.entries(patch)[0];
+  if (!entry || !entry[1]) return current ?? {};
+  const [name, value] = entry;
+  const desired = { ...current, [name]: value };
+  const exists = (values: SlotSelection) => variants.some(v => Object.entries(values).every(([key, val]) => variantOptions(v)[key] === val));
+  if (exists(desired)) return desired;
+  const earlier = names.slice(0, names.indexOf(name));
+  const prefix = Object.fromEntries(Object.entries(current ?? {}).filter(([key]) => earlier.includes(key)));
+  const reduced = { ...prefix, [name]: value };
+  return exists(reduced) ? reduced : { [name]: value };
 }
 
 export function chooseAvailableVariant(current: SlotSelection | null, patch: Partial<SlotSelection>, variants: StockVariant[]): SlotSelection | null {
