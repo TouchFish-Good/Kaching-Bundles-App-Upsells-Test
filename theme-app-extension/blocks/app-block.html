@@ -85,7 +85,7 @@
                 <div data-offer-product="{{ qb_offer_product.id }}" data-handle="{{ qb_offer_product.handle }}" data-title="{{ qb_offer_product.title }}" data-image="{{ qb_offer_product.featured_image | image_url(width=160, height=160) }}">
                   {{#var qb_offer_variants = qb_offer_product | get_variants() /}}
                   {{#for qb_offer_variant in qb_offer_variants}}
-                  <span data-offer-variant="{{ qb_offer_variant.id }}" data-title="{{ qb_offer_variant.title }}" data-price="{{ qb_offer_variant.price }}" data-compare-at-price="{{ qb_offer_variant.compare_at_price }}" data-available="{{ qb_offer_variant.available }}" data-image="{{ qb_offer_variant.image | image_url(width=160, height=160) }}"></span>
+                  <span data-offer-variant="{{ qb_offer_variant.id }}" data-option1="{{ qb_offer_variant.option1 }}" data-option2="{{ qb_offer_variant.option2 }}" data-option3="{{ qb_offer_variant.option3 }}" data-option4="{{ qb_offer_variant.option4 }}" data-option5="{{ qb_offer_variant.option5 }}" data-title="{{ qb_offer_variant.title }}" data-price="{{ qb_offer_variant.price }}" data-compare-at-price="{{ qb_offer_variant.compare_at_price }}" data-available="{{ qb_offer_variant.available }}" data-image="{{ qb_offer_variant.image | image_url(width=160, height=160) }}"></span>
                   {{/for}}
                 </div>
                 {{#else /}}

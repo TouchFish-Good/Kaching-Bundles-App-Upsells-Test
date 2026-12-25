@@ -885,7 +885,7 @@ test("every supported admin locale supplies localized offer labels", () =>
     }
   }));
 test("shopper preview uses storefront option copy and lists gifts plus selected bundles in the cart receipt", () =>
-  harness(async ({ vite, render, click }) => {
+  harness(async ({ vite, render, click, change }) => {
     const { StorefrontWidget } = await vite.ssrLoadModule(
       "/src/prototype/StorefrontWidget.tsx",
     );
@@ -898,7 +898,7 @@ test("shopper preview uses storefront option copy and lists gifts plus selected 
     });
     await click(
       document.querySelector(
-        '[data-offer-kind="bundles"] input[type="checkbox"]',
+        '[data-offer-kind="bundles"] [data-rule-id="b"]',
       ),
     );
     const gift = document.querySelector('[data-offer-kind="gifts"]');
@@ -910,6 +910,12 @@ test("shopper preview uses storefront option copy and lists gifts plus selected 
     assert.match(receipt.textContent, /🎁 Product a.*s/);
     assert.doesNotMatch(receipt.firstElementChild.textContent, /×/);
     assert.match(receipt.textContent, /Bundled products.*Product b.*s.*1/);
+
+    await change(gift.querySelector('select'), 'al');
+    await change(document.querySelector('[data-rule-id="b"] select'), 'bl');
+    assert.deepEqual([...receipt.querySelectorAll('[data-receipt-variant]')].map(el => el.textContent), ['l', 'l × 1']);
+    await click(document.querySelector('[data-rule-id="b"]'));
+    assert.equal(receipt.querySelector('[data-offer-receipt-kind="bundles"]'), null);
   }));
 test("campaign editor device controls preserve selected bundles and variants", () =>
   harness(async ({ vite, render, click, change }) => {
@@ -1323,7 +1329,7 @@ test('receipt templates place the actual variant before or after merchant emoji'
       gifts: moduleFor('gifts', [rule('a')]), bundles: moduleFor('bundles', [rule('b')]),
       offerPreview: { state: 'ready', products },
     });
-    await click(document.querySelector('[data-offer-kind="bundles"] input[type="checkbox"]'));
+    await click(document.querySelector('[data-offer-kind="bundles"] [data-rule-id="b"]'));
     const receipt = document.querySelector('[data-offer-receipt]');
     assert.match(receipt.textContent, /🎁 Product a s/);
     assert.match(receipt.textContent, /s Product b ✨ × 1/);

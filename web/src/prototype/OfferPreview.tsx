@@ -3,7 +3,8 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import {
   effectiveOfferColumns,
   offerModuleOrder,
-  formatOfferReceiptName,
+  offerReceiptParts,
+  offerVariantName,
   formatGiftLabelParts,
   formatBundleLabel,
   offerUnlockTier,
@@ -485,18 +486,21 @@ export function OfferReceipt({
               if (!variant) continue;
               const line = variants.get(variant.id);
               variants.set(variant.id, {
-                title: variant.title ?? "",
+                title: offerVariantName(variant.title, variant.options?.map(option => option.value) ?? [], variant.id),
                 quantity: (line?.quantity ?? 0) + 1,
               });
             }
+            const selected = [...variants.values()];
+            const { title, detail } = offerReceiptParts(
+              renderStorefrontCopy(`widget.${group.kind}.cart_label`, translations),
+              card.product?.title ?? '',
+              selected.map(v => v.title).filter(Boolean).join(' · '),
+            );
+            const suffix = group.kind === 'bundles' ? ` × ${selected.reduce((sum, v) => sum + v.quantity, 0)}` : '';
             return (
               <div key={`${group.kind}:${card.rule.ruleId}`} data-offer-receipt-kind={group.kind}>
                 <span>
-                  {formatOfferReceiptName(
-                    renderStorefrontCopy(`widget.${group.kind}.cart_label`, translations),
-                    card.product?.title ?? '',
-                    [...variants.values()].map(v => v.title).join(' / '),
-                  )}{group.kind === 'bundles' ? ` × ${[...variants.values()].reduce((sum, v) => sum + v.quantity, 0)}` : ''}
+                  {title}{detail ? <> <span data-receipt-variant>{detail}{suffix}</span></> : suffix}
                 </span>
                 {group.kind === 'bundles' ? <b className={styles.receiptPrices} data-offer-receipt-amount>
                   <strong data-offer-receipt-sale className={tierStyles.summarySalePrice} style={{ color: group.module.style[device].colors?.price ?? group.module.style[device].colors?.text ?? '#171717', fontSize: `${group.module.style[device].typography?.price?.sizePx ?? 14}px`, fontWeight: group.module.style[device].typography?.price?.weight ?? 600 }}>{formatMinorMoney(card.original - card.savings, currencyCode, locale)}</strong>

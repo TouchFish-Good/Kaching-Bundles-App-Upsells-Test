@@ -260,3 +260,24 @@ test('bundle badge wording stays literal and unknown prices hide only templates 
  const badge=h.block.querySelector('[data-offer-rule="c"] .qb-offer-label');assert.equal(badge.textContent,'<b>{discount_value}</b> 50%');assert.equal(badge.querySelector('*'),null);
  const missing=offerCampaign();missing.bundles.items[0].label='{saving_amount}';const other=setupOffers({campaign:missing});other.block.querySelector('[data-offer-variant="v-c"]').removeAttribute('data-price');await other.theme.mountBlock(other.block);assert.equal(Boolean(other.block.querySelector('[data-offer-rule="c"] .qb-offer-label')),false);
 });
+
+for (const version of ['2.1', '3.0']) test('receipt separates actual offer options and follows changes on ' + version, async () => {
+  const h = setupOffers();
+  h.block.dataset.themeVersion = version;
+  const variant = id => h.block.querySelector(`[data-offer-variant="${id}"]`);
+  Object.assign(variant('v-a').dataset, { title: 'Default Title', option1: 'Blue', option2: 'XL' });
+  Object.assign(variant('v-c').dataset, { title: 'Black / S' });
+  Object.assign(variant('v-c-2').dataset, { title: 'Default Title' });
+  await h.theme.mountBlock(h.block);
+  const receipt = role => h.block.querySelector(`.qb-offer-receipt[data-offer-role="${role}"]`);
+  assert.equal(receipt('bundle'), null);
+  assert.equal(receipt('gift').querySelector('[data-receipt-variant]').textContent, 'Blue / XL');
+  changeOfferSelection(h, 'c');
+  assert.equal(receipt('bundle').querySelector('[data-receipt-variant]').textContent, 'Black / S × 1');
+  const select = h.block.querySelector('[data-offer-rule="c"] select');
+  select.querySelector('[value="v-c-2"]').selected = true;
+  select.dispatchEvent(new h.window.Event('change'));
+  assert.equal(receipt('bundle').querySelector('[data-receipt-variant]'), null);
+  assert.equal(receipt('bundle').firstElementChild.textContent, 'Bundled products · Product c × 1');
+  assert.equal(receipt('bundle').querySelector('.qb-product-price').textContent, '$20.00');
+});

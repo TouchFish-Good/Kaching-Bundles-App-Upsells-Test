@@ -332,12 +332,18 @@
   align-items: start;
   gap: 12px;
 }
+.receipt [data-receipt-variant] {
+  display: block;
+  margin-top: 2px;
+  opacity: .85;
+}
 .receipt > div > span {
+  flex: 1 1 8em;
   min-width: 0;
   overflow-wrap: anywhere;
 }
 .receipt strong { min-width: 0; overflow-wrap: anywhere; }
-.receiptPrices { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: flex-end; gap: 6px; min-width: 0; }
+.receiptPrices { align-self: flex-end; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: flex-end; gap: 6px; min-width: 0; }
 .receiptGiftSavings {
   color: var(--offer-receipt-savings-color, #171717);
   font-size: var(--offer-receipt-savings-size, 11px);

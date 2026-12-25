@@ -219,6 +219,35 @@ function formatOfferReceiptName(template, productTitle, variantName) {
 
 export { formatOfferReceiptName };
 
+// Keep actual option values in catalog order. Older themes only supply a title.
+function offerVariantName(title, values, id) {
+  const clean = value => {
+    const text = typeof value === 'string' ? value.trim() : '';
+    return /^default\s+title$/i.test(text) ? '' : text;
+  };
+  const options = values.map(clean).filter(Boolean);
+  return options.length ? options.join(' / ') : title === id ? '' : clean(title);
+}
+export { offerVariantName };
+
+// Split the template before interpolation. Product names and options are literal text.
+// Preserve custom word order and phrasing when the variant isn't a trailing field.
+function offerReceiptParts(template, productTitle, variantName) {
+  const trailing = /[\s·•|,，、:：–—-]*\{variant_name\}\s*$/;
+  if (trailing.test(template)) {
+    const prefix = template.replace(trailing, '');
+    if (prefix.includes('{product_title}') && !prefix.includes('{variant_name}')) {
+      return { title: formatOfferReceiptName(prefix, productTitle, ''), detail: variantName };
+    }
+  }
+  const text = variantName ? template : template
+    .replace(/^\s*\{variant_name\}[\s·•|,，、:：–—-]*/, '')
+    .replace(/\s*[(（]\s*\{variant_name\}\s*[)）]/g, '')
+    .replace(trailing, '');
+  return { title: formatOfferReceiptName(text, productTitle, variantName).trim(), detail: '' };
+}
+export { offerReceiptParts };
+
 // Preserve token identity for safe rendering: only price variables are struck.
 // Merchant text and translations stay literal, never nested templates or HTML.
 function formatGiftLabelParts(template, originalPrice, price, discountText) {

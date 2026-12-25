@@ -767,6 +767,35 @@ function formatOfferReceiptName(template, productTitle, variantName) {
 
 exports.formatOfferReceiptName = formatOfferReceiptName;
 
+// Keep actual option values in catalog order. Older themes only supply a title.
+function offerVariantName(title, values, id) {
+  const clean = value => {
+    const text = typeof value === 'string' ? value.trim() : '';
+    return /^default\s+title$/i.test(text) ? '' : text;
+  };
+  const options = values.map(clean).filter(Boolean);
+  return options.length ? options.join(' / ') : title === id ? '' : clean(title);
+}
+exports.offerVariantName = offerVariantName;
+
+// Split the template before interpolation. Product names and options are literal text.
+// Preserve custom word order and phrasing when the variant isn't a trailing field.
+function offerReceiptParts(template, productTitle, variantName) {
+  const trailing = /[\s·•|,，、:：–—-]*\{variant_name\}\s*$/;
+  if (trailing.test(template)) {
+    const prefix = template.replace(trailing, '');
+    if (prefix.includes('{product_title}') && !prefix.includes('{variant_name}')) {
+      return { title: formatOfferReceiptName(prefix, productTitle, ''), detail: variantName };
+    }
+  }
+  const text = variantName ? template : template
+    .replace(/^\s*\{variant_name\}[\s·•|,，、:：–—-]*/, '')
+    .replace(/\s*[(（]\s*\{variant_name\}\s*[)）]/g, '')
+    .replace(trailing, '');
+  return { title: formatOfferReceiptName(text, productTitle, variantName).trim(), detail: '' };
+}
+exports.offerReceiptParts = offerReceiptParts;
+
 // Preserve token identity for safe rendering: only price variables are struck.
 // Merchant text and translations stay literal, never nested templates or HTML.
 function formatGiftLabelParts(template, originalPrice, price, discountText) {
@@ -948,7 +977,9 @@ return exports; })();
         if(owners.has(variantId) && owners.get(variantId)!==id)return null;
         owners.set(variantId,id);
         seen.add(variantId);
-        variants.push({id:variantId,title:v.dataset.title || '',available:v.dataset.available==='true'?true:v.dataset.available==='false'?false:null,priceMinor:nativePriceMinor(v.dataset.price,root.dataset.currency,block.dataset.themeVersion),compareAtPriceMinor:nativePriceMinor(v.dataset.compareAtPrice,root.dataset.currency,block.dataset.themeVersion),image:offerImageUrl(v.dataset.image)});
+        const values = [1, 2, 3, 4, 5].map(index => v.dataset['option' + index]);
+        const title = OfferCore.offerVariantName(v.dataset.title, values, variantId);
+        variants.push({id:variantId,title,available:v.dataset.available==='true'?true:v.dataset.available==='false'?false:null,priceMinor:nativePriceMinor(v.dataset.price,root.dataset.currency,block.dataset.themeVersion),compareAtPriceMinor:nativePriceMinor(v.dataset.compareAtPrice,root.dataset.currency,block.dataset.themeVersion),image:offerImageUrl(v.dataset.image)});
       }
       products.set(id,{id,handle:node.dataset.handle,title:node.dataset.title || node.dataset.handle,image:offerImageUrl(node.dataset.image),variants});
     }
@@ -1616,7 +1647,15 @@ return exports; })();
       for(const line of accessoryActive?accessory.lines:[]) {
         const row=element(doc,'div','qb-summary-row qb-offer-receipt');row.dataset.offerRole=line.role;
         const roleLabel=copy(line.role==='gift'?'widget.gifts.cart_label':'widget.bundles.cart_label',line.role==='gift'?'🎁 {product_title} {variant_name}':'Bundled products · {product_title} · {variant_name}');
-        row.append(element(doc,'span','',`${OfferCore.formatOfferReceiptName(roleLabel,line.title,line.variantTitle)}${line.role==='gift'?'':` × ${line.quantity}`}`));
+        const { title, detail } = OfferCore.offerReceiptParts(roleLabel, line.title, line.variantTitle);
+        const suffix = line.role === 'gift' ? '' : ` × ${line.quantity}`;
+        const label = element(doc, 'span', 'qb-receipt-label', title + (detail ? ' ' : suffix));
+        if (detail) {
+          const variant = element(doc, 'span', 'qb-receipt-variant', detail + suffix);
+          variant.dataset.receiptVariant = '';
+          label.append(variant);
+        }
+        row.append(label);
         if(line.role!=='gift') {
           const bundleDevice=campaign.bundles?.style?.[mediaQuery.matches?'mobile':'desktop'];
           row.style.setProperty('--qb-offer-receipt-bundle-price-color',bundleDevice?.colors?.price || bundleDevice?.colors?.text || '#171717');
