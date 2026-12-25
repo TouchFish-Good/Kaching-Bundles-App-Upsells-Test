@@ -48,4 +48,20 @@ describe('SHOPLINE Admin client', () => {
     expect(result.products.map((item) => item.id)).toEqual(ids);
     expect(result.missingIds).toEqual([]);
   });
+
+  it('preserves string option names and falls back to legacy variant option fields', async () => {
+    const fetcher = vi.fn(async () => new Response(JSON.stringify({ products: [{
+      id: '100', title: 'Gift', options: ['Color', 'Size'], variants: [
+        { id: 'v-1', title: 'Default Title', options: [], option1: 'Black', option2: 'XL' },
+        { id: 'v-2', title: 'Default Title', options: ['White', 'L'] },
+      ],
+    }] })));
+
+    const result = await getCampaignProducts({ handle: 'demo', accessToken: 'access', scope: 'read_products' }, ['100'], fetcher);
+
+    expect(result.products[0]).toMatchObject({ optionNames: ['Color', 'Size'], variants: [
+      { options: [{ name: 'Color', value: 'Black' }, { name: 'Size', value: 'XL' }] },
+      { options: [{ name: 'Color', value: 'White' }, { name: 'Size', value: 'L' }] },
+    ] });
+  });
 });

@@ -37,16 +37,25 @@ function normalizeCampaignProduct(raw: unknown): CampaignProduct {
   const id = String(source.id ?? '');
   if (!PRODUCT_ID_PATTERN.test(id)) throw new CampaignProductLookupError('SHOPLINE product response has an invalid ID.');
   const optionNames = Array.isArray(source.options)
-    ? source.options.flatMap((option) => option && typeof option === 'object' && typeof (option as { name?: unknown }).name === 'string' ? [(option as { name: string }).name.trim()] : []).filter(Boolean)
+    ? source.options.flatMap((option) => typeof option === 'string'
+      ? [option.trim()]
+      : option && typeof option === 'object' && typeof (option as { name?: unknown }).name === 'string'
+        ? [(option as { name: string }).name.trim()]
+        : []).filter(Boolean)
     : [];
   const variants = Array.isArray(source.variants) ? source.variants.flatMap((rawVariant, index) => {
     if (!rawVariant || typeof rawVariant !== 'object') return [];
     const variant = rawVariant as Record<string, unknown>;
     const variantId = String(variant.id ?? `${id}-${index + 1}`);
     if (!PRODUCT_ID_PATTERN.test(variantId)) return [];
-    const values = Array.isArray(variant.options) && variant.options.length
-      ? variant.options.flatMap((option) => option && typeof option === 'object' && typeof (option as { value?: unknown }).value === 'string' ? [(option as { value: string }).value] : [])
-      : [variant.option1, variant.option2, variant.option3, variant.option4, variant.option5].filter((value): value is string => typeof value === 'string' && Boolean(value));
+    const nestedValues = Array.isArray(variant.options)
+      ? variant.options.flatMap((option) => option && typeof option === 'object' && typeof (option as { value?: unknown }).value === 'string'
+        ? [(option as { value: string }).value]
+        : typeof option === 'string' ? [option] : [])
+      : [];
+    const legacyValues = [variant.option1, variant.option2, variant.option3, variant.option4, variant.option5]
+      .filter((value): value is string => typeof value === 'string' && Boolean(value));
+    const values = nestedValues.length ? nestedValues : legacyValues;
     const inventory = Math.max(0, Number(variant.inventory_quantity ?? variant.inventory ?? 0));
     const inventoryTracker = typeof (variant.inventory_tracker ?? variant.inventoryTracker) === 'boolean' ? Boolean(variant.inventory_tracker ?? variant.inventoryTracker) : undefined;
     const inventoryPolicy: 'deny' | 'continue' = (variant.inventory_policy ?? variant.inventoryPolicy) === 'continue' ? 'continue' : 'deny';

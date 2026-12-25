@@ -1238,6 +1238,18 @@ describe('Worker route contracts', () => {
     ]);
   });
 
+  it('normalizes string option names and empty nested variant options through catalog lookup', async () => {
+    const product = { id: 'string-options', title: 'String options', options: ['Color', 'Size'], variants: [
+      { id: 'string-variant', options: [], option1: 'Black', option2: 'XL', inventory_quantity: 2 },
+    ] };
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ product })));
+    const response = await worker.fetch(new Request('https://raised-stability-gaps-html.trycloudflare.com/api/quantity-breaks/products/string-options', { headers: { Authorization: `Bearer ${await jwt()}` } }), testEnv, createExecutionContext());
+    expect(response.status).toBe(200);
+    const data = await response.json() as { product: { optionNames: string[]; variants: Array<{ options: unknown }> } };
+    expect(data.product.optionNames).toEqual(['Color', 'Size']);
+    expect(data.product.variants[0].options).toEqual([{ name: 'Color', value: 'Black' }, { name: 'Size', value: 'XL' }]);
+  });
+
   it('returns validated variant market prices in ten-country SHOPLINE batches', async () => {
     const requestedCountryCodes: string[][] = [];
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
