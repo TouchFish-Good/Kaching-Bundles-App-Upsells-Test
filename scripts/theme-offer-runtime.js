@@ -98,6 +98,7 @@
         try{body=await response.json();}catch(_){ /* unreadable write result */ }
         return {response,body};
       });
+      if (cartStockRejected(response,body)) return {status:'invalid',reason:'unavailable',httpStatus:response.status};
       if (!response.ok && response.status >= 400 && response.status < 500) return {status:'failed',httpStatus:response.status};
       const actual = compositeQuantities(body);
       return response.ok && actual && [...expected].every(([key,q]) => (actual.get(key)||0) >= q)

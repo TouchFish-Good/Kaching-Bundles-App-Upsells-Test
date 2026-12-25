@@ -39,7 +39,7 @@ export function validateTranslation(key: StorefrontCopyKey, value: string): stri
 
 export function renderStorefrontCopy(key: StorefrontCopyKey, translations: StorefrontTranslations = {}, variables: Record<string, string | number> = {}): string {
   const entry = storefrontCopy.find((item) => item.key === key)!;
-  if (['widget.bundles.discount_text', 'widget.gifts.discount_text', 'widget.title', 'widget.gifts.title', 'widget.bundles.title', 'widget.gifts.cart_label', 'widget.bundles.cart_label', 'widget.gift_property_label', 'widget.gift_property_value'].includes(key) && Object.prototype.hasOwnProperty.call(translations, key) && !translations[key]?.trim()) return '';
+  if (['widget.tier_discount_text', 'widget.bundles.discount_text', 'widget.gifts.discount_text', 'widget.title', 'widget.gifts.title', 'widget.bundles.title', 'widget.gifts.cart_label', 'widget.bundles.cart_label', 'widget.gift_property_label', 'widget.gift_property_value'].includes(key) && Object.prototype.hasOwnProperty.call(translations, key) && !translations[key]?.trim()) return '';
   const translated = translations[key];
   const source = translated || entry.source;
   return source.replace(/\{([a-z_]+)\}/g, (_match, name: string) => String(variables[name] ?? `{${name}}`));

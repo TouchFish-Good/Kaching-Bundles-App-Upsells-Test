@@ -1,0 +1,191 @@
+[
+  {
+    "key": "widget.title",
+    "purpose": "区域标题",
+    "when": "主组件标题；显式空值隐藏",
+    "serverValidation": "passed in all 36 generated locale payloads",
+    "preview": "observed via unique marker",
+    "OS2.1": "observed via unique marker",
+    "OS3.0": "observed via unique marker"
+  },
+  {
+    "key": "widget.gifts.title",
+    "purpose": "赠品标题",
+    "when": "赠品开启且有可显示商品；前端动态key，原生由Worker.offerTitles传入",
+    "serverValidation": "passed in all 36 generated locale payloads",
+    "preview": "observed via unique marker",
+    "OS2.1": "observed via unique marker",
+    "OS3.0": "observed via unique marker"
+  },
+  {
+    "key": "widget.bundles.title",
+    "purpose": "捆绑标题",
+    "when": "捆绑开启且有可显示商品；前端动态key，原生由Worker.offerTitles传入",
+    "serverValidation": "passed in all 36 generated locale payloads",
+    "preview": "observed via unique marker",
+    "OS2.1": "observed via unique marker",
+    "OS3.0": "observed via unique marker"
+  },
+  {
+    "key": "widget.tier_discount_text",
+    "purpose": "档位优惠文案",
+    "when": "档位标签模板包含{discount_text}；本批修复后端校验、原生变量与空值",
+    "serverValidation": "passed in all 36 generated locale payloads",
+    "preview": "observed via unique marker",
+    "OS2.1": "observed via unique marker",
+    "OS3.0": "observed via unique marker"
+  },
+  {
+    "key": "widget.gifts.discount_text",
+    "purpose": "赠品优惠文案",
+    "when": "赠品标签模板包含{discount_text}",
+    "serverValidation": "passed in all 36 generated locale payloads",
+    "preview": "observed via unique marker",
+    "OS2.1": "observed via unique marker",
+    "OS3.0": "observed via unique marker"
+  },
+  {
+    "key": "widget.bundles.discount_text",
+    "purpose": "捆绑优惠文案",
+    "when": "捆绑标签模板包含{discount_text}",
+    "serverValidation": "passed in all 36 generated locale payloads",
+    "preview": "observed via unique marker",
+    "OS2.1": "observed via unique marker",
+    "OS3.0": "observed via unique marker"
+  },
+  {
+    "key": "widget.tier_savings_badge",
+    "purpose": "优惠金额标签",
+    "when": "档位优惠标签开关打开且有优惠；也被捆绑显示优惠金额复用",
+    "serverValidation": "passed in all 36 generated locale payloads",
+    "preview": "observed via unique marker",
+    "OS2.1": "observed via unique marker",
+    "OS3.0": "observed via unique marker"
+  },
+  {
+    "key": "widget.gifts.cart_label",
+    "purpose": "赠品购物车规格明细",
+    "when": "开启明细且赠品实际纳入；动态格式化商品和款式",
+    "serverValidation": "passed in all 36 generated locale payloads",
+    "preview": "observed via unique marker",
+    "OS2.1": "observed via unique marker",
+    "OS3.0": "observed via unique marker"
+  },
+  {
+    "key": "widget.bundles.cart_label",
+    "purpose": "捆绑购物车规格明细",
+    "when": "开启明细且捆绑被勾选并实际纳入",
+    "serverValidation": "passed in all 36 generated locale payloads",
+    "preview": "observed via unique marker",
+    "OS2.1": "observed via unique marker",
+    "OS3.0": "observed via unique marker"
+  },
+  {
+    "key": "widget.original",
+    "purpose": "价格汇总原价",
+    "when": "开启价格汇总",
+    "serverValidation": "passed in all 36 generated locale payloads",
+    "preview": "observed via unique marker",
+    "OS2.1": "observed via unique marker",
+    "OS3.0": "observed via unique marker"
+  },
+  {
+    "key": "widget.savings",
+    "purpose": "价格汇总预计节省",
+    "when": "开启价格汇总",
+    "serverValidation": "passed in all 36 generated locale payloads",
+    "preview": "observed via unique marker",
+    "OS2.1": "observed via unique marker",
+    "OS3.0": "observed via unique marker"
+  },
+  {
+    "key": "widget.total",
+    "purpose": "价格汇总折扣总价",
+    "when": "开启价格汇总；英文主题默认值同步Discounted subtotal",
+    "serverValidation": "passed in all 36 generated locale payloads",
+    "preview": "observed via unique marker",
+    "OS2.1": "observed via unique marker",
+    "OS3.0": "observed via unique marker"
+  },
+  {
+    "key": "widget.calculated_at_checkout",
+    "purpose": "无法计算金额占位",
+    "when": "金额未知、市场价格不可用或组合报价不安全；本批补齐预览",
+    "serverValidation": "passed in all 36 generated locale payloads",
+    "preview": "observed via unique marker",
+    "OS2.1": "observed via unique marker",
+    "OS3.0": "observed via unique marker"
+  },
+  {
+    "key": "widget.add_to_cart",
+    "purpose": "加购按钮",
+    "when": "正常可销售状态；替换商品数量和折后金额",
+    "serverValidation": "passed in all 36 generated locale payloads",
+    "preview": "observed via unique marker",
+    "OS2.1": "observed via unique marker",
+    "OS3.0": "observed via unique marker"
+  },
+  {
+    "key": "widget.cart_failure",
+    "purpose": "加购失败反馈",
+    "when": "明确失败且不是库存拒绝",
+    "serverValidation": "passed in all 36 generated locale payloads",
+    "preview": "observed via unique marker",
+    "OS2.1": "observed via unique marker",
+    "OS3.0": "observed via unique marker"
+  },
+  {
+    "key": "widget.cart_success",
+    "purpose": "加购成功反馈",
+    "when": "确认成功后按钮下方显示",
+    "serverValidation": "passed in all 36 generated locale payloads",
+    "preview": "observed via unique marker",
+    "OS2.1": "observed via unique marker",
+    "OS3.0": "observed via unique marker"
+  },
+  {
+    "key": "widget.cart_uncertain",
+    "purpose": "加购结果未知反馈",
+    "when": "写入结果未能确认；不重复写入",
+    "serverValidation": "passed in all 36 generated locale payloads",
+    "preview": "observed via unique marker",
+    "OS2.1": "observed via unique marker",
+    "OS3.0": "observed via unique marker"
+  },
+  {
+    "key": "widget.tier_items",
+    "purpose": "档位默认标题",
+    "when": "活动没有自定义档位标题时；本批补齐预览回退",
+    "serverValidation": "passed in all 36 generated locale payloads",
+    "preview": "observed via unique marker",
+    "OS2.1": "observed via unique marker",
+    "OS3.0": "observed via unique marker"
+  },
+  {
+    "key": "widget.no_stock",
+    "purpose": "库存／规格不足反馈",
+    "when": "无可用选择或接口返回Out of stock／stock not enough；本批补齐组合加购分支",
+    "serverValidation": "passed in all 36 generated locale payloads",
+    "preview": "observed via unique marker",
+    "OS2.1": "observed via unique marker",
+    "OS3.0": "observed via unique marker"
+  },
+  {
+    "key": "widget.sold_out",
+    "purpose": "缺货",
+    "when": "已选款式缺货时按钮及相应明细；商品整体不可用的隐藏规则保持",
+    "serverValidation": "passed in all 36 generated locale payloads",
+    "preview": "observed via unique marker",
+    "OS2.1": "observed via unique marker",
+    "OS3.0": "observed via unique marker"
+  },
+  {
+    "key": "widget.choose_option",
+    "purpose": "请选择规格",
+    "when": "下拉框未预选、尚未选择时；部分配件下拉无障碍名称也使用此key",
+    "serverValidation": "passed in all 36 generated locale payloads",
+    "preview": "observed via unique marker",
+    "OS2.1": "observed via unique marker",
+    "OS3.0": "observed via unique marker"
+  }
+]

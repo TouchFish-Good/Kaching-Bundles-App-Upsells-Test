@@ -9,7 +9,7 @@
       "tier_rule": "Highest tier applies to all items",
       "original": "Original",
       "savings": "Estimated savings",
-      "total": "Bundle total",
+      "total": "Discounted subtotal",
       "add_to_cart": "Add {quantity} to cart · {price}",
       "adding": "Adding bundle...",
       "cart_failure": "Bundle could not be added. Your selections have been kept so you can retry.",

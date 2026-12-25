@@ -202,7 +202,7 @@ export function initialTranslationDraft(locale: string, saved: StorefrontTransla
   const extras: Partial<Record<string,string>> = {
     'widget.bundles.discount_text': themeWidget?.bundle_discount_text ?? 'Save',
     'widget.gifts.discount_text': themeWidget?.gift_discount_text ?? 'FREE',
-    'widget.tier_discount_text': (themeWidget?.tier_discount_text ?? localizedTierBadge.replace(/\s*\{saving_amount\}/, '').trim()) || 'Save',
+    'widget.tier_discount_text': (themeWidget?.tier_discount_text ?? themeWidget?.bundle_discount_text ?? localizedTierBadge.replace(/\s*\{saving_amount\}/, '').trim()) || 'Save',
     'widget.gifts.cart_label': '🎁 {product_title} {variant_name}',
     'widget.bundles.cart_label': `${bundleCartLabels[resolvedLocale] ?? 'Bundled products'} · {product_title} · {variant_name}`,
     'widget.tier_savings_badge': tierSavingsBadgeDefaults[resolvedLocale] ?? 'Save {saving_amount}',

@@ -57,6 +57,11 @@
     return quantities;
   }
 
+  function cartStockRejected(response, body) {
+    return (!response.ok || !Array.isArray(body?.items)) && [body?.message, body?.description].some(message =>
+      typeof message === 'string' && /^(?:out of stock|stock not enough)[.!]?$/i.test(message.trim()));
+  }
+
   async function addBundle(selections, variants, fetcher, cartReader, badgeContext) {
     const validation = validateSelections(selections, variants);
     if (validation.reason) return { status: 'invalid', reason: validation.reason, id: validation.id };
@@ -91,9 +96,7 @@
       });
       let body = null;
       try { body = await response.json(); } catch (_) { /* Keep unreadable results on the existing failure/confirmation path. */ }
-      const stockRejected = (!response.ok || !Array.isArray(body?.items)) && [body?.message, body?.description].some((message) =>
-        typeof message === 'string' && /^(?:out of stock|stock not enough)[.!]?$/i.test(message.trim()));
-      if (stockRejected) return { status: 'invalid', reason: 'unavailable', httpStatus: response.status };
+      if (cartStockRejected(response, body)) return { status: 'invalid', reason: 'unavailable', httpStatus: response.status };
       if (!response.ok) return { status: 'failed', httpStatus: response.status };
       const returned = Array.isArray(body?.items) ? body.items : [];
       const complete = items.every((item) => returned.some((line) =>
@@ -890,6 +893,7 @@ return exports; })();
         try{body=await response.json();}catch(_){ /* unreadable write result */ }
         return {response,body};
       });
+      if (cartStockRejected(response,body)) return {status:'invalid',reason:'unavailable',httpStatus:response.status};
       if (!response.ok && response.status >= 400 && response.status < 500) return {status:'failed',httpStatus:response.status};
       const actual = compositeQuantities(body);
       return response.ok && actual && [...expected].every(([key,q]) => (actual.get(key)||0) >= q)
@@ -1305,7 +1309,7 @@ return exports; })();
     const staticCopy = saved.copy;
     const copy = (key, fallback, variables = {}) => {
       const translated = campaign.copy?.[key];
-      if (['widget.bundles.discount_text','widget.gifts.discount_text','widget.gifts.cart_label','widget.bundles.cart_label','widget.gift_property_label','widget.gift_property_value'].includes(key) && typeof translated === 'string' && !translated.trim()) return '';
+      if (['widget.tier_discount_text','widget.bundles.discount_text','widget.gifts.discount_text','widget.gifts.cart_label','widget.bundles.cart_label','widget.gift_property_label','widget.gift_property_value'].includes(key) && typeof translated === 'string' && !translated.trim()) return '';
       const template = typeof translated === 'string' && translated.trim() ? translated : staticCopy[key] || fallback;
       return template.replace(/\{([a-z_]+)\}/g, (match, name) => Object.prototype.hasOwnProperty.call(variables, name) ? String(variables[name]) : match);
     };
@@ -1341,7 +1345,7 @@ return exports; })();
     const totalRow = element(doc, 'div', 'qb-summary-row');
     const total = element(doc, 'strong', 'qb-total');
     total.dataset.bundleTotal = '';
-    totalRow.append(element(doc, 'span', '', copy('widget.total', 'Bundle total')), total);
+    totalRow.append(element(doc, 'span', '', copy('widget.total', 'Discounted subtotal')), total);
     summary.append(lineItems, originalRow, savingsRow, totalRow);
     const button = element(doc, 'button', 'qb-add');
     button.type = 'button';
@@ -1472,9 +1476,15 @@ return exports; })();
         const tierMarketOverride = campaign.marketId ? tier.marketOverrides?.[campaign.marketId] : undefined;
         const tierPreview = tier.quantity>100 || validateSelections(tierSelections, catalog.variants).reason ? null : discountTotal(tier, tierSelections, catalog.variants, currency, shopCurrency, tierMarketOverride);
         const tierPricing = tierPreview?.total == null ? null : calculateSummary(tier, tierSelections, catalog.variants, tierMarketOverride, currency);
+        const tierDiscountText = copy('widget.tier_discount_text', staticCopy['widget.bundles.discount_text'] || 'Save');
+        const tierDiscountValue = tier.discountType === 'percentage'
+          ? `${((tier.discountValue || 0) / 100).toFixed(2).replace(/\.00$/, '')}%`
+          : tier.discountValue !== undefined ? moneyMinor(tierMarketOverride?.mode === 'specified_amount' ? tierMarketOverride.amountMinor : tier.discountValue, currency, locale) : '';
+        const tierSavingAmount = tierPricing ? moneyMinor(tierPricing.savings, currency, locale) : undefined;
+        const tierTag = tier.tag ? OfferCore.formatBundleLabel(tier.tag, tierDiscountText, tierSavingAmount, tierPreview?.total == null ? undefined : tierDiscountValue) : '';
         const titleRow = element(doc, 'span', 'qb-tier-title-row');
         titleRow.append(element(doc, 'strong', '', tier.label || copy('widget.tier_items', '{quantity} items', { quantity: tier.quantity })));
-        if (activeConfig().showTierSavingsBadge === true && tierPricing?.savings > 0) titleRow.append(element(doc, 'span', 'qb-tier-savings-badge', copy('widget.tier_savings_badge', 'Save {saving_amount}', { saving_amount: moneyMinor(tierPricing.savings, currency, locale) })));
+        if (activeConfig().showTierSavingsBadge === true && tierPricing?.savings > 0) titleRow.append(element(doc, 'span', 'qb-tier-savings-badge', copy('widget.tier_savings_badge', 'Save {saving_amount}', { saving_amount: tierSavingAmount, discount_text: tierDiscountText, discount_value: tierDiscountValue })));
         header.append(titleRow);
         const subtitle = typeof tier.subtitle === 'string' ? tier.subtitle.trim() : '';
         if (subtitle) header.append(element(doc, 'small', '', subtitle));
@@ -1484,7 +1494,7 @@ return exports; })();
           if (tierPricing.original > tierPricing.discounted) tierPrice.append(element(doc, 'del', 'qb-tier-original', moneyMinor(tierPricing.original, currency, locale)));
           header.append(tierPrice);
         }
-        if (tier.tag) header.append(element(doc, 'span', 'qb-badge', tier.tag));
+        if (tierTag) header.append(element(doc, 'span', 'qb-badge', tierTag));
         header.addEventListener('click', () => { selectedTier = tier; status.textContent = ''; render(); });
         card.append(header);
         if (quantity<=100 && tier.tierId === selectedTier.tierId && activeConfig().variants?.showSelectors !== false && catalog.optionNames.length > 0) {
