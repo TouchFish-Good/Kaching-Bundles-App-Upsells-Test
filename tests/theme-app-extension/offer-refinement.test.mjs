@@ -62,6 +62,11 @@ test('carousel hides the corresponding arrow at each boundary and keeps both in 
  const section=h.block.querySelector('[data-offer-module="bundles"]'),grid=section.querySelector('.qb-offer-grid');
  Object.defineProperties(grid,{clientWidth:{value:300},scrollWidth:{value:900},scrollLeft:{value:0,writable:true}});pending.forEach(fn=>fn());
  const [prev,next]=section.querySelectorAll('.qb-offer-nav button');assert.equal(prev.hidden,true);assert.equal(next.hidden,false);
+ for(const [button,label,path] of [[prev,'Previous','m15 18-6-6 6-6'],[next,'Next','m9 18 6-6-6-6']]){
+  assert.equal(button.textContent,'');assert.equal(button.getAttribute('aria-label'),label);
+  assert.equal(button.querySelector('svg').getAttribute('aria-hidden'),'true');
+  assert.equal(button.querySelector('svg path').getAttribute('d'),path);
+ }
  assert.equal(prev.closest('.qb-offer-list').querySelector('.qb-offer-grid'),grid);
  grid.scrollLeft=600;grid.dispatchEvent(new h.window.Event('scroll'));assert.equal(prev.hidden,false);assert.equal(next.hidden,true);
 });

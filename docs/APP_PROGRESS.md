@@ -2384,3 +2384,8 @@ Removed theme refresh after merchant-only source updates. Successful response st
 - 后台预览与两代主题资源同步；两列／三列保持多列结构，按实际容器宽度切换时移动价格行而不重置已选商品。标签位置名称16应用语言同步。用户三份CSS的等高行改动保留，无焦点伪类、接口、数据结构或Function改动。
 - Chrome本地模拟检查正常单列、两种标签位置、单／多规格、切换款式、移动端与关闭图片；原生3.0及2.1标识均检查，未验证SHOPLINE真实主题。参考及结果截图、复现入口见[验收记录](local/bundle-single-column/README.md)。
 - 定向主题45项与React1项测试、主题同步检查、前端构建通过。用户已授权推送并部署测试环境，实际提交与Worker版本以发布回执为准；主题扩展由用户另行发布。
+
+### app-block轮播箭头SVG（本地完成，已获推送授权）
+
+- 赠品／捆绑轮播使用16px内联SVG chevron，保留Previous／Next多语言辅助名称及翻页、首尾隐藏逻辑，2.1按钮修正内边距以确保图标居中。同步3.0／2.1生成资源，无焦点伪类、接口或折扣计算改动。
+- 主题测试31项通过，主题生成与2.1一致性检查通过。本地Chrome实际点击2.1标识轮播前进／后退并检查3.0图标尺寸，参考和结果截图见[验收记录](local/carousel-svg-icons/README.md)。模拟页面不代表SHOPLINE真实主题已验证；已获本批Git推送授权，本次不部署或发布扩展。

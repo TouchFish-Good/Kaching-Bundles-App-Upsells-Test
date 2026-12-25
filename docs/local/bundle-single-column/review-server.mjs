@@ -12,7 +12,7 @@ function campaignFor(url){
  c.gifts.items=c.gifts.items.slice(0,1);
  for(const kind of ['gifts','bundles']){
   c[kind].display={...c[kind].display,labelPosition:url.searchParams.get('label')||'below_title',showImage:url.searchParams.get('image')!=='false',showSavings:true};
-  for(const d of ['desktop','mobile'])c[kind].style[d].layout={mode:'grid',cardLayout:layout,columns:layout==='stacked'?1:layout==='grid'?2:3,columnGapPx:12,rowGapPx:12};
+  for(const d of ['desktop','mobile'])c[kind].style[d].layout={mode:url.searchParams.has('carousel')?'carousel':'grid',cardLayout:layout,columns:layout==='stacked'?1:layout==='grid'?2:3,columnGapPx:12,rowGapPx:12};
   c[kind].items.forEach((r,i)=>{r.label=kind==='gifts'?'FREE':'Save 50%';if(i===1)r.allowedVariantIds=r.allowedVariantIds.slice(0,1);});
  }
  return c;

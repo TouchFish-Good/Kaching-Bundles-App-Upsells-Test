@@ -287,7 +287,8 @@
 .quantity-breaks-app-block .qb-offer-select input:disabled { opacity: .5; cursor: default; }
 .quantity-breaks-app-block .qb-offer-list { position: relative; min-width: 0; }
 .quantity-breaks-app-block .qb-offer-nav { position: absolute; inset: 0; display: flex; align-items: center; justify-content: space-between; pointer-events: none; }
-.quantity-breaks-app-block .qb-offer-nav button { position: absolute; top: 50%; transform: translateY(-50%); pointer-events: auto; z-index: 4; padding: 6px 10px; font-size: 24px; }
+.quantity-breaks-app-block .qb-offer-nav button { position: absolute; top: 50%; transform: translateY(-50%); pointer-events: auto; z-index: 4; display: flex; align-items: center; justify-content: center; padding: 6px 10px; }
+.quantity-breaks-app-block .qb-offer-nav button svg { display: block; flex: none; width: 16px; height: 16px; }
 .quantity-breaks-app-block .qb-offer-nav button:first-child { inset-inline-start: 0; }
 .quantity-breaks-app-block .qb-offer-nav button:last-child { inset-inline-end: 0; }
 .quantity-breaks-app-block .qb-offer-nav button[hidden] { display: none; }
@@ -362,7 +363,7 @@
 
 /* Preserve the existing OS2.1-specific carousel controls during asset sync. */
 .quantity-breaks-app-block[data-theme-version="2.1"] .qb-offer-unlock,.quantity-breaks-app-block[data-theme-version="2.1"] .qb-offer-nav button { width:30px; height:30px; min-height:0; padding:6px 12px; line-height:14px; }
-.quantity-breaks-app-block[data-theme-version="2.1"] .qb-offer-nav button { font-size:28px; }
+.quantity-breaks-app-block[data-theme-version="2.1"] .qb-offer-nav button { padding:6px; }
 .quantity-breaks-app-block[data-theme-version="2.1"] .qb-offer-nav button:first-child { left:-20px !important; }
 .quantity-breaks-app-block[data-theme-version="2.1"] .qb-offer-nav button:last-child { right:-20px !important; }
 

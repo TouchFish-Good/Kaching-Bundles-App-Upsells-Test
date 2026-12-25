@@ -1199,7 +1199,17 @@ return exports; })();
         grid.addEventListener('scroll',updateBounds);
         const list=element(doc,'div','qb-offer-list');
         list.append(grid);
-        if(carousel){const nav=element(doc,'div','qb-offer-nav');for(const [label,direction] of [[copy('widget.offer_previous','Previous'),-1],[copy('widget.offer_next','Next'),1]]){const b=element(doc,'button','',label);b.type='button';b.disabled=true;b.hidden=true;b.setAttribute('aria-label',label);b.textContent=direction<0?'‹':'›';b.addEventListener('click',()=>grid.scrollBy?.({left:direction*(rtl()?-1:1)*Math.max(220,grid.clientWidth || width),behavior:'smooth'}));nav.append(b);navButtons.push(b);}list.append(nav);}
+        if(carousel){
+          const nav=element(doc,'div','qb-offer-nav');
+          for(const [label,direction] of [[copy('widget.offer_previous','Previous'),-1],[copy('widget.offer_next','Next'),1]]){
+            const b=element(doc,'button');b.type='button';b.disabled=true;b.hidden=true;b.setAttribute('aria-label',label);
+            const icon=doc.createElementNS('http://www.w3.org/2000/svg','svg');
+            for(const [name,value] of Object.entries({width:'16',height:'16',viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':'2','stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true',focusable:'false'}))icon.setAttribute(name,value);
+            const path=doc.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d',direction<0?'m15 18-6-6 6-6':'m9 18 6-6-6-6');icon.append(path);b.append(icon);
+            b.addEventListener('click',()=>grid.scrollBy?.({left:direction*(rtl()?-1:1)*Math.max(220,grid.clientWidth || width),behavior:'smooth'}));nav.append(b);navButtons.push(b);
+          }
+          list.append(nav);
+        }
         section.append(list);container.append(section);grid.scrollLeft=scrollPositions.get(kind) || 0;measureLayout();
         // Initial render can precede mounting the offers container. Recheck
         // actual geometry after mount, then track resizing and badge wrapping.
