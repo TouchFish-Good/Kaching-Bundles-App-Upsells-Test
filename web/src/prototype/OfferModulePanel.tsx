@@ -375,11 +375,12 @@ export function OfferModulePanel({
             <div className={styles.moduleSettingsRow} data-offer-settings-row="display">
             <label className={styles.check}><input type="checkbox" data-offer-show-image checked={value.display?.showImage ?? true} onChange={event => onChange({ ...value, display: { labelPosition: "corner", ...value.display, showImage: event.target.checked } })} />{text("showImage")}</label>
 
-              {kind === "bundles" && <label className={styles.check}><input type="checkbox" data-offer-show-savings checked={value.display?.showSavings !== false} onChange={event => onChange({ ...value, display: { showImage: true, labelPosition: "corner", ...value.display, showSavings: event.target.checked } })} />{offerRefinementText(locale, "showSavings")}</label>}
-
               {kind === "bundles" ? labelPositionControl : hideLockedControl}
             </div>
-            {kind === "bundles" && <div className={styles.moduleSettingsRow} data-offer-settings-row="visibility">{hideLockedControl}</div>}
+            {kind === "bundles" && <div className={styles.moduleSettingsRow} data-offer-settings-row="visibility">
+              <label className={styles.check}><input type="checkbox" data-offer-show-savings checked={value.display?.showSavings !== false} onChange={event => onChange({ ...value, display: { showImage: true, labelPosition: "corner", ...value.display, showSavings: event.target.checked } })} />{offerRefinementText(locale, "showSavings")}</label>
+              {hideLockedControl}
+            </div>}
             <div className={styles.moduleSettingsRow} data-offer-settings-row="locked-info">
               <label className={styles.check}><input type="checkbox" data-offer-show-locked-info checked={value.display?.showLockedProductInfo ?? false} onChange={event => onChange({ ...value, display: { showImage: true, labelPosition: "corner", ...value.display, showLockedProductInfo: event.target.checked } })} />{offerLockText(locale, "showInfo")}</label>
               {!value.display?.showLockedProductInfo && <div data-offer-settings-row="blur">
