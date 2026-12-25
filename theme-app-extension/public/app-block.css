@@ -257,7 +257,7 @@
 .quantity-breaks-app-block .qb-offer-grid { display: grid; grid-template-columns: repeat(var(--qb-offer-columns, 1), minmax(0, 1fr)); gap: var(--qb-offer-row-gap, 12px) var(--qb-offer-column-gap, 12px); min-width: 0; }
 .quantity-breaks-app-block .qb-offer-carousel { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; }
 .quantity-breaks-app-block .qb-offer-carousel > .qb-offer-card { box-sizing: border-box; flex: 0 0 max(100px, calc((100% - (var(--qb-offer-columns, 1) - 1) * var(--qb-offer-column-gap, 12px)) / var(--qb-offer-columns, 1))); }
-.quantity-breaks-app-block .qb-offer-card { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 9px; min-width: 0; padding: 14px; border: 1px solid var(--qb-offer-border-color, #dedede); border-radius: var(--qb-offer-card-radius, 9px); background: var(--qb-offer-background, #fff); color: var(--qb-offer-text, #171717); scroll-snap-align: start; overflow-wrap: anywhere; }
+.quantity-breaks-app-block .qb-offer-card { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; min-width: 0; padding: 14px; border: 2px solid var(--qb-offer-border-color, #dedede); border-radius: var(--qb-offer-card-radius, 9px); background: var(--qb-offer-background, #fff); color: var(--qb-offer-text, #171717); scroll-snap-align: start; overflow-wrap: anywhere; }
 .quantity-breaks-app-block .qb-offer-card[data-locked="false"] { background: var(--qb-offer-eligible-background, var(--qb-offer-background, #fff)); }
 .quantity-breaks-app-block .qb-offer-card[data-included="true"] { border-color: var(--qb-offer-selectedBorder-color, #171717); }
 .quantity-breaks-app-block .qb-offer-title { min-width: 0; color: var(--qb-offer-title-color, var(--qb-offer-text, #171717)); font-size: var(--qb-offer-title-size, 14px); font-weight: var(--qb-offer-title-weight, 600); }
@@ -293,11 +293,8 @@
 .quantity-breaks-app-block .qb-offer-nav button[hidden] { display: none; }
 .quantity-breaks-app-block .qb-offer-nav button:disabled { border-color: #dedede; background: #f4f4f4; color: #a3a3a3; cursor: default; }
 .quantity-breaks-app-block .qb-offer-receipt { width: 100%; min-width: 0; flex-wrap: wrap; overflow-wrap: anywhere; font-size: 12px; }
-.quantity-breaks-app-block .qb-offer-receipt .qb-offer-receipt-savings {
-  color: var(--qb-offer-receipt-savings-color, #171717);
-  font-size: var(--qb-offer-receipt-savings-size, 11px);
-  font-weight: var(--qb-offer-receipt-savings-weight, 700);
-}
+.quantity-breaks-app-block .qb-offer-receipt[data-offer-role="bundle"] .qb-product-price { color: var(--qb-offer-receipt-bundle-price-color, var(--qb-variant-price, #6d6d6d)); font-size: var(--qb-offer-receipt-bundle-price-size, var(--qb-variant-price-size, 11px)); font-weight: var(--qb-offer-receipt-bundle-price-weight, var(--qb-variant-price-weight, 700)); }
+.quantity-breaks-app-block .qb-offer-receipt[data-offer-role="bundle"] .qb-product-original { color: var(--qb-offer-receipt-bundle-original-color, var(--qb-variant-original-price, #8a8a8a)); font-size: var(--qb-offer-receipt-bundle-original-size, var(--qb-variant-original-price-size, 11px)); font-weight: var(--qb-offer-receipt-bundle-original-weight, var(--qb-variant-original-price-weight, 600)); }
 .quantity-breaks-app-block .qb-offer-receipt .qb-product-price {
   color: var(--qb-variant-price, #6d6d6d);
   font-size: var(--qb-variant-price-size, 11px);
@@ -338,14 +335,12 @@
 .quantity-breaks-app-block .qb-offer-grid[data-effective-columns="1"] .qb-offer-topline[data-has-savings="true"] .qb-offer-prices b { margin-inline-end: auto; }
 .quantity-breaks-app-block .qb-offer-grid[data-effective-columns="1"] .qb-offer-topline[data-has-savings="false"] .qb-offer-prices { justify-content: flex-end; }
 
-.quantity-breaks-app-block .qb-offer-grid:not([data-effective-columns="1"]) .qb-offer-card[data-offer-role="bundle"] { display: grid; grid-template-columns: minmax(0, 1fr); }
 .quantity-breaks-app-block .qb-offer-grid:not([data-effective-columns="1"]) .qb-offer-product,
 .quantity-breaks-app-block .qb-offer-grid:not([data-effective-columns="1"]) .qb-offer-description { display: contents; }
 .quantity-breaks-app-block .qb-offer-grid:not([data-effective-columns="1"]) .qb-offer-product > .qb-offer-image { order: 0; }
 .quantity-breaks-app-block .qb-offer-grid:not([data-effective-columns="1"]) .qb-offer-description > :not(.qb-offer-variant):not(.qb-offer-variant-field) { order: 0; }
 .quantity-breaks-app-block .qb-offer-grid:not([data-effective-columns="1"]) .qb-offer-variant-field { margin-inline: auto; justify-self: center; align-self: center; }
 
-.quantity-breaks-app-block .qb-offer-grid:not([data-effective-columns="1"]) .qb-offer-card[data-offer-role="bundle"] .qb-offer-product > .qb-offer-image { justify-self: center; }
 
 .quantity-breaks-app-block .qb-offer-heading { display: grid; grid-template-columns: minmax(18px, 1fr) auto minmax(18px, 1fr); align-items: center; gap: 8px; overflow-wrap: anywhere; }
 .quantity-breaks-app-block .qb-offer-heading::before,

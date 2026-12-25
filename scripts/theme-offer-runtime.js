@@ -308,7 +308,7 @@
           const tier=c.unlockTier;
           let topLine;
           if(kind==='bundles') {
-            topLine=element(doc,'div','qb-offer-topline');topLine.dataset.hasSavings=String(c.displaySavings>0);
+            topLine=element(doc,'div','qb-offer-topline');topLine.dataset.hasSavings=String(module.display?.showSavings !== false && c.displaySavings>0);
             const label=element(doc,'label','qb-offer-select');
             const toggle=element(doc,'input');toggle.type='checkbox';toggle.dataset.offerSelect='';toggle.checked=c.included;
             toggle.setAttribute('aria-label',c.product?.title || copy('widget.offer_select','Select'));
@@ -345,7 +345,7 @@
               const prices=element(doc,'div','qb-offer-prices');
               prices.append(element(doc,'b','',moneyMinor(c.original-c.displaySavings,currency,locale)));
               if(c.displaySavings>0){
-                prices.append(element(doc,'span','qb-offer-savings',copy('widget.tier_savings_badge','Save {saving_amount}',{saving_amount:moneyMinor(c.displaySavings,currency,locale)})));
+                if(module.display?.showSavings !== false) prices.append(element(doc,'span','qb-offer-savings',copy('widget.tier_savings_badge','Save {saving_amount}',{saving_amount:moneyMinor(c.displaySavings,currency,locale)})));
                 prices.append(element(doc,'del','',moneyMinor(c.original,currency,locale)));
               }
               topLine.append(prices);

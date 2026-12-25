@@ -218,7 +218,7 @@
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 10px;
+  gap: 5px;
   border: 1px solid var(--offer-border, #dedede);
   border-radius: var(--offer-card-radius, 8px);
   background: var(--offer-background);
@@ -229,7 +229,6 @@
 }
 .included {
   border-color: var(--offer-selected-border, var(--offer-text));
-  box-shadow: inset 0 0 0 1px var(--offer-selected-border, var(--offer-text));
 }
 .productTitle {
   font-size: var(--offer-title-size);

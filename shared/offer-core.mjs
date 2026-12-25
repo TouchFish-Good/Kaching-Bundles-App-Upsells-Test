@@ -17,7 +17,7 @@ function device(columns) {
 }
 function defaultOfferModule(kind) {
   if (!['gifts', 'bundles'].includes(kind)) throw new Error('Unknown offer module kind.');
-  return { version: 1, enabled: false, selectionMode: kind === 'gifts' ? 'all_eligible' : 'single', quantityMode: 'fixed', quotaScope: 'main_product', display: { showImage: true, labelPosition: 'corner', ...(kind === 'gifts' ? { showSavings: true } : {}) }, items: [], style: { desktop: device(3), mobile: device(1) } };
+  return { version: 1, enabled: false, selectionMode: kind === 'gifts' ? 'all_eligible' : 'single', quantityMode: 'fixed', quotaScope: 'main_product', display: { showImage: true, labelPosition: 'corner', showSavings: true }, items: [], style: { desktop: device(3), mobile: device(1) } };
 }
 function normalizeOfferModule(raw, kind) {
   const defaults = defaultOfferModule(kind);

@@ -555,7 +555,7 @@ function device(columns) {
 }
 function defaultOfferModule(kind) {
   if (!['gifts', 'bundles'].includes(kind)) throw new Error('Unknown offer module kind.');
-  return { version: 1, enabled: false, selectionMode: kind === 'gifts' ? 'all_eligible' : 'single', quantityMode: 'fixed', quotaScope: 'main_product', display: { showImage: true, labelPosition: 'corner', ...(kind === 'gifts' ? { showSavings: true } : {}) }, items: [], style: { desktop: device(3), mobile: device(1) } };
+  return { version: 1, enabled: false, selectionMode: kind === 'gifts' ? 'all_eligible' : 'single', quantityMode: 'fixed', quotaScope: 'main_product', display: { showImage: true, labelPosition: 'corner', showSavings: true }, items: [], style: { desktop: device(3), mobile: device(1) } };
 }
 function normalizeOfferModule(raw, kind) {
   const defaults = defaultOfferModule(kind);
@@ -1100,7 +1100,7 @@ return exports; })();
           const tier=c.unlockTier;
           let topLine;
           if(kind==='bundles') {
-            topLine=element(doc,'div','qb-offer-topline');topLine.dataset.hasSavings=String(c.displaySavings>0);
+            topLine=element(doc,'div','qb-offer-topline');topLine.dataset.hasSavings=String(module.display?.showSavings !== false && c.displaySavings>0);
             const label=element(doc,'label','qb-offer-select');
             const toggle=element(doc,'input');toggle.type='checkbox';toggle.dataset.offerSelect='';toggle.checked=c.included;
             toggle.setAttribute('aria-label',c.product?.title || copy('widget.offer_select','Select'));
@@ -1137,7 +1137,7 @@ return exports; })();
               const prices=element(doc,'div','qb-offer-prices');
               prices.append(element(doc,'b','',moneyMinor(c.original-c.displaySavings,currency,locale)));
               if(c.displaySavings>0){
-                prices.append(element(doc,'span','qb-offer-savings',copy('widget.tier_savings_badge','Save {saving_amount}',{saving_amount:moneyMinor(c.displaySavings,currency,locale)})));
+                if(module.display?.showSavings !== false) prices.append(element(doc,'span','qb-offer-savings',copy('widget.tier_savings_badge','Save {saving_amount}',{saving_amount:moneyMinor(c.displaySavings,currency,locale)})));
                 prices.append(element(doc,'del','',moneyMinor(c.original,currency,locale)));
               }
               topLine.append(prices);
@@ -1519,6 +1519,13 @@ return exports; })();
         const roleLabel=copy(line.role==='gift'?'widget.gifts.cart_label':'widget.bundles.cart_label',line.role==='gift'?'🎁 {product_title} {variant_name}':'Bundled products · {product_title} · {variant_name}');
         row.append(element(doc,'span','',`${OfferCore.formatOfferReceiptName(roleLabel,line.title,line.variantTitle)}${line.role==='gift'?'':` × ${line.quantity}`}`));
         if(line.role!=='gift') {
+          const bundleDevice=campaign.bundles?.style?.[mediaQuery.matches?'mobile':'desktop'];
+          row.style.setProperty('--qb-offer-receipt-bundle-price-color',bundleDevice?.colors?.price || '#171717');
+          row.style.setProperty('--qb-offer-receipt-bundle-price-size',`${bundleDevice?.typography?.price?.sizePx || 14}px`);
+          row.style.setProperty('--qb-offer-receipt-bundle-price-weight',String(bundleDevice?.typography?.price?.weight || 600));
+          row.style.setProperty('--qb-offer-receipt-bundle-original-color',bundleDevice?.colors?.comparePrice || '#777777');
+          row.style.setProperty('--qb-offer-receipt-bundle-original-size',`${bundleDevice?.typography?.comparePrice?.sizePx || 12}px`);
+          row.style.setProperty('--qb-offer-receipt-bundle-original-weight',String(bundleDevice?.typography?.comparePrice?.weight || 400));
           const prices=element(doc,'span','qb-product-prices');
           prices.append(element(doc,'b','qb-product-price',moneyMinor(line.discountedMinor,currency,locale)));
           if(line.priceMinor>line.discountedMinor)prices.append(element(doc,'del','qb-product-original',moneyMinor(line.priceMinor,currency,locale)));

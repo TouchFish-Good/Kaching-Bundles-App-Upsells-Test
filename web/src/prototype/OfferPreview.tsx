@@ -306,6 +306,7 @@ const OfferCard = memo(function OfferCard({card, group, inline, selection, colum
             ) : undefined;
             const displayedSavings = card.eligible ? card.savings : card.potentialSavings;
             const showImage = group.module.display?.showImage ?? card.rule.showImage;
+            const showSavings = group.module.display?.showSavings !== false;
             const labelPosition = inline ? "below_title" : group.module.display?.labelPosition ?? card.rule.labelPosition;
             const image = card.selected[0]?.imageUrl || card.product?.imageUrl;
             const bundle = group.kind === "bundles";
@@ -373,7 +374,7 @@ const OfferCard = memo(function OfferCard({card, group, inline, selection, colum
                 {label && labelPosition === "corner" && (
                   <span className={styles.badge}>{labelContent}</span>
                 )}
-                {bundle && <div className={styles.bundlePriceRow} data-offer-price-row data-has-savings={displayedSavings > 0}>
+                {bundle && <div className={styles.bundlePriceRow} data-offer-price-row data-has-savings={showSavings && displayedSavings > 0}>
                   {cardChoice && <input
                     className={styles.bundleChoice}
                     data-visually-hidden={cardChoice}
@@ -390,7 +391,7 @@ const OfferCard = memo(function OfferCard({card, group, inline, selection, colum
                   />}
                   {card.ready && <>
                     <span className={styles.price} data-offer-discounted>{formatMinorMoney(card.original - displayedSavings, currencyCode, locale)}</span>
-                    {displayedSavings > 0 && <span data-offer-savings className={styles.savings}>{renderStorefrontCopy("widget.tier_savings_badge", translations, { saving_amount: formatMinorMoney(displayedSavings, currencyCode, locale) })}</span>}
+                    {showSavings && displayedSavings > 0 && <span data-offer-savings className={styles.savings}>{renderStorefrontCopy("widget.tier_savings_badge", translations, { saving_amount: formatMinorMoney(displayedSavings, currencyCode, locale) })}</span>}
                     {displayedSavings > 0 && <del className={styles.comparePrice}>{formatMinorMoney(card.original, currencyCode, locale)}</del>}
                   </>}
                 </div>}
@@ -490,8 +491,8 @@ export function OfferReceipt({
                   )}{group.kind === 'bundles' ? ` × ${[...variants.values()].reduce((sum, v) => sum + v.quantity, 0)}` : ''}
                 </span>
                 {group.kind === 'bundles' ? <b className={styles.receiptPrices} data-offer-receipt-amount>
-                  <strong data-offer-receipt-sale className={tierStyles.summarySalePrice} style={{ color: group.module.style[device].colors?.receiptSavings ?? '#171717' }}>{formatMinorMoney(card.original - card.savings, currencyCode, locale)}</strong>
-                  {card.savings > 0 && <del data-offer-receipt-original className={tierStyles.summaryOriginalPrice}>{formatMinorMoney(card.original, currencyCode, locale)}</del>}
+                  <strong data-offer-receipt-sale className={tierStyles.summarySalePrice} style={{ color: group.module.style[device].colors?.price ?? '#171717', fontSize: `${group.module.style[device].typography?.price?.sizePx ?? 14}px`, fontWeight: group.module.style[device].typography?.price?.weight ?? 600 }}>{formatMinorMoney(card.original - card.savings, currencyCode, locale)}</strong>
+                  {card.savings > 0 && <del data-offer-receipt-original className={tierStyles.summaryOriginalPrice} style={{ color: group.module.style[device].colors?.comparePrice ?? '#777777', fontSize: `${group.module.style[device].typography?.comparePrice?.sizePx ?? 12}px`, fontWeight: group.module.style[device].typography?.comparePrice?.weight ?? 400 }}>{formatMinorMoney(card.original, currencyCode, locale)}</del>}
                 </b> : null}
               </div>
             );
