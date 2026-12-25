@@ -1,0 +1,160 @@
+{
+  "react": {
+    "bundleReceipt": {
+      "background": "rgba(0, 0, 0, 0)",
+      "border": "rgb(0, 136, 119)",
+      "color": "rgb(0, 136, 119)",
+      "size": "19px",
+      "weight": "500"
+    },
+    "bundleReceiptOriginal": {
+      "background": "rgba(0, 0, 0, 0)",
+      "border": "rgb(57, 91, 113)",
+      "color": "rgb(57, 91, 113)",
+      "size": "25px",
+      "weight": "700"
+    },
+    "bundleReceiptSale": {
+      "background": "rgba(0, 0, 0, 0)",
+      "border": "rgb(133, 35, 105)",
+      "color": "rgb(133, 35, 105)",
+      "size": "24px",
+      "weight": "600"
+    },
+    "bundleTitle": {
+      "background": "rgba(0, 0, 0, 0)",
+      "border": "rgb(35, 86, 52)",
+      "color": "rgb(35, 86, 52)",
+      "size": "22px",
+      "weight": "400"
+    },
+    "bundleVariant": {
+      "background": "rgb(255, 242, 174)",
+      "border": "rgb(204, 17, 119)",
+      "color": "rgb(97, 62, 141)",
+      "size": "27px",
+      "weight": "400"
+    },
+    "giftReceipt": {
+      "background": "rgba(0, 0, 0, 0)",
+      "border": "rgb(0, 136, 119)",
+      "color": "rgb(0, 136, 119)",
+      "size": "19px",
+      "weight": "500"
+    },
+    "giftTitle": {
+      "background": "rgba(0, 0, 0, 0)",
+      "border": "rgb(35, 86, 52)",
+      "color": "rgb(35, 86, 52)",
+      "size": "22px",
+      "weight": "400"
+    },
+    "giftVariant": {
+      "background": "rgb(255, 242, 174)",
+      "border": "rgb(204, 17, 119)",
+      "color": "rgb(97, 62, 141)",
+      "size": "27px",
+      "weight": "400"
+    },
+    "heading": {
+      "background": "rgba(0, 0, 0, 0)",
+      "border": "rgb(18, 52, 86)",
+      "color": "rgb(18, 52, 86)",
+      "size": "21px",
+      "weight": "300"
+    },
+    "sale": {
+      "background": "rgba(0, 0, 0, 0)",
+      "border": "rgb(133, 35, 105)",
+      "color": "rgb(133, 35, 105)",
+      "size": "24px",
+      "weight": "600"
+    },
+    "savings": {
+      "background": "rgba(0, 0, 0, 0)",
+      "border": "rgb(138, 71, 18)",
+      "color": "rgb(138, 71, 18)",
+      "size": "26px",
+      "weight": "300"
+    }
+  },
+  "native3": {
+    "bundleReceipt": {
+      "background": "rgba(0, 0, 0, 0)",
+      "border": "rgb(0, 136, 119)",
+      "color": "rgb(0, 136, 119)",
+      "size": "19px",
+      "weight": "500"
+    },
+    "bundleReceiptOriginal": {
+      "background": "rgba(0, 0, 0, 0)",
+      "border": "rgb(57, 91, 113)",
+      "color": "rgb(57, 91, 113)",
+      "size": "25px",
+      "weight": "700"
+    },
+    "bundleReceiptSale": {
+      "background": "rgba(0, 0, 0, 0)",
+      "border": "rgb(133, 35, 105)",
+      "color": "rgb(133, 35, 105)",
+      "size": "24px",
+      "weight": "600"
+    },
+    "bundleTitle": {
+      "background": "rgba(0, 0, 0, 0)",
+      "border": "rgb(35, 86, 52)",
+      "color": "rgb(35, 86, 52)",
+      "size": "22px",
+      "weight": "400"
+    },
+    "bundleVariant": {
+      "background": "rgb(255, 242, 174)",
+      "border": "rgb(204, 17, 119)",
+      "color": "rgb(97, 62, 141)",
+      "size": "27px",
+      "weight": "400"
+    },
+    "giftReceipt": {
+      "background": "rgba(0, 0, 0, 0)",
+      "border": "rgb(0, 136, 119)",
+      "color": "rgb(0, 136, 119)",
+      "size": "19px",
+      "weight": "500"
+    },
+    "giftTitle": {
+      "background": "rgba(0, 0, 0, 0)",
+      "border": "rgb(35, 86, 52)",
+      "color": "rgb(35, 86, 52)",
+      "size": "22px",
+      "weight": "400"
+    },
+    "giftVariant": {
+      "background": "rgb(255, 242, 174)",
+      "border": "rgb(204, 17, 119)",
+      "color": "rgb(97, 62, 141)",
+      "size": "27px",
+      "weight": "400"
+    },
+    "heading": {
+      "background": "rgba(0, 0, 0, 0)",
+      "border": "rgb(18, 52, 86)",
+      "color": "rgb(18, 52, 86)",
+      "size": "21px",
+      "weight": "300"
+    },
+    "sale": {
+      "background": "rgba(0, 0, 0, 0)",
+      "border": "rgb(133, 35, 105)",
+      "color": "rgb(133, 35, 105)",
+      "size": "24px",
+      "weight": "600"
+    },
+    "savings": {
+      "background": "rgba(0, 0, 0, 0)",
+      "border": "rgb(138, 71, 18)",
+      "color": "rgb(138, 71, 18)",
+      "size": "26px",
+      "weight": "300"
+    }
+  }
+}

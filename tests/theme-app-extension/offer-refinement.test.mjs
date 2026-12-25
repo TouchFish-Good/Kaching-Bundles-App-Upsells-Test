@@ -92,7 +92,7 @@ test('offer price, variant and border presentation tokens follow the active devi
 test('omitted presentation fields render the defaults advertised by the editor',async()=>{
  const h=setupOffers();await h.theme.mountBlock(h.block);
  const style=h.block.querySelector('[data-offer-module="bundles"]').style;
- for(const [key,value] of Object.entries({'card-radius':'8px','price-size':'14px','comparePrice-size':'12px','comparePrice-color':'#777777','comparePrice-weight':'400','variant-weight':'400','savings-weight':'400'}))assert.equal(style.getPropertyValue('--qb-offer-'+key),value,key);
+ for(const [key,value] of Object.entries({'card-radius':'8px','price-size':'14px','comparePrice-size':'12px','comparePrice-color':'#777777','comparePrice-weight':'400','variant-weight':'var(--qb-variant-value-weight, 700)','savings-weight':'400'}))assert.equal(style.getPropertyValue('--qb-offer-'+key),value,key);
 });
 
 test('discount and bundle sources are merchant-only text without requiring a shop handle',()=>{

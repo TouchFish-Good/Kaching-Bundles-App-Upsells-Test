@@ -23,9 +23,10 @@ const baseFonts = [
   { key: 'badge', label: 'styleTypebadge', sizePx: 11, weight: 600 },
 ] as const;
 
-export function OfferStyleEditor({ value, onChange, locale, kind = 'bundles', showCartVariantDetails = true, showImage = true }: {
+export function OfferStyleEditor({ value, onChange, locale, kind = 'bundles', showCartVariantDetails = true, showImage = true, showSavings = true }: {
   showCartVariantDetails?: boolean;
   showImage?: boolean;
+  showSavings?: boolean;
   kind?: OfferModuleKind; value: OfferDeviceStyle; onChange: (value: OfferDeviceStyle) => void; locale: string;
 }) {
   const colorFields = [...baseColorFields,
@@ -61,7 +62,7 @@ export function OfferStyleEditor({ value, onChange, locale, kind = 'bundles', sh
   const changeLayout = (patch: Partial<OfferLayout>) => onChange({ ...value, layout: { ...value.layout, ...patch } });
   const isStyleVisible = ({ key }: { key: string }) =>
     !(tieredGift && ['sectionTitle', 'border', 'selectedBorder'].includes(key)) &&
-    (key !== 'savings' || value.display?.showSavings !== false);
+    (key !== 'savings' || showSavings);
   const visibleFonts = fonts.filter(isStyleVisible);
   return <div className={`${styles.campaignStyleEditor} ${local.editor}`}>
     <fieldset className={styles.styleGroup}>

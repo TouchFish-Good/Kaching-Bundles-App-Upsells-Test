@@ -1,0 +1,34 @@
+{
+  "react": {
+    "actualGap": 5,
+    "box": {
+      "height": 16,
+      "width": 189,
+      "x": 143.5,
+      "y": 1193.078125
+    },
+    "gap": "5px",
+    "groupTag": "DIV",
+    "justify": "space-between",
+    "originalSeparate": true,
+    "overflow": false,
+    "rightAligned": true,
+    "sameGroup": true
+  },
+  "native": {
+    "actualGap": 5,
+    "box": {
+      "height": 20.390625,
+      "width": 194,
+      "x": 141,
+      "y": 1309.03125
+    },
+    "gap": "5px",
+    "groupTag": "DIV",
+    "justify": "space-between",
+    "originalSeparate": true,
+    "overflow": false,
+    "rightAligned": true,
+    "sameGroup": true
+  }
+}

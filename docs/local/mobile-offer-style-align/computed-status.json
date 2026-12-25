@@ -1,0 +1,20 @@
+{
+  "react": {
+    "status": {
+      "background": "rgba(0, 0, 0, 0)",
+      "border": "rgb(56, 111, 137)",
+      "color": "rgb(56, 111, 137)",
+      "size": "17px",
+      "weight": "600"
+    }
+  },
+  "native": {
+    "status": {
+      "background": "rgba(0, 0, 0, 0)",
+      "border": "rgb(56, 111, 137)",
+      "color": "rgb(56, 111, 137)",
+      "size": "17px",
+      "weight": "600"
+    }
+  }
+}

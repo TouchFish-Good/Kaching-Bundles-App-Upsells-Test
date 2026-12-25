@@ -559,6 +559,7 @@ export function OfferModulePanel({
               locale={locale}
               value={value.style[device]}
               showImage={value.display?.showImage !== false}
+              showSavings={value.display?.showSavings !== false}
               onChange={(s) =>
                 onChange({ ...value, style: { ...value.style, [device]: s }, ...(kind === "gifts" && s.layout.cardLayout === "tiered" ? { display: { showImage: true, ...value.display, labelPosition: "below_title" } } : {}) })
               }

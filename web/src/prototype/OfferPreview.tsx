@@ -169,10 +169,14 @@ function OfferGroup({
     "--offer-card-radius": `${style.card?.radiusPx ?? 8}px`,
     "--offer-border": style.colors?.border ?? "#dedede",
     "--offer-selected-border": style.colors?.selectedBorder ?? style.colors?.text ?? "#171717",
-    ...Object.fromEntries(["price", "comparePrice", "savings", "variant"].flatMap(key => {
+    ...Object.fromEntries(["price", "comparePrice", "savings"].flatMap(key => {
       const name = key === "comparePrice" ? "compare-price" : key;
-      return [[`--offer-${name}-color`, style.colors?.[key] ?? (key === "comparePrice" ? "#777777" : style.colors?.text ?? "#171717")], [`--offer-${name}-size`, `${style.typography?.[key]?.sizePx ?? (key === "price" ? 14 : key === "variant" ? 13 : 12)}px`], [`--offer-${name}-weight`, style.typography?.[key]?.weight ?? (key === "price" ? 600 : 400)]];
+      return [[`--offer-${name}-color`, style.colors?.[key] ?? (key === "comparePrice" ? "#777777" : style.colors?.text ?? "#171717")], [`--offer-${name}-size`, `${style.typography?.[key]?.sizePx ?? (key === "price" ? 14 : 12)}px`], [`--offer-${name}-weight`, style.typography?.[key]?.weight ?? (key === "price" ? 600 : 400)]];
     })),
+    // Bundle selectors inherit the main selector unless an older activity saved an override.
+    "--offer-variant-color": style.colors?.variant ?? style.colors?.text ?? (group.kind === "bundles" ? "var(--variant-value-color, #262626)" : "#171717"),
+    "--offer-variant-size": style.typography?.variant?.sizePx !== undefined ? `${style.typography.variant.sizePx}px` : group.kind === "bundles" ? "var(--variant-value-size, 12px)" : "13px",
+    "--offer-variant-weight": style.typography?.variant?.weight ?? (group.kind === "bundles" ? "var(--variant-value-weight, 700)" : 400),
     "--offer-locked-background": style.colors?.lockedBackground ?? "#eeeeee80",
     "--offer-locked-text": style.colors?.lockedText ?? "#667085",
     "--offer-locked-icon": style.colors?.lockedIcon ?? "#667085",
@@ -353,8 +357,10 @@ const OfferCard = memo(function OfferCard({card, group, inline, selection, colum
                     }}
                   />}
                   {card.ready && <>
-                    <span className={styles.price} data-offer-discounted>{formatMinorMoney(card.original - displayedSavings, currencyCode, locale)}</span>
-                    {showSavings && displayedSavings > 0 && <span data-offer-savings className={styles.savings}>{renderStorefrontCopy("widget.tier_savings_badge", translations, { saving_amount: formatMinorMoney(displayedSavings, currencyCode, locale) })}</span>}
+                    <div className={styles.bundleCurrentPrices}>
+                      <span className={styles.price} data-offer-discounted>{formatMinorMoney(card.original - displayedSavings, currencyCode, locale)}</span>
+                      {showSavings && displayedSavings > 0 && <span data-offer-savings className={styles.savings}>{renderStorefrontCopy("widget.tier_savings_badge", translations, { saving_amount: formatMinorMoney(displayedSavings, currencyCode, locale) })}</span>}
+                    </div>
                     {displayedSavings > 0 && <del className={styles.comparePrice}>{formatMinorMoney(card.original, currencyCode, locale)}</del>}
                   </>}
                 </div>);
@@ -493,7 +499,7 @@ export function OfferReceipt({
                   )}{group.kind === 'bundles' ? ` × ${[...variants.values()].reduce((sum, v) => sum + v.quantity, 0)}` : ''}
                 </span>
                 {group.kind === 'bundles' ? <b className={styles.receiptPrices} data-offer-receipt-amount>
-                  <strong data-offer-receipt-sale className={tierStyles.summarySalePrice} style={{ color: group.module.style[device].colors?.price ?? '#171717', fontSize: `${group.module.style[device].typography?.price?.sizePx ?? 14}px`, fontWeight: group.module.style[device].typography?.price?.weight ?? 600 }}>{formatMinorMoney(card.original - card.savings, currencyCode, locale)}</strong>
+                  <strong data-offer-receipt-sale className={tierStyles.summarySalePrice} style={{ color: group.module.style[device].colors?.price ?? group.module.style[device].colors?.text ?? '#171717', fontSize: `${group.module.style[device].typography?.price?.sizePx ?? 14}px`, fontWeight: group.module.style[device].typography?.price?.weight ?? 600 }}>{formatMinorMoney(card.original - card.savings, currencyCode, locale)}</strong>
                   {card.savings > 0 && <del data-offer-receipt-original className={tierStyles.summaryOriginalPrice} style={{ color: group.module.style[device].colors?.comparePrice ?? '#777777', fontSize: `${group.module.style[device].typography?.comparePrice?.sizePx ?? 12}px`, fontWeight: group.module.style[device].typography?.comparePrice?.weight ?? 400 }}>{formatMinorMoney(card.original, currencyCode, locale)}</del>}
                 </b> : null}
               </div>

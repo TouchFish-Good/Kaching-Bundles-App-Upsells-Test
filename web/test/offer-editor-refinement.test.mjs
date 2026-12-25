@@ -139,3 +139,23 @@ test('merchant variant labels mark only confirmed sold out variants and remain s
   const checkbox=labels[0].querySelector('input');assert.equal(checkbox.disabled,false);await click(checkbox);assert.deepEqual(selected,['v0']);
  }
 }));
+
+test('bundle savings toggle hides both color and typography controls and restores saved device values', () => harness(async ({ vite, render, click }) => {
+  const { OfferModulePanel } = await vite.ssrLoadModule('/src/prototype/OfferModulePanel.tsx');
+  let current = populated('bundles');
+  current.style.mobile.colors = { savings: '#123456' };
+  current.style.mobile.typography = { savings: { sizePx: 23, weight: 500 } };
+  function Form() { const [value, setValue] = React.useState(current); current = value; return React.createElement(OfferModulePanel, { ...panelProps('bundles', value, setValue), device: 'mobile' }); }
+  await render(Form, {}); await click(document.querySelector('[aria-expanded]')); await settle();
+  const toggle = () => document.querySelector('[data-offer-show-savings]');
+  assert.equal(toggle().checked, true); await click(toggle());
+  await click(document.querySelector('[id$="style-tab"]'));
+  assert.equal(document.querySelector('[data-offer-font="savings"]'), null);
+  assert.equal(document.querySelector('[aria-label="预计节省金额 color"]'), null);
+  await click(document.querySelector('[id$="settings-tab"]'));
+  await click(toggle()); await click(document.querySelector('[id$="style-tab"]'));
+  assert.equal(document.querySelector('[data-offer-font="savings"] input').value, '23');
+  assert.ok(document.querySelector('[aria-label="预计节省金额 color"]'));
+  assert.equal(current.style.mobile.colors.savings, '#123456');
+  assert.equal(current.style.mobile.typography.savings.weight, 500);
+}));

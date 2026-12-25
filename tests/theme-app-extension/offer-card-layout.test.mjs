@@ -14,7 +14,9 @@ test('single column orders bundle title, below-title badge, prices and variants 
  const description=c.querySelector('.qb-offer-description');
  assert.equal(top.parentNode,description);
  assert.deepEqual([...description.children].map(n=>n.className),['qb-offer-title','qb-badge qb-offer-label-below','qb-offer-topline','qb-offer-variant-field']);
- assert.deepEqual([...top.querySelector('.qb-offer-prices').children].map(n=>n.tagName),['B','SPAN','DEL']);
+ const prices=top.querySelector('.qb-offer-prices');
+ assert.deepEqual([...prices.children].map(n=>n.tagName),['DIV','DEL']);
+ assert.deepEqual([...prices.firstElementChild.children].map(n=>n.tagName),['B','SPAN']);
  assert.equal(c.querySelector('select').parentNode.className,'qb-offer-variant-field');
  assert.ok(c.querySelector('.qb-offer-description').contains(c.querySelector('select')));
  assert.equal(c.getAttribute('role'),'checkbox');assert.equal(Boolean(c.querySelector('.qb-offer-select')),false);
