@@ -50,7 +50,8 @@ export async function verifiedOfferReferences(session: AuthContext, selections: 
       }
       if (!selected.variantIds.every(id => variants.has(id))) throw new OfferIndexError('Configured variant ownership is unverified.');
       const productVariants = product.variants;
-      const optionNames = Array.isArray(product.options) ? product.options.flatMap(option => object(option) && typeof option.name === 'string' ? [option.name] : []) : [];
+      const optionNames = Array.isArray(product.options) ? product.options.flatMap(option =>
+          typeof option === 'string' ? [option] : object(option) && typeof option.name === 'string' ? [option.name] : []) : [];
       refs.set(product.id, { id: product.id, handle: product.handle, variantIds: selected.variantIds,
         ...(typeof product.status === 'string' ? { status: product.status } : {}),
         title: typeof product.title === 'string' ? product.title : product.handle,
@@ -58,12 +59,14 @@ export async function verifiedOfferReferences(session: AuthContext, selections: 
         optionNames,
         variants: selected.variantIds.map(id => {
           const variant = productVariants.find(item => object(item) && item.id === id) as Record<string, unknown>;
-          const values = Array.isArray(variant.options) && variant.options.length
-            ? variant.options.flatMap(option => object(option) && typeof option.value === 'string' ? [option.value] : [])
-            : [variant.option1, variant.option2, variant.option3, variant.option4, variant.option5].filter((value): value is string => typeof value === 'string' && Boolean(value));
+          const nestedValues = Array.isArray(variant.options) ? variant.options.flatMap(option =>
+            object(option) && typeof option.value === 'string' ? [option.value] : typeof option === 'string' ? [option] : []) : [];
+          const legacyValues = [variant.option1, variant.option2, variant.option3, variant.option4, variant.option5]
+            .filter((value): value is string => typeof value === 'string' && Boolean(value));
+          const values = nestedValues.length ? nestedValues : legacyValues;
           return { id, catalogCompareAtPrice: variant.compare_at_price, title: typeof variant.title === 'string' ? variant.title : values.join(' / ') || id,
             imageUrl: object(variant.image) && typeof variant.image.src === 'string' && variant.image.src.startsWith('https://') ? variant.image.src : null,
-            options: values.flatMap((value, index) => optionNames[index] ? [{ name: optionNames[index], value }] : []),
+            options: values.map((value, index) => ({ name: optionNames[index] ?? `Option ${index + 1}`, value })),
           };
         }),
       });

@@ -3,7 +3,7 @@ import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import { applyMigrations } from '../src/db/migrate';
 import { D1CampaignRepository } from '../src/db/campaigns';
 import { D1SessionStore } from '../src/db/sessions';
-import { campaignRepository, buildOfferIndex, writeOfferIndex } from '../src/services/offer-index';
+import { campaignRepository, buildOfferIndex, writeOfferIndex, verifiedOfferReferences } from '../src/services/offer-index';
 import { offerConfigDigest } from '../src/services/offer-config';
 import { offerDraft } from './helpers/offers';
 import type { Env } from '../src/env';
@@ -17,6 +17,24 @@ function upstream(){return vi.fn(async (url:RequestInfo|URL,init?:RequestInit)=>
  if(init?.method==='POST'||init?.method==='PUT'){const body=JSON.parse(String(init.body));stored={id:'900719925474099312399',namespace:'qb_test_offers',key:'catalog_v1',owner_resource:'shop',type:'json',...body.metafield};return Response.json({metafield:stored});}
  return Response.json({metafields:stored?[stored]:[]});
 });}
+
+it('normalizes product option names and variant values from both API shapes',async()=>{
+ const product={id:'gift-product',handle:'gift',title:'Gift',options:['Color','Size'],variants:[
+  {id:'v-black',product_id:'gift-product',title:'Default Title',options:[],option1:'Black',option2:'XL'},
+  {id:'v-white',product_id:'gift-product',title:'Default Title',options:['White','L']},
+ ]};
+ vi.stubGlobal('fetch',vi.fn(async()=>Response.json({products:[product]})));
+ const refs=await verifiedOfferReferences(session,[{productId:'gift-product',variantIds:['v-black','v-white']}]);
+ expect(refs[0].optionNames).toEqual(['Color','Size']);
+ expect(refs[0].variants.map(v=>({title:v.title,options:v.options}))).toEqual([
+  {title:'Default Title',options:[{name:'Color',value:'Black'},{name:'Size',value:'XL'}]},
+  {title:'Default Title',options:[{name:'Color',value:'White'},{name:'Size',value:'L'}]},
+ ]);
+ const unnamed={id:'unnamed',handle:'unnamed',title:'Unnamed',variants:[{id:'v-unnamed',product_id:'unnamed',title:'Default Title',option1:'Red',option2:'M'}]};
+ vi.stubGlobal('fetch',vi.fn(async()=>Response.json({products:[unnamed]})));
+ const unnamedRefs=await verifiedOfferReferences(session,[{productId:'unnamed',variantIds:['v-unnamed']}]);
+ expect(unnamedRefs[0].variants[0].options).toEqual([{name:'Option 1',value:'Red'},{name:'Option 2',value:'M'}]);
+});
 beforeEach(async()=>{await applyMigrations(bindings.DB);stored=undefined;await bindings.DB.batch(['quantity_breaks_campaigns','quantity_breaks_publications','quantity_breaks_shop_locks','quantity_breaks_staged_updates'].map(table=>bindings.DB.prepare(`DELETE FROM ${table}`)));await new D1SessionStore(bindings.DB,bindings.TOKEN_ENCRYPTION_KEY).upsert({...session,storeId:'900001',refreshToken:'test-only-refresh',expiresAt:'2099-01-01T00:00:00Z',installed:true});});
 afterEach(()=>vi.unstubAllGlobals());
 it('digest ignores lifecycle/style/title but detects exact whitelist and scope changes',async()=>{
