@@ -1,4 +1,4 @@
-import type { StorefrontTranslations } from './storefront-copy';
+import { storefrontCopy, type StorefrontTranslations } from './storefront-copy';
 import type { StoreLanguages } from './store-languages';
 import { initialTranslationDraft } from './storefront-translation-defaults';
 
@@ -12,6 +12,15 @@ const languagesStorageKey = (shopId: string) => `quantity-breaks:translation-lan
 export function createTranslationDraft(locale: string, saved: StorefrontTranslations): TranslationDraft {
   const initial = initialTranslationDraft(locale, saved);
   return { saved: initial, draft: { ...initial } };
+}
+
+// Only acknowledge fields that have not changed since this request started.
+export function finishTranslationSave(locale: string, submitted: StorefrontTranslations, current: StorefrontTranslations, response: StorefrontTranslations): TranslationDraft {
+  const next = createTranslationDraft(locale, response);
+  for (const { key } of storefrontCopy) {
+    if (current[key] !== submitted[key]) next.draft[key] = current[key];
+  }
+  return next;
 }
 
 export function restoreTranslationDrafts(shopId: string, storage: Pick<Storage, 'getItem'>): TranslationDrafts {

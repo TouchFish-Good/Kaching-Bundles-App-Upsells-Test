@@ -193,8 +193,8 @@ test('unchanged default desktop and mobile configuration renders a usable widget
       assert.equal(block.hasAttribute('hidden'), false);
       assert.equal(block.querySelectorAll('.qb-tier').length, 2);
       assert.equal(block.querySelector('[data-add-bundle]').disabled, false);
-      assert.equal(block.style.getPropertyValue('--qb-desktop-card-gap'), '8px');
-      assert.equal(block.style.getPropertyValue('--qb-mobile-card-gap'), '8px');
+      assert.equal(block.style.getPropertyValue('--qb-desktop-card-gap'), '10px');
+      assert.equal(block.style.getPropertyValue('--qb-mobile-card-gap'), '10px');
     }
   } finally { await vite.close(); }
 });

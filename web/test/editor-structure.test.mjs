@@ -62,7 +62,7 @@ test('mixed market modes preserve editable combination settings, scoped notices 
     const [payload, intent] = saved[0];
     assert.equal(intent, 'update');
     assert.deepEqual([payload.combineProduct, payload.combineOrder, payload.combineShipping], [true, true, true]);
-    const summary = [...document.querySelectorAll('dt')].find((node) => node.textContent === 'Combination').nextElementSibling;
+    const summary = [...document.querySelectorAll('dt')].find((node) => node.textContent === 'Combine with store discounts').nextElementSibling;
     assert.deepEqual([...summary.querySelectorAll('span')].map((node) => node.textContent), ['Product discounts', 'Order discounts', 'Shipping discounts']);
   } finally {
     if (root) await act(async () => root.unmount());
@@ -102,7 +102,7 @@ test("campaign editor follows the reference section order with per-tier controls
     assert.doesNotMatch(html, /lucide-badge-percent/);
     assert.match(html, /Layout/);
     assert.match(html, /Card spacing/);
-    assert.match(html, /Image size/);
+    assert.doesNotMatch(html, /Image size|Image radius/);
     for (const token of ['{discount_text}', '{saving_amount}', '{discount_value}']) assert.match(html, new RegExp(`data-tier-label-token="${token.replace(/[{}]/g, '\\$&')}"`));
     assert.doesNotMatch(html, /Allow mixed variants/);
     assert.doesNotMatch(html, /Show stock status/);
@@ -190,10 +190,13 @@ test('campaign editor separates the internal and checkout discount names and ren
   const css = await readFile(new URL('../src/pages/quantity-breaks.module.css', import.meta.url), 'utf8');
   assert.match(source, /id="campaign-name"[\s\S]*id="campaign-discount-name"/);
   assert.match(source, /checkCampaignCoverage\(/);
-  assert.match(source, /if \(kind === 'collections'\)[\s\S]*?loadSelectedCollectionProducts[\s\S]*?checkCampaignCoverage\(\{[\s\S]*?kind: 'collections'[\s\S]*?collectionIds: ids/);
+  assert.match(source, /const coverageCandidate:[\s\S]*?kind: 'collections', collectionIds: selectedCollectionIds/);
+  assert.match(source, /if \(kind === 'collections'\)[\s\S]*?loadSelectedCollectionProducts\(fetcher, ids, controller\.signal\)[\s\S]*?findCollectionPriorityNotices[\s\S]*?checkCampaignCoverage\(coverageCandidate, fetcher, controller\.signal\)/);
   assert.match(source, /key=\{`\$\{conflict\.campaignId\}:\$\{conflict\.itemId\}`\}/);
-  assert.match(source, /<thead>[\s\S]*conflictActivityName[\s\S]*conflictDiscountName[\s\S]*coverageConflicts\.every\(\(conflict\) => conflict\.type === 'collections'\) \? 'conflictCollectionName' : 'conflictProductName'/);
-  assert.match(css, /\.overlapClear\.overlapConflict\s*\{[^}]*background:#fff3f0/);
+  assert.match(source, /<thead>[\s\S]*conflictActivityName[\s\S]*conflictDiscountName[\s\S]*rows\.every\(\(conflict\) => conflict\.type === 'collections'\) \? 'conflictCollectionName' : 'conflictProductName'/);
+  assert.match(source, /priorityNotices\.length > 0 && <div className=[^\n]*styles\.collectionPriorityGuard[^\n]*priorityTable\(priorityNotices\)/);
+  assert.match(css, /\.overlapClear\.overlapConflict\s*\{[^}]*background:linear-gradient\(180deg, #ffa7b8,#fff 43%\)/);
+  assert.match(css, /\.collectionPriorityGuard \.coverageConflictTable td\s*\{[^}]*color:#000/);
   assert.match(css, /\.coverageConflictTable\s*\{[^}]*overflow-x:auto/);
 });
 
@@ -269,8 +272,13 @@ test('coverage check stays beside the product scope heading outside collapsible 
   try {
     const { CampaignEditor } = await vite.ssrLoadModule('/src/prototype/CampaignEditor.tsx');
     const html = renderToStaticMarkup(React.createElement(CampaignEditor, { campaign: null, campaigns: [], onCancel: () => {}, onSave: async () => {}, notify: () => {} }));
-    assert.match(html, /<summary>[\s\S]*?Product scope<\/span><\/summary>[\s\S]*?<\/details><div[^>]*><button[^>]*>Check campaign coverage<\/button>/);
-    assert.equal((html.match(/Check campaign coverage<\/button>/g) ?? []).length, 1);
+    const document = new JSDOM(html).window.document;
+    const buttons = document.querySelectorAll('button[data-coverage-state]');
+    assert.equal(buttons.length, 1);
+    assert.equal(buttons[0].closest('summary').querySelector('span').textContent, 'Product scope');
+    assert.equal(buttons[0].dataset.coverageState, 'idle');
+    assert.equal(buttons[0].getAttribute('aria-busy'), 'false');
+    assert.equal(buttons[0].textContent, 'Check campaign coverage');
   } finally { await vite.close(); }
 });
 
@@ -297,7 +305,7 @@ test("mobile rule summary stays after the campaign editor and live preview", asy
   assert.match(css, /\.referenceEditor \.ruleSummary\s*\{[^}]*order:initial/);
 });
 
-test("duplicate quantities in an unsaved draft keep preview radio IDs unique", async () => {
+test("duplicate quantities in an unsaved draft keep distinct buttons with one pressed tier", async () => {
   const vite = await createServer({ server: { middlewareMode: true }, appType: "custom" });
   try {
     const { StorefrontWidget } = await vite.ssrLoadModule("/src/prototype/StorefrontWidget.tsx");
@@ -306,9 +314,12 @@ test("duplicate quantities in an unsaved draft keep preview radio IDs unique", a
       config: { allowMixed: true, showSelectors: false, selectorStyle: "Dropdown", imageTileSize: 48, imageTileRadius: 6, showImageColorValue: true, widgetFontSize: 14, showStock: true, showPricing: true },
       tiers: [{ quantity: 2, label: "Pair", discountPercent: 10 }, { quantity: 2, label: "Second pair", discountPercent: 20 }],
     }));
-    const ids = [...html.matchAll(/id="(tier-desktop-[^"]+)"/g)].map((match) => match[1]);
-    assert.equal(ids.length, 2);
-    assert.equal(new Set(ids).size, 2);
+    const document = new JSDOM(html).window.document;
+    const buttons = [...document.querySelectorAll('[data-tier-selected] > button[aria-pressed]')];
+    assert.deepEqual(buttons.map(button => button.querySelector('strong').textContent), ['Pair', 'Second pair']);
+    assert.deepEqual(buttons.map(button => button.getAttribute('aria-pressed')), ['true', 'false']);
+    const ids = [...document.querySelectorAll('[id]')].map(element => element.id);
+    assert.equal(new Set(ids).size, ids.length);
   } finally {
     await vite.close();
   }
@@ -388,8 +399,14 @@ test('style editor exposes badge placement and separate variant, cart, savings a
   try {
     const { CampaignStyleEditor } = await vite.ssrLoadModule('/src/prototype/CampaignStyleEditor.tsx');
     const { defaultCampaignWidgetConfig } = await vite.ssrLoadModule('/src/prototype/widget-config.ts');
-    const html = renderToStaticMarkup(React.createElement(CampaignStyleEditor, { value: defaultCampaignWidgetConfig(), onChange: () => {} }));
-    for (const label of ['Badge position', 'Top right', 'Below subtitle', 'Variant title', 'Variant value', 'Variant price', 'Item number', 'Variant border', 'Selected variant border', 'Add button background', 'Add button text', 'Savings price', 'Cart item']) {
+    const value = defaultCampaignWidgetConfig();
+    const render = () => renderToStaticMarkup(React.createElement(CampaignStyleEditor, { value, onChange: () => {} }));
+    assert.doesNotMatch(render(), /Cart item|Savings price|Image size|Image radius/);
+    value.showCartVariantDetails = true;
+    value.showPriceSummary = true;
+    value.variants.selectorStyle = 'image';
+    const html = render();
+    for (const label of ['Image size', 'Image radius', 'Badge position', 'Top right', 'Below subtitle', 'Variant title', 'Variant value', 'Variant sale price', 'Variant original price', 'Item number', 'Variant border', 'Selected variant border', 'Add button background', 'Add button text', 'Savings price', 'Cart item']) {
       assert.ok(html.includes(label), `Missing ${label}`);
     }
     assert.match(html, /name="badge-position"/);

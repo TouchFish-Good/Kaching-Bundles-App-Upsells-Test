@@ -16,11 +16,13 @@ it('projects compact v2 offers with trusted precision and preserves explicit exc
  expect(JSON.stringify(result)).not.toMatch(/Visual|showImage|style|labelPosition/);
  c.gifts!.enabled=false; const legacy=buildDiscountRule(c,'USD'); expect(legacy.schemaVersion).toBe(1); expect(legacy).not.toHaveProperty('gifts');
 });
-it('rejects duplicate cross-module rule identities and unsafe mixed monetary overrides',()=>{
+it('rejects duplicate rule IDs and mismatched currencies but retains supplemental amounts for auto-converted tiers',()=>{
  const c=offerDraft(); c.bundles={...defaultOfferModule('bundles'),enabled:true,items:[{...c.gifts!.items[0],discountType:'fixed_amount',discountValue:100}]};
  expect(()=>buildDiscountRule(c,'USD')).toThrow(/unique|duplicate/i);
  c.bundles.items[0].ruleId='bundle'; c.bundles.items[0].marketOverrides={eu:{mode:'specified_amount',currencyCode:'EUR',amountMinor:50}};
  c.tiers[0].discountType='fixed_amount'; c.tiers[0].discountValue=100;
+ expect(buildDiscountRule(c,'USD')).toMatchObject({bundles:{items:[{marketOverrides:{eu:{currencyCode:'EUR',amountMinor:50}}}]}});
+ c.tiers[0].marketOverrides={eu:{mode:'specified_amount',currencyCode:'GBP',amountMinor:75}};
  expect(()=>buildDiscountRule(c,'USD')).toThrow(/mixed|mode|currency/i);
 });
 it('fails publication before any merchant mutation without verified Function identity and runtime capability',async()=>{

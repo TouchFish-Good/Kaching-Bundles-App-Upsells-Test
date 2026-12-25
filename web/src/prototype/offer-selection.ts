@@ -48,6 +48,9 @@ export function trustedOfferVariant(
     return false;
   }
 }
+function soldOut(v: OfferPreviewVariant) {
+  return v.availability === "sold_out" || (v.availability == null && v.available === false);
+}
 export function useOfferSelection({
   gifts,
   bundles,
@@ -104,7 +107,7 @@ export function useOfferSelection({
             : Number.isSafeInteger(rule.quantity) && rule.quantity >= 1 ? 1 : 0;
         const options =
           product?.variants.filter((v) =>
-            rule.allowedVariantIds.includes(v.id) && v.availability !== "sold_out",
+            rule.allowedVariantIds.includes(v.id) && !soldOut(v),
           ) ?? [];
         const countPreviewable =
           Number.isSafeInteger(count) &&
@@ -175,7 +178,7 @@ export function useOfferSelection({
           rule,
           product,
           eligible,
-          hidden: !!product && (["draft", "archived"].includes(product.status ?? "") || (rule.allowedVariantIds.length > 0 && rule.allowedVariantIds.every(id => product.variants.some(v => v.id === id && v.availability === "sold_out")))),
+          hidden: !!product && (["draft", "archived"].includes(product.status ?? "") || (rule.allowedVariantIds.length > 0 && rule.allowedVariantIds.every(id => product.variants.some(v => v.id === id && soldOut(v))))),
           selectable: !!product && countPreviewable && options.length > 0,
           chosen: kind === "gifts" ? eligible : choices.includes(rule.ruleId) && eligible,
           checked: kind === "bundles" && eligible && choices.includes(rule.ruleId),

@@ -128,14 +128,15 @@ test('offer typography and card radius persist independently for Mobile', () => 
 test('merchant variant labels mark only confirmed sold out variants and remain selectable in both lists', () => harness(async ({vite,render,click}) => {
  const {OfferVariantPicker}=await vite.ssrLoadModule('/src/prototype/OfferVariantPicker.tsx');
  for(const count of [5,6]) {
-  const variants=Array.from({length:count},(_,index)=>({id:`v${index}`,title:`Variant ${index}`,options:[],inventory:0,inventoryPolicy:'deny',available:false,...(index===0?{inventoryTracker:true}:index===1?{inventoryTracker:false}:{})}));
+  const variants=Array.from({length:count},(_,index)=>({id:`v${index}`,title:`Variant ${index}`,options:[],inventory:0,inventoryPolicy:'deny',available:index>1,...(index===0?{inventoryTracker:true}:index===1?{inventoryTracker:false}:{})}));
   let selected=[];
   function Form(){const [value,setValue]=React.useState([]);selected=value;return React.createElement(OfferVariantPicker,{product:{id:'p',title:'Product',variants},selected:value,onChange:setValue,locale:'en'});}
   await render(Form,{});
-  if(count>5) await click(document.querySelector('fieldset > button'));
+  if(count>5) await click(document.querySelector('fieldset legend button'));
   const labels=[...document.querySelectorAll('[data-variant-list] label')];
-  assert.match(labels[0].textContent,/Variant 0 \(Sold out\)/);
-  assert.equal(labels.filter(label=>label.textContent.includes('(Sold out)')).length,1);
+  assert.match(labels[0].textContent,/Variant 0/);
+  assert.equal(labels[0].querySelector('[data-variant-sold-out]').textContent,'Sold out');
+  assert.equal(labels.filter(label=>label.querySelector('[data-variant-sold-out]')).length,1);
   const checkbox=labels[0].querySelector('input');assert.equal(checkbox.disabled,false);await click(checkbox);assert.deepEqual(selected,['v0']);
  }
 }));

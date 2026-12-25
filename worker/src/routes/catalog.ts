@@ -5,7 +5,7 @@ import { requireShoplineSession, ShoplineTokenRefreshError, withFreshAccessToken
 import { reauthorizationRequired } from '../auth/reauthorization';
 import type { Env } from '../env';
 import { fetchShopCurrency, fetchStoreId, fetchShopTimeZone, ShoplineAdminApiError } from '../services/collection-publication';
-import { getCampaignProducts } from '../services/shopline-admin';
+import { CAMPAIGN_PRODUCT_FIELDS, getCampaignProducts, normalizeCampaignProduct } from '../services/shopline-admin';
 import { normalizeStorefrontLocale } from '../services/locales';
 import { shoplineAdminHeaders } from '../services/shopline-admin-request-headers';
 import { requestMarketPrice } from '../services/market-price-request';
@@ -115,52 +115,6 @@ function imageUrl(value: unknown): string | null {
     : null;
 }
 
-function product(raw: unknown): Record<string, unknown> {
-  if (!raw || typeof raw !== 'object') throw new Error('SHOPLINE product response is invalid.');
-  const source = raw as { id?: unknown; title?: unknown; status?: unknown; product_status?: unknown; publication_status?: unknown; published?: unknown; image?: unknown; options?: unknown; variants?: unknown };
-  const id = String(source.id ?? '');
-  if (!validId(id)) throw new Error('SHOPLINE product response has an invalid ID.');
-  const optionNames = Array.isArray(source.options)
-    ? source.options.flatMap((option) => typeof option === 'string'
-      ? [option.trim()]
-      : option && typeof option === 'object' && typeof (option as { name?: unknown }).name === 'string'
-        ? [(option as { name: string }).name.trim()]
-        : []).filter(Boolean)
-    : [];
-  const variants = Array.isArray(source.variants) ? source.variants.flatMap((rawVariant, index) => {
-    if (!rawVariant || typeof rawVariant !== 'object') return [];
-    const variant = rawVariant as Record<string, unknown>;
-    const variantId = String(variant.id ?? `${id}-${index + 1}`);
-    if (!validId(variantId)) return [];
-    const nestedValues = Array.isArray(variant.options)
-      ? variant.options.flatMap((option) => option && typeof option === 'object' && typeof (option as { value?: unknown }).value === 'string'
-        ? [(option as { value: string }).value]
-        : typeof option === 'string' ? [option] : [])
-      : [];
-    const legacyValues = [variant.option1, variant.option2, variant.option3, variant.option4, variant.option5]
-      .filter((value): value is string => typeof value === 'string' && Boolean(value));
-    const values = nestedValues.length ? nestedValues : legacyValues;
-    const inventory = Math.max(0, Number(variant.inventory_quantity ?? variant.inventory ?? 0));
-    const inventoryTracker = typeof (variant.inventory_tracker ?? variant.inventoryTracker) === 'boolean' ? Boolean(variant.inventory_tracker ?? variant.inventoryTracker) : undefined;
-    const inventoryPolicy = (variant.inventory_policy ?? variant.inventoryPolicy) === 'continue' ? 'continue' : 'deny';
-    const available = inventoryTracker === false || inventoryPolicy === 'continue' || (variant.available !== false && inventory > 0);
-    const price = Number(variant.price ?? 0);
-    const compareValue = variant.compare_at_price ?? variant.compareAtPrice;
-    const compareAtPrice = compareValue == null ? null : Number(compareValue);
-    return [{
-      id: variantId,
-      title: typeof variant.title === 'string' ? variant.title : values.join(' / ') || variantId,
-      price: Number.isFinite(price) ? price : 0,
-      compareAtPrice: Number.isFinite(compareAtPrice) ? compareAtPrice : null,
-      options: values.map((value, optionIndex) => ({ name: optionNames[optionIndex] ?? `Option ${optionIndex + 1}`, value })),
-      imageUrl: imageUrl(variant.image), inventory, inventoryPolicy, ...(inventoryTracker === undefined ? {} : { inventoryTracker }), available,
-    }];
-  }) : [];
-  const statusValue = [source.status, source.product_status, source.publication_status].find((value): value is string => typeof value === 'string' && value.trim().length > 0);
-  const status = statusValue ?? (source.published === false ? 'unpublished' : undefined);
-  return { id, title: typeof source.title === 'string' ? source.title : id, ...(status ? { status } : {}), imageUrl: imageUrl(source.image), variants, ...(optionNames.length ? { optionNames } : {}) };
-}
-
 function collection(raw: unknown, fallbackKind?: 'manual' | 'smart'): Record<string, unknown> {
   if (!raw || typeof raw !== 'object') throw new Error('SHOPLINE collection response is invalid.');
   const source = raw as { id?: unknown; title?: unknown; collection_type?: unknown; image?: unknown };
@@ -264,10 +218,10 @@ export function registerCatalogRoutes(app: App): void {
     }
     try {
       if (id) {
-        const payload = await (await admin(session, `/products/products/${encodeURIComponent(id)}.json?fields=id,title,status,image,options,variants`)).json() as { product?: unknown };
-        return c.json({ product: product(payload.product) });
+        const payload = await (await admin(session, `/products/products/${encodeURIComponent(id)}.json?fields=${CAMPAIGN_PRODUCT_FIELDS}`)).json() as { product?: unknown };
+        return c.json({ product: normalizeCampaignProduct(payload.product) });
       }
-      const query = new URLSearchParams({ fields: 'id,title,status,image,options,variants', limit: String(limit), ...(title ? { title } : {}), ...(cursor ? { page_info: cursor } : {}) });
+      const query = new URLSearchParams({ fields: CAMPAIGN_PRODUCT_FIELDS, limit: String(limit), ...(title ? { title } : {}), ...(cursor ? { page_info: cursor } : {}) });
       const response = await admin(session, `/products/products.json?${query}`);
       const payload = await response.json() as { products?: unknown[] };
       if (!Array.isArray(payload.products) || payload.products.length > limit) throw new Error('SHOPLINE product response is invalid.');
@@ -293,7 +247,7 @@ export function registerCatalogRoutes(app: App): void {
           shoplineTraceId: response.headers.get('traceid') ?? response.headers.get('trace-id'),
         }));
       }
-      return c.json({ products: payload.products.map(product), nextPageInfo });
+      return c.json({ products: payload.products.map(normalizeCampaignProduct), nextPageInfo });
     } catch (failure) { return error(failure); }
   });
 

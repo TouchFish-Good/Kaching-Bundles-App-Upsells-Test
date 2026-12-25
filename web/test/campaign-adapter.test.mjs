@@ -196,8 +196,10 @@ test('server campaign conversion restores missing detailed appearance defaults',
     const { toAdminCampaign } = await vite.ssrLoadModule('/src/prototype/campaign-adapter.ts');
     const admin = toAdminCampaign({ id: 'a', name: 'Offer', status: 'draft', scope: { kind: 'all', excludedProductIds: [] }, tiers: [], revision: 1, updatedAt: '2026-10-14T00:00:00Z', combinesWith: { orderDiscounts: false, shippingDiscounts: false }, widget: fixture });
     assert.equal(admin.widget.badgePosition, 'corner');
-    assert.equal(admin.widget.colors.variantBorder, '#C6C6C6');
-    assert.equal(admin.widget.typography.cartLine.sizePx, 11);
+    assert.equal(admin.widget.colors.variantBorder, '#E1E1E1');
+    assert.deepEqual(admin.widget.typography.cartLine, { sizePx: 14, weight: 400 });
+    assert.equal(admin.widget.colors.card, fixture.colors.card);
+    assert.deepEqual(admin.widget.typography.summaryLabel, fixture.typography.summaryLabel);
   } finally { await vite.close(); }
 });
 

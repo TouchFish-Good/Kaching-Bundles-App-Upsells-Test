@@ -1,6 +1,7 @@
 import { normalizeOfferModule, type OfferModuleConfig } from '../../../shared/offer-core.mjs';
 import type { Campaign, Tier, CampaignListStatus } from './model';
 import { defaultCampaignWidgetConfig, normalizeCampaignWidgetConfig, type CampaignWidgetConfig } from './widget-config';
+import { formatMinorMoney } from './money';
 import { campaignText } from './campaign-editor-messages';
 
 export type ServerCampaign = {
@@ -38,8 +39,40 @@ function displayStatus(campaign: ServerCampaign): Campaign['status'] {
   return statusLabels[campaign.status];
 }
 
+// [one item, multiple items, no end time, ended campaigns]
+const listLabels: Record<string, [string, string, string, string]> = {
+  en: ['item', 'items', 'Ongoing', 'Ended campaigns'],
+  fr: ['article', 'articles', 'En cours', 'Campagnes terminées'],
+  de: ['Artikel', 'Artikel', 'Laufend', 'Beendete Aktionen'],
+  es: ['artículo', 'artículos', 'En curso', 'Campañas finalizadas'],
+  it: ['articolo', 'articoli', 'In corso', 'Campagne terminate'],
+  nl: ['item', 'items', 'Lopend', 'Afgelopen campagnes'],
+  sv: ['vara', 'varor', 'Pågår', 'Avslutade kampanjer'],
+  tr: ['ürün', 'ürün', 'Devam ediyor', 'Sona eren kampanyalar'],
+  'pt-br': ['item', 'itens', 'Em andamento', 'Campanhas encerradas'],
+  'zh-hans': ['件', '件', '持续进行', '已失效的活动'],
+  'zh-hant': ['件', '件', '持續進行', '已失效的活動'],
+  ms: ['unit', 'unit', 'Berterusan', 'Kempen tamat'],
+  th: ['ชิ้น', 'ชิ้น', 'ต่อเนื่อง', 'แคมเปญที่สิ้นสุดแล้ว'],
+  id: ['produk', 'produk', 'Berlangsung', 'Kampanye berakhir'],
+  vi: ['sản phẩm', 'sản phẩm', 'Đang diễn ra', 'Chiến dịch đã kết thúc'],
+  ja: ['点', '点', '終了日なし', '終了したキャンペーン'],
+};
+const labelsFor = (locale: string) => listLabels[locale.toLowerCase()] ?? listLabels.en;
+export const endedCampaignsLabel = (locale = 'en') => labelsFor(locale)[3];
+
+export function campaignProductsLabel(campaign: Campaign, locale = 'en'): string {
+  const { scope, products } = campaign;
+  if (!scope) return products;
+  if (scope.kind === 'all') return campaignText(locale, 'allProducts');
+  if (scope.kind === 'collections') return `${campaignText(locale, 'productCollections')} (${scope.collectionIds?.length ?? 0})`;
+  const count = scope.productIds?.length ?? 0;
+  if (count === 1 && products !== '1 selected products') return products;
+  return `${campaignText(locale, 'specificProducts')} (${count})`;
+}
+
 export function formatCampaignDateTime(value: string | undefined, locale = 'en', timeZone?: string): string {
-  if (!value) return ({ en: 'Ongoing', fr: 'En cours', de: 'Laufend', es: 'En curso', it: 'In corso', nl: 'Lopend', sv: 'Pågår', tr: 'Devam ediyor', 'pt-br': 'Em andamento', 'zh-hans': '持续进行', 'zh-hant': '持續進行' } as Record<string, string>)[locale.toLowerCase()] ?? 'Ongoing';
+  if (!value) return labelsFor(locale)[2];
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '—';
   try {
@@ -49,36 +82,23 @@ export function formatCampaignDateTime(value: string | undefined, locale = 'en',
   }
 }
 
-const tierLabels: Record<string, { type: string; quantity: string; ongoing: string }> = {
-  en: { type: 'Original price', quantity: 'item', ongoing: 'Ongoing' },
-  fr: { type: 'Prix normal', quantity: 'article', ongoing: 'En cours' },
-  de: { type: 'Regulärer Preis', quantity: 'Artikel', ongoing: 'Laufend' },
-  es: { type: 'Precio normal', quantity: 'artículo', ongoing: 'En curso' },
-  it: { type: 'Prezzo pieno', quantity: 'articolo', ongoing: 'In corso' },
-  nl: { type: 'Volledige prijs', quantity: 'item', ongoing: 'Lopend' },
-  sv: { type: 'Ordinarie pris', quantity: 'vara', ongoing: 'Pågår' },
-  tr: { type: 'Normal fiyat', quantity: 'ürün', ongoing: 'Devam ediyor' },
-  'pt-br': { type: 'Preço integral', quantity: 'item', ongoing: 'Em andamento' },
-  'zh-hans': { type: '原价', quantity: '件', ongoing: '持续进行' },
-  'zh-hant': { type: '原價', quantity: '件', ongoing: '持續進行' },
-};
-
-export function formatTierSummary(tiers: Campaign['tiers'], locale = 'en'): string {
-  const language = locale.toLowerCase();
-  const labels = tierLabels[language] ?? tierLabels.en;
+export function formatTierSummary(tiers: Campaign['tiers'], locale = 'en', currency?: string): string {
+  const [one, many] = labelsFor(locale);
+  const separator = /^(zh|ja)/i.test(locale) ? '' : ' ';
   return tiers.map((tier) => {
-    const quantity = `${tier.quantity}${language.startsWith('zh') ? labels.quantity : ` ${labels.quantity}${tier.quantity === 1 ? '' : 's'}`}`;
+    const quantity = `${tier.quantity}${separator}${tier.quantity === 1 ? one : many}`;
     const mode = tier.discountType ?? (tier.discountPercent ? 'percentage' : 'none');
     const key = mode === 'none' ? 'originalPrice' : mode === 'percentage' ? 'percentageOff' : mode === 'fixed_amount' ? 'amountOff' : mode === 'fixed_price' ? 'fixedPrice' : mode === 'bundle_fixed_amount' ? 'bundleAmountOff' : 'bundleFixedPrice';
     const type = campaignText(locale, key);
     const rawValue = tier.discountValue ?? tier.discountPercent ?? 0;
-    const value = mode === 'none' ? '' : ` ${mode === 'percentage' ? rawValue : new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(rawValue / 100)}`;
+    const value = mode === 'none' ? '' : mode === 'percentage' ? ` ${rawValue}%`
+      : currency && Number.isSafeInteger(tier.discountValue) && rawValue >= 0 ? ` ${formatMinorMoney(rawValue, currency, locale)}` : ' —';
     return `${quantity} ${type}${value}`;
   }).join(' · ');
 }
 
-export function formatTierRows(tiers: Campaign['tiers'], locale = 'en'): string[] {
-  return formatTierSummary(tiers, locale).split(' · ');
+export function formatTierRows(tiers: Campaign['tiers'], locale = 'en', currency?: string): string[] {
+  return formatTierSummary(tiers, locale, currency).split(' · ');
 }
 
 export function toAdminCampaign(server: ServerCampaign, productTitles: Record<string, string> = {}): Campaign & { revision: number } {

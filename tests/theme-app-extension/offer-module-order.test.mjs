@@ -10,10 +10,20 @@ for (const mobile of [false, true]) test(`saved module order renders on ${mobile
  assert.deepEqual(order(), ['bundles', 'gifts']);
  h.block.querySelector('[data-tier-id="t4"] .qb-tier-header').click();
  changeOfferSelection(h, 'c');
- assert.equal(h.block.querySelector('[data-offer-rule="c"] input').checked, true);
+ const verifyChoice = () => {
+   const card = h.block.querySelector('[data-offer-rule="c"]');
+   assert.equal(card.dataset.included, 'true');
+   if (card.getAttribute('role') === 'checkbox') {
+     assert.equal(card.getAttribute('aria-checked'), 'true');
+     assert.equal(card.querySelector('input'), null);
+   } else {
+     assert.equal(card.querySelector('input[type="checkbox"]').checked, true);
+   }
+ };
+ verifyChoice();
  h.resize();
  assert.deepEqual(order(), ['bundles', 'gifts']);
- assert.equal(h.block.querySelector('[data-offer-rule="c"] input').checked, true);
+ verifyChoice();
 });
 
 

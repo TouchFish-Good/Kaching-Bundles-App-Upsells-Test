@@ -8,7 +8,7 @@ import { readTranslations, writeTranslations } from "./translations-api";
 import { Button } from "./ui";
 import { useAppBridge } from "../hooks/useAppBridge";
 import { workspaceText } from './admin-workspace-messages';
-import { createTranslationDraft, restoreStoreLanguages, restoreTranslationDrafts, restoreTranslationLocale, saveStoreLanguages, saveTranslationDrafts, saveTranslationLocale, type TranslationDrafts } from './translation-drafts';
+import { createTranslationDraft, finishTranslationSave, restoreStoreLanguages, restoreTranslationDrafts, restoreTranslationLocale, saveStoreLanguages, saveTranslationDrafts, saveTranslationLocale, type TranslationDrafts } from './translation-drafts';
 import { BridgeConfirmation } from './BridgeConfirmation';
 import { StorefrontWidget, type WidgetPreviewConfig, type CartPreviewOutcome } from './StorefrontWidget';
 import { defaultTiers } from './data';
@@ -69,7 +69,8 @@ export function Translations({ shopId, notify, fetcher, languageControl }: Props
   const [discardConfirmationOpen, setDiscardConfirmationOpen] = useState(false);
   const [previewDevice, setPreviewDevice] = useState<'desktop' | 'mobile'>('desktop');
   const [showSelectionProgress, setShowSelectionProgress] = useState(false);
-  const [previewUsesDraft, setPreviewUsesDraft] = useState(false);
+  const editRevision = useRef(0);
+  const savingRef = useRef(false);
   const [previewCartOutcome, setPreviewCartOutcome] = useState<CartPreviewOutcome>('success');
   const [previewProduct, setPreviewProduct] = useState<Product | undefined>();
   const translationOffers = useTranslationOffersPreview(shopId, fetcher, previewProduct?.id);
@@ -77,7 +78,7 @@ export function Translations({ shopId, notify, fetcher, languageControl }: Props
   const previewProductCopy = productPickerLabels(i18n.language ?? 'en');
   const draftState = translationDrafts[locale];
   const draft = draftState?.draft ?? {};
-  const previewTranslations = previewUsesDraft ? draft : draftState?.saved ?? {};
+  const previewTranslations = draft;
   const dirty = JSON.stringify(draft) !== JSON.stringify(draftState?.saved ?? {});
   const groups = ['Widget header', 'Offer badge', 'Cart details', 'Price summary', 'Cart button', 'Tier selection', 'Variant selection'].filter((group) => translationCopy.some((entry) => entry.location === group)) as Array<(typeof translationCopy)[number]['location']>;
 
@@ -143,36 +144,36 @@ export function Translations({ shopId, notify, fetcher, languageControl }: Props
     element.style.height = `${element.scrollHeight}px`;
   };
   const update = (key: StorefrontCopyKey, value: string) => {
-    setPreviewUsesDraft(true);
+    editRevision.current++;
     setTranslationDrafts((current) => {
       const state = current[locale] ?? createTranslationDraft(locale, {});
       return { ...current, [locale]: { ...state, draft: { ...state.draft, [key]: value } } };
     });
   };
   const save = async (): Promise<boolean> => {
+    if (savingRef.current) return false;
+    const submittedRevision = editRevision.current;
+    savingRef.current = true;
     setSaving(true);
     try {
       const copy = await writeTranslations(locale, Object.fromEntries(storefrontCopy.map((entry) => [entry.key, draft[entry.key] ?? ''])) as StorefrontTranslations, fetcher);
-      setTranslationDrafts((current) => ({ ...current, [locale]: createTranslationDraft(locale, copy) }));
-      setPreviewUsesDraft(false);
+      setTranslationDrafts((current) => ({ ...current, [locale]: finishTranslationSave(locale, draft, current[locale]?.draft ?? draft, copy) }));
       notify(wt('translationSaved', { language: languageName(locale) }), "success");
-      return true;
+      return editRevision.current === submittedRevision;
     } catch (error) { notify(wt('translationSaveFailed', { error: (error as Error).message }), "error"); return false; }
-    finally { setSaving(false); }
+    finally { savingRef.current = false; setSaving(false); }
   };
   const chooseLocale = (next: string) => {
     setShowSelectionProgress(false);
     if (next !== locale && dirty) setPendingLocale(next);
-    else { setPreviewUsesDraft(false); setLocale(next); }
+    else setLocale(next);
   };
   const resolveSwitch = () => {
-    setPreviewUsesDraft(false);
     setLocale(pendingLocale);
     setPendingLocale("");
   };
   const saveAndSwitch = async () => { if (await save() && pendingLocale) resolveSwitch(); };
   const discardAndSwitch = () => {
-    setPreviewUsesDraft(false);
     setTranslationDrafts((current) => {
       const state = current[locale];
       return state ? { ...current, [locale]: { ...state, draft: { ...state.saved } } } : current;

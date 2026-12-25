@@ -67,8 +67,12 @@ test('editor blocks a conflicting save locally and source links open and focus t
   const fetcher=async url=>{urls.push(url);if(url.includes('/markets'))return Response.json({shopCurrencyCode:'USD',markets:[market]});if(url.includes('/products'))return Response.json({products:[product('main'),product('p'),product('other')],missingIds:[]});return Response.json({version:2,revision:'draft-1',locale:'en',marketId:'us',currencyCode:'USD',products:[],translations:{},state:'clear',conflicts:[]});};
   const campaign={id:'c',name:'Campaign',discountName:'Discount',products:'1 selected product',scope:{kind:'products',productIds:['main'],excludedProductIds:[]},status:'Active',updated:'now',schedule:'',startsAt:'2026-01-01T00:00:00.000Z',neverExpires:true,tiers:[{tierId:'t',label:'Ritual',quantity:2,discountPercent:0,discountType:'fixed_amount',discountValue:100,marketOverrides:{us:{mode:'specified_amount',currencyCode:'USD',amountMinor:200}}},{tierId:'t3',label:'Three',quantity:3,discountPercent:0,discountType:'fixed_amount',discountValue:100}],bundles:{...defaultOfferModule('bundles'),enabled:true,items:[{ruleId:'a',productId:'p',displayOrder:0,label:'',labelPosition:'corner',showImage:true,allowedVariantIds:['v'],quantity:1,discountType:'fixed_amount',discountValue:100,trigger:{type:'tiers',tierIds:['t']}}]}};
   await act(async()=>root.render(React.createElement(I18nextProvider,{i18n},React.createElement(CampaignEditor,{campaign,campaigns:[],onCancel(){},onSave:async draft=>{saves++;savedDraft=draft},notify:m=>messages.push(m),fetcher}))));
+  const coverageCount=()=>urls.filter(url=>url.includes('/coverage')).length;
+  const initialChecks=coverageCount();
+  assert.equal(initialChecks,1,'opening an existing campaign checks coverage automatically');
   await act(()=>Simulate.submit(document.querySelector('form')));
-  assert.equal(saves,0);assert.ok(messages.some(m=>m.includes('市场金额')),messages.join('|'));assert.equal(urls.some(url=>url.includes('/coverage')),false);
+  assert.equal(saves,0);assert.ok(messages.some(m=>m.includes('市场金额')),messages.join('|'));
+  assert.equal(coverageCount(),initialChecks,'local validation stops the save before another coverage request');
   let bundleRow=document.getElementById(marketMoneyRowId('bundle','a','us'));assert.ok(bundleRow);
   assert.equal(document.activeElement,bundleRow.querySelector('select'),'only the bundle market is marked as a compatibility error');
   await act(()=>bundleRow.querySelector('[data-money-source]').click());

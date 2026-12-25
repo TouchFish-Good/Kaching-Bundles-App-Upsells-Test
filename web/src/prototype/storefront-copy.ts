@@ -43,5 +43,6 @@ export function renderStorefrontCopy(key: StorefrontCopyKey, translations: Store
   if (['widget.tier_discount_text', 'widget.bundles.discount_text', 'widget.gifts.discount_text', 'widget.title', 'widget.gifts.title', 'widget.bundles.title', 'widget.gifts.cart_label', 'widget.bundles.cart_label', 'widget.gift_property_label', 'widget.gift_property_value'].includes(key) && Object.prototype.hasOwnProperty.call(translations, key) && !translations[key]?.trim()) return '';
   const translated = translations[key];
   const source = translated || entry.source;
+  if (key === 'widget.tier_items' && source === '{quantity} items' && variables.quantity === 1) return '1 item';
   return source.replace(/\{([a-z_]+)\}/g, (_match, name: string) => String(variables[name] ?? `{${name}}`));
 }

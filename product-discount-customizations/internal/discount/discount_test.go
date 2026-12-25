@@ -489,7 +489,7 @@ func TestEmptyCollectionInputReportsMissingVariablesWithoutGrantingDiscount(t *t
 	}
 }
 
-func TestOverlappingDiscountNodesExcludeOnlyConflictedProduct(t *testing.T) {
+func TestCollectionPriorityKeepsUniqueLineOnlyInItsOwnRule(t *testing.T) {
 	rule := strings.Replace(testRule(`[{"tierId":"one","quantity":1,"discountType":"percentage","discountValue":1000}]`),
 		`"kind":"products","productIds":["p1"],"excludedProductIds":[]`,
 		`"kind":"collections","collectionIds":["c1"],"excludedProductIds":[]`, 1)
@@ -497,10 +497,35 @@ func TestOverlappingDiscountNodesExcludeOnlyConflictedProduct(t *testing.T) {
 	shared.Merchandise.ProductVariant.Product.InCollections = []*module.CollectionMembership{{CollectionId: pointer("c1"), IsMember: pointer(true)}, {CollectionId: pointer("c2"), IsMember: pointer(true)}}
 	unique := testLine("unique", "p2", "10.00", "9.00", 1)
 	unique.Merchandise.ProductVariant.Product.InCollections = []*module.CollectionMembership{{CollectionId: pointer("c1"), IsMember: pointer(true)}, {CollectionId: pointer("c2"), IsMember: pointer(false)}}
-	request := testRequest(rule, shared, unique)
 	second := strings.Replace(rule, `"collectionIds":["c1"]`, `"collectionIds":["c2"]`, 1)
-	request.DiscountNodes = append(request.DiscountNodes, &module.DiscountNode{PriceRuleId: pointer("rule-2"), Metafields: []*module.Metafield{{Namespace: pointer("sale"), Key: "quantity_breaks", Type: "json", Value: second}}})
-	result := EvaluateDiscounts(request)
+	result := EvaluateDiscounts(testRequestWithRules([]string{rule, second}, shared, unique))
+	if len(result.Discounts) != 2 {
+		t.Fatalf("expected both collection candidates, got %d", len(result.Discounts))
+	}
+	want := map[string]map[string]bool{"rule-1": {"shared": true, "unique": true}, "rule-2": {"shared": true}}
+	for _, candidate := range result.Discounts {
+		lines := want[*candidate.PriceRuleId]
+		for _, target := range candidate.Targets {
+			id := *target.CartLine.Id
+			if !lines[id] {
+				t.Fatalf("unexpected or duplicate line %s in %s", id, *candidate.PriceRuleId)
+			}
+			delete(lines, id)
+		}
+	}
+	for id, missing := range want {
+		if len(missing) != 0 {
+			t.Fatalf("missing lines in %s: %v", id, missing)
+		}
+	}
+}
+
+func TestOverlappingDiscountNodesExcludeOnlyConflictedProduct(t *testing.T) {
+	direct := testRule(`[{"tierId":"one","quantity":1,"discountType":"percentage","discountValue":1000}]`)
+	both := strings.Replace(direct, `"productIds":["p1"]`, `"productIds":["p1","p2"]`, 1)
+	shared := testLine("shared", "p1", "10.00", "9.00", 1)
+	unique := testLine("unique", "p2", "10.00", "9.00", 1)
+	result := EvaluateDiscounts(testRequestWithRules([]string{both, direct}, shared, unique))
 	if len(result.Discounts) != 1 || len(result.Discounts[0].Targets) != 1 || *result.Discounts[0].Targets[0].CartLine.Id != "unique" {
 		t.Fatalf("conflicted product must not receive any discount: %+v", result)
 	}

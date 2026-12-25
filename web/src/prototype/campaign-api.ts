@@ -22,8 +22,8 @@ export async function readCampaigns(fetcher: Fetcher = fetch, options: { configu
   return result.campaigns;
 }
 
-export async function readCampaign(id: string, fetcher: Fetcher = fetch): Promise<ServerCampaign> {
-  return (await request<{ campaign: ServerCampaign }>(`/api/quantity-breaks/campaigns/${encodeURIComponent(id)}`, {}, fetcher)).campaign;
+export async function readCampaign(id: string, fetcher: Fetcher = fetch, signal?: AbortSignal): Promise<ServerCampaign> {
+  return (await request<{ campaign: ServerCampaign }>(`/api/quantity-breaks/campaigns/${encodeURIComponent(id)}`, { signal }, fetcher)).campaign;
 }
 
 export async function readCampaignByPlatformDiscount(id: string, fetcher: Fetcher = fetch): Promise<ServerCampaign> {

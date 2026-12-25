@@ -365,7 +365,7 @@
               topLine.append(prices);
             }
           }
-          if(c.selected.length && c.options.length && rule.allowedVariantIds.length===1) {
+          if(c.selected.length && c.options.length===1) {
             const value=element(doc,'span','qb-offer-variant qb-offer-variant-value',c.options[0].title);
             value.dataset.offerVariantValue='';description.append(value);
           } else if(c.eligible && (kind==='gifts' || c.included) && c.selected.length && c.options.length)c.selected.forEach((v,i)=>{const select=element(doc,'select','qb-select qb-offer-variant');select.dataset.offerSlot=String(i);select.disabled=!c.eligible;select.setAttribute('aria-label',`${copy('widget.choose_option','Choose an option')} ${i+1}`);if(!v){const placeholder=element(doc,'option','',copy('widget.choose_option','Choose an option'));placeholder.value='';select.append(placeholder);}for(const option of c.options){const node=element(doc,'option','',option.title);node.value=option.id;node.selected=v?.id===option.id;node.disabled=!sellable(option);select.append(node);}select.addEventListener('change',()=>{choice.slots[i]=select.value;if(inline){const tier=campaign.tiers.find(t=>t.quantity===quantity);if(tier)chooseTier(tier);}else rerender();});const field=element(doc,'div','qb-offer-variant-field');field.append(select);description.append(field);});

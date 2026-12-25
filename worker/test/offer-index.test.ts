@@ -18,6 +18,17 @@ function upstream(){return vi.fn(async (url:RequestInfo|URL,init?:RequestInit)=>
  return Response.json({metafields:stored?[stored]:[]});
 });}
 
+it('keeps each verified variant option in its original position when only some nested values are supplied', async () => {
+  const product = { id: 'gift-product', handle: 'gift', options: ['Colour', 'Size', 'Print', 'Material', 'Style'], variants: [
+    { id: 'mixed', options: ['Red', { value: '' }, null], option1: 'Black', option2: 'XL', option4: 'Wool', option5: 'Tall' },
+  ] };
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({ products: [product] })));
+  const [ref] = await verifiedOfferReferences(session, [{ productId: 'gift-product', variantIds: ['mixed'] }]);
+  expect(ref.variants[0]).toMatchObject({ title: 'Red / XL / Wool / Tall', options: [
+    { name: 'Colour', value: 'Red' }, { name: 'Size', value: 'XL' }, { name: 'Material', value: 'Wool' }, { name: 'Style', value: 'Tall' },
+  ] });
+});
+
 it('normalizes product option names and variant values from both API shapes',async()=>{
  const product={id:'gift-product',handle:'gift',title:'Gift',options:['Color','Size'],variants:[
   {id:'v-black',product_id:'gift-product',title:'Default Title',options:[],option1:'Black',option2:'XL'},

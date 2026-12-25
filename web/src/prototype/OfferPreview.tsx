@@ -418,8 +418,8 @@ const OfferCard = memo(function OfferCard({card, group, inline, selection, colum
                 {!card.ready ? (
                   <span className={styles.availability} role="status">{preview?.state === "loading" ? text("loading") : preview?.state === "unavailable" ? offerUiText(locale, "failed") : card.product?.unavailableReason?.startsWith("unsupported_") || card.product?.reason === "unsupported_market" ? offerUiText(locale, "unsupportedMarket") : card.selected.some(v => v?.availability === "unknown") ? offerUiText(locale, "unknownStock") : offerUiText(locale, "unknownPrice")}</span>
                 ) : null}
-                {card.options.length > 0 && (card.rule.allowedVariantIds.length === 1
-                  ? <span className={styles.variantValue} data-offer-variant-value>{card.options[0].options?.map(option => option.value).join(" / ") || card.options[0].title || card.options[0].id}</span>
+                {card.options.length > 0 && (card.options.length === 1
+                  ? <span className={styles.variantValue} data-offer-variant-value>{offerVariantName(card.options[0].title, card.options[0].options?.map(option => option.value) ?? [], card.options[0].id)}</span>
                   : showVariantDropdown && card.selected.map((variant, index) => (
                     <label key={index} className={`${tierStyles.dropdownLine} ${styles.variantDropdown}`}>
                       <select
@@ -438,7 +438,7 @@ const OfferCard = memo(function OfferCard({card, group, inline, selection, colum
                         {!variant && <option value="" disabled>{text("unavailable")}</option>}
                         {card.options.map((v) => (
                           <option key={v.id} value={v.id}>
-                            {v.options?.map(o => o.value).join(" / ") || v.title || v.id}
+                            {offerVariantName(v.title, v.options?.map(o => o.value) ?? [], v.id) || v.id}
                           </option>
                         ))}
                       </select>

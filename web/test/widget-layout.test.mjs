@@ -220,13 +220,33 @@ test('mixed market preview prices every rendered and selected tier from its own 
   } finally { await vite.close(); }
 });
 
-test('campaign style editor keeps tier savings controls in the active device style', () => {
-  const editor = readFileSync(new URL('../src/prototype/CampaignStyleEditor.tsx', import.meta.url), 'utf8');
-  assert.match(editor, /tierSavingsBadgeText/);
-  assert.match(editor, /tierSavingsBadgeBackground/);
-  assert.match(editor, /tierSavingsBadgeRadiusPx/);
-  assert.match(editor, /key: 'tierSavingsBadge'/);
-  assert.match(editor, /styles\.styleSavingsBadgeControl/);
+test('campaign style editor keeps tier savings controls in the active device style', async () => {
+  const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
+  try {
+    const { CampaignStyleEditor } = await vite.ssrLoadModule('/src/prototype/CampaignStyleEditor.tsx');
+    const { defaultCampaignWidgetConfig } = await vite.ssrLoadModule('/src/prototype/widget-config.ts');
+    for (const device of ['desktop', 'mobile']) {
+      const value = defaultCampaignWidgetConfig();
+      value.card.tierSavingsBadgeRadiusPx = device === 'mobile' ? 8 : 12;
+      const render = showTierSavingsBadge => JSDOM.fragment(renderToStaticMarkup(React.createElement(
+        CampaignStyleEditor, { device, value: { ...value, showTierSavingsBadge }, onChange: () => {} },
+      )));
+      const enabled = render(true);
+      const disabled = render(false);
+      for (const key of ['tierSavingsBadgeBackground', 'tierSavingsBadgeText']) {
+        const selector = `#widget-color-${device}-${key}`;
+        assert.equal(enabled.querySelector(selector).value, value.colors[key]);
+        assert.equal(disabled.querySelector(selector), null);
+      }
+      const size = 'input[aria-label="Tier savings badge size"]';
+      assert.equal(enabled.querySelector(size).value, String(value.typography.tierSavingsBadge.sizePx));
+      assert.equal(disabled.querySelector(size), null);
+      const radius = [...enabled.querySelectorAll('label')].find(el => el.textContent.includes('Tier savings badge radius'));
+      assert.equal(radius.querySelector('input').value, String(value.card.tierSavingsBadgeRadiusPx));
+      assert.doesNotMatch(disabled.textContent, /Tier savings badge radius/);
+      assert.match(disabled.textContent, /Show tier savings badge/);
+    }
+  } finally { await vite.close(); }
 });
 
 test('campaign appearance applies detailed variant, cart and button tokens and switches badge placement', async () => {
@@ -663,7 +683,7 @@ test('style editor retains the approved compact tier and three-column control la
   assert.match(css, /\.tierOption\s*\{\s*display:grid;\s*grid-template-columns:\s*minmax\(0,\s*1fr\);\s*align-items:center;\s*gap:9px;/);
   assert.match(css, /\.tierAmount\s*\{(?=[^}]*display:flex)(?=[^}]*justify-content:space-between)(?=[^}]*line-height:1\.2)(?=[^}]*flex-wrap:\s*wrap)/);
   assert.match(css, /\.styleColorGrid\s*\{\s*display:grid;\s*grid-template-columns:repeat\(5,minmax\(0,1fr\)\);\s*gap:10px;\s*min-width:0/);
-  assert.match(css, /\.styleTypeGrid\s*\{\s*display:grid;\s*grid-template-columns:repeat\(3,minmax\(0,1fr\)\);\s*gap:12px;\s*margin-top:12px/);
+  assert.match(css, /\.styleTypeGrid\s*\{\s*display:grid;\s*grid-template-columns:repeat\(3,minmax\(0,1fr\)\);\s*gap:10px;/);
 });
 
 test('style editor accepts positive typography sizes below and above the former ranges on both devices', async () => {
@@ -689,8 +709,15 @@ test('style editor accepts positive typography sizes below and above the former 
     root = createRoot(document.getElementById('root'));
     for (const device of ['desktop', 'mobile']) {
       await act(async () => root.render(React.createElement(Harness, { device, key: device })));
+      for (const label of ['Show cart variant details', 'Show price summary']) {
+        const toggle = [...document.querySelectorAll('label')].find(el => el.textContent === label).querySelector('input');
+        assert.equal(toggle.checked, false);
+        await act(async () => toggle.click());
+      }
       const controls = [...document.querySelectorAll('input[type="number"][aria-label$=" size"]')];
       assert.equal(controls.length, 20);
+      assert.ok(controls.some(input => input.getAttribute('aria-label') === 'Tier savings badge size'));
+      assert.ok(controls.some(input => input.getAttribute('aria-label') === 'Cart item size'));
       for (const size of [4, 48]) {
         for (const input of controls) {
           await act(async () => Simulate.change(input, { target: { value: String(size) } }));

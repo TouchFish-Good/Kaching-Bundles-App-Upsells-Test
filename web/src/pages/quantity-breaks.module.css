@@ -1324,3 +1324,8 @@ label:has(:global(input#schedule-never-expires)) input { cursor:pointer; }
 .editorPanelWithAction:has(.overlapConflict) .scopePickerSelected li[data-coverage-conflict="true"],.editorPanelWithAction:has(.overlapConflict) .selectorResults>li[data-coverage-conflict="true"] { background:linear-gradient(180deg,#ffa7b8,#ffefef); }
 
 .combinationTitle { margin:16px 0 0; font-size:14px; font-weight:700;  width: 100%; }
+
+/* Keep notifications clear of the sticky save controls in standalone mode. */
+.appShell:has(.editorSaveBar, .translationSaveBar) .toast {
+  bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+}

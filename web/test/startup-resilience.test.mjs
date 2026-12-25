@@ -617,3 +617,61 @@ test('feedback refresh retains current cards while fetching updated suggestions'
  release(Response.json({data:{items:[{...item,title:'After refresh'}],total:1,totalPages:1,page:1}}));await flush(20);assert.match(document.body.textContent,/After refresh/);assert.equal(button.disabled,false);
  });
 });
+
+test('changing status removes selections before any bulk action, including repeated metric clicks', async () => {
+  const active = { ...deletableOffer, status: 'active' };
+  await workspace('/quantity-breaks', url => url.split('?')[0].endsWith('/campaigns')
+    ? Response.json({ campaigns: [active, { ...deletableOffer, id: 'other', name: 'Draft item' }] }) : null,
+  async ({ document }) => {
+    const selectFirst = () => act(async () => document.querySelector('tbody input').click());
+    const metric = document.querySelector('button[class*=metricClickable]');
+    await act(async () => metric.click());
+    await selectFirst();
+    assert.ok(document.querySelector('[role=toolbar]'));
+    await act(async () => [...document.querySelectorAll('button[aria-pressed]')].find(b => b.textContent === 'Draft').click());
+    assert.ok(!document.querySelector('[role=toolbar]'));
+    await selectFirst();
+    await act(async () => metric.click());
+    assert.ok(!document.querySelector('[role=toolbar]'));
+    assert.match(document.querySelector('tbody').textContent, /Delete this offer/);
+  });
+});
+
+test('editor initializes from the refreshed detail and never mixes list fields with a newer revision', async () => {
+  const item = { ...deletableOffer, platformDiscountId: 'p1', platformStatus: 'active', status: 'active', discountName: 'Stale',
+    scope: { kind: 'products', productIds: ['p1'], excludedProductIds: [] } };
+  let release;
+  const pending = new Promise(resolve => { release = resolve; });
+  await workspace('/quantity-breaks', url => {
+    if (url.split('?')[0].endsWith('/campaigns')) return Response.json({ campaigns: [item] });
+    if (url.endsWith('/campaigns/delete-offer')) return pending;
+    if (url.endsWith('/coverage')) return Response.json({state:'clear', conflicts:[]});
+    if (url.includes('/products')) return Response.json({products:[],missingIds:[]});
+    return null;
+  }, async ({ document, flush }) => {
+    await act(async () => document.querySelector('tbody a').click());
+    const mountedStale = document.querySelector('#campaign-discount-name')?.value;
+    release(Response.json({ campaign: { ...item, revision: 3, discountName: 'Fresh' } }));
+    await flush(10);
+    assert.equal(document.querySelector('#campaign-discount-name')?.value, 'Fresh');
+    assert.equal(mountedStale, undefined);
+  });
+});
+
+test('a transient campaign detail failure retries the read without exposing the stale form', async () => {
+  let reads = 0;
+  const campaign = { ...deletableOffer, discountName: 'Old', scope: { kind: 'products', productIds: ['p1'], excludedProductIds: [] } };
+  await workspace('/quantity-breaks/campaigns/delete-offer/edit', url => {
+    if (url.split('?')[0].endsWith('/campaigns')) return Response.json({ campaigns: [campaign] });
+    if (url.endsWith('/campaigns/delete-offer')) return ++reads === 1 ? Response.json({error:'Temporary'}, { status: 503 })
+      : Response.json({ campaign: { ...campaign, revision: 4, discountName: 'Updated' } });
+    if (url.endsWith('/coverage')) return Response.json({ state: 'clear', conflicts: [] });
+    if (url.includes('/products')) return Response.json({ products: [], missingIds: [] });
+    return null;
+  }, async ({ document, flush }) => {
+    assert.ok(!document.querySelector('#campaign-name'));
+    await flush(400);
+    assert.equal(document.querySelector('#campaign-discount-name')?.value, 'Updated');
+    assert.equal(reads, 2);
+  });
+});

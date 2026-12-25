@@ -1,12 +1,14 @@
 import type { AuthContext } from '../auth/session';
 import { shoplineAdminHeaders } from './shopline-admin-request-headers';
 
+export const CAMPAIGN_PRODUCT_FIELDS = 'id,title,status,image,options,variants';
 const BASE_VERSION = 'v20260901';
 const PRODUCT_ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
 
 export type CampaignProduct = {
   id: string;
   title: string;
+  status?: string;
   imageUrl: string | null;
   optionNames?: string[];
   variants: Array<{
@@ -31,31 +33,45 @@ function imageUrl(value: unknown): string | null {
     : null;
 }
 
-function normalizeCampaignProduct(raw: unknown): CampaignProduct {
+function nonBlank(value: unknown): string | undefined {
+  return typeof value === 'string' && value.trim() ? value : undefined;
+}
+
+export function productOptionNames(options: unknown): string[] {
+  if (!Array.isArray(options)) return [];
+  return options.map((option, index) => {
+    const name = option && typeof option === 'object' ? option.name : option;
+    return nonBlank(name)?.trim() ?? `Option ${index + 1}`;
+  });
+}
+
+export function variantOptions(variant: Record<string, unknown>, names: string[]): Array<{ name: string; value: string }> {
+  const nested = Array.isArray(variant.options) ? variant.options : [];
+  const numbered = [variant.option1, variant.option2, variant.option3, variant.option4, variant.option5];
+  const result = [];
+  // Both formats may be partial. Match by position before dropping absent values.
+  for (let index = 0; index < Math.max(nested.length, numbered.length); index++) {
+    const entry = nested[index];
+    const value = nonBlank(entry && typeof entry === 'object' ? entry.value : entry) ?? nonBlank(numbered[index]);
+    if (value) result.push({ name: names[index] ?? `Option ${index + 1}`, value });
+  }
+  return result;
+}
+
+export function normalizeCampaignProduct(raw: unknown): CampaignProduct {
   if (!raw || typeof raw !== 'object') throw new CampaignProductLookupError('SHOPLINE product response is invalid.');
-  const source = raw as { id?: unknown; title?: unknown; image?: unknown; options?: unknown; variants?: unknown };
+  const source = raw as Record<string, unknown>;
   const id = String(source.id ?? '');
   if (!PRODUCT_ID_PATTERN.test(id)) throw new CampaignProductLookupError('SHOPLINE product response has an invalid ID.');
-  const optionNames = Array.isArray(source.options)
-    ? source.options.flatMap((option) => typeof option === 'string'
-      ? [option.trim()]
-      : option && typeof option === 'object' && typeof (option as { name?: unknown }).name === 'string'
-        ? [(option as { name: string }).name.trim()]
-        : []).filter(Boolean)
-    : [];
+  const status = nonBlank(source.status) ?? nonBlank(source.product_status) ?? nonBlank(source.publication_status)
+    ?? (source.published === false ? 'unpublished' : undefined);
+  const optionNames = productOptionNames(source.options);
   const variants = Array.isArray(source.variants) ? source.variants.flatMap((rawVariant, index) => {
     if (!rawVariant || typeof rawVariant !== 'object') return [];
     const variant = rawVariant as Record<string, unknown>;
     const variantId = String(variant.id ?? `${id}-${index + 1}`);
     if (!PRODUCT_ID_PATTERN.test(variantId)) return [];
-    const nestedValues = Array.isArray(variant.options)
-      ? variant.options.flatMap((option) => option && typeof option === 'object' && typeof (option as { value?: unknown }).value === 'string'
-        ? [(option as { value: string }).value]
-        : typeof option === 'string' ? [option] : [])
-      : [];
-    const legacyValues = [variant.option1, variant.option2, variant.option3, variant.option4, variant.option5]
-      .filter((value): value is string => typeof value === 'string' && Boolean(value));
-    const values = nestedValues.length ? nestedValues : legacyValues;
+    const options = variantOptions(variant, optionNames);
     const inventory = Math.max(0, Number(variant.inventory_quantity ?? variant.inventory ?? 0));
     const inventoryTracker = typeof (variant.inventory_tracker ?? variant.inventoryTracker) === 'boolean' ? Boolean(variant.inventory_tracker ?? variant.inventoryTracker) : undefined;
     const inventoryPolicy: 'deny' | 'continue' = (variant.inventory_policy ?? variant.inventoryPolicy) === 'continue' ? 'continue' : 'deny';
@@ -65,14 +81,14 @@ function normalizeCampaignProduct(raw: unknown): CampaignProduct {
     const compareAtPrice = compareValue == null ? null : Number(compareValue);
     return [{
       id: variantId,
-      title: typeof variant.title === 'string' ? variant.title : values.join(' / ') || variantId,
+      title: typeof variant.title === 'string' ? variant.title : options.map(option => option.value).join(' / ') || variantId,
       price: Number.isFinite(price) ? price : 0,
       compareAtPrice: Number.isFinite(compareAtPrice) ? compareAtPrice : null,
-      options: values.map((value, optionIndex) => ({ name: optionNames[optionIndex] ?? `Option ${optionIndex + 1}`, value })),
+      options,
       imageUrl: imageUrl(variant.image), inventory, inventoryPolicy, ...(inventoryTracker === undefined ? {} : { inventoryTracker }), available,
     }];
   }) : [];
-  return { id, title: typeof source.title === 'string' ? source.title : id, imageUrl: imageUrl(source.image), variants, ...(optionNames.length ? { optionNames } : {}) };
+  return { id, title: typeof source.title === 'string' ? source.title : id, ...(status ? { status } : {}), imageUrl: imageUrl(source.image), variants, ...(optionNames.length ? { optionNames } : {}) };
 }
 
 function validatedUniqueProductIds(ids: string[]): string[] {
@@ -92,7 +108,7 @@ export async function getCampaignProducts(
   const productsById = new Map<string, CampaignProduct>();
   for (let start = 0; start < requested.length; start += 50) {
     const batch = requested.slice(start, start + 50);
-    const query = new URLSearchParams({ ids: batch.join(','), limit: String(batch.length), fields: 'id,title,image,options,variants' });
+    const query = new URLSearchParams({ ids: batch.join(','), limit: String(batch.length), fields: CAMPAIGN_PRODUCT_FIELDS });
     const response = await fetcher(`https://${session.handle}.myshopline.com/admin/openapi/${BASE_VERSION}/products/products.json?${query}`, {
       headers: shoplineAdminHeaders(session.accessToken),
     });

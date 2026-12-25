@@ -1207,9 +1207,13 @@ describe('Worker route contracts', () => {
   });
 
   it('keeps collection, market, and shop identity shapes compatible with the editor', async () => {
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
-      if (url.includes('/products/collections/collection-1.json')) return new Response(JSON.stringify({ collection: { id: 'collection-1', title: 'Collection 1', collection_type: 'custom', image: { src: 'https://cdn.example/collection.png' } } }));
+      if (url.endsWith('/admin/graph/v20260901/graphql.json')) {
+        expect(init?.method).toBe('POST');
+        expect(JSON.parse(String(init?.body))).toMatchObject({ query: expect.stringContaining('CollectionCatalogDetail'), variables: { id: 'gid://shopline/Collection/collection-1' } });
+        return Response.json({ data: { collection: { id: 'gid://shopline/Collection/collection-1', title: 'Collection 1', productsCount: 4, ruleSet: null, image: { url: 'https://cdn.example/collection.png' } } } });
+      }
       if (url.includes('/currency/currencies.json')) return new Response(JSON.stringify({ currencies: [{ currency: 'USD', enabled: true }] }));
       if (url.includes('/markets.json')) return new Response(JSON.stringify({ markets: [{ market_id: 3, market_name: 'Europe', enabled: true, primary: true, currency_settings: { base_currency: { currency_code: 'EUR', auto_exchange_rate: false, exchange_rate: '6.6' } }, regions: [{ code: 'FR', currency: { currency_code: 'EUR' } }], web_presence: { default_locale: 'fr' }, specified_amount_supported: true }] }));
       if (url.includes('/merchants/shop.json')) return new Response(JSON.stringify({ shop: { id: 42 } }));
@@ -1220,7 +1224,7 @@ describe('Worker route contracts', () => {
     const markets = await worker.fetch(new Request('https://raised-stability-gaps-html.trycloudflare.com/api/quantity-breaks/markets', { headers }), testEnv, createExecutionContext());
     const shop = await worker.fetch(new Request('https://raised-stability-gaps-html.trycloudflare.com/api/quantity-breaks/shop', { headers }), testEnv, createExecutionContext());
 
-    await expect(collection.json()).resolves.toEqual({ collection: { id: 'collection-1', title: 'Collection 1', kind: 'manual', imageUrl: 'https://cdn.example/collection.png' } });
+    await expect(collection.json()).resolves.toEqual({ collection: { id: 'collection-1', title: 'Collection 1', kind: 'manual', productsCount: 4, imageUrl: 'https://cdn.example/collection.png' } });
     await expect(markets.json()).resolves.toEqual({ markets: [{ id: '3', name: 'Europe', enabled: true, currencyCode: 'EUR', regionCurrencyCodes: ['EUR'], specifiedAmountSupported: true, primary: true, defaultLocale: 'fr', regionCodes: ['FR'], autoExchangeRate: false, exchangeRate: 6.6 }], shopCurrencyCode: 'USD' });
     await expect(shop.json()).resolves.toEqual({ shop: { storeId: '42' } });
   });
@@ -1238,12 +1242,30 @@ describe('Worker route contracts', () => {
     ]);
   });
 
+  it.each(['?limit=50', '?id=mixed', '?ids=mixed'])('fills missing variant options by position through catalog lookup %s', async (query) => {
+    const product = { id: 'mixed', options: ['Colour', 'Size', 'Print', 'Material', 'Style'], variants: [
+      { id: 'one', options: [{ value: 'Blue' }, '', { value: '  ' }], option1: 'Black', option2: 'S', option3: 'Dots', option4: 'Cotton', option5: 'Regular' },
+      { id: 'two', options: [null, 'XL'], option4: 'Linen' },
+    ] };
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json(query.startsWith('?id=') ? { product } : { products: [product] })));
+    const response = await worker.fetch(new Request(`https://raised-stability-gaps-html.trycloudflare.com/api/quantity-breaks/products${query}`, { headers: { Authorization: `Bearer ${await jwt()}` } }), testEnv, createExecutionContext());
+    expect(response.status).toBe(200);
+    const data = await response.json() as { product?: { variants: unknown[] }; products?: Array<{ variants: unknown[] }> };
+    expect((data.product ?? data.products![0]).variants).toMatchObject([
+      { title: 'Blue / S / Dots / Cotton / Regular', options: [
+        { name: 'Colour', value: 'Blue' }, { name: 'Size', value: 'S' }, { name: 'Print', value: 'Dots' },
+        { name: 'Material', value: 'Cotton' }, { name: 'Style', value: 'Regular' },
+      ] },
+      { title: 'XL / Linen', options: [{ name: 'Size', value: 'XL' }, { name: 'Material', value: 'Linen' }] },
+    ]);
+  });
+
   it('normalizes string option names and empty nested variant options through catalog lookup', async () => {
     const product = { id: 'string-options', title: 'String options', options: ['Color', 'Size'], variants: [
       { id: 'string-variant', options: [], option1: 'Black', option2: 'XL', inventory_quantity: 2 },
     ] };
     vi.stubGlobal('fetch', vi.fn(async () => Response.json({ product })));
-    const response = await worker.fetch(new Request('https://raised-stability-gaps-html.trycloudflare.com/api/quantity-breaks/products/string-options', { headers: { Authorization: `Bearer ${await jwt()}` } }), testEnv, createExecutionContext());
+    const response = await worker.fetch(new Request('https://raised-stability-gaps-html.trycloudflare.com/api/quantity-breaks/products?id=string-options', { headers: { Authorization: `Bearer ${await jwt()}` } }), testEnv, createExecutionContext());
     expect(response.status).toBe(200);
     const data = await response.json() as { product: { optionNames: string[]; variants: Array<{ options: unknown }> } };
     expect(data.product.optionNames).toEqual(['Color', 'Size']);

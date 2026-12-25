@@ -133,8 +133,8 @@ test("editor preview presents desktop and mobile views with a compact product-on
   assert.match(editor, /activeStyleDevice/);
   assert.match(editor, /previewDeviceToggle/);
   assert.match(editor, /activeStyleDevice === 'mobile'/);
-  assert.match(editor, /device="mobile"/);
-  assert.match(editor, /device="desktop"/);
+  assert.match(editor, /data-preview-control="device".*?setActiveStyleDevice\('desktop'\).*?setActiveStyleDevice\('mobile'\)/);
+  assert.match(editor, /<StorefrontWidget[^>]*device=\{activeStyleDevice\}[^>]*campaignConfig=\{activeStyle\}/);
   assert.match(editor, /previewOnly/);
   assert.match(editor, /defaultTierTag/);
   assert.doesNotMatch(widget, /defaultLabel/);
@@ -142,7 +142,7 @@ test("editor preview presents desktop and mobile views with a compact product-on
 
 test("right corner badges stay in the tier header on narrow previews", async () => {
   const css = await readFile(new URL("../src/pages/quantity-breaks.module.css", import.meta.url), "utf8");
-  assert.match(css, /\.storefront \.tierChoices\[data-badge-position="corner"\] \.tierTag\{position:absolute;top:0;right:0/);
+  assert.match(css, /\.storefront \.tierChoices\[data-badge-position="corner"\] \.tierTag\{position:absolute;top:0;right:12px;[^}]*transform:translateY\(-50%\)/);
   assert.match(css, /\.storefront \.tierChoices\[data-badge-position="below_subtitle"\] \.tierTag\{position:static;display:block/);
 });
 
@@ -164,7 +164,9 @@ test("keeps the live preview wide enough on desktop and stacks it before the com
 
   assert.match(css, /\.referenceEditor\s*\{[^}]*width:100%/);
   assert.match(css, /@media \(max-width:900px\)\s*\{\s*\.referenceEditor \.editorContent\s*\{[^}]*grid-template-columns:minmax\(0,1fr\)/);
-  assert.match(css, /\.referenceEditor \.editorPreview\s*\{[^}]*margin-top:8px/);
+  assert.match(css, /\.referenceEditor \.editorContent\s*\{[^}]*grid-template-columns:minmax\(0,1fr\) minmax\(400px,44%\)/);
+  assert.match(css, /\.editorPreviewColumn\s*\{[^}]*display:grid;gap:8px/);
+  assert.match(css, /@media \(max-width:900px\)[^\n]*\.editorPreviewColumn\s*\{[^}]*position:static;max-height:none;overflow:visible/);
 });
 
 test("shows only explicitly configured tier subtitles", async () => {
@@ -189,7 +191,7 @@ test("shows only the selected variant price in a bundle slot header", async () =
       device: "desktop", accent: "#171717", locale: "en", notify: () => {},
       config: { allowMixed: true, showSelectors: true, selectorStyle: "Dropdown", imageTileSize: 48, imageTileRadius: 6, showImageColorValue: true, widgetFontSize: 14, showStock: true, showPricing: true },
     }));
-    assert.match(html, /<legend>#1<\/legend><span[^>]*><b>\$80\.00<\/b><del>\$100\.00<\/del><\/span>/);
+    assert.match(html, /<legend>#1<\/legend><span[^>]*><b>\$80\.00<\/b><del class="[^"]*variantOriginalPrice[^"]*">\$100\.00<\/del><\/span>/);
     assert.doesNotMatch(html, /\d+ left/);
   } finally { await vite.close(); }
 });
@@ -213,7 +215,7 @@ test("reserves a readable Recommended column instead of shrinking its label", as
   const css = await readFile(new URL("../src/pages/quantity-breaks.module.css", import.meta.url), "utf8");
 
   assert.match(css, /\.tierEditRow\s*\{[\s\S]*grid-template-columns:\s*74px\s+minmax\(115px,1fr\)\s+135px\s+minmax\(118px,max-content\)/);
-  assert.match(css, /\.recommendButton\s*\{[\s\S]*font:\s*700\s+11px\/1\s+"IBM Plex Sans"/);
+  assert.match(css, /\.recommendButton\s*\{[^}]*font-weight:700;[^}]*font-size:11px/);
 });
 
 test("restores the two-column tier editor below the mobile breakpoint", async () => {
@@ -251,9 +253,9 @@ test("uses a neutral app canvas with a distinct non-green accent", async () => {
 test("editor preview presents desktop and mobile views and default tier labels", async () => {
   const editor = await readFile(new URL("../src/prototype/CampaignEditor.tsx", import.meta.url), "utf8");
   const widget = await readFile(new URL("../src/prototype/StorefrontWidget.tsx", import.meta.url), "utf8");
-  assert.match(editor, /device="desktop"/);
-  assert.match(editor, /device="mobile"/);
+  assert.match(editor, /activeStyleDevice === 'mobile' \? styles\.previewPhoneFrame : undefined/);
+  assert.match(editor, /<CampaignStyleEditor device=\{activeStyleDevice\} value=\{activeStyle\}/);
   assert.match(editor, /className=\{styles\.ruleSummaryTiers\}/);
   assert.match(editor, /tier\.recommended && <Check[^>]*aria-label=\{ct\('defaultSelected'\)\}/);
-  assert.match(widget, /default/);
+  assert.match(widget, /option\.label \|\| copy\('widget\.tier_items', \{ quantity: option\.quantity \}\)/);
 });

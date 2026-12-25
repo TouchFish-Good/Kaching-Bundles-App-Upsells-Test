@@ -198,7 +198,7 @@ test('gift and bundle color controls follow their configured presentation order'
  await render(OfferStyleEditor,{kind:'gifts',locale:'en',value:moduleFor('gifts',[]).style.desktop,onChange(){}});
  assert.deepEqual(labels(),['Section title color','Product title color','Badge background color','Badge text color','Variant value color','Card border color','Selected card border color','Eligible card background color','Locked background color','Locked icon color']);
  await render(OfferStyleEditor,{kind:'bundles',locale:'en',value:moduleFor('bundles',[]).style.desktop,onChange(){}});
- assert.deepEqual(labels(),['Section title color','Product title color','Badge background color','Badge text color','Sale price color','Savings price color','Original price color','Card border color','Selected card border color','Eligible card background color','Locked background color','Locked icon color','Cart details savings amount color']);
+ assert.deepEqual(labels(),['Section title color','Product title color','Badge background color','Badge text color','Sale price color','Savings price color','Original price color','Card border color','Selected card border color','Eligible card background color','Locked background color','Locked icon color']);
 }));
 test('carousel arrows sit beside card track and hide at boundaries',()=>harness(async({vite,render})=>{
  const{OfferPreview:StorefrontWidget,OfferReceipt}=await vite.ssrLoadModule('/src/prototype/OfferPreview.tsx');const gifts=moduleFor('gifts',[rule('a'),rule('b'),rule('c')]);gifts.style.desktop={...gifts.style.desktop,layout:{...gifts.style.desktop.layout,mode:'carousel'}};await render(StorefrontWidget,{...previewProps(gifts,'gifts')});const group=document.querySelector('[data-offer-kind="gifts"]'),track=group.querySelector('[role="region"]'),previous=group.querySelector('button[aria-label^="Previous"]'),next=group.querySelector('button[aria-label^="Next"]');assert.equal(previous.hidden,true);assert.equal(next.hidden,true);assert.equal(previous.closest('[class*="groupHeading"]'),null);assert.equal(previous.parentElement.parentElement,track.parentElement);Object.defineProperties(track,{clientWidth:{value:200,configurable:true},scrollWidth:{value:600,configurable:true}});track.scrollLeft=0;await act(()=>track.dispatchEvent(new window.Event('scroll',{bubbles:true})));assert.equal(previous.hidden,true);assert.equal(next.hidden,false);track.scrollLeft=400;await act(()=>track.dispatchEvent(new window.Event('scroll',{bubbles:true})));assert.equal(previous.hidden,false);assert.equal(next.hidden,true);
@@ -260,9 +260,11 @@ test('single-column bundle keeps selectors with title opposite image',()=>harnes
  const module=moduleFor('bundles',[rule('a')]);module.style.desktop.layout={...module.style.desktop.layout,columns:1};
  await render(OfferPreview,previewProps(module,'bundles'));
  const card=document.querySelector('article'),style=element=>window.getComputedStyle(element);
- assert.equal(style(card.querySelector('[data-offer-price-row]')).gridColumn,'1 / -1');
+ const description=card.querySelector('[class*="productDescription"]');
+ assert.equal(style(description).gridColumn,'2');
+ assert.ok(description.contains(card.querySelector('[data-offer-price-row]')));
  assert.ok(card.querySelector('[class*="productDescription"]').contains(card.querySelector('select')));
- assert.equal(style(card.querySelector('[class*="imageBlank"]')).gridRow,'2');
+ assert.equal(style(card.querySelector('[class*="imageBlank"]')).gridColumn,'1');
 }));
 
 test('zero savings omit complete Save text in cards and gift receipt while preserving bundle price',()=>harness(async({vite,render,click})=>{
@@ -365,17 +367,18 @@ test('gift receipts ignore legacy savings styles and bundle lines retain sale pl
   assert.ok(document.querySelector('[data-offer-receipt-kind="gifts"]'));
  }
  const bundle=previewProps(moduleFor('bundles',[rule('a')]),'bundles');
- bundle.selection.groups[0].module.style.desktop.colors={receiptSavings:'#123456'};
+ bundle.selection.groups[0].module.style.desktop.colors={price:'#123456',comparePrice:'#654321',receiptSavings:'#abcdef'};
  bundle.selection.groups[0].cards[0].savings=250;
  await render(OfferReceipt,bundle);
  assert.equal(document.querySelector('[data-offer-receipt-sale]').textContent,'$7.50');
  assert.equal(document.querySelector('[data-offer-receipt-sale]').style.color,'rgb(18, 52, 86)');
  assert.equal(document.querySelector('[data-offer-receipt-original]').textContent,'$10.00');
+ assert.equal(document.querySelector('[data-offer-receipt-original]').style.color,'rgb(101, 67, 33)');
  bundle.selection.groups[0].cards[0].savings=0;await render(OfferReceipt,bundle);
  assert.equal(document.querySelector('[data-offer-receipt-original]'),null);
 }));
 
-test('gift styles omit obsolete savings controls and bundle receipt color follows cart visibility',()=>harness(async({vite,render})=>{
+test('gift styles omit obsolete savings controls and bundle receipt reuses price controls regardless of cart visibility',()=>harness(async({vite,render})=>{
  const {OfferStyleEditor}=await vite.ssrLoadModule('/src/prototype/OfferStyleEditor.tsx');
  const value=moduleFor('gifts',[]).style.desktop;
  const props={kind:'gifts',locale:'en',value,onChange(){}};
@@ -387,7 +390,9 @@ test('gift styles omit obsolete savings controls and bundle receipt color follow
  assert.equal(document.querySelector('[aria-label="Cart details savings amount color"]'),null);
  assert.ok(document.querySelector('[data-offer-font="savings"]'));
  await render(OfferStyleEditor,{...props,kind:'bundles',showCartVariantDetails:true});
- assert.ok(document.querySelector('[aria-label="Cart details savings amount color"]'));
+ assert.ok(!document.querySelector('[aria-label="Cart details savings amount color"]'));
+ assert.ok(document.querySelector('[aria-label="Sale price color"]'));
+ assert.ok(document.querySelector('[aria-label="Original price color"]'));
 }));
 test('locked styles preserve transparent colors and hidden locked cards reappear when eligible',()=>harness(async({vite,render})=>{
  const {OfferPreview}=await vite.ssrLoadModule('/src/prototype/OfferPreview.tsx');
@@ -526,6 +531,7 @@ test('single-column bundle content puts prices after the label and before varian
   bundles.style.desktop.layout={...bundles.style.desktop.layout,cardLayout:'stacked',columns:1};
   if(single)bundles.items[0].allowedVariantIds=['as'];
   const props=previewProps(bundles,'bundles');props.selection.groups[0].cards[0].savings=500;
+  if(single) props.selection.groups[0].cards[0].options=[products[0].variants[0]];
   await render(OfferPreview,props);
   const card=document.querySelector('[data-rule-id="a"]'),row=card.querySelector('[data-offer-price-row]');
   const content=card.querySelector('strong').parentElement;

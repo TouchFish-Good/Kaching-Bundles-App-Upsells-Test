@@ -53,3 +53,20 @@ test('translation language cache restores the storefront language configuration 
     assert.deepEqual(restoreStoreLanguages('shop-1', session), languages);
   } finally { await vite.close(); }
 });
+
+test('a delayed save updates the baseline without losing later changes in the same field', async () => {
+  const vite = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' });
+  try {
+    const { createTranslationDraft, finishTranslationSave } = await vite.ssrLoadModule('/src/prototype/translation-drafts.ts');
+    const state = createTranslationDraft('en', {});
+    const sent = { ...state.draft, 'widget.title': 'First' };
+    const edited = { ...sent, 'widget.title': 'Second' };
+    const result = finishTranslationSave('en', sent, edited, { ...sent, 'widget.original': 'Updated' });
+    assert.equal(result.saved['widget.title'], 'First');
+    assert.equal(result.draft['widget.title'], 'Second');
+    assert.equal(result.draft['widget.original'], 'Updated');
+    const { renderStorefrontCopy } = await vite.ssrLoadModule('/src/prototype/storefront-copy.ts');
+    assert.equal(renderStorefrontCopy('widget.tier_items', {}, { quantity: 1 }), '1 item');
+    assert.equal(renderStorefrontCopy('widget.tier_items', {'widget.tier_items':'Choose {quantity}'}, {quantity: 1}), 'Choose 1');
+  } finally { await vite.close(); }
+});

@@ -52,7 +52,10 @@ test('OS2.1 assets and storefront locales preserve the shared source without OS3
   const names = readdirSync(new URL('compatibility/locales/', extension));
   assert.equal(names.some(name => name.endsWith('.schema.json')), false);
   for (const name of readdirSync(new URL('i18n/', extension)).filter(name => !name.endsWith('.schema.json'))) {
-    assert.equal(readFileSync(new URL(`compatibility/locales/${name}`, extension), 'utf8'), readFileSync(new URL(`i18n/${name}`, extension), 'utf8'));
+    const legacy = JSON.parse(readFileSync(new URL(`compatibility/locales/${name}`, extension), 'utf8'));
+    const storefront = JSON.parse(readFileSync(new URL(`i18n/${name}`, extension), 'utf8'));
+    const editor = JSON.parse(readFileSync(new URL(`i18n/${name.replace('.json', '.schema.json')}`, extension), 'utf8'));
+    assert.deepEqual(legacy, { ...storefront, appBlock: { cartBadgeHelp: editor.appBlock.cartBadgeHelp } });
   }
 });
 test('initializes theme editor replacement blocks exactly once without duplicate cart handlers', async () => {
@@ -86,7 +89,7 @@ test('renders every storefront locale and a product with a single option and no 
     const copy = JSON.parse(readFileSync(new URL(`compatibility/locales/${context.localization.language.iso_code}.json`, extension), 'utf8'));
     assert.equal(schema.target, 'section');
     assert.equal(schema.name, 'Multi-item Discounts');
-    assert.deepEqual(schema.locales[context.localization.language.iso_code], copy);
+    assert.deepEqual(schema.locales[context.localization.language.iso_code], JSON.parse(readFileSync(new URL(`i18n/${name}`, extension), 'utf8')));
     for (const [, key] of template.matchAll(/{{\s*t\s+'([^']+)'\s*}}/g)) {
       assert.equal(typeof key.split('.').reduce((value, part) => value?.[part], copy), 'string', `${name}:${key}`);
     }

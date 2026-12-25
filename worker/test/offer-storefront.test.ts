@@ -84,17 +84,32 @@ it.each(['reference','currency','market','variant'])('preserves preview 429 and 
  const body=await response.json() as any;expect(body).toMatchObject({version:2,revision:'draft-rate',retryAfter:7});
  expect(body.products.every((product:any)=>product.available===false&&product.variants.every((variant:any)=>variant.price===null))).toBe(true);
 });
-it.each(['reference','currency','market','variant'])('bounds preview retry delays consistently in the %s phase',async phase=>{
- for(const [header,expected] of [['0',1],['999999',3600],['invalid',1],[new Date(Date.now()+120_000).toUTCString(),'date']] as const){
-  vi.stubGlobal('fetch',vi.fn(async(url:RequestInfo|URL)=>{
-   const path=String(url),current=path.includes('/products/products.json')?'reference':path.includes('/currency/')?'currency':path.includes('/markets.json')?'market':'variant';
-   if(current===phase)return new Response('',{status:429,headers:{'Retry-After':header}});
-   if(current==='reference')return Response.json({products:[{id:'gift-product',handle:'gift',variants:[{id:'900719925474099312345',product_id:'gift-product'}]}]});
-   if(current==='currency')return Response.json({currencies:[{currency:'USD',enabled:true}]});
-   return Response.json({markets:[{id:'primary',primary:true,enabled:true}]});
+// Each case needs a fresh authenticated shop because the preview queue honors an active cooldown.
+const retryCases = ['reference', 'currency', 'market', 'variant'].flatMap(phase =>
+  ([['0', 1], ['999999', 3600], ['invalid', 1], ['date', 'date']] as const).map(([header, expected]) => ({ phase, header, expected }))
+);
+it.each(retryCases)('bounds preview Retry-After $header in the $phase phase', async ({ phase, header, expected }) => {
+  vi.stubGlobal('fetch', vi.fn(async (url: RequestInfo | URL) => {
+    const path = String(url);
+    const current = path.includes('/products/products.json') ? 'reference' : path.includes('/currency/') ? 'currency' : path.includes('/markets.json') ? 'market' : 'variant';
+    if (current === phase) {
+      const value = header === 'date' ? new Date(Date.now() + 120_000).toUTCString() : header;
+      return new Response('', { status: 429, headers: { 'Retry-After': value } });
+    }
+    if (current === 'reference') return Response.json({ products: [{ id: 'gift-product', handle: 'gift', variants: [{ id: '900719925474099312345', product_id: 'gift-product' }] }] });
+    if (current === 'currency') return Response.json({ currencies: [{ currency: 'USD', enabled: true }] });
+    return Response.json({ markets: [{ id: 'primary', primary: true, enabled: true }] });
   }));
-  const response=await previewRequest();expect(response.status).toBe(429);const body=await response.json() as any;if(expected==='date'){expect(Number(response.headers.get('Retry-After'))).toBeGreaterThanOrEqual(119);expect(Number(response.headers.get('Retry-After'))).toBeLessThanOrEqual(120);expect(body.retryAfter).toBe(Number(response.headers.get('Retry-After')));}else{expect(response.headers.get('Retry-After')).toBe(String(expected));expect(body).toMatchObject({retryAfter:expected});}
- }
+  const response = await previewRequest();
+  expect(response.status).toBe(429);
+  const delay = response.headers.get('Retry-After');
+  if (expected === 'date') {
+    expect(Number(delay)).toBeGreaterThanOrEqual(119);
+    expect(Number(delay)).toBeLessThanOrEqual(120);
+  } else {
+    expect(delay).toBe(String(expected));
+  }
+  expect(await response.json()).toMatchObject({ retryAfter: Number(delay) });
 });
 
 it.each(['','gift-bundles-v1'])('allows accessory-configured main Products for public protocol %s',async clientFeatures=>{

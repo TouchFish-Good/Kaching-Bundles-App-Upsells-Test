@@ -20,7 +20,7 @@ test('campaign list tiers show quantity, discount type, and configured major-uni
       { quantity: 1, discountType: 'none', discountPercent: 0 },
       { quantity: 2, discountType: 'percentage', discountValue: 10, discountPercent: 10 },
       { quantity: 3, discountType: 'bundle_fixed_amount', discountValue: 10000, discountPercent: 0 },
-    ], 'zh-Hans'), '1件 原价 · 2件 百分比折扣 10 · 3件 整单固定减免 100');
+    ], 'zh-Hans', 'USD'), '1件 原价 · 2件 百分比折扣 10% · 3件 整单固定减免 US$100.00');
   } finally { await vite.close(); }
 });
 
@@ -62,5 +62,21 @@ test('campaign list shows the localized checkout discount name immediately after
     assert.match(source, /<th scope="col">\{wt\('campaign'\)\}<\/th><th scope="col">\{wt\('discountName'\)\}<\/th>/);
     assert.match(source, /campaign\.discountName \|\| campaign\.name/);
     assert.match(source, /<dt>\{wt\('discountName'\)\}<\/dt><dd>\{campaign\.discountName \|\| campaign\.name\}<\/dd>/);
+  } finally { await vite.close(); }
+});
+
+test('fixed prices follow currency precision and avoid guessing while currency is unavailable', async () => {
+  const vite = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' });
+  try {
+    const { formatTierSummary, formatCampaignDateTime } = await vite.ssrLoadModule('/src/prototype/campaign-adapter.ts');
+    const tiers = [{ quantity: 2, discountType: 'fixed_price', discountValue: 1000 }];
+    assert.match(formatTierSummary(tiers, 'en', 'JPY'), /1,000/);
+    assert.match(formatTierSummary(tiers, 'en', 'KWD'), /1\.000/);
+    assert.match(formatTierSummary(tiers, 'en', 'USD'), /10\.00/);
+    assert.doesNotMatch(formatTierSummary(tiers, 'en'), /10/);
+    for (const language of ['ja','vi','ms','id','th']) {
+      assert.notEqual(formatCampaignDateTime(undefined, language), 'Ongoing');
+      assert.doesNotMatch(formatTierSummary(tiers, language), / items/);
+    }
   } finally { await vite.close(); }
 });

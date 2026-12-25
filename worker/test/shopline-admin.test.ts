@@ -32,6 +32,24 @@ describe('SHOPLINE Admin client', () => {
     expect(new Headers(request.headers).get('User-Agent')).toBe('SHOPLINE-Quantity-Breaks-App/1.0');
   });
 
+  it('requests and preserves publication status when reloading selected products', async () => {
+    const result = await getCampaignProducts({ handle: 'demo', accessToken: 'access', scope: 'read_products' }, ['100', '200', '300', '400'],
+      async (input, init) => {
+        const headers = new Headers(init?.headers);
+        expect(headers.get('Accept')).toBe('application/json');
+        expect(headers.get('Content-Type')).toBe('application/json; charset=utf-8');
+        expect(headers.has('X-Shopline-Access-Token')).toBe(false);
+        expect(headers.has('X-Requested-With')).toBe(false);
+        const fields = new URL(String(input)).searchParams.get('fields')?.split(',');
+        return Response.json({ products: [
+          { id: '100', ...(fields?.includes('status') ? { status: 'draft' } : {}) },
+          { id: '200', product_status: 'active' }, { id: '300', published: false }, { id: '400' },
+        ] });
+      });
+
+    expect(result.products.map(product => product.status)).toEqual(['draft', 'active', 'unpublished', undefined]);
+  });
+
   it('splits fifty-one selected products into a fifty-ID and one-ID request', async () => {
     const ids = Array.from({ length: 51 }, (_, index) => String(index + 1));
     const batches: string[][] = [];
