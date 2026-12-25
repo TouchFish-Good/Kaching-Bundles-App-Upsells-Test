@@ -29,22 +29,22 @@ export function offerUiText(locale: string, key: keyof typeof copy.en | 'product
 }
 
 const refinementCopy: Record<string, readonly string[]> = {
- en: ['Show savings amount', 'On border (top center)', 'Top right', 'Below product title'],
- 'zh-hans': ['显示优惠金额', '边框居中', '右上角', '商品标题下面'],
- 'zh-hant': ['顯示優惠金額', '邊框上（邊框正中間）', '右上角', '商品標題下方'],
- fr: ['Afficher le montant économisé', 'Sur la bordure (en haut au centre)', 'En haut à droite', 'Sous le titre du produit'],
- de: ['Ersparnis anzeigen', 'Auf dem Rand (oben mittig)', 'Oben rechts', 'Unter dem Produkttitel'],
- es: ['Mostrar importe ahorrado', 'En el borde (arriba centrado)', 'Arriba a la derecha', 'Debajo del título del producto'],
- it: ['Mostra importo risparmiato', 'Sul bordo (in alto al centro)', 'In alto a destra', 'Sotto il titolo del prodotto'],
- nl: ['Bespaard bedrag tonen', 'Op de rand (boven in het midden)', 'Rechtsboven', 'Onder de producttitel'],
- sv: ['Visa sparat belopp', 'På kanten (överst i mitten)', 'Överst till höger', 'Under produkttiteln'],
- tr: ['Tasarruf tutarını göster', 'Kenarlıkta (üst orta)', 'Sağ üst', 'Ürün başlığının altında'],
- 'pt-br': ['Mostrar valor economizado', 'Na borda (centro superior)', 'Canto superior direito', 'Abaixo do título do produto'],
- ja: ['割引額を表示', '枠線上（上部中央）', '右上', '商品タイトルの下'],
- id: ['Tampilkan jumlah penghematan', 'Pada bingkai (atas tengah)', 'Kanan atas', 'Di bawah judul produk'],
- ms: ['Tunjukkan jumlah penjimatan', 'Pada bingkai (atas tengah)', 'Kanan atas', 'Di bawah tajuk produk'],
- th: ['แสดงจำนวนเงินที่ประหยัด', 'บนขอบ (ตรงกลางด้านบน)', 'มุมขวาบน', 'ใต้ชื่อสินค้า'],
- vi: ['Hiển thị số tiền tiết kiệm', 'Trên viền (giữa phía trên)', 'Góc trên bên phải', 'Bên dưới tiêu đề sản phẩm'],
+ en: ['Show savings amount', 'On border (top center)', 'On top-right border', 'Below product title'],
+ 'zh-hans': ['显示优惠金额', '边框居中', '右上角边框上', '商品标题下面'],
+ 'zh-hant': ['顯示優惠金額', '邊框上（邊框正中間）', '右上角邊框上', '商品標題下方'],
+ fr: ['Afficher le montant économisé', 'Sur la bordure (en haut au centre)', 'Sur la bordure en haut à droite', 'Sous le titre du produit'],
+ de: ['Ersparnis anzeigen', 'Auf dem Rand (oben mittig)', 'Am oberen rechten Rand', 'Unter dem Produkttitel'],
+ es: ['Mostrar importe ahorrado', 'En el borde (arriba centrado)', 'En el borde superior derecho', 'Debajo del título del producto'],
+ it: ['Mostra importo risparmiato', 'Sul bordo (in alto al centro)', 'Sul bordo in alto a destra', 'Sotto il titolo del prodotto'],
+ nl: ['Bespaard bedrag tonen', 'Op de rand (boven in het midden)', 'Op de rand rechtsboven', 'Onder de producttitel'],
+ sv: ['Visa sparat belopp', 'På kanten (överst i mitten)', 'På kanten uppe till höger', 'Under produkttiteln'],
+ tr: ['Tasarruf tutarını göster', 'Kenarlıkta (üst orta)', 'Sağ üst kenarlıkta', 'Ürün başlığının altında'],
+ 'pt-br': ['Mostrar valor economizado', 'Na borda (centro superior)', 'Na borda superior direita', 'Abaixo do título do produto'],
+ ja: ['割引額を表示', '枠線上（上部中央）', '右上の枠線上', '商品タイトルの下'],
+ id: ['Tampilkan jumlah penghematan', 'Pada bingkai (atas tengah)', 'Pada bingkai kanan atas', 'Di bawah judul produk'],
+ ms: ['Tunjukkan jumlah penjimatan', 'Pada bingkai (atas tengah)', 'Pada bingkai kanan atas', 'Di bawah tajuk produk'],
+ th: ['แสดงจำนวนเงินที่ประหยัด', 'บนขอบ (ตรงกลางด้านบน)', 'บนขอบมุมขวาบน', 'ใต้ชื่อสินค้า'],
+ vi: ['Hiển thị số tiền tiết kiệm', 'Trên viền (giữa phía trên)', 'Trên viền góc trên bên phải', 'Bên dưới tiêu đề sản phẩm'],
 };
 export function offerRefinementText(locale: string, key: 'showSavings' | 'giftBorder' | 'bundleCorner' | 'belowTitle'): string {
  const lower = locale.toLowerCase();

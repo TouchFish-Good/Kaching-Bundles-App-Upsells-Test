@@ -1124,6 +1124,11 @@ return exports; })();
             selectionLayouts.push(()=>{
               const multiple=effectiveColumns>1;
               label.dataset.visuallyHidden='true';
+              if(multiple){if(topLine.parentNode!==card)card.append(topLine);}
+              else {
+                const next=Array.from(description.children).find(child=>!child.matches('.qb-offer-title,.qb-offer-label-below,.qb-offer-topline')) || null;
+                if(topLine.parentNode!==description || topLine.nextSibling!==next)description.insertBefore(topLine,next);
+              }
               card.setAttribute('aria-label',c.product?.title || copy('widget.offer_select','Select'));
               if(multiple){topLine.prepend(label);card.setAttribute('role','group');card.removeAttribute('tabindex');card.removeAttribute('aria-checked');card.removeAttribute('aria-disabled');}
               else {label.remove();card.setAttribute('role','checkbox');card.setAttribute('tabindex','0');card.setAttribute('aria-checked',String(c.included));card.setAttribute('aria-disabled',String(toggle.disabled));}

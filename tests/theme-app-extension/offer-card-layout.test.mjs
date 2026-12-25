@@ -4,13 +4,16 @@ import {setupOffers,offerCampaign} from './helpers/offer-fixture.mjs';
 const card=(h,id='c')=>h.block.querySelector(`[data-offer-rule="${id}"]`);
 function keyboard(h,target,key){const event=new h.window.Event('keydown',{bubbles:true,cancelable:true});event.key=key;target.dispatchEvent(event);return event;}
 
-test('single column separates bundle price header from image and title selectors',async()=>{
- const campaign=offerCampaign();campaign.bundles.style.desktop.layout.columns=1;
+test('single column orders bundle title, below-title badge, prices and variants in the right-hand content',async()=>{
+ const campaign=offerCampaign();campaign.bundles.style.desktop.layout.columns=1;campaign.bundles.display.labelPosition='below_title';campaign.bundles.items[0].label='Save 50%';
  const h=setupOffers({campaign});await h.theme.mountBlock(h.block);
  card(h).querySelector('.qb-offer-title').click();
  const c=card(h),top=c.querySelector('.qb-offer-topline'),product=c.querySelector('.qb-offer-product');
  assert.ok(top);assert.ok(product);assert.equal(Boolean(top.querySelector('[data-offer-select]')),false);assert.ok(!top.querySelector('.qb-offer-title'));
  assert.equal(product.querySelector('.qb-offer-title')?.textContent,'Product c');
+ const description=c.querySelector('.qb-offer-description');
+ assert.equal(top.parentNode,description);
+ assert.deepEqual([...description.children].map(n=>n.className),['qb-offer-title','qb-badge qb-offer-label-below','qb-offer-topline','qb-offer-variant-field']);
  assert.deepEqual([...top.querySelector('.qb-offer-prices').children].map(n=>n.tagName),['B','SPAN','DEL']);
  assert.equal(c.querySelector('select').parentNode.className,'qb-offer-variant-field');
  assert.ok(c.querySelector('.qb-offer-description').contains(c.querySelector('select')));
@@ -34,8 +37,20 @@ test('actual container width switches card selection semantics and effective col
  const pending=[];const h=setupOffers({timers:{setTimeout(fn){pending.push(fn);return pending.length;},clearTimeout(){}}});let width=500;h.block.getBoundingClientRect=()=>({width});
  await h.theme.mountBlock(h.block);const c=card(h),grid=c.closest('.qb-offer-grid');assert.equal(grid.dataset.effectiveColumns,'3');assert.equal(c.getAttribute('role'),'group');
  width=90;pending.forEach(fn=>fn());assert.equal(grid.dataset.effectiveColumns,'1');assert.equal(c.getAttribute('role'),'checkbox');assert.equal(Boolean(c.querySelector('.qb-offer-select')),false);
+ assert.equal(c.querySelector('.qb-offer-topline').parentNode,c.querySelector('.qb-offer-description'));
  c.click();assert.equal(card(h).dataset.included,'true');
  width=500;pending.forEach(fn=>fn());const current=card(h);assert.equal(current.closest('.qb-offer-grid').dataset.effectiveColumns,'3');assert.equal(current.getAttribute('role'),'group');current.click();assert.equal(card(h).dataset.included,'false');
+ assert.equal(current.querySelector('.qb-offer-topline').parentNode,current);
+});
+
+test('single variant text follows prices and corner badge stays attached to the card',async()=>{
+ const campaign=offerCampaign();campaign.bundles.style.desktop.layout.columns=1;
+ campaign.bundles.items[0].allowedVariantIds=['v-c'];campaign.bundles.items[0].label='Save';
+ const h=setupOffers({campaign});await h.theme.mountBlock(h.block);
+ const c=card(h),description=c.querySelector('.qb-offer-description');
+ assert.equal(c.querySelector('.qb-offer-label').parentNode,c);
+ assert.deepEqual([...description.children].map(n=>n.className),['qb-offer-title','qb-offer-topline','qb-offer-variant qb-offer-variant-value']);
+ assert.equal(c.querySelector('select'),null);
 });
 test('locked card body cannot select and its overlay preserves tier unlocking behavior',async()=>{
  const campaign=offerCampaign();campaign.bundles.items[0].trigger.quantity=5;campaign.tiers.push({tierId:'t6',quantity:6,discountType:'none'});

@@ -378,7 +378,7 @@
 
 /* Compact offer cards retain three columns in the editor's product-width preview. */
 .arrows button:disabled { opacity: .35; cursor: not-allowed; }
-.cards { padding-top: max(8px, calc(var(--offer-badge-size, 11px) * .7 + 3px)); }
+.cards { padding-top: max(8px, calc(var(--offer-badge-size, 11px) * .7 + 3px));  grid-auto-rows: 1fr; }
 .savings { font-size: 12px; }
 .card[data-locked="true"] > :not(.lockOverlay):not(.badge) { opacity: var(--offer-locked-content-opacity, .5); }
 .card .lockOverlay {
@@ -410,10 +410,6 @@
 .card[data-offer-orientation="horizontal"] > :where(:not(.productImage):not(.imageBlank):not(.badge):not(.lockOverlay)) { grid-column: 2; }
 .card[data-offer-orientation="horizontal"] > .productImage,
 .card[data-offer-orientation="horizontal"] > .imageBlank { grid-column: 1; grid-row: 1 / 1; align-self: center; }
-.group[data-offer-kind="bundles"] .card[data-offer-orientation="horizontal"] > .bundlePriceRow { grid-column: 1 / -1; grid-row: 1; }
-.group[data-offer-kind="bundles"] .card[data-offer-orientation="horizontal"] > .productImage,
-.group[data-offer-kind="bundles"] .card[data-offer-orientation="horizontal"] > .imageBlank { grid-row: 2; }
-.group[data-offer-kind="bundles"] .card[data-offer-orientation="horizontal"] > .productTitle { grid-row: 2; }
 
 .card[data-offer-orientation="horizontal"][data-has-image="false"] { grid-template-columns: minmax(0, 1fr); }
 .card[data-offer-orientation="horizontal"][data-has-image="false"] > :not(.badge):not(.lockOverlay) { grid-column: 1; }
@@ -440,7 +436,6 @@
 .productDescription { display: flex; flex-direction: column; gap: 9px; min-width: 0; width: 100%; }
 .productDescription > .inlineBadge { align-self: flex-start; }
 .card[data-offer-orientation="horizontal"] > .productDescription { grid-column: 2; grid-row: 1; align-self: center; }
-.group[data-offer-kind="bundles"] .card[data-offer-orientation="horizontal"] > .productDescription { grid-row: 2; }
 .group[data-offer-kind="bundles"] .card[data-offer-orientation="horizontal"] > .productImage,
 .group[data-offer-kind="bundles"] .card[data-offer-orientation="horizontal"] > .imageBlank { align-self: center; }
 .card[data-offer-orientation="vertical"] > .productDescription { align-items: center; }
@@ -449,9 +444,8 @@
 
 .card[data-offer-orientation="horizontal"][data-has-image="false"] > .productDescription { grid-column: 1; }
 
-/* Single-column prices align independently from the image/content body. */
-.card[data-offer-orientation="horizontal"] .bundlePriceRow[data-has-savings="false"] .price { margin-inline-start: auto; }
-.card[data-offer-orientation="horizontal"] .bundlePriceRow[data-has-savings="true"] .savings { margin-inline-start: auto; }
+/* Single-column bundle details follow the gift image/content arrangement. */
+.card[data-offer-orientation="horizontal"] .bundlePriceRow { justify-content: flex-start; }
 .group[data-offer-kind="bundles"] .card[data-offer-orientation="vertical"] > .productDescription { display: contents; }
 .group[data-offer-kind="bundles"] .card[data-offer-orientation="vertical"] .productDescription > .productTitle { order: 2; }
 .group[data-offer-kind="bundles"] .card[data-offer-orientation="vertical"] .productDescription > .inlineBadge { order: 3; align-self: center; }
@@ -541,6 +535,5 @@
 .panel .fields .labelVariables button { flex: none; white-space: nowrap; }
 .panel .fields[data-offer-rule-fields="bundles"] > .variantList { grid-column: 1 / -1; flex-wrap: wrap; max-width: 100%; box-sizing: border-box; width: 100%; margin-inline: 0; }
 .panel .fields[data-offer-rule-fields="bundles"] > .variantList > label { max-width: 100%; overflow-wrap: anywhere; }
-.group[data-offer-kind="bundles"] .card[data-offer-orientation="horizontal"] > .badge { grid-column: 1 / -1; grid-row: 2 / 3; }
 
 .panel .fields > .triggerEditor { min-width: 0; }

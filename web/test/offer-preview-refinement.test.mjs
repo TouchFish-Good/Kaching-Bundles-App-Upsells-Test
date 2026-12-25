@@ -518,3 +518,21 @@ test('single-column preview bundle card remains keyboard selectable without a ne
  function Form(){const [checked,setChecked]=React.useState(false);return React.createElement(OfferPreview,{...props,selection:{...props.selection,select:(_m,_r,v)=>setChecked(v),groups:props.selection.groups.map(g=>({...g,cards:g.cards.map(c=>({...c,checked,included:checked}))}))}});}
  await render(Form,{});const card=()=>document.querySelector('article');assert.equal(Boolean(card().querySelector('input[type="checkbox"]')),false);await act(()=>card().dispatchEvent(new window.KeyboardEvent('keydown',{key:' ',bubbles:true})));assert.equal(card().getAttribute('aria-checked'),'true');await act(()=>card().querySelector('select').dispatchEvent(new window.KeyboardEvent('keydown',{key:' ',bubbles:true})));assert.equal(card().getAttribute('aria-checked'),'true');await click(card());assert.equal(card().getAttribute('aria-checked'),'false');
 }));
+
+test('single-column bundle content puts prices after the label and before variant controls',()=>harness(async({vite,render})=>{
+ const {OfferPreview}=await vite.ssrLoadModule('/src/prototype/OfferPreview.tsx');
+ for(const labelPosition of ['corner','below_title'])for(const single of [false,true]){
+  const bundles=moduleFor('bundles',[rule('a')]);bundles.display.labelPosition=labelPosition;
+  bundles.style.desktop.layout={...bundles.style.desktop.layout,cardLayout:'stacked',columns:1};
+  if(single)bundles.items[0].allowedVariantIds=['as'];
+  const props=previewProps(bundles,'bundles');props.selection.groups[0].cards[0].savings=500;
+  await render(OfferPreview,props);
+  const card=document.querySelector('[data-rule-id="a"]'),row=card.querySelector('[data-offer-price-row]');
+  const content=card.querySelector('strong').parentElement;
+  assert.equal(row.parentElement,content);
+  assert.equal(content.firstElementChild.tagName,'STRONG');
+  assert.equal(row.previousElementSibling.textContent,labelPosition==='corner'?'Product a':'Gift');
+  assert.ok(row.nextElementSibling.matches(single?'[data-offer-variant-value]':'label'));
+  assert.equal(Boolean(card.querySelector(':scope > [class*="badge"]')),labelPosition==='corner');
+ }
+}));

@@ -337,6 +337,27 @@ const OfferCard = memo(function OfferCard({card, group, inline, selection, colum
             const choose = () => {
               if (card.selectable && card.eligible) selection.select(group.module, card.rule, !card.checked);
             };
+            const priceRow = (<div className={styles.bundlePriceRow} data-offer-price-row data-has-savings={showSavings && displayedSavings > 0}>
+                  {cardChoice && <input
+                    className={styles.bundleChoice}
+                    data-visually-hidden={cardChoice}
+                    type="checkbox"
+                    aria-label={card.product?.title ?? text("bundles")}
+                    checked={card.checked}
+                    disabled={!card.selectable || !card.eligible}
+                    onChange={(event) => selection.select(group.module, card.rule, event.currentTarget.checked)}
+                    onKeyDown={(event) => {
+                      if (event.key !== "Enter") return;
+                      event.preventDefault();
+                      choose();
+                    }}
+                  />}
+                  {card.ready && <>
+                    <span className={styles.price} data-offer-discounted>{formatMinorMoney(card.original - displayedSavings, currencyCode, locale)}</span>
+                    {showSavings && displayedSavings > 0 && <span data-offer-savings className={styles.savings}>{renderStorefrontCopy("widget.tier_savings_badge", translations, { saving_amount: formatMinorMoney(displayedSavings, currencyCode, locale) })}</span>}
+                    {displayedSavings > 0 && <del className={styles.comparePrice}>{formatMinorMoney(card.original, currencyCode, locale)}</del>}
+                  </>}
+                </div>);
   return (
               <article
                 key={card.rule.ruleId}
@@ -374,27 +395,7 @@ const OfferCard = memo(function OfferCard({card, group, inline, selection, colum
                 {label && labelPosition === "corner" && (
                   <span className={styles.badge}>{labelContent}</span>
                 )}
-                {bundle && <div className={styles.bundlePriceRow} data-offer-price-row data-has-savings={showSavings && displayedSavings > 0}>
-                  {cardChoice && <input
-                    className={styles.bundleChoice}
-                    data-visually-hidden={cardChoice}
-                    type="checkbox"
-                    aria-label={card.product?.title ?? text("bundles")}
-                    checked={card.checked}
-                    disabled={!card.selectable || !card.eligible}
-                    onChange={(event) => selection.select(group.module, card.rule, event.currentTarget.checked)}
-                    onKeyDown={(event) => {
-                      if (event.key !== "Enter") return;
-                      event.preventDefault();
-                      choose();
-                    }}
-                  />}
-                  {card.ready && <>
-                    <span className={styles.price} data-offer-discounted>{formatMinorMoney(card.original - displayedSavings, currencyCode, locale)}</span>
-                    {showSavings && displayedSavings > 0 && <span data-offer-savings className={styles.savings}>{renderStorefrontCopy("widget.tier_savings_badge", translations, { saving_amount: formatMinorMoney(displayedSavings, currencyCode, locale) })}</span>}
-                    {displayedSavings > 0 && <del className={styles.comparePrice}>{formatMinorMoney(card.original, currencyCode, locale)}</del>}
-                  </>}
-                </div>}
+                {bundle && columns > 1 && priceRow}
                 {showImage &&
                   (image ? (
                     <img className={styles.productImage} src={image} alt="" />
@@ -406,6 +407,7 @@ const OfferCard = memo(function OfferCard({card, group, inline, selection, colum
                 {label && !lockBadge && labelPosition === "below_title" && (
                   <span className={styles.inlineBadge}>{labelContent}</span>
                 )}
+                {bundle && columns === 1 && priceRow}
                 {!card.ready ? (
                   <span className={styles.availability} role="status">{preview?.state === "loading" ? text("loading") : preview?.state === "unavailable" ? offerUiText(locale, "failed") : card.product?.unavailableReason?.startsWith("unsupported_") || card.product?.reason === "unsupported_market" ? offerUiText(locale, "unsupportedMarket") : card.selected.some(v => v?.availability === "unknown") ? offerUiText(locale, "unknownStock") : offerUiText(locale, "unknownPrice")}</span>
                 ) : null}
