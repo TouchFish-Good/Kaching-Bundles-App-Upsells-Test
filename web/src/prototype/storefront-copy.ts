@@ -20,6 +20,7 @@ export const storefrontCopy = [
   { key: "widget.no_stock", source: "Not enough available variants for this quantity.", location: "Variant selection" },
   { key: "widget.sold_out", source: "Sold out", location: "Variant selection" },
   { key: "widget.choose_option", source: "Choose an option", location: "Variant selection" },
+  { key: "widget.select_options_progress", source: "Select options ({selected_quantity}/{quantity})", location: "Variant selection" },
   { key: "widget.description", source: "Choose a quantity, then set each item.", location: "Widget header" },
   { key: "widget.tier_rule", source: "Highest tier applies to all items", location: "Widget header" },
   { key: "widget.adding", source: "Adding bundle...", location: "Cart action" },

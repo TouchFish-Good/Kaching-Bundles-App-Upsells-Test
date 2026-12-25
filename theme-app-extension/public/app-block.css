@@ -136,6 +136,8 @@
 .quantity-breaks-app-block .qb-total { color: var(--qb-summary-amount, var(--qb-price)); font-size: var(--qb-summary-amount-size, 14px); font-weight: var(--qb-summary-amount-weight, 700); }
 .quantity-breaks-app-block .qb-summary-row { display: flex; flex: 1 1 100%; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap;}
 .quantity-breaks-app-block .qb-summary > .qb-summary-row[hidden] { display: none;}
+.quantity-breaks-app-block .qb-summary[hidden] { display: none; }
+.quantity-breaks-app-block .qb-summary[hidden] + .qb-add { margin-top: 12px; }
 .quantity-breaks-app-block .qb-summary-lines { display: var(--qb-cart-details-display, contents); }
 .quantity-breaks-app-block .qb-summary > .qb-summary-row { display: var(--qb-price-summary-display, flex); }
 .quantity-breaks-app-block .qb-summary-row:not(.qb-savings) strong { color: var(--qb-summary-amount, var(--qb-price)); font-weight: var(--qb-summary-amount-weight, 700);font-size: var(--qb-summary-amount-size, 14px);}

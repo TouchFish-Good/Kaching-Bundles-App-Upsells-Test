@@ -85,13 +85,37 @@ test('translation preview shows inline cart outcomes without examples or real ca
     const sampleIds=[...document.querySelectorAll('[data-rule-id]')].map(el=>el.dataset.ruleId);
     const sampleCalls=requests.filter(r=>r.url.includes('/preview')).length;
     assert.equal(document.querySelector('[data-translation-example]'), null);
-    assert.equal(document.querySelectorAll('textarea').length, 21);
+    assert.equal(document.querySelectorAll('textarea').length, 22);
     assert.equal(document.querySelector('textarea[aria-label$="Adding bundle..."]'), null);
     for (const text of ['Bundle & save', 'Save {saving_amount}', 'Original', 'Estimated savings', 'Discounted subtotal', 'Add {quantity} to cart · {price}']) {
       const row = [...document.querySelectorAll('textarea')].find((field) => field.getAttribute('aria-label').endsWith(text)).parentElement.parentElement;
       assert.equal(row.querySelector('p'), null, text);
     }
     const widget = document.querySelector('[class*="storefront"]');
+    const progressField = document.querySelector('textarea[placeholder*="{selected_quantity}"]');
+    await act(() => { Simulate.focus(progressField); });
+    await act(() => { Simulate.change(progressField, { target: { value: 'Chosen {selected_quantity} of {quantity}' } }); });
+    const cart = widget.querySelector('button[class*="addBundle"]');
+    assert.equal(cart.textContent, 'Chosen 0 of 3');
+    assert.match(widget.querySelector('[data-tier-selected="true"]').textContent, /Save 20%/);
+    assert.equal(cart.disabled, true);
+    assert.equal(widget.querySelector('[class*="bundleSummary"]'), null);
+    const chooseItem = index => act(() => {
+      const select = widget.querySelectorAll('fieldset[class*="variantSlot"] select')[index];
+      select.value = 'Small';
+      select.dispatchEvent(new window.Event('change', { bubbles: true }));
+    });
+    await chooseItem(2);
+    assert.equal(cart.textContent, 'Chosen 1 of 3');
+    assert.equal(widget.querySelector('[class*="summarySalePrice"]').textContent, '$12.00');
+    assert.equal(widget.querySelector('[class*="grandTotal"]'), null);
+    await chooseItem(1);
+    assert.equal(cart.textContent, 'Chosen 2 of 3');
+    assert.equal(widget.querySelector('[class*="summarySalePrice"]').textContent, '$24.00');
+    await chooseItem(0);
+    assert.equal(cart.disabled, false);
+    assert.ok(widget.querySelector('[class*="grandTotal"]'));
+    await act(() => { Simulate.focus(document.querySelector('textarea')); });
     for (const [sourceTitle, editedTitle] of [['🎁 Free gifts with your order', 'My gifts'], ['Frequently Bought Together', 'My additions']]) {
       const titleField = [...document.querySelectorAll('textarea')].find(field => field.getAttribute('aria-label').endsWith(sourceTitle));
       assert.ok(titleField, sourceTitle);
@@ -154,7 +178,7 @@ test('translation copy follows the seven requested groups and cart outcome contr
     const { translationCopy } = await vite.ssrLoadModule('/src/prototype/translation-preview.ts');
     const { translationEditorLabelLines } = await vite.ssrLoadModule('/src/prototype/translation-editor-labels.ts');
     const { APP_LOCALES } = await vite.ssrLoadModule('/src/prototype/admin-locale.ts');
-    assert.equal(translationCopy.length, 21);
+    assert.equal(translationCopy.length, 22);
     for (const key of ['widget.gifts.title', 'widget.bundles.title']) assert.ok(translationCopy.some(entry => entry.key === key && entry.location === 'Widget header'));
     for (const key of ['widget.description', 'widget.tier_rule', 'widget.checkout_note', 'widget.adding']) assert.equal(translationCopy.some((entry) => entry.key === key), false);
     assert.deepEqual([...new Set(translationCopy.map((entry) => entry.location))], ['Widget header', 'Offer badge', 'Cart details', 'Price summary', 'Cart button', 'Tier selection', 'Variant selection']);

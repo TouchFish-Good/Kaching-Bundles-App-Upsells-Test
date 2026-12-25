@@ -538,10 +538,10 @@ test('no-preselection keeps every item unselected in the campaign preview', asyn
       tiers: [{ quantity: 3, label: 'Three', discountPercent: 20, recommended: true }], campaignConfig,
       config: { allowMixed: true, showSelectors: true, selectorStyle: 'Dropdown', imageTileSize: 10, imageTileRadius: 4, showImageColorValue: true, widgetFontSize: 14, showStock: false, showPricing: true },
     }));
-    assert.equal((html.match(/Not enough available variants for this quantity/g) ?? []).length >= 1, true);
+    assert.doesNotMatch(html, /Not enough available variants|Calculated at checkout|bundleSummary/);
     const button = new JSDOM(html).window.document.querySelector('button[class*="addBundle"]');
     assert.equal(button.disabled, true);
-    assert.match(button.textContent, /^Add 3 to cart/);
+    assert.equal(button.textContent, 'Select options (0/3)');
     assert.match(html, /<legend>#1<\/legend>[\s\S]*?<select/);
     assert.doesNotMatch(html, /<legend>#1<\/legend><span[^>]*>Sold out<\/span>/);
   } finally { await vite.close(); }

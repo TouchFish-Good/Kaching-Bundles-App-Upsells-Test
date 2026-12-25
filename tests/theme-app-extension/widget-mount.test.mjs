@@ -258,10 +258,10 @@ test('selecting mixed market tiers keeps header, slot, summary and cart prices o
       block.querySelector(`[data-tier-id="${row[0]}"] .qb-tier-header`).click();
       assert.equal(block.querySelector('.qb-tier-selected').dataset.tierId, row[0]);
       const expected = row[market.expectedColumn];
-      assert.equal(block.querySelector('[data-bundle-total]').textContent, expected ?? 'Calculated at checkout', `${market.id}: selected ${row[0]}`);
+      assert.equal(block.querySelector('[data-bundle-total]').textContent, expected ?? '', `${market.id}: selected ${row[0]}`);
       assert.equal(block.querySelector('.qb-checkout-note').hidden, expected !== null);
       assert.equal(block.querySelector('[data-add-bundle]').disabled, false);
-      assert.equal(block.querySelector('[data-add-bundle]').textContent, `Add ${index + 1} to cart · ${expected ?? 'Calculated at checkout'}`);
+      assert.equal(block.querySelector('[data-add-bundle]').textContent, expected === null ? `Add ${index + 1} to cart` : `Add ${index + 1} to cart · ${expected}`);
       rows.forEach((headerRow) => {
         assert.equal(block.querySelector(`[data-tier-id="${headerRow[0]}"] .qb-tier-original .qb-tier-price`)?.textContent ?? null, headerRow[market.expectedColumn], `${market.id}: header ${headerRow[0]}, selected ${row[0]}`);
       });
@@ -597,6 +597,7 @@ test('theme summary uses the saved storefront labels', async () => {
 test('theme widget renders saved copy for runtime-only messages', async () => {
   const localized = { ...campaign, widget: { variants: { defaultSelection: 'none' } }, copy: {
     'widget.choose_option': '请选择规格',
+    'widget.select_options_progress': '已选择 {selected_quantity}/{quantity}',
     'widget.item_option': '第 {index} 件：{option}',
     'widget.tier_items': '{quantity} 件商品',
     'widget.calculated_at_checkout': '结账时计算',
@@ -605,7 +606,8 @@ test('theme widget renders saved copy for runtime-only messages', async () => {
   const { theme, block } = setup(async () => ({ ok: true, json: async () => ({ campaign: localized }) }));
   await theme.mountBlock(block);
   assert.equal(block.querySelector('select[data-option-name="Color"]').getAttribute('aria-label'), '第 1 件：Color');
-  assert.match(block.textContent, /结账时计算/);
+  assert.doesNotMatch(block.textContent, /结账时计算/);
+  assert.equal(block.querySelector('.qb-add').textContent, '已选择 0/3');
 });
 
 test('keeps sold-out option values selectable and marks them without disabling the control', async () => {
@@ -651,6 +653,8 @@ test('renders the checkout note when presentment pricing cannot be previewed', a
   block.dataset.shopCurrency = 'USD';
   await theme.mountBlock(block);
   assert.equal(block.querySelector('.qb-checkout-note').textContent, '结账时计算');
+  assert.equal(block.textContent.split('结账时计算').length, 2);
+  assert.equal(block.querySelector('.qb-add').textContent, 'Add 1 to cart');
 });
 
 test('applies published activity typography and image settings to its own block', async () => {

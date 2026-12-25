@@ -194,12 +194,25 @@ function baseLocale(locale: string): string {
 const bundleCartLabels: Record<string,string> = {
  en:'Bundled products',id:'Produk bundel',ms:'Produk pakej',ar:'منتجات الحزمة',bg:'Продукти в комплект',cs:'Produkty v sadě',da:'Produkter i pakken',de:'Bundle-Produkte',el:'Προϊόντα πακέτου',es:'Productos del paquete',et:'Komplekti tooted',fi:'Pakettituotteet',fr:'Produits du lot',hi:'बंडल उत्पाद',hr:'Proizvodi u paketu',hu:'Csomagtermékek',it:'Prodotti del pacchetto',ja:'セット商品',ko:'묶음 상품',lt:'Rinkinio prekės',lv:'Komplekta preces',nb:'Pakkeprodukter',nl:'Bundelproducten',pl:'Produkty w zestawie','pt-br':'Produtos do pacote','pt-pt':'Produtos do conjunto',ro:'Produse din pachet',ru:'Товары в комплекте',sk:'Produkty v súprave',sl:'Izdelki v paketu',sv:'Paketprodukter',th:'สินค้าในชุด',tr:'Paket ürünleri',uk:'Товари в комплекті',vi:'Sản phẩm theo bộ','zh-hans':'捆绑商品','zh-hant':'捆綁商品'
 };
+export function selectionButtonDefaults(locale: string) {
+  const code = baseLocale(locale);
+  const widget = themeWidgetDefaults[code as keyof typeof themeWidgetDefaults].app_block.widget;
+  const prompt = code === 'en' ? 'Select options' : widget.choose_option;
+  return {
+    progress: code === 'ja' || code.startsWith('zh-')
+      ? `${prompt}（{selected_quantity}/{quantity}）`
+      : `${prompt} ({selected_quantity}/{quantity})`,
+    quantityOnly: code === 'en' ? 'Add {quantity} to cart' : widget.add_to_cart_quantity,
+  };
+}
+
 export function initialTranslationDraft(locale: string, saved: StorefrontTranslations): StorefrontTranslations {
   const localized = defaults[baseLocale(locale)];
   const resolvedLocale = baseLocale(locale);
   const themeWidget = themeWidgetDefaults[resolvedLocale as keyof typeof themeWidgetDefaults]?.app_block.widget as Record<string, string> | undefined;
   const localizedTierBadge = themeWidget?.tier_savings_badge ?? tierSavingsBadgeDefaults[resolvedLocale] ?? 'Save {saving_amount}';
   const extras: Partial<Record<string,string>> = {
+    'widget.select_options_progress': selectionButtonDefaults(locale).progress,
     'widget.bundles.discount_text': themeWidget?.bundle_discount_text ?? 'Save',
     'widget.gifts.discount_text': themeWidget?.gift_discount_text ?? 'FREE',
     'widget.tier_discount_text': (themeWidget?.tier_discount_text ?? themeWidget?.bundle_discount_text ?? localizedTierBadge.replace(/\s*\{saving_amount\}/, '').trim()) || 'Save',

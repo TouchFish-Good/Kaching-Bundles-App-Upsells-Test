@@ -1321,7 +1321,14 @@ return exports; })();
     // A presentation capacity, not a campaign/checkout quantity cap. Huge tiers
     // stay visible at their exact quantity and unavailable until representable.
     const maxQuantity = Math.min(100, Math.max(...campaign.tiers.map((tier) => tier.quantity)));
-    for (let index = selections.length; index < maxQuantity; index++) selections[index] = activeConfig().variants?.defaultSelection === 'none' ? null : firstAvailable.id;
+    const canChoose = () => activeConfig().variants?.showSelectors !== false && catalog.optionNames.length > 0;
+    const manual = canChoose() && activeConfig().variants?.defaultSelection === 'none';
+    for (let index = selections.length; index < maxQuantity; index++) selections[index] = manual ? null : firstAvailable.id;
+    // Use the theme language as a default, independently of the merchant's dropdown wording.
+    const optionPrompt = staticCopy['widget.choose_option'];
+    const progressTemplate = /^(zh|ja)\b/i.test(locale)
+      ? `${optionPrompt || 'Select options'}（{selected_quantity}/{quantity}）`
+      : `${/^en\b/i.test(locale) ? 'Select options' : optionPrompt || 'Select options'} ({selected_quantity}/{quantity})`;
     block.replaceChildren();
     block.removeAttribute('hidden');
     applyWidgetTokens(block, desktopConfig, mobileConfig);
@@ -1458,9 +1465,15 @@ return exports; })();
       const quantity = selectedTier.quantity;
       saved.tierId=selectedTier.tierId;
       let accessory=offers.render(quantity);
+      if (!canChoose()) {
+        for (let i = 0; i < selections.length; i++) selections[i] ??= firstAvailable.id;
+      }
       const visible = visibleSelections(selections, quantity);
+      const selectedIds = visible.filter(id => id != null);
+      const incomplete = quantity <= maxQuantity && selectedIds.length < quantity;
       const validity = quantity>100 ? {reason:'unrenderable'} : validateSelections(visible, catalog.variants);
-      const unavailable = !catalog.variants.some(isSellableVariant) || validity.reason === 'unavailable';
+      const unavailable = !catalog.variants.some(isSellableVariant) || validity.reason === 'unavailable'
+        || (incomplete && selectedIds.length > 0 && validateSelections(selectedIds, catalog.variants).reason === 'unavailable');
       const marketOverride = campaign.marketId ? selectedTier.marketOverrides?.[campaign.marketId] : undefined;
       const preview = validity.reason ? null : discountTotal(selectedTier, visible, catalog.variants, currency, shopCurrency, marketOverride);
       const summaryPricing = preview?.total == null ? null : calculateSummary(selectedTier, visible, catalog.variants, marketOverride, currency);
@@ -1481,7 +1494,7 @@ return exports; })();
           ? `${((tier.discountValue || 0) / 100).toFixed(2).replace(/\.00$/, '')}%`
           : tier.discountValue !== undefined ? moneyMinor(tierMarketOverride?.mode === 'specified_amount' ? tierMarketOverride.amountMinor : tier.discountValue, currency, locale) : '';
         const tierSavingAmount = tierPricing ? moneyMinor(tierPricing.savings, currency, locale) : undefined;
-        const tierTag = tier.tag ? OfferCore.formatBundleLabel(tier.tag, tierDiscountText, tierSavingAmount, tierPreview?.total == null ? undefined : tierDiscountValue) : '';
+        const tierTag = tier.tag ? OfferCore.formatBundleLabel(tier.tag, tierDiscountText, tierSavingAmount, tier.discountType === 'percentage' || tierPricing ? tierDiscountValue : undefined) : '';
         const titleRow = element(doc, 'span', 'qb-tier-title-row');
         titleRow.append(element(doc, 'strong', '', tier.label || copy('widget.tier_items', '{quantity} items', { quantity: tier.quantity })));
         if (activeConfig().showTierSavingsBadge === true && tierPricing?.savings > 0) titleRow.append(element(doc, 'span', 'qb-tier-savings-badge', copy('widget.tier_savings_badge', 'Save {saving_amount}', { saving_amount: tierSavingAmount, discount_text: tierDiscountText, discount_value: tierDiscountValue })));
@@ -1497,7 +1510,7 @@ return exports; })();
         if (tierTag) header.append(element(doc, 'span', 'qb-badge', tierTag));
         header.addEventListener('click', () => { selectedTier = tier; status.textContent = ''; render(); });
         card.append(header);
-        if (quantity<=100 && tier.tierId === selectedTier.tierId && activeConfig().variants?.showSelectors !== false && catalog.optionNames.length > 0) {
+        if (quantity<=100 && tier.tierId === selectedTier.tierId && canChoose()) {
           const slots = element(doc, 'div', 'qb-slots');
           for (let index = 0; index < quantity; index++) {
             const slot = element(doc, 'fieldset', 'qb-slot');
@@ -1517,7 +1530,7 @@ return exports; })();
       }
       lineItems.replaceChildren();
       const quantities = new Map();
-      visible.forEach((id) => quantities.set(String(id), (quantities.get(String(id)) || 0) + 1));
+      selectedIds.forEach((id) => quantities.set(String(id), (quantities.get(String(id)) || 0) + 1));
       for (const [id, quantityForId] of quantities) {
         const variant = catalog.variants.find((item) => String(item.id) === id);
         if (!variant) continue;
@@ -1537,12 +1550,11 @@ return exports; })();
         row.append(element(doc, 'span', '', `${label}${rowUnavailable ? ` (${copy('widget.sold_out', 'Sold out')})` : ''} × ${quantityForId}`), prices);
         lineItems.append(row);
       }
-      originalRow.hidden = unavailable;
-      savingsRow.hidden = unavailable;
-      totalRow.hidden = unavailable;
+      const showTotals = !incomplete && !unavailable && Boolean(summaryPricing);
+      originalRow.hidden = savingsRow.hidden = totalRow.hidden = !showTotals;
       const safeComposite=summaryPricing && [summaryPricing.original+accessory.original,summaryPricing.discounted+accessory.discounted,summaryPricing.savings+accessory.savings,quantity+accessory.quantity].every(safeAmount);
       const accessoryActive=accessory.safe && safeComposite;
-      if(!accessoryActive && accessory.quantity>0)accessory=offers.invalidate();
+      if (!incomplete && !accessoryActive && accessory.quantity > 0) accessory = offers.invalidate();
       for(const line of accessoryActive?accessory.lines:[]) {
         const row=element(doc,'div','qb-summary-row qb-offer-receipt');row.dataset.offerRole=line.role;
         const roleLabel=copy(line.role==='gift'?'widget.gifts.cart_label':'widget.bundles.cart_label',line.role==='gift'?'🎁 {product_title} {variant_name}':'Bundled products · {product_title} · {variant_name}');
@@ -1562,17 +1574,23 @@ return exports; })();
         }
         lineItems.append(row);
       }
-      originalAmount.textContent = summaryPricing ? moneyMinor(summaryPricing.original+(accessoryActive?accessory.original:0), currency, locale) : copy('widget.calculated_at_checkout', 'Calculated at checkout');
-      savingsAmount.textContent = summaryPricing && preview?.total != null ? `-${moneyMinor(summaryPricing.savings+(accessoryActive?accessory.savings:0), currency, locale)}` : copy('widget.calculated_at_checkout', 'Calculated at checkout');
-      total.textContent = preview?.total == null || !summaryPricing ? copy('widget.calculated_at_checkout', 'Calculated at checkout') : moneyMinor(summaryPricing.discounted+(accessoryActive?accessory.discounted:0), currency, locale);
-      const requiresCheckoutNote = !unavailable && (preview?.total == null || !summaryPricing);
+      originalAmount.textContent = showTotals ? moneyMinor(summaryPricing.original + (accessoryActive ? accessory.original : 0), currency, locale) : '';
+      savingsAmount.textContent = showTotals ? `-${moneyMinor(summaryPricing.savings + (accessoryActive ? accessory.savings : 0), currency, locale)}` : '';
+      total.textContent = showTotals ? moneyMinor(summaryPricing.discounted + (accessoryActive ? accessory.discounted : 0), currency, locale) : '';
+      const showPrices = activeConfig().showPriceSummary !== false;
+      const requiresCheckoutNote = showPrices && !validity.reason && !unavailable && !summaryPricing;
       checkoutNote.hidden = !requiresCheckoutNote;
       checkoutNote.textContent = requiresCheckoutNote ? copy('widget.calculated_at_checkout', 'Calculated at checkout') : '';
+      const hasDetails = activeConfig().showCartVariantDetails !== false && lineItems.childElementCount > 0;
+      summary.hidden = !hasDetails && !(showPrices && showTotals) && !requiresCheckoutNote;
       const transaction=saved.transaction;
       const canCheck=transaction?.status==='uncertain' && typeof transaction.resolve==='function';
-      buttonLabel.textContent = canCheck ? copy('widget.check_cart','Check cart') : unavailable
-        ? copy('widget.sold_out', 'Sold out')
-        : copy('widget.add_to_cart', 'Add {quantity} to cart · {price}', { quantity:quantity+(accessoryActive?accessory.quantity:0), price: total.textContent });
+      const cartQuantity = quantity + (accessoryActive ? accessory.quantity : 0);
+      if (canCheck) buttonLabel.textContent = copy('widget.check_cart', 'Check cart');
+      else if (unavailable) buttonLabel.textContent = copy('widget.sold_out', 'Sold out');
+      else if (incomplete) buttonLabel.textContent = copy('widget.select_options_progress', progressTemplate, { selected_quantity: selectedIds.length, quantity });
+      else if (!showTotals) buttonLabel.textContent = copy('widget.add_to_cart_quantity', 'Add {quantity} to cart', { quantity: cartQuantity });
+      else buttonLabel.textContent = copy('widget.add_to_cart', 'Add {quantity} to cart · {price}', { quantity: cartQuantity, price: total.textContent });
       const busy=adding || transaction?.status==='pending' || transaction?.checking===true;
       buttonLabel.hidden = busy;
       rotator.hidden = !busy;
@@ -1583,7 +1601,7 @@ return exports; })();
         if(input.dataset.offerSlot===giftFocus.slot && input.closest('[data-offer-rule]')?.dataset.offerRule===giftFocus.rule){input.focus({preventScroll:true});break;}
       }
       const result=saved.cartResult;
-      status.textContent = result?.status === 'added' ? copy('widget.cart_success', '{quantity} items were added as {lines} cart lines.', {quantity:result.quantity,lines:result.lines}) : transaction?.status==='uncertain' || result?.status==='uncertain'
+      status.textContent = incomplete && !transaction ? '' : result?.status === 'added' ? copy('widget.cart_success', '{quantity} items were added as {lines} cart lines.', {quantity:result.quantity,lines:result.lines}) : transaction?.status==='uncertain' || result?.status==='uncertain'
         ? copy('widget.cart_uncertain', 'We could not confirm your cart. Check it before trying again.') : result?.status==='invalid'
           ? copy('widget.no_stock', 'Not enough available variants for this quantity.') : result?.status==='failed' ? copy('widget.cart_failure', 'Bundle could not be added. Your selections have been kept so you can retry.') : '';
     }

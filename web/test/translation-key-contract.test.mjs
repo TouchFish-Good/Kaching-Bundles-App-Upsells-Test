@@ -28,10 +28,12 @@ test('every generated storefront locale payload passes server validation and rou
   const database = { prepare(sql) { return { bind(...args) { return { async first() { return sqlite.prepare(sql).get(...args) ?? null; }, async run() { sqlite.prepare(sql).run(...args); } }; } }; } };
   try {
     const repository = new Repository(database);
-    assert.equal(translationCopy.length, 21);
+    assert.equal(translationCopy.length, 22);
     for (const locale of locales) {
       const copy = initialTranslationDraft(locale, { 'widget.tier_discount_text': `Tier ${locale}` });
       assert.equal(Object.keys(copy).length, storefrontCopy.length);
+      assert.match(copy['widget.select_options_progress'], /\{selected_quantity\}\/\{quantity\}/);
+      if (locale === 'ja') assert.equal(copy['widget.select_options_progress'], 'オプションを選択（{selected_quantity}/{quantity}）');
       assert.equal(validateTranslations(copy), '', locale);
       await repository.write('shop-a', locale, copy);
       assert.deepEqual(await repository.read('shop-a', locale), copy);
@@ -52,9 +54,9 @@ test('unavailable preview totals use the editable calculated-at-checkout transla
   const p = props({ 'widget.calculated_at_checkout': 'WAIT_FOR_CHECKOUT' });
   p.previewPricing = { state: 'unavailable', currencyCode: 'USD', amountsByVariant: {} };
   const document = render(p);
-  assert.equal(document.querySelector('[class*="totalRow"] > b').textContent, 'WAIT_FOR_CHECKOUT');
-  assert.equal(document.querySelector('[class*="savingsRow"] > b').textContent, 'WAIT_FOR_CHECKOUT');
-  assert.equal(document.querySelector('[class*="grandTotal"] > b').textContent, 'WAIT_FOR_CHECKOUT');
+  assert.equal(document.body.textContent.split('WAIT_FOR_CHECKOUT').length, 2);
+  assert.equal(document.querySelector('[class*="addBundle"]').textContent, 'Add 1 to cart');
+  assert.equal(document.querySelector('[class*="grandTotal"]'), null);
 });
 
 test('tier discount wording can be intentionally blank without falling back to Save', () => {
@@ -65,7 +67,7 @@ test('tier discount wording can be intentionally blank without falling back to S
 function taggedCopy() { return Object.fromEntries(translationCopy.map(entry => [entry.key, `[[${entry.key}]] ${[...entry.source.matchAll(/\{[^}]+\}/g)].map(m => m[0]).join(' ')}`])); }
 function collectKeys(observed, markup) { for (const entry of translationCopy) if (markup.includes(`[[${entry.key}]]`)) observed.add(entry.key); }
 
-test('all 21 editable keys reach the actual preview across their visible and cart-result states', async () => {
+test('all 22 editable keys reach the actual preview across their visible and cart-result states', async () => {
   const dom = new JSDOM('<div id="contract"></div>', { url: 'http://localhost' });
   const old = Object.fromEntries(['window', 'document', 'HTMLElement', 'ResizeObserver', 'IS_REACT_ACT_ENVIRONMENT'].map(key => [key, globalThis[key]]));
   Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, ResizeObserver: class { observe() {} disconnect() {} }, IS_REACT_ACT_ENVIRONMENT: true });
@@ -93,7 +95,7 @@ test('all 21 editable keys reach the actual preview across their visible and car
   } finally { await React.act(async () => root.unmount()); dom.window.close(); Object.assign(globalThis, old); }
 });
 
-for (const themeVersion of ['2.1', '3.0']) test(`all 21 editable keys reach OS${themeVersion} app-block rendering including composite-cart stock rejection`, async () => {
+for (const themeVersion of ['2.1', '3.0']) test(`all 22 editable keys reach OS${themeVersion} app-block rendering including composite-cart stock rejection`, async () => {
   const { offerCampaign, setupOffers, changeOfferSelection } = await import('../../tests/theme-app-extension/helpers/offer-fixture.mjs');
   const copy = taggedCopy(), observed = new Set();
   for (const mode of ['success', 'failure', 'uncertain', 'stock', 'choose', 'unpriced']) {

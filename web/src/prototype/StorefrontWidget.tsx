@@ -15,6 +15,8 @@ import type { OfferModuleConfig } from '../../../shared/offer-core.mjs';
 import type { OfferPreviewState, OfferModulePreviewState } from './offer-preview-client';
 import { useOfferSelection } from './offer-selection';
 import { OfferPreview, OfferReceipt } from './OfferPreview';
+import { offerText } from './offer-messages';
+import { selectionButtonDefaults } from './storefront-translation-defaults';
 import { formatBundleLabel } from '../../../shared/offer-core.mjs';
 
 const firstSlots: SlotSelection[] = [
@@ -127,7 +129,9 @@ export function StorefrontWidget({ device, accent, locale, config, notify, tiers
     ? catalog[0]
     : undefined;
   const autoSelectPreview = previewOnly && autoSelectPreviewVariant;
-  const manuallySelectSlots = campaignConfig?.variants.defaultSelection === 'none' && !previewFallback && !autoSelectPreview;
+  const manuallySelectSlots = campaignConfig?.variants.defaultSelection === 'none'
+    && hasVariantChoices && config.showSelectors && !previewFallback && !autoSelectPreview;
+  const previousManualSelection = useRef(manuallySelectSlots);
   const slotsProductId = useRef(campaignProduct?.id);
   const [quantity, setQuantity] = useState(() => activeTiers.find((option) => option.recommended)?.quantity ?? activeTiers.at(-1)?.quantity ?? 1);
   const [slots, setSlots] = useState<(SlotSelection | null)[]>(() => manuallySelectSlots ? Array(quantity).fill(null) : normalizeSlots(previewFallback || autoSelectPreview ? [] : firstSlots, quantity, catalog, previewFallback));
@@ -140,17 +144,21 @@ export function StorefrontWidget({ device, accent, locale, config, notify, tiers
     setAdding(false);
     setCartFeedback(null);
     return () => window.clearTimeout(cartTimer.current);
-  }, [locale, campaignProduct?.id, previewCartOutcome]);
+  }, [locale, campaignProduct?.id, previewCartOutcome, manuallySelectSlots, quantity]);
   const tier = selectedTier(activeTiers, quantity);
   const visibleSlots = slots.slice(0, quantity);
-  const missingSelection = visibleSlots.length < quantity || visibleSlots.some((slot) => !slot);
   const selected = visibleSlots.map((slot) => selectedVariant(slot, catalog)).filter(Boolean) as Variant[];
+  const missingSelection = selected.length < quantity;
+  const choosing = manuallySelectSlots && missingSelection;
   const grouped = useMemo(() => selected.reduce<Record<string, { variant: Variant; quantity: number }>>((result, variant) => {
     result[variant.id] = result[variant.id] ? { variant, quantity: result[variant.id].quantity + 1 } : { variant, quantity: 1 };
     return result;
   }, {}), [selected]);
   // Price every variant actually used by a displayed tier, not the entire catalog.
-  const neededVariantIds = [...new Set(activeTiers.flatMap(option => normalizeSlots(slots, option.quantity, catalog, previewFallback).slice(0, option.quantity)
+  const slotsForTier = (count: number) => manuallySelectSlots
+    ? slots.slice(0, count)
+    : normalizeSlots(slots, count, catalog, previewFallback).slice(0, count);
+  const neededVariantIds = [...new Set(activeTiers.flatMap(option => slotsForTier(option.quantity)
     .flatMap(slot => { const variant = selectedVariant(slot, catalog); return variant ? [variant.id] : []; })).concat(selected.map(variant => variant.id)))].sort();
   const priceDemandKey = neededVariantIds.join(',');
   useEffect(() => {
@@ -170,7 +178,7 @@ export function StorefrontWidget({ device, accent, locale, config, notify, tiers
   const previewMarket = { primary: previewPricing?.isPrimaryMarket === true, shopCurrencyCode: previewPricing?.shopCurrencyCode, marketCurrencyCode: previewPricing?.currencyCode, autoExchangeRate: previewPricing?.autoExchangeRate !== false, exchangeRate: previewPricing?.exchangeRate ?? null };
   const previewTier = marketPriceReady && previewMarketId ? resolveMarketPreviewTier(tier, previewMarketId, previewMarket) : { status: 'ready' as const, tier };
   const tierPrices = selected.map((variant) => marketPriceReady ? marketPriceFor(variant)! : Math.round(variant.price * previewScale));
-  const pricing = calculatePreviewPricing(tierPrices, previewTier.status === 'unavailable' ? undefined : previewTier.tier);
+  const pricing = calculatePreviewPricing(tierPrices, missingSelection || stockIssue || previewTier.status === 'unavailable' ? undefined : previewTier.tier);
   const original = marketPriceReady ? pricing.original : selected.reduce((sum, variant) => sum + Math.round((variant.compareAtPrice ?? variant.price) * previewScale), 0);
   const discounted = pricing.discounted;
   const previewBlocked = Boolean(previewPricing && (!marketPriceReady || previewTier.status === 'unavailable'));
@@ -194,16 +202,34 @@ export function StorefrontWidget({ device, accent, locale, config, notify, tiers
   const showOriginalPrices = legacyComparison !== false;
   const showPriceSummary = campaignConfig ? config.showPricing && campaignConfig.showPriceSummary !== false : config.showPricing;
   const showCartVariantDetails = campaignConfig?.showCartVariantDetails ?? true;
+  const showDetails = showCartVariantDetails && selected.length > 0;
+  const showTotals = showPriceSummary && summaryReady && !stockIssue;
+  const priceLoading = previewPricing?.state === 'loading' || (previewPricing?.state === 'ready' && !marketPriceReady && !selectedPriceFailed);
+  const offersLoading = !offers.safe && offerPreview && ('gifts' in offerPreview
+    ? offerPreview.gifts.state === 'loading' || offerPreview.bundles.state === 'loading'
+    : offerPreview.state === 'loading');
+  const showCheckoutNote = showPriceSummary && !missingSelection && !stockIssue && !summaryReady && !priceLoading && !offersLoading;
+  const buttonDefaults = selectionButtonDefaults(locale);
+  const cartButtonLabel = stockIssue ? copy('widget.sold_out')
+    : choosing ? renderStorefrontCopy('widget.select_options_progress', {
+      'widget.select_options_progress': translations['widget.select_options_progress']?.trim() || buttonDefaults.progress,
+    }, { selected_quantity: selected.length, quantity })
+    : priceLoading ? previewStatus
+    : offersLoading ? offerText(locale, 'loading')
+    : !summaryReady ? buttonDefaults.quantityOnly.replace('{quantity}', String(combinedQuantity))
+    : copy('widget.add_to_cart', { quantity: combinedQuantity, price: moneyFor(combinedTotal) });
 
   useEffect(() => {
     const next = activeTiers.some((option) => option.quantity === quantity) ? quantity : (activeTiers.find((option) => option.recommended)?.quantity ?? activeTiers[0]?.quantity ?? 1);
     setQuantity(next);
-    const resetPreviewSelection = (previewFallback || autoSelectPreview) && slotsProductId.current !== campaignProduct?.id;
+    const resetPreviewSelection = (manuallySelectSlots && !previousManualSelection.current)
+      || (slotsProductId.current !== campaignProduct?.id && (manuallySelectSlots || previewFallback || autoSelectPreview));
+    previousManualSelection.current = manuallySelectSlots;
     slotsProductId.current = campaignProduct?.id;
     setSlots((selections) => {
       const retained = resetPreviewSelection ? [] : selections;
       return manuallySelectSlots
-        ? Array.from({ length: next }, (_, index) => retained[index] ?? null)
+        ? Array.from({ length: Math.max(next, retained.length) }, (_, index) => selectedVariant(retained[index], catalog) ? retained[index] : null)
         : normalizeSlots(retained, next, catalog, previewFallback);
     });
   }, [activeTiers, manuallySelectSlots, catalog, previewFallback, autoSelectPreview, campaignProduct?.id]);
@@ -215,7 +241,7 @@ export function StorefrontWidget({ device, accent, locale, config, notify, tiers
   const chooseTier = (next: number) => {
     setQuantity(next);
     setSlots((current) => manuallySelectSlots
-      ? Array.from({ length: next }, (_, index) => current[index] ?? null)
+      ? Array.from({ length: Math.max(next, current.length) }, (_, index) => current[index] ?? null)
       : normalizeSlots(current, next, catalog, previewFallback));
   };
   const changeExpandedTierSlot = (tierQuantity: number, index: number, patch: Partial<SlotSelection>) => {
@@ -227,7 +253,7 @@ export function StorefrontWidget({ device, accent, locale, config, notify, tiers
     });
   };
   const addBundle = () => {
-    if (adding) return;
+    if (adding || choosing) return;
     if (missingSelection) {
       setCartFeedback({ outcome: 'no_stock', quantity: combinedQuantity, lines: Object.keys(grouped).length + new Set(offers.lines).size });
       notify(copy("widget.no_stock"), "error");
@@ -355,13 +381,14 @@ export function StorefrontWidget({ device, accent, locale, config, notify, tiers
         {!previewOnly && <><span className={styles.productEyebrow}>Daily ritual</span><p className={styles.productLead}>A focused formula with three selectable finish-and-size variants.</p></>}
         <div className={styles.widget}>
           {(!previewOnly || label) && <div className={styles.widgetIntro}><div>{label && <strong>{label}</strong>}{!previewOnly && <p>{copy("widget.description")}</p>}</div>{!previewOnly && <span className={styles.widgetRule}>{copy("widget.tier_rule")}</span>}</div>}
-          {previewBlocked && <p className={styles.stockError} role="status">{previewStatus}</p>}
+          {previewBlocked && !choosing && <p className={styles.stockError} role="status">{previewStatus}</p>}
           {Boolean(previewPricing?.unavailableVariantIds?.length) && onRetryPreviewPrices && <button type="button" onClick={onRetryPreviewPrices}>{previewMessages?.retry ?? 'Retry'}</button>}
           <fieldset ref={tierChoicesRef} className={styles.tierChoices} data-layout={campaignConfig?.layout ?? 'stacked'} data-badge-position={campaignConfig?.badgePosition ?? 'corner'}>
             <legend className={styles.srOnly}>Quantity tier</legend>
             {activeTiers.map((option, index) => {
               const isSelectedTier = quantity === option.quantity && activeTiers.findIndex((candidate) => candidate.quantity === quantity) === index;
-              const tierSlots = normalizeSlots(slots, option.quantity, catalog, previewFallback).slice(0, option.quantity);
+              const tierSlots = slotsForTier(option.quantity);
+              const tierIncomplete = manuallySelectSlots && (tierSlots.length < option.quantity || tierSlots.some(slot => !selectedVariant(slot, catalog)));
               const optionPriceReady = !previewPricing || (marketCurrencyReady && tierSlots.every(slot => { const variant = selectedVariant(slot, catalog); return !variant || marketPriceFor(variant) !== undefined; }));
               const optionPriceFailed = tierSlots.some(slot => { const variant = selectedVariant(slot, catalog); return variant && previewPricing?.unavailableVariantIds?.includes(variant.id); });
               const optionTier = marketCurrencyReady && previewMarketId ? resolveMarketPreviewTier(option, previewMarketId, previewMarket) : { status: 'ready' as const, tier: option };
@@ -369,7 +396,7 @@ export function StorefrontWidget({ device, accent, locale, config, notify, tiers
                 const variant = selectedVariant(slot, catalog);
                 return previewPricing ? marketPriceFor(variant) ?? 0 : Math.round((variant?.price ?? 0) * previewScale);
               });
-              const optionPricing = calculatePreviewPricing(optionPrices, optionTier.status === 'unavailable' ? undefined : optionTier.tier);
+              const optionPricing = calculatePreviewPricing(optionPrices, tierIncomplete || optionTier.status === 'unavailable' ? undefined : optionTier.tier);
               const displayedOriginal = isSelectedTier ? original : optionPricing.original;
               const displayedDiscounted = isSelectedTier ? discounted : optionPricing.discounted;
               const percentageTier = optionTier.tier.discountType === 'percentage' || (!optionTier.tier.discountType && optionTier.tier.discountPercent > 0);
@@ -377,19 +404,19 @@ export function StorefrontWidget({ device, accent, locale, config, notify, tiers
                 ? `${((optionTier.tier.discountValue ?? optionTier.tier.discountPercent * 100) / 100).toFixed(2).replace(/\.00$/, '')}%`
                 : optionTier.tier.discountValue !== undefined ? moneyFor(optionTier.tier.discountValue) : '';
               const tierTag = option.tag ? formatBundleLabel(option.tag, copy('widget.tier_discount_text'),
-                optionPriceReady && optionTier.status !== 'unavailable' ? moneyFor(optionPricing.savings) : undefined,
-                optionTier.status !== 'unavailable' ? discountValue : undefined) : '';
+                !tierIncomplete && optionPriceReady && optionTier.status !== 'unavailable' ? moneyFor(optionPricing.savings) : undefined,
+                percentageTier || (!tierIncomplete && optionTier.status !== 'unavailable') ? discountValue : undefined) : '';
               const subtitle = tierDescription(option);
               return <div key={index} data-tier-selected={isSelectedTier} className={`${styles.tierChoice} ${isSelectedTier ? styles.tierChoiceSelected : ""}`}>
                 <button type="button" className={styles.tierOption} aria-pressed={isSelectedTier} onClick={() => chooseTier(option.quantity)}>
                   <span className={styles.tierHeader}><span className={styles.tierTitleRow}><strong>{option.label || copy('widget.tier_items', { quantity: option.quantity })}</strong>{optionPriceReady && campaignConfig?.showTierSavingsBadge && optionPricing.savings > 0 && <span className={styles.tierSavingsBadge}>{copy('widget.tier_savings_badge', { saving_amount: moneyFor(optionPricing.savings), discount_text: copy('widget.tier_discount_text'), discount_value: discountValue })}</span>}</span>{subtitle && <small className={styles.tierSubtitle}>{subtitle}</small>}{tierTag && <em className={styles.tierTag}>{tierTag}</em>}</span>
-                  <span className={styles.tierAmount}>{!optionPriceReady ? <small>{optionPriceFailed || previewPricing?.state === 'unavailable' ? previewMessages?.unavailable ?? 'Market prices are unavailable.' : previewMessages?.loading ?? 'Market prices are loading.'}</small> : optionTier.status === 'unavailable' ? <small>{previewMessages?.conversionUnavailable ?? 'Market discount conversion is unavailable.'}</small> : <><b>{moneyFor(displayedDiscounted)}</b>{showOriginalPrices && displayedDiscounted < displayedOriginal && <small>{moneyFor(displayedOriginal)}</small>}{optionTier.status === 'auto_convert' && <small className={styles.tierConversionNotice}>{previewMessages?.conversionUnavailable ?? 'Actual price prevails.'}</small>}</>}</span>
+                  {!tierIncomplete && <span className={styles.tierAmount}>{!optionPriceReady ? <small>{optionPriceFailed || previewPricing?.state === 'unavailable' ? previewMessages?.unavailable ?? 'Market prices are unavailable.' : previewMessages?.loading ?? 'Market prices are loading.'}</small> : optionTier.status === 'unavailable' ? <small>{previewMessages?.conversionUnavailable ?? 'Market discount conversion is unavailable.'}</small> : <><b>{moneyFor(displayedDiscounted)}</b>{showOriginalPrices && displayedDiscounted < displayedOriginal && <small>{moneyFor(displayedOriginal)}</small>}{optionTier.status === 'auto_convert' && <small className={styles.tierConversionNotice}>{previewMessages?.conversionUnavailable ?? 'Actual price prevails.'}</small>}</>}</span>}
                 </button>
                 {hasVariantChoices && config.showSelectors && isSelectedTier && (
                   <VariantBundleComposer
                     slots={isSelectedTier ? visibleSlots : tierSlots}
-                    tier={optionTier.tier}
-                    showComparison={showOriginalPrices}
+                    tier={missingSelection || stockIssue ? undefined : optionTier.tier}
+                    showComparison={showOriginalPrices && !missingSelection && !stockIssue}
                     config={config}
                     onChange={isSelectedTier ? updateSlot : (slotIndex, patch) => changeExpandedTierSlot(option.quantity, slotIndex, patch)}
                     copy={copy}
@@ -406,21 +433,30 @@ export function StorefrontWidget({ device, accent, locale, config, notify, tiers
             })}
           </fieldset>
           <OfferPreview selection={offers} device={device} locale={locale} translations={translations} preview={offerPreview} tiers={activeTiers} onUnlock={chooseTier} mainTotal={discounted} mainReady={!previewBlocked && !missingSelection && !stockIssue} currencyCode={previewPricing?.currencyCode ?? offerCurrencyCode ?? 'USD'} />
-          {(showCartVariantDetails || showPriceSummary || missingSelection) && <div className={styles.bundleSummary}>{!previewBlocked && showCartVariantDetails && Object.values(grouped).map(({ variant, quantity: count }) => {
-            const itemName = Object.values(variant.options).join(' / ') || campaignProduct?.title || '';
-            const itemSoldOut = isVariantSoldOut(variant) || (variant.inventoryTracker !== false && variant.inventoryPolicy !== 'continue' && count > variant.inventory);
-            const itemBasePrice = marketPriceReady ? marketPriceFor(variant)! : Math.round(variant.price * previewScale);
-            const itemOriginal = marketPriceReady ? itemBasePrice * count : Math.round((variant.compareAtPrice ?? variant.price) * previewScale) * count;
-            const itemDiscounted = calculatePreviewPricing([itemBasePrice], previewTier.status === 'unavailable' ? undefined : previewTier.tier).discounted * count;
-            return <div key={variant.id}><span>{itemName}{itemSoldOut ? ` (${copy('widget.sold_out')})` : ''} × {count}</span><b><strong className={styles.summarySalePrice}>{moneyFor(itemDiscounted)}</strong> {showOriginalPrices && itemDiscounted < itemOriginal && <del className={styles.summaryOriginalPrice}>{moneyFor(itemOriginal)}</del>}</b></div>;
-          })}
-            {!previewBlocked && showCartVariantDetails && <OfferReceipt device={device} selection={offers} translations={translations} locale={locale} currencyCode={previewPricing?.currencyCode ?? offerCurrencyCode ?? 'USD'} />}
-            {missingSelection && <p className={styles.stockError} role="alert">{copy("widget.no_stock")}</p>}
-            {showPriceSummary && !stockIssue && <><div className={styles.totalRow}><span>{copy("widget.original")}</span><b>{(summaryReady ? moneyFor(combinedOriginal) : calculatedAtCheckout)}</b></div><div className={styles.savingsRow}><span>{copy("widget.savings")}</span><b>{summaryReady ? `-${moneyFor(combinedOriginal - combinedTotal)}` : calculatedAtCheckout}</b></div></>}
-            {showPriceSummary && !stockIssue && <div className={styles.grandTotal}><span>{copy("widget.total")}</span><b>{(summaryReady ? moneyFor(combinedTotal) : calculatedAtCheckout)}</b></div>}
+          {missingSelection && !choosing && <p className={styles.stockError} role="alert">{copy('widget.no_stock')}</p>}
+          {(showDetails || showTotals || showCheckoutNote) && <div className={styles.bundleSummary}>
+            {showDetails && Object.values(grouped).map(({ variant, quantity: count }) => {
+              const itemName = Object.values(variant.options).join(' / ') || campaignProduct?.title || '';
+              const itemSoldOut = isVariantSoldOut(variant) || (variant.inventoryTracker !== false && variant.inventoryPolicy !== 'continue' && count > variant.inventory);
+              const priceKnown = !previewPricing || (marketCurrencyReady && marketPriceFor(variant) !== undefined);
+              const itemBasePrice = marketPriceFor(variant) ?? Math.round(variant.price * previewScale);
+              const itemOriginal = marketPriceReady ? itemBasePrice * count : Math.round((variant.compareAtPrice ?? variant.price) * previewScale) * count;
+              const showDiscount = summaryReady && !stockIssue;
+              const itemDiscounted = calculatePreviewPricing([itemBasePrice], showDiscount ? previewTier.tier : undefined).discounted * count;
+              return <div key={variant.id}><span>{itemName}{itemSoldOut ? ` (${copy('widget.sold_out')})` : ''} × {count}</span>
+                {priceKnown && <b><strong className={styles.summarySalePrice}>{moneyFor(itemDiscounted)}</strong> {showDiscount && showOriginalPrices && itemDiscounted < itemOriginal && <del className={styles.summaryOriginalPrice}>{moneyFor(itemOriginal)}</del>}</b>}
+              </div>;
+            })}
+            {showDetails && summaryReady && !stockIssue && <OfferReceipt device={device} selection={offers} translations={translations} locale={locale} currencyCode={previewPricing?.currencyCode ?? offerCurrencyCode ?? 'USD'} />}
+            {showTotals && <>
+              <div className={styles.totalRow}><span>{copy("widget.original")}</span><b>{moneyFor(combinedOriginal)}</b></div>
+              <div className={styles.savingsRow}><span>{copy("widget.savings")}</span><b>-{moneyFor(combinedOriginal - combinedTotal)}</b></div>
+              <div className={styles.grandTotal}><span>{copy("widget.total")}</span><b>{moneyFor(combinedTotal)}</b></div>
+            </>}
+            {showCheckoutNote && <p className={styles.checkoutNote}>{calculatedAtCheckout}</p>}
           </div>}
-          <Button onClick={addBundle} disabled={!combinedSafe || previewBlocked || adding || Boolean(stockIssue) || missingSelection} aria-busy={adding} aria-label={previewBlocked ? previewStatus : stockIssue ? copy("widget.sold_out") : copy("widget.add_to_cart", { quantity: combinedQuantity, price: (summaryReady ? moneyFor(combinedTotal) : calculatedAtCheckout) })} className={styles.addBundle}><span hidden={adding}>{previewBlocked ? previewStatus : stockIssue ? copy("widget.sold_out") : copy("widget.add_to_cart", { quantity: combinedQuantity, price: (summaryReady ? moneyFor(combinedTotal) : calculatedAtCheckout) })}</span>{adding && <div className={styles.cartLoadingRotator}><svg aria-hidden="true" focusable="false" className="icon" width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M18.3332 9.99935C18.3332 14.6017 14.6022 18.3327 9.99984 18.3327C5.39746 18.3327 1.6665 14.6017 1.6665 9.99935C1.6665 5.39698 5.39746 1.66602 9.99984 1.66602" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" /></svg></div>}</Button>
-          <p className={styles.cartFeedback} data-cart-feedback role="status" aria-live="polite">{cartFeedback && copy(cartFeedbackKeys[cartFeedback.outcome], cartFeedback)}</p>
+          <Button onClick={addBundle} disabled={!combinedSafe || previewBlocked || adding || Boolean(stockIssue) || missingSelection} aria-busy={adding} aria-label={cartButtonLabel} className={styles.addBundle}><span hidden={adding}>{cartButtonLabel}</span>{adding && <div className={styles.cartLoadingRotator}><svg aria-hidden="true" focusable="false" className="icon" width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M18.3332 9.99935C18.3332 14.6017 14.6022 18.3327 9.99984 18.3327C5.39746 18.3327 1.6665 14.6017 1.6665 9.99935C1.6665 5.39698 5.39746 1.66602 9.99984 1.66602" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" /></svg></div>}</Button>
+          <p className={styles.cartFeedback} data-cart-feedback role="status" aria-live="polite">{!choosing && cartFeedback && copy(cartFeedbackKeys[cartFeedback.outcome], cartFeedback)}</p>
           {!previewOnly && <label className={styles.failureToggle}><input type="checkbox" checked={cartFailure} onChange={(event) => setCartFailure(event.target.checked)} /> Preview cart failure feedback</label>}
           {!previewOnly && <p className={styles.checkoutNote}>{copy("widget.checkout_note")}</p>}
         </div>
@@ -431,13 +467,13 @@ export function StorefrontWidget({ device, accent, locale, config, notify, tiers
 
 type CopyRenderer = (key: StorefrontCopyKey, variables?: Record<string, string | number>) => string;
 
-function VariantBundleComposer({ slots, tier, showComparison, config, onChange, copy, catalog, optionLabels, optionValues, priceOverridesByVariant, formatMoney }: { slots: (SlotSelection | null)[]; tier: Tier; showComparison: boolean; config: WidgetPreviewConfig; onChange: (index: number, patch: Partial<SlotSelection>) => void; copy: CopyRenderer; catalog: Variant[]; optionLabels: Array<{ name: string; value: string }>; optionValues: string[][]; priceOverridesByVariant?: Record<string, number>; formatMoney: (amountMinor: number) => string }) {
+function VariantBundleComposer({ slots, tier, showComparison, config, onChange, copy, catalog, optionLabels, optionValues, priceOverridesByVariant, formatMoney }: { slots: (SlotSelection | null)[]; tier?: Tier; showComparison: boolean; config: WidgetPreviewConfig; onChange: (index: number, patch: Partial<SlotSelection>) => void; copy: CopyRenderer; catalog: Variant[]; optionLabels: Array<{ name: string; value: string }>; optionValues: string[][]; priceOverridesByVariant?: Record<string, number>; formatMoney: (amountMinor: number) => string }) {
   return <div className={styles.tierComposer}>
     <div className={styles.variantSlots}>{slots.map((slot, index) => <VariantSlot key={index} index={index} slot={slot} tier={tier} showComparison={showComparison} config={config} onChange={onChange} copy={copy} catalog={catalog} optionLabels={optionLabels} optionValues={optionValues} priceOverridesByVariant={priceOverridesByVariant} formatMoney={formatMoney} />)}</div>
   </div>;
 }
 
-function VariantSlot({ index, slot, tier, showComparison, config, onChange, copy, catalog, optionLabels, optionValues, priceOverridesByVariant, formatMoney }: { index: number; slot: SlotSelection | null; tier: Tier; showComparison: boolean; config: WidgetPreviewConfig; onChange: (index: number, patch: Partial<SlotSelection>) => void; copy: CopyRenderer; catalog: Variant[]; optionLabels: Array<{ name: string; value: string }>; optionValues: string[][]; priceOverridesByVariant?: Record<string, number>; formatMoney: (amountMinor: number) => string }) {
+function VariantSlot({ index, slot, tier, showComparison, config, onChange, copy, catalog, optionLabels, optionValues, priceOverridesByVariant, formatMoney }: { index: number; slot: SlotSelection | null; tier?: Tier; showComparison: boolean; config: WidgetPreviewConfig; onChange: (index: number, patch: Partial<SlotSelection>) => void; copy: CopyRenderer; catalog: Variant[]; optionLabels: Array<{ name: string; value: string }>; optionValues: string[][]; priceOverridesByVariant?: Record<string, number>; formatMoney: (amountMinor: number) => string }) {
   const variant = selectedVariant(slot, catalog);
   const priceOverrideMinor = variant ? priceOverridesByVariant?.[variant.id] : undefined;
   const pricePending = priceOverridesByVariant !== undefined && priceOverrideMinor === undefined;
