@@ -7,12 +7,14 @@ type PreviewSource = {
   productIds: string[];
   collectionIds: string[];
 };
+const noCandidates: Product[] = [];
 type PreviewLookup = { product?: Product; products?: Product[] };
 type Result = { key: string; state: 'loading' | 'ready' | 'empty' | 'error'; product?: Product; products?: Product[]; emptyReason?: 'no-collection' | 'empty-collection' };
 
 // Scope selection owns the automatic preview. The key also hides stale content
 // during the render before effect cleanup, including fetchers that ignore abort.
 export function useCampaignPreviewProduct({ fetcher, scope, productIds, collectionIds }: PreviewSource) {
+  const scoped = scope === 'Product collections' || (scope === 'Specific products' && productIds.length > 0);
   const key = JSON.stringify([scope, scope === 'Product collections' ? collectionIds : productIds]);
   const [result, setResult] = useState<Result>({ key, state: 'loading' });
   const [revision, setRevision] = useState(0);
@@ -50,6 +52,8 @@ export function useCampaignPreviewProduct({ fetcher, scope, productIds, collecti
       const productsById = new Map<string, Product>();
       let firstProduct: Product | undefined;
       let firstAvailableProduct: Product | undefined;
+      let shown: Product | undefined;
+      const visited = new Set<string>();
       for (const collectionId of collectionIds) {
         let cursor: string | null = null;
         const seenCursors = new Set<string>();
@@ -58,17 +62,28 @@ export function useCampaignPreviewProduct({ fetcher, scope, productIds, collecti
           const page = await read(`/api/quantity-breaks/collections/${encodeURIComponent(collectionId)}/products${query}`);
           if (!Array.isArray(page.products)) throw Error('Invalid collection products');
           const ids: string[] = page.products.map((product: { id: string }) => product.id);
-          const missingIds = [...new Set(ids.filter(id => !productsById.has(id)))];
+          const missingIds = [...new Set(ids.filter(id => !visited.has(id)))];
           if (missingIds.length) {
             const details = await read(`/api/quantity-breaks/products?ids=${encodeURIComponent(missingIds.join(','))}`);
             if (!Array.isArray(details.products)) throw Error('Invalid preview products');
-            for (const product of details.products as Product[]) productsById.set(product.id, product);
+            const byId = new Map((details.products as Product[]).map(product => [product.id, product]));
+            for (const id of missingIds) {
+              visited.add(id);
+              const product = byId.get(id);
+              if (product) productsById.set(id, product);
+            }
           }
           for (const id of ids) {
             const product = productsById.get(id);
             if (!product) continue;
             firstProduct ??= product;
             if (!firstAvailableProduct && product.variants?.some(variant => variant.available === true)) firstAvailableProduct = product;
+          }
+          // Show a verified product early, but keep the picker closed until all pages are checked.
+          const candidate = firstAvailableProduct ?? firstProduct;
+          if (candidate && candidate !== shown && !controller.signal.aborted) {
+            shown = candidate;
+            setResult({ key, state: 'loading', product: candidate });
           }
           const next = page.nextPageInfo;
           if (next != null && (typeof next !== 'string' || !next || seenCursors.has(next))) {
@@ -87,10 +102,15 @@ export function useCampaignPreviewProduct({ fetcher, scope, productIds, collecti
     });
     return () => controller.abort();
   }, [fetcher, key, revision]);
+  const visible = result.key === key ? result : { key, state: 'loading' as const, product: undefined, products: undefined, emptyReason: undefined };
+  // Only an unrestricted picker may use undefined to request the entire catalog.
+  const products = scoped ? visible.products ?? noCandidates : undefined;
   const chooseProduct = useCallback((product: Product) => {
+    const candidate = scoped ? products?.find(item => item.id === product.id) : product;
+    if (!candidate) return;
     request.current?.abort();
-    setResult((current) => ({ key, product, products: current.products, state: 'ready' }));
-  }, [key]);
+    setResult({ key, product: candidate, products, state: 'ready' });
+  }, [key, scoped, products]);
   const retry = useCallback(() => setRevision(value => value + 1), []);
-  return { ...(result.key === key ? result : { state: 'loading' as const, product: undefined, products: undefined, emptyReason: undefined }), chooseProduct, retry };
+  return { ...visible, products, chooseProduct, retry };
 }

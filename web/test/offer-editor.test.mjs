@@ -1282,7 +1282,7 @@ test('preview incrementally loads variants and keeps existing products visible d
  await render(Probe,props);await settle();
  await render(Probe,{...props,gifts:moduleFor('gifts',[rule('a'),rule('b')])});
  assert.deepEqual(state.products.map(p=>p.id),['a'],'loaded product remains visible while new product loads');
- assert.deepEqual(requests[1],[{productId:'b',variantIds:['bl','bs']}]);
+ assert.deepEqual(requests[1],[{productId:'b',variantIds:['bs','bl']}]);
  await act(async()=>{resolve();});await settle();
  await render(Probe,props);await settle();assert.equal(requests.length,2,'removal makes no request');assert.deepEqual(state.products.map(p=>p.id),['a']);
  await render(Probe,{...props,gifts:moduleFor('gifts',[{...rule('a'),allowedVariantIds:['as']}])});await settle();assert.equal(requests.length,2);assert.deepEqual(state.products[0].variants.map(v=>v.id),['as']);
@@ -1413,7 +1413,7 @@ test('large accessory catalogs cannot starve a small product and publish complet
  const fetcher=async(_,opts)=>{const body=JSON.parse(opts.body);requests.push(body.selection);const size=body.selection.reduce((n,p)=>n+p.variantIds.length,0);assert.ok(size<=16,'bound each stock query batch');if(requests.length>1)return new Promise(()=>{});return json({version:2,...body,products:body.selection.map(p=>({id:p.productId,title:p.productId,identityVerified:true,available:true,variants:p.variantIds.map(id=>({id,available:true,availability:'available',price:{amountMinor:100,currencyCode:'USD',currencyDecimals:2}}))}))});};
  function Probe(){state=useOfferPreview(moduleFor('gifts',[{...rule('a'),allowedVariantIds:Array.from({length:96},(_,i)=>'a'+i)},rule('b')]),undefined,{locale:'en',currencyCode:'USD'},fetcher);return null;}
  await render(Probe,{});await settle();
- assert.deepEqual(requests[0],[{productId:'b',variantIds:['bl','bs']}]);
+ assert.deepEqual(requests[0],[{productId:'b',variantIds:['bs','bl']}]);
  assert.equal(state.state,'loading');assert.ok(state.products.some(p=>p.id==='b'&&p.available));
 }));
 
@@ -1776,3 +1776,28 @@ test('merchant can repair a rule when its only selected variant is now sold out'
   await click(choices[1]);
   assert.deepEqual(next, ['a', 'b']);
 }));
+
+test('translation preview shares the picker page and keeps the main product out of both modules', () =>
+  harness(async ({vite,render}) => {
+    const { Translations } = await vite.ssrLoadModule('/src/prototype/Translations.tsx');
+    let reads = 0;
+    const fetcher = async url => {
+      if (url.includes('store-languages')) return json({languages:['en'], defaultLanguage:'en'});
+      if (url.includes('/translations/')) return json({translations:{}});
+      if (url.endsWith('/markets')) return json({markets:[], shopCurrencyCode:'USD'});
+      if (url.includes('/products?')) {
+        reads++;
+        return json({products:Array.from({length:6},(_,i)=>({
+          id:'p'+i, title:'Product '+i, variants:[{id:'v'+i, available:true, price:20, options:[]}],
+        })), nextPageInfo:null, missingIds:[]});
+      }
+      return json({});
+    };
+    await render(Translations,{shopId:'sample-page',fetcher,notify:()=>{}});
+    await settle();
+    await settle();
+    assert.equal(reads,1);
+    const cards = [...document.querySelectorAll('[data-rule-id]')];
+    assert.equal(cards.length,4);
+    assert.ok(cards.every(card=>!card.dataset.ruleId.endsWith('-p0')));
+  }));

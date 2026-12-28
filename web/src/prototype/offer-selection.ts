@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 import {
+  offerModuleOrder,
   offerEligible,
   offerUnlockTier,
   offerMarketOverrideForTier,
@@ -61,6 +62,7 @@ export function useOfferSelection({
   currencyCode,
   marketId,
   pricingContext,
+  showEmptyOfferHeadings,
 }: {
   gifts?: OfferModuleConfig;
   bundles?: OfferModuleConfig;
@@ -70,6 +72,7 @@ export function useOfferSelection({
   mainQuantity: number;
   currencyCode?: string;
   marketId?: string;
+  showEmptyOfferHeadings?: boolean;
   pricingContext?: { primary: boolean; shopCurrencyCode?: string; autoExchangeRate: boolean; exchangeRate: number | null };
 }) {
   const offerTiers = tiers.filter(
@@ -78,12 +81,8 @@ export function useOfferSelection({
   const [choices, setChoices] = useState<string[]>([]);
   const [variants, setVariants] = useState<Record<string, string>>({});
   const mainQualifies = true;
-  const groups = (
-    [
-      ["gifts", gifts],
-      ["bundles", bundles],
-    ] as const
-  )
+  const groups = offerModuleOrder(gifts, bundles)
+    .map(kind => [kind, kind === "gifts" ? gifts : bundles] as const)
     .filter(
       (p): p is readonly [OfferModuleKind, OfferModuleConfig] =>
         !!p[1]?.enabled,
@@ -200,7 +199,7 @@ export function useOfferSelection({
                 discountReady)),
         };
       }).filter(card => !card.hidden),
-    })).filter(group => group.module.items.length === 0 || group.module.items.some(rule => rule.productId !== mainProductId));
+    })).filter(group => group.cards.length > 0 || showEmptyOfferHeadings);
   const bundle = groups.find((g) => g.kind === "bundles");
   if (bundle?.module.selectionMode === "single") {
     const selected = bundle.cards

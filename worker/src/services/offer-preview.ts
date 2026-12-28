@@ -11,7 +11,7 @@ type Context = { marketId?: string; currencyCode?: string; countryCode?: string 
 type Price = { amountMinor: number; currencyCode: string; currencyDecimals: number };
 export type OfferAvailability = 'available' | 'sold_out' | 'unknown';
 export type OfferUnavailableReason = 'unsupported_market' | 'unsupported_currency' | 'unsupported_country' | 'price_unavailable' | 'price_context_unavailable' | 'availability_unknown' | 'sold_out' | 'rate_limited' | 'identity_unverified';
-type Variant = { id: string; title: string; available: boolean; availability: OfferAvailability; unavailableReason?: OfferUnavailableReason; price: Price | null; compareAtPrice?: Price | null; imageUrl: string | null; options: Array<{ name: string; value: string }> };
+type Variant = { id: string; catalogPosition: number; title: string; available: boolean; availability: OfferAvailability; unavailableReason?: OfferUnavailableReason; price: Price | null; compareAtPrice?: Price | null; imageUrl: string | null; options: Array<{ name: string; value: string }> };
 export type OfferPreviewProduct = { status?: string; id: string; title: string; handle: string; imageUrl: string | null; optionNames: string[]; identityVerified: boolean; available: boolean; availability: OfferAvailability; unavailableReason?: OfferUnavailableReason; variants: Variant[] };
 const object = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value);
 function money(raw: unknown, currencyCode: string): Price | null {
@@ -126,8 +126,8 @@ export async function resolveOfferPreview(session: AuthContext, selections: Offe
           const raw = comparePrices.get(variant.id);
           variant.compareAtPrice = money(typeof raw === 'number' && Number.isFinite(raw) ? String(raw) : raw, pricing.currency);
         }
-        if (pricing.currency && pricing.countryCode) {
-          const marketResponse = await requestMarketPrice(session, `/markets/${encodeURIComponent(variant.id)}/price.json?country_codes=${encodeURIComponent(pricing.countryCode)}`, signal);
+        if (pricing.currency && pricing.countryCode && !retry && !variantDeadline.aborted) {
+          const marketResponse = await requestMarketPrice(session, `/markets/${encodeURIComponent(variant.id)}/price.json?country_codes=${encodeURIComponent(pricing.countryCode)}`, variantDeadline);
           if (marketResponse.status === 429) {
             retry = Math.max(retry ?? 0, shoplineAdminRetryAfter(marketResponse.headers.get('Retry-After')));
             variant.unavailableReason = 'rate_limited';
@@ -149,6 +149,7 @@ export async function resolveOfferPreview(session: AuthContext, selections: Offe
     }
   }
   await Promise.all(Array.from({ length: Math.min(4, queue.length) }, () => resolveQueuedVariants()));
+  signal?.throwIfAborted();
   for (const product of products) {
     product.available = product.variants.some(variant => variant.available);
     product.availability = product.variants.some(variant => variant.availability === 'available') ? 'available'

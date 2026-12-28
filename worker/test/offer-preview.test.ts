@@ -212,3 +212,13 @@ it('adds default-market compare-at money from the existing product lookup withou
  expect(result.products[0].variants[0].compareAtPrice).toEqual({amountMinor:1899,currencyCode:'USD',currencyDecimals:2});
  expect(source).toHaveBeenCalledTimes(4);
 });
+
+it('records the native catalog position even when the requested subset is sorted by ID', async () => {
+  const fallback = upstream();
+  vi.stubGlobal('fetch', async (url: RequestInfo | URL, init?: RequestInit) =>
+    String(url).includes('/products/products.json')
+      ? Response.json({products:[{id:'gift-product',handle:'gift',variants:[{id:'another'}, {id:variantId}]}]})
+      : fallback(url, init));
+  const result = await resolveOfferPreview(session, selection, context);
+  expect(result.products[0].variants[0]).toMatchObject({id:variantId, catalogPosition:1});
+});

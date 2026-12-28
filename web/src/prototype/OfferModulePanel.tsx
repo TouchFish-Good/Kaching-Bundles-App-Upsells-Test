@@ -304,7 +304,7 @@ export function OfferModulePanel({
             selectedIds={ids}
             onChange={selectProducts}
             locale={locale}
-            mode="dialog"
+            mode="dialog" lazy
             showSelectedItems={false}
           />
   );

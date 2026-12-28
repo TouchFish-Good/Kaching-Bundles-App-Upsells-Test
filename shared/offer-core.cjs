@@ -39,6 +39,7 @@ function normalizeOfferModule(raw, kind) {
   if (errors.length) throw new Error(errors.join(' '));
   // Validate historical values before reducing them: malformed quantities/IDs
   // must never become a valid discounted item by normalization.
+  candidate.items.sort((a, b) => a.displayOrder - b.displayOrder);
   if (kind === 'bundles') candidate.items = candidate.items.map(rule => ({ ...rule, quantity: 1 }));
   return candidate;
 }

@@ -72,6 +72,7 @@ type WidgetProps = {
   gifts?: OfferModuleConfig;
   bundles?: OfferModuleConfig;
   offerCurrencyCode?: string;
+  showEmptyOfferHeadings?: boolean;
   offerPreview?: OfferPreviewState | OfferModulePreviewState;
   device: "desktop" | "mobile";
   accent: string;
@@ -95,7 +96,7 @@ type WidgetProps = {
 
 const safeColor = (value: string, fallback: string) => /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/.test(value) ? value : fallback;
 
-export function StorefrontWidget({ device, accent, locale, config, notify, tiers, compact = false, translations = {}, campaignConfig, previewOnly = false, autoSelectPreviewVariant = false, previewCartOutcome, campaignProduct, previewPricing, previewMarketId, previewMessages, onPreviewPriceDemand, onRetryPreviewPrices, gifts, bundles, offerPreview, offerCurrencyCode }: WidgetProps) {
+export function StorefrontWidget({ device, accent, locale, config, notify, tiers, compact = false, translations = {}, campaignConfig, previewOnly = false, autoSelectPreviewVariant = false, previewCartOutcome, campaignProduct, previewPricing, previewMarketId, previewMessages, onPreviewPriceDemand, onRetryPreviewPrices, gifts, bundles, offerPreview, offerCurrencyCode, showEmptyOfferHeadings }: WidgetProps) {
   const tierChoicesRef = useRef<HTMLFieldSetElement>(null);
   const copy = (key: StorefrontCopyKey, variables?: Record<string, string | number>) => renderStorefrontCopy(key, translations, variables);
   const activeTiers = useMemo(() => {
@@ -196,7 +197,7 @@ export function StorefrontWidget({ device, accent, locale, config, notify, tiers
   const original = marketPriceReady ? pricing.original : selected.reduce((sum, variant) => sum + Math.round((variant.compareAtPrice ?? variant.price) * previewScale), 0);
   const discounted = pricing.discounted;
   const previewBlocked = Boolean(previewPricing && (!marketPriceReady || previewTier.status === 'unavailable'));
-  const offers = useOfferSelection({ gifts, bundles, preview: offerPreview, tiers: activeTiers, mainProductId: campaignProduct?.id ?? '__simulated_main', mainQuantity: quantity, currencyCode: previewPricing?.currencyCode ?? offerCurrencyCode ?? 'USD', marketId: previewMarketId, pricingContext: previewPricing ? previewMarket : undefined });
+  const offers = useOfferSelection({ gifts, bundles, showEmptyOfferHeadings, preview: offerPreview, tiers: activeTiers, mainProductId: campaignProduct?.id ?? '__simulated_main', mainQuantity: quantity, currencyCode: previewPricing?.currencyCode ?? offerCurrencyCode ?? 'USD', marketId: previewMarketId, pricingContext: previewPricing ? previewMarket : undefined });
   const combinedQuantity = quantity + offers.quantity;
   const combinedTotal = discounted + offers.discounted;
   const combinedOriginal = original + offers.original;

@@ -18,6 +18,7 @@ function pause(ms: number, signal?: AbortSignal): Promise<void> {
 export function createMarketPriceRequest(fetcher: typeof fetch = (...args) => fetch(...args)) {
   const lanes = new Map<string, Lane>();
   return async (session: Session, path: string, signal?: AbortSignal): Promise<Response> => {
+    signal?.throwIfAborted();
     const now = Date.now();
     for (const [key, lane] of lanes) if (!lane.pending && lane.nextAt < now && now - lane.touchedAt > 120_000) lanes.delete(key);
     let lane = lanes.get(session.handle);
@@ -59,9 +60,18 @@ export function createMarketPriceRequest(fetcher: typeof fetch = (...args) => fe
         await response.body?.cancel();
       }
     });
-    current.tail = task;
-    try { return await task; }
-    finally { current.pending--; current.touchedAt = Date.now(); }
+    // A cancelled caller can leave immediately. Its queued slot still waits
+    // for the previous request, so a later caller cannot bypass pacing.
+    current.tail = task.finally(() => {
+      current.pending--;
+      current.touchedAt = Date.now();
+    }).catch(() => {});
+    if (!signal || current.pending === 1) return task;
+    return new Promise<Response>((resolve, reject) => {
+      const abort = () => reject(signal.reason);
+      signal.addEventListener('abort', abort, { once: true });
+      task.then(resolve, reject).finally(() => signal.removeEventListener('abort', abort));
+    });
   };
 }
 

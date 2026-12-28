@@ -31,6 +31,12 @@ export function createPreviewPriceClient(fetcher: typeof fetch, options: { now?:
           controller.signal.throwIfAborted();
           nextAt = now() + interval;
           const response = await fetcher(`/api/quantity-breaks/variants/${encodeURIComponent(variantId)}/market-prices?country_codes=${country}`, { credentials: 'same-origin', signal: controller.signal });
+          if (response.status === 429) {
+            const raw = response.headers.get('Retry-After')?.trim() ?? '';
+            const delayMs = /^\d+$/.test(raw) ? Number(raw) * 1000 : Date.parse(raw) - now();
+            const cooldown = Number.isFinite(delayMs) ? Math.max(1000, delayMs) : 1000;
+            nextAt = Math.max(nextAt, now() + Math.min(cooldown, 3_600_000));
+          }
           if (!response.ok) throw new Error('Market price unavailable');
           const data = await response.json() as { prices?: PreviewPrice[] };
           const price = data.prices?.find(item => item.countryCode === country && Number.isSafeInteger(item.amountMinor) && item.amountMinor >= 0 && /^[A-Z]{3}$/.test(item.currencyCode));

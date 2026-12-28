@@ -35,9 +35,16 @@ test('preview follows initial catalog, ordered selection and collection detail, 
   await act(async()=>release());assert.equal(current.product.id,'a');
   await render({productIds:['missing']});assert.equal(current.product,undefined);assert.equal(current.state,'empty','missing selected product never falls back to an unrelated catalog item');
   await render({productIds:['error']});assert.equal(current.product,undefined);assert.equal(current.state,'error');
+  assert.deepEqual(current.products, [], 'failed scope must not fall back to full catalog');
   await render({productIds:['slow']});
+  assert.deepEqual(current.products, [], 'in-flight scope must not fall back to full catalog');
   await act(()=>current.chooseProduct(product('manual')));
-  await act(async()=>release());assert.equal(current.product.id,'manual','late automatic lookup cannot replace an explicit preview choice');
+  await act(async()=>release());assert.equal(current.product.id,'slow','unverified candidate cannot cancel the scoped lookup');
+  await render({productIds:['a','b']});
+  await act(()=>current.chooseProduct(product('manual')));
+  assert.equal(current.product.id,'a');
+  await act(()=>current.chooseProduct(product('b')));
+  assert.equal(current.product.id,'b');
   await render({scope:'Product collections',collectionIds:['collection','other']});assert.equal(current.product.id,'member');assert.equal(current.product.variants[0].price,17);
   await render({scope:'Product collections',collectionIds:['empty','collection']});assert.equal(current.product.id,'member');assert.equal(current.state,'ready');
   await render({scope:'Product collections',collectionIds:[]});assert.equal(current.product,undefined);assert.equal(current.emptyReason,'no-collection');
@@ -61,13 +68,17 @@ test('collection previews search ordered products and pages before falling back 
     ],
   }]));
   const calls = [];
-  let current;
+  let current, releasePage;
   const fetcher = async input => {
     const url = new URL(input, 'http://localhost');
     calls.push(url.pathname + url.search);
     const match = url.pathname.match(/collections\/([^/]+)\/products$/);
     if (match) {
       const id = match[1];
+      if (id === 'deferred') {
+        await new Promise(resolve => { releasePage = resolve; });
+        return Response.json({ products: [{id: 'sold'}, {id: 'stock'}] });
+      }
       if (id === 'failed') throw Error('offline');
       let members = [];
       if (id === 'mixed') members = ['sold', 'stock'];
@@ -111,6 +122,17 @@ test('collection previews search ordered products and pages before falling back 
     assert.ok(calls.some(url => url.includes('page_info=page-two')));
     assert.equal(calls.some(url => url.includes('/later/')), true);
     assert.deepEqual(new Set(current.products.map(product => product.id)), new Set(['sold', 'stock', 'later-stock']));
+    calls.length = 0;
+    await render(['sold', 'deferred']);
+    assert.equal(current.state, 'loading');
+    assert.equal(current.product?.id, 'sold', 'a verified first page renders while the next loads');
+    assert.deepEqual(current.products, [], 'the picker is not yet populated');
+    await act(async () => releasePage());
+    assert.equal(current.product?.id, 'stock');
+    assert.deepEqual(current.products.map(p => p.id), ['sold', 'stock']);
+    assert.deepEqual(calls.filter(url => url.includes('?ids=')), [
+      '/api/quantity-breaks/products?ids=sold', '/api/quantity-breaks/products?ids=stock',
+    ]);
     await render(['sold', 'failed']);
     assert.equal(current.state, 'error', 'a failed lookup must not imply all products are sold out');
   } finally {

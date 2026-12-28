@@ -542,3 +542,95 @@ test('single-column bundle content puts prices after the label and before varian
   assert.equal(Boolean(card.querySelector(':scope > [class*="badge"]')),labelPosition==='corner');
  }
 }));
+
+test('reordered module receipts follow cards and empty sold-out groups disappear', () => harness(async ({vite,render,click}) => {
+  const {StorefrontWidget} = await vite.ssrLoadModule('/src/prototype/StorefrontWidget.tsx');
+  const gifts = {...moduleFor('gifts',[rule('a')]), displayOrder:1};
+  const bundles = {...moduleFor('bundles',[rule('b')]), displayOrder:0};
+  const props = {...base,gifts,bundles,offerPreview:{state:'ready',products},offerCurrencyCode:'USD'};
+  await render(StorefrontWidget,props);
+  await click(document.querySelector('[data-rule-id="b"] input') ?? document.querySelector('[data-rule-id="b"]'));
+  assert.deepEqual([...document.querySelectorAll('[data-offer-receipt-kind]')].map(el=>el.dataset.offerReceiptKind),['bundles','gifts']);
+  await render(StorefrontWidget,{...props,offerPreview:{state:'ready',products:products.map(p=>({...p,variants:p.variants.map(v=>({...v,available:false,availability:'sold_out'}))}))}});
+  assert.equal(document.querySelectorAll('[data-offer-kind]').length,0);
+}));
+
+test('non-primary batches merge by catalog position and retry only temporarily missing variants', () => harness(async ({vite,render}) => {
+  const {useOfferPreview} = await vite.ssrLoadModule('/src/prototype/offer-preview-client.ts');
+  const ids = Array.from({length:16}, (_,i)=>String(999-i));
+  const gifts = moduleFor('gifts',[{...rule('a'),allowedVariantIds:ids}]);
+  let state;
+  const batches=[];
+  const fetcher = async (_,opts) => {
+    const body = JSON.parse(opts.body);
+    const requested = body.selection[0].variantIds;
+    batches.push(requested);
+    const variants = requested.map(id => {
+      const failed = id === '997' && batches.filter(batch=>batch.includes(id)).length === 1;
+      return {id, catalogPosition:ids.indexOf(id), available:!failed, availability:'available',
+        price:failed ? null : {amountMinor:100,currencyCode:'CAD',currencyDecimals:2},
+        unavailableReason:failed ? 'price_unavailable' : undefined};
+    });
+    return Response.json({...body,version:2,products:[{id:'a',available:true,identityVerified:true,variants}]});
+  };
+  function Probe(){state=useOfferPreview(gifts,undefined,{locale:'en',marketId:'ca',primary:false,countryCode:'CA',currencyCode:'CAD'},fetcher);return null;}
+  await render(Probe,{});
+  assert.ok(batches.every(batch=>batch.length <= 6));
+  assert.deepEqual(state.products[0].variants.map(v=>v.id),ids);
+  await act(async()=>new Promise(resolve=>setTimeout(resolve,1150)));
+  assert.deepEqual(batches.at(-1),['997']);
+  assert.equal(batches.flat().length,17);
+  assert.ok(state.products[0].variants.every(v=>v.price));
+}));
+
+test('temporary module request failure offers an independent retry', () => harness(async ({vite,render,click}) => {
+  const {useOfferPreview} = await vite.ssrLoadModule('/src/prototype/offer-preview-client.ts');
+  const {StorefrontWidget} = await vite.ssrLoadModule('/src/prototype/StorefrontWidget.tsx');
+  let calls = 0;
+  const gifts = moduleFor('gifts',[rule('a')]);
+  const fetcher=async(_,opts)=>++calls===1 ? new Response('{}',{status:503}) : Response.json({...JSON.parse(opts.body),version:2,products});
+  function Probe(){
+    const preview=useOfferPreview(gifts,undefined,{locale:'en'},fetcher);
+    return React.createElement(StorefrontWidget,{...base,gifts,offerPreview:preview});
+  }
+  await render(Probe,{});
+  const retry=document.querySelector('[data-offer-retry="gifts"]');
+  assert.ok(retry);
+  await click(retry);
+  assert.equal(calls,2);
+  assert.equal(document.querySelector('[data-offer-retry]'),null);
+  assert.equal(document.querySelector('[data-rule-id="a"]').dataset.included,'true');
+}));
+
+test('missing prices stop after two retries and never poll sold-out or unsupported variants', () => harness(async ({vite,render}) => {
+  const {useOfferPreview} = await vite.ssrLoadModule('/src/prototype/offer-preview-client.ts');
+  const gifts = moduleFor('gifts',[{...rule('a'),allowedVariantIds:['retry','sold','unsupported']}]);
+  const requests = [], timers = [];
+  let state;
+  const fetcher = async (_,opts) => {
+    const body = JSON.parse(opts.body);
+    const ids = body.selection[0].variantIds;
+    requests.push(ids);
+    const variants = ids.map(id => ({
+      id, available:false, availability:id === 'sold' ? 'sold_out' : 'available', price:null,
+      unavailableReason:id === 'unsupported' ? 'unsupported_currency' : 'price_unavailable',
+    }));
+    return Response.json({...body, version:2, products:[{id:'a',identityVerified:true,available:false,variants}]});
+  };
+  function Probe(){state=useOfferPreview(gifts,undefined,{locale:'en'},fetcher);return null;}
+  const timeout = globalThis.setTimeout;
+  globalThis.setTimeout = (callback,delay,...args) => delay >= 1000
+    ? (timers.push({callback,delay}),{fake:true}) : timeout(callback,delay,...args);
+  try {
+    await render(Probe,{});
+    for (const delay of [1000,2000]) {
+      const next = timers.shift();
+      assert.equal(next.delay,delay);
+      await act(async () => next.callback());
+    }
+    assert.deepEqual(requests,[['retry','sold','unsupported'],['retry'],['retry']]);
+    assert.equal(timers.length,0);
+    assert.equal(state.state,'unavailable');
+    assert.equal(typeof state.retry,'function');
+  } finally { globalThis.setTimeout = timeout; }
+}));

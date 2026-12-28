@@ -29,9 +29,9 @@ const previewLabels = {
 };
 
 export function productPickerLabels(locale: string) { return { ...(labels[locale] ?? labels.en), ...(previewLabels[locale as keyof typeof previewLabels] ?? previewLabels.en) }; }
-type Props = { fetcher: typeof fetch; selectedIds: string[]; productsOverride?: Product[]; onChange: (ids: string[]) => void; locale: string; onPreviewProduct?: (product: Product) => void; inputId?: string; pageSize?: number; autoPreviewFirst?: boolean; mode?: 'inline' | 'dialog'; selectionLimit?: number; triggerLabel?: string; compactTrigger?: boolean; showSelectedItems?: boolean; excludedIds?: string[]; lazy?: boolean; triggerIcon?: ReactNode; inlineTrigger?: boolean; conflictIds?: string[] };
+type Props = { fetcher: typeof fetch; selectedIds: string[]; productsOverride?: Product[]; selectedProducts?: Product[]; selectedProductsLoading?: boolean; disabled?: boolean; onChange: (ids: string[]) => void; locale: string; onPreviewProduct?: (product: Product) => void; inputId?: string; pageSize?: number; autoPreviewFirst?: boolean; onInitialProducts?: (products: Product[]) => void; mode?: 'inline' | 'dialog'; selectionLimit?: number; triggerLabel?: string; compactTrigger?: boolean; showSelectedItems?: boolean; excludedIds?: string[]; lazy?: boolean; triggerIcon?: ReactNode; inlineTrigger?: boolean; conflictIds?: string[] };
 
-export function CampaignProductPicker({ fetcher, selectedIds, productsOverride, onChange, locale, onPreviewProduct, inputId = 'campaign-product-search', pageSize = 50, autoPreviewFirst = false, mode = 'inline', selectionLimit, triggerLabel, compactTrigger = false, showSelectedItems = true, excludedIds = [], lazy = false, triggerIcon, inlineTrigger = false, conflictIds = [] }: Props) {
+export function CampaignProductPicker({ fetcher, selectedIds, productsOverride, selectedProducts, selectedProductsLoading, disabled, onChange, locale, onPreviewProduct, inputId = 'campaign-product-search', pageSize = 50, autoPreviewFirst = false, onInitialProducts, mode = 'inline', selectionLimit, triggerLabel, compactTrigger = false, showSelectedItems = true, excludedIds = [], lazy = false, triggerIcon, inlineTrigger = false, conflictIds = [] }: Props) {
   const copy = productPickerLabels(locale);
   const productTitle = (item: Product) => (
     <span className={styles.productTitleWithStatus}>
@@ -63,13 +63,8 @@ export function CampaignProductPicker({ fetcher, selectedIds, productsOverride, 
   const active = !lazy || mode !== 'dialog' || selecting;
 
   useEffect(() => {
-    if (!active) return;
+    if (!active || selectedProducts || productsOverride || !showSelectedItems) return;
     const controller = new AbortController();
-    if (productsOverride !== undefined) {
-      const scopedSelected = productsOverride.filter((product) => selectedIds.includes(product.id));
-      if (scopedSelected.length) setSelected((current) => ({ ...current, ...Object.fromEntries(scopedSelected.map((product) => [product.id, product])) }));
-      return () => controller.abort();
-    }
     const ids = selectedIds.filter((id) => !selected[id]);
     if (!ids.length) return () => controller.abort();
     setSelectedLoadError(false);
@@ -82,7 +77,7 @@ export function CampaignProductPicker({ fetcher, selectedIds, productsOverride, 
       })
       .catch(() => { if (!controller.signal.aborted) setSelectedLoadError(true); });
     return () => controller.abort();
-  }, [copy.unavailable, fetcher, selectedIds.join(','), selectedRetry, active]);
+  }, [copy.unavailable, fetcher, selectedIds.join(','), selectedRetry, active, selectedProducts, productsOverride, showSelectedItems]);
 
   useEffect(() => {
     if (!active) return;
@@ -107,8 +102,11 @@ export function CampaignProductPicker({ fetcher, selectedIds, productsOverride, 
   }, [fetcher, search, pageIndex, cursors, retry, pageSize, active, productsOverride]);
 
   useEffect(() => {
-    if (autoPreviewFirst && !selectedIds.length && products[0]) onPreviewProduct?.(products[0]);
-  }, [autoPreviewFirst, onPreviewProduct, products, selectedIds.length]);
+    if (autoPreviewFirst && !selectedIds.length && products[0]) {
+      onInitialProducts?.(products);
+      onPreviewProduct?.(products[0]);
+    }
+  }, [autoPreviewFirst, onInitialProducts, onPreviewProduct, products, selectedIds.length]);
   useEffect(() => () => { if (debounce.current) clearTimeout(debounce.current); }, []);
 
   const updateSearch = (value: string) => {
@@ -124,7 +122,11 @@ export function CampaignProductPicker({ fetcher, selectedIds, productsOverride, 
   const openSelector = () => { setDraftIds(selectedIds.slice(0, selectionLimit)); setSelecting(true); };
   const selectFromInline = (item: Product) => { setSelected((current) => ({ ...current, [item.id]: item })); onPreviewProduct?.(item); if (!selectedIds.includes(item.id)) onChange([...selectedIds, item.id]); };
   const remove = (id: string) => onChange(selectedIds.filter((item) => item !== id));
-  const selectedItems = selectedIds.map((id) => selected[id] ?? { id, title: selectedLoadError ? copy.unavailable ?? labels.en.unavailable! : copy.loading, imageUrl: null });
+  const provided = new Map((selectedProducts ?? productsOverride ?? []).map(item => [item.id, item]));
+  const detailsComplete = selectedProducts !== undefined && !selectedProductsLoading;
+  const selectedItems = selectedIds.map((id) => provided.get(id) ?? (detailsComplete ? undefined : selected[id]) ?? {
+    id, title: selectedLoadError || detailsComplete ? `${copy.unavailable ?? labels.en.unavailable!} (${id})` : copy.loading, imageUrl: null,
+  });
   const movePage = (direction: -1 | 1) => {
     if (direction < 0) setPageIndex((index) => index - 1);
     else if (nextPageInfo) { setCursors((current) => [...current.slice(0, pageIndex + 1), nextPageInfo]); setPageIndex((index) => index + 1); }
@@ -147,10 +149,10 @@ export function CampaignProductPicker({ fetcher, selectedIds, productsOverride, 
 
   const Container = inlineTrigger ? "span" : "div";
   return <Container className={styles.scopePicker}>
-    <button type="button" className={styles.scopePickerAdd} onClick={openSelector} aria-label={compactTrigger ? triggerLabel ?? copy.add : undefined} title={compactTrigger ? triggerLabel ?? copy.add : undefined}>{triggerIcon ?? <Plus size={16} aria-hidden="true" />}{compactTrigger ? <span className={styles.srOnly}>{triggerLabel ?? copy.add}</span> : triggerLabel ?? copy.add}</button>
+    <button type="button" className={styles.scopePickerAdd} disabled={disabled} onClick={openSelector} aria-label={compactTrigger ? triggerLabel ?? copy.add : undefined} title={compactTrigger ? triggerLabel ?? copy.add : undefined}>{triggerIcon ?? <Plus size={16} aria-hidden="true" />}{compactTrigger ? <span className={styles.srOnly}>{triggerLabel ?? copy.add}</span> : triggerLabel ?? copy.add}</button>
     {showSelectedItems && selectedIds.length > 0 && selectedIds.length <= 10 && <ul className={styles.scopePickerSelected}>{selectedItems.map((item) => <li key={item.id} data-coverage-conflict={conflictIds.includes(item.id) || undefined}>{item.imageUrl ? <img src={item.imageUrl} alt="" /> : <span className={styles.selectorImageFallback} aria-hidden="true" />}<span>{productTitle(item)}</span><button type="button" aria-label={`${copy.remove} ${item.title}`} title={`${copy.remove} ${item.title}`} onClick={() => remove(item.id)}><X size={16} aria-hidden="true" /></button></li>)}</ul>}
     {showSelectedItems && selectedIds.length > 10 && <button type="button" className={styles.scopePickerView} onClick={() => setViewingSelected(true)}>{copy.viewSelected} ({selectedIds.length})</button>}
-    {selecting && <SelectionDialog portal={inlineTrigger} ariaLabel={copy.selectTitle} title={copy.selectTitle} closeLabel={copy.close} onClose={() => setSelecting(false)} footer={<>{(state === 'ready' || state === 'loading') && pagination}<span>{copy.selectedCount(draftIds.length)}</span><div><button type="button" onClick={() => setSelecting(false)}>{copy.cancel}</button><button type="button" className={styles.scopePickerConfirm} disabled={!draftIds.length || draftIds.some(id => excludedIds.includes(id))} onClick={() => { onChange(draftIds); const preview = selected[draftIds[0]]; if (preview) onPreviewProduct?.(preview); setSelecting(false); }}>{copy.selectItems(draftIds.length)}</button></div></>}>
+    {selecting && <SelectionDialog portal={inlineTrigger} ariaLabel={copy.selectTitle} title={copy.selectTitle} closeLabel={copy.close} onClose={() => setSelecting(false)} footer={<>{(state === 'ready' || state === 'loading') && pagination}<span>{copy.selectedCount(draftIds.length)}</span><div><button type="button" onClick={() => setSelecting(false)}>{copy.cancel}</button><button type="button" className={styles.scopePickerConfirm} disabled={!draftIds.length || draftIds.some(id => excludedIds.includes(id))} onClick={() => { onChange(draftIds); const preview = productsOverride ? provided.get(draftIds[0]) : selected[draftIds[0]]; if (preview) onPreviewProduct?.(preview); setSelecting(false); }}>{copy.selectItems(draftIds.length)}</button></div></>}>
       <label className={styles.selectionDialogSearch}>{copy.search}<input data-dialog-autofocus type="search" value={query} onChange={(event) => updateSearch(event.target.value)} onCompositionStart={() => { composing.current = true; if (debounce.current) clearTimeout(debounce.current); }} onCompositionEnd={(event) => { composing.current = false; updateSearch((event.target as HTMLInputElement).value); }} /></label>{listContent}
     </SelectionDialog>}
     {viewingSelected && <SelectionDialog portal={inlineTrigger} ariaLabel={copy.selectedTitle} title={copy.selectedTitle} closeLabel={copy.close} onClose={() => setViewingSelected(false)} footer={<button type="button" data-dialog-autofocus onClick={() => setViewingSelected(false)}>{copy.close}</button>}>

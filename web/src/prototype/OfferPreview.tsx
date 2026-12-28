@@ -1,8 +1,9 @@
 import { memo, useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { Button } from "./ui";
+import { useTranslation } from "react-i18next";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import {
   effectiveOfferColumns,
-  offerModuleOrder,
   offerReceiptParts,
   offerVariantName,
   formatGiftLabelParts,
@@ -48,11 +49,7 @@ export function OfferPreview({
   mainReady: boolean;
   currencyCode: string;
 }) {
-  const orderedGroups = offerModuleOrder(
-    selection.groups.find(group => group.kind === 'gifts')?.module,
-    selection.groups.find(group => group.kind === 'bundles')?.module,
-  ).flatMap(kind => selection.groups.filter(group => group.kind === kind));
-  const groups = orderedGroups.filter(group => {
+  const groups = selection.groups.filter(group => {
     const attached = group.kind === 'gifts' && group.module.style[device].layout.cardLayout === 'tiered';
     return tierQuantity === undefined ? !attached : attached;
   });
@@ -125,7 +122,10 @@ function OfferGroup({
     return () => observer.disconnect();
   }, []);
   const columns = effectiveOfferColumns(width, tierQuantity !== undefined || style.layout.cardLayout === "stacked" || style.layout.cardLayout === "list" ? { ...style.layout, columns: 1 } : style.layout);
+  const { i18n } = useTranslation();
+  const adminLocale = i18n.language || locale;
   const text = (key: Parameters<typeof offerText>[1]) => offerText(locale, key);
+  const statusText = (key: Parameters<typeof offerText>[1]) => offerText(adminLocale, key);
   const title = renderStorefrontCopy(
     `widget.${group.kind}.title`,
     translations,
@@ -217,12 +217,18 @@ function OfferGroup({
       {tierQuantity === undefined && title.trim() && <div className={styles.groupHeading}>
         <h3>{title}</h3>
       </div>}
-      {preview?.state === "loading" && <p role="status">{text("loading")}</p>}
+      {preview?.state === "loading" && <p role="status">{statusText("loading")}</p>}
       {preview?.retryAt && (
         <p role="status">
-          {text("unavailable")} · {text("retry")}{" "}
-          {new Date(preview.retryAt).toLocaleTimeString(locale)}
+          {statusText("unavailable")} · {statusText("retry")}{" "}
+          {new Date(preview.retryAt).toLocaleTimeString(adminLocale)}
         </p>
+      )}
+      {preview?.retry && (
+        <Button type="button" variant="secondary" style={{display: "block", margin: "0 auto 12px"}} data-offer-retry={group.kind} onClick={event => {
+          event.stopPropagation();
+          preview.retry?.();
+        }}>{statusText("retry")}</Button>
       )}
       <div className={styles.cardList}>
         {carousel && (
@@ -274,8 +280,8 @@ function OfferGroup({
           }}
         >
           {group.cards.map((card) => {
-            const renderKey = JSON.stringify({card, module: {...group.module, items: undefined}, kind: group.kind, mainQualifies: selection.mainQualifies, columns, tierQuantity, tiers, locale, translations, currencyCode, previewState: !card.ready || !card.product ? preview?.state : undefined});
-            return <OfferCard key={card.rule.ruleId} {...{renderKey, card, group, inline: tierQuantity !== undefined, selection: cardSelection, columns, text, tiers, locale, translations, currencyCode, preview, onUnlock: unlockLatest}} />;
+            const renderKey = JSON.stringify({card, module: {...group.module, items: undefined}, kind: group.kind, mainQualifies: selection.mainQualifies, columns, tierQuantity, tiers, locale, adminLocale, translations, currencyCode, previewState: !card.ready || !card.product ? preview?.state : undefined});
+            return <OfferCard key={card.rule.ruleId} {...{renderKey, card, group, inline: tierQuantity !== undefined, selection: cardSelection, columns, text, tiers, locale, adminLocale, translations, currencyCode, preview, onUnlock: unlockLatest}} />;
           })}
         </div>
       </div>
@@ -284,6 +290,7 @@ function OfferGroup({
 }
 
 type OfferCardProps = {
+  adminLocale: string;
   inline?: boolean;
   renderKey: string;
   card: OfferSelection["groups"][number]["cards"][number];
@@ -301,7 +308,7 @@ type OfferCardProps = {
 // Compare the displayed data rather than container identity: editing one rule or
 // refreshing another module must not rerender an unchanged card. Action bridges
 // above always dispatch through the latest selection and unlock handlers.
-const OfferCard = memo(function OfferCard({card, group, inline, selection, columns, text, tiers, locale, translations, currencyCode, preview, onUnlock}: OfferCardProps) {
+const OfferCard = memo(function OfferCard({card, group, inline, selection, columns, text, tiers, locale, adminLocale, translations, currencyCode, preview, onUnlock}: OfferCardProps) {
             const unlock = selection.mainQualifies ? offerUnlockTier(
               card.rule,
               tiers.filter(
@@ -416,7 +423,7 @@ const OfferCard = memo(function OfferCard({card, group, inline, selection, colum
                 )}
                 {bundle && columns === 1 && priceRow}
                 {!card.ready ? (
-                  <span className={styles.availability} role="status">{preview?.state === "loading" ? text("loading") : preview?.state === "unavailable" ? offerUiText(locale, "failed") : card.product?.unavailableReason?.startsWith("unsupported_") || card.product?.reason === "unsupported_market" ? offerUiText(locale, "unsupportedMarket") : card.selected.some(v => v?.availability === "unknown") ? offerUiText(locale, "unknownStock") : offerUiText(locale, "unknownPrice")}</span>
+                  <span className={styles.availability} role="status">{preview?.state === "loading" ? offerText(adminLocale, "loading") : preview?.state === "unavailable" ? offerUiText(adminLocale, "failed") : card.product?.unavailableReason?.startsWith("unsupported_") || card.product?.reason === "unsupported_market" ? offerUiText(adminLocale, "unsupportedMarket") : card.selected.some(v => v?.availability === "unknown") ? offerUiText(adminLocale, "unknownStock") : offerUiText(adminLocale, "unknownPrice")}</span>
                 ) : null}
                 {card.options.length > 0 && (card.options.length === 1
                   ? <span className={styles.variantValue} data-offer-variant-value>{offerVariantName(card.options[0].title, card.options[0].options?.map(option => option.value) ?? [], card.options[0].id)}</span>

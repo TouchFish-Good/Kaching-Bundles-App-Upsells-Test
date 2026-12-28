@@ -1,3 +1,5 @@
+// Keep the editor/Worker ESM copy in sync with the same core as the theme.
+import '../shared/sync-offer-core.mjs';
 import { readFile, writeFile } from 'node:fs/promises';
 const target = new URL('../theme-app-extension/public/app-block.js', import.meta.url);
 const core = await readFile(new URL('../shared/offer-core.cjs', import.meta.url), 'utf8');

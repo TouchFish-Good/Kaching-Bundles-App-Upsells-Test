@@ -62,3 +62,23 @@ test('cancelling one consumer leaves a shared lookup available to the other', as
     assert.equal((await retained).amountMinor, 0, 'zero is a confirmed valid price');
   } finally { await vite.close(); }
 });
+
+test('market price 429 pauses queued variants and permits cancellation during cooldown', async () => {
+  const vite = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' });
+  try {
+    const { createPreviewPriceClient } = await vite.ssrLoadModule('/src/prototype/preview-price-client.ts');
+    const hits = [];
+    const client = createPreviewPriceClient(async url => {
+      hits.push(url);
+      return new Response('{}', { status: 429, headers: { 'Retry-After': '30' } });
+    }, { interval: 0 });
+    const controller = new AbortController();
+    const first = client.load('one', 'US').catch(e => e.message);
+    const next = client.load('two', 'US', controller.signal).catch(e => e.name);
+    await first;
+    await new Promise(resolve => setTimeout(resolve, 30));
+    controller.abort();
+    assert.equal(await next, 'AbortError');
+    assert.equal(hits.length, 1);
+  } finally { await vite.close(); }
+});

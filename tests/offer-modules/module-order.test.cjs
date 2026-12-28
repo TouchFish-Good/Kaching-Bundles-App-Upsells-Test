@@ -26,3 +26,18 @@ test('public presentation order accepts only a complete pair and otherwise uses 
  assert.deepEqual(core.offerModuleOrder(undefined,undefined,['bundles','gifts']),['bundles','gifts']);
  for(const value of [null,[],['bundles'],['bundles','bundles'],['other','gifts'],['gifts','bundles','gifts']])assert.deepEqual(core.offerModuleOrder(undefined,undefined,value),['gifts','bundles']);
 });
+
+test('legacy unordered offer items follow their stored positions without mutating the source', () => {
+  const config = moduleConfig();
+  config.items.unshift({ ...config.items[0], productId: 'second', ruleId: 'second', displayOrder: 1 });
+  const normalized = core.normalizeOfferModule(config, 'gifts');
+  assert.deepEqual(normalized.items.map(r => r.displayOrder), [0, 1]);
+  assert.equal(config.items[0].displayOrder, 1);
+});
+
+test('the editor and theme normalize historical product order identically', async () => {
+  const editor = await import('../../shared/offer-core.mjs');
+  const config = moduleConfig('bundles');
+  config.items.unshift({ ...config.items[0], productId: 'second', ruleId: 'second', displayOrder: 1 });
+  assert.deepEqual(editor.normalizeOfferModule(config, 'bundles'), core.normalizeOfferModule(config, 'bundles'));
+});

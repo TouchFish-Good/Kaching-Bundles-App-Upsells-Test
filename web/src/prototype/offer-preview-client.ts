@@ -8,6 +8,7 @@ export type OfferPrice = {
 };
 export type OfferPreviewVariant = {
   id: string;
+  catalogPosition?: number;
   title?: string;
   available: boolean;
   availability?: "available" | "sold_out" | "unknown";
@@ -35,10 +36,12 @@ export type OfferPreviewState = {
   state: "loading" | "ready" | "unavailable";
   products: OfferPreviewProduct[];
   retryAt?: number;
+  retry?: () => void;
   error?: string;
 };
 export type OfferModulePreviewState = { gifts: OfferPreviewState; bundles: OfferPreviewState };
 export type OfferPreviewContext = {
+  primary?: boolean;
   sessionKey?: string;
   marketId?: string;
   currencyCode?: string;
@@ -97,12 +100,13 @@ async function requestOfferPreview(
   signal?: AbortSignal,
   kind?: "gifts" | "bundles",
 ): Promise<OfferPreviewProduct[]> {
+  const { primary: _primary, ...requestContext } = context;
   const response = await fetcher(kind ? `/api/quantity-breaks/${kind}/preview` : "/api/quantity-breaks/offer-preview", {
     method: "POST",
     credentials: "same-origin",
     signal,
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ selection, revision, ...context }),
+    body: JSON.stringify({ selection, revision, ...requestContext }),
   });
   const body = await response.json().catch(() => null);
   if (response.status === 429) {
@@ -148,6 +152,14 @@ async function requestOfferPreview(
       ),
     }));
 }
+function temporarilyMissing(v: OfferPreviewVariant) {
+  return v.availability !== "sold_out" && (
+    v.unavailableReason === "availability_unknown" ||
+    v.unavailableReason === "price_context_unavailable" ||
+    v.unavailableReason === "price_unavailable"
+  );
+}
+
 export function useOfferPreview(
   gifts: OfferModuleConfig | undefined,
   bundles: OfferModuleConfig | undefined,
@@ -180,6 +192,7 @@ export function useOfferPreview(
     if (fresh && product.variants.every(v => ids.includes(v.id))) return [product];
     return [{ ...product, ...(fresh ? {} : {stale: true}), variants: product.variants.filter(v => ids.includes(v.id)).map(v => fresh ? v : {...v, price: null, compareAtPrice: null}) }];
   });
+  const [attempt, setAttempt] = useState(0);
   const sequence = useRef(0);
   const retryUntil = useRef(0);
   const [result, setResult] = useState<{
@@ -194,6 +207,7 @@ export function useOfferPreview(
     const controller = new AbortController();
     const revision = `draft-${++sequence.current}`;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let retries = 0;
     const run = async () => {
       if (controller.signal.aborted || cache.current !== activeCache) return;
       clearTimeout(timer);
@@ -213,22 +227,24 @@ export function useOfferPreview(
       for (const [id, entry] of activeCache.products)
         if (entry.expiresAt <= Date.now()) activeCache.products.delete(id);
       const cachedAtStart = new Map(activeCache.products);
-      const items = new Map<string, Set<string>>();
-      for (const [productId, ids] of selectionsKey) {
+      // Non-primary prices are serialized upstream. Leave room for network
+      // latency in the worker deadline, and publish each batch as it finishes.
+      const limit = context.primary === false ? 6 : 16;
+      const items = new Map<string, string[]>();
+      for (const [productId, ids] of requested) {
         const cached = activeCache.products.get(productId);
-        const known = cached && cached.expiresAt > Date.now() ? new Set(cached.product.variants.map(v => v.id)) : new Set<string>();
-        const missing = ids.filter(id => !known.has(id));
-        if (missing.length) items.set(productId, new Set(missing));
+        const known = cached && cached.expiresAt > Date.now() ? new Set(cached.product.variants.filter(v => !temporarilyMissing(v)).map(v => v.id)) : new Set<string>();
+        const missing = [...ids].filter(id => !known.has(id));
+        if (missing.length) items.set(productId, missing);
       }
-      const selections = [...items].flatMap(([productId, ids]) => {
-        const all = [...ids];
-        return Array.from({ length: Math.ceil(all.length / 16) }, (_, i) => ({
-          productId,
-          variantIds: all.slice(i * 16, (i + 1) * 16),
-        }));
-      });
-      // Small products must not sit behind a product with dozens of variants.
-      selections.sort((a, b) => a.variantIds.length - b.variantIds.length);
+      // Prioritize small products, keeping each product's first batch first.
+      const selections = [...items].sort(([, a], [, b]) => a.length - b.length)
+        .flatMap(([productId, ids]) =>
+          Array.from({ length: Math.ceil(ids.length / limit) }, (_, i) => ({
+            productId,
+            variantIds: ids.slice(i * limit, (i + 1) * limit),
+          })),
+        );
       const batches: (typeof selections)[] = [];
       for (const selection of selections) {
         const last = batches.at(-1);
@@ -238,7 +254,7 @@ export function useOfferPreview(
           last.some((s) => s.productId === selection.productId) ||
           last.reduce((n, s) => n + s.variantIds.length, 0) +
             selection.variantIds.length >
-            16
+            limit
         )
           batches.push([selection]);
         else last.push(selection);
@@ -253,8 +269,13 @@ export function useOfferPreview(
             const old = previous && previous.expiresAt > Date.now() ? previous.product : undefined;
             const variants = new Map(old?.variants.map(v => [v.id, v]));
             product.variants.forEach(v => variants.set(v.id, v));
+            const ordered = [...variants.values()].sort((a, b) =>
+              (a.catalogPosition ?? Infinity) - (b.catalogPosition ?? Infinity));
+            const available = ordered.some(v => v.available);
+            const availability = ordered.some(v => v.availability === "available") ? "available"
+              : ordered.length && ordered.every(v => v.availability === "sold_out") ? "sold_out" : "unknown";
             activeCache.products.set(product.id, {
-              product: { ...product, available: Boolean(old?.available || product.available), variants: [...variants.values()] },
+              product: { ...product, available, availability, unavailableReason: available ? undefined : product.unavailableReason, variants: ordered },
               // Extending a product must not extend the life of its old prices.
               expiresAt: Math.min(old ? previous!.expiresAt : Infinity, Date.now() + 5 * 60_000),
             });
@@ -274,7 +295,15 @@ export function useOfferPreview(
             const known = new Set(after?.product.variants.map(v => v.id));
             return before?.product.variants.some(v => ids.includes(v.id) && !known.has(v.id));
           });
-          setResult({ key, fetcher, value: { state: lostCachedVariant ? "loading" : "ready", products: visibleProducts() } });
+          const products = visibleProducts();
+          if (products.some(p => p.variants.some(temporarilyMissing))) {
+            const retry = retries < 2;
+            setResult({ key, fetcher, value: { state: retry ? "loading" : "unavailable", products } });
+            if (retry) timer = setTimeout(run, 1000 * 2 ** retries++);
+            return;
+          }
+          retries = 0;
+          setResult({ key, fetcher, value: { state: lostCachedVariant ? "loading" : "ready", products } });
           const expiration = Math.min(...selectionsKey.flatMap(([id]) => {
             const entry = activeCache.products.get(id);
             return entry ? [entry.expiresAt] : [];
@@ -309,9 +338,14 @@ export function useOfferPreview(
       controller.abort();
       clearTimeout(timer);
     };
-  }, [key, fetcher, kind]);
+  }, [key, fetcher, kind, attempt, context.primary]);
   return result.key === key && result.fetcher === fetcher && cache.current.fetcher === fetcher && cache.current.contextKey === contextKey
-    ? { ...result.value, products: key ? visibleProducts() : [] }
+    ? {
+        ...result.value,
+        products: key ? visibleProducts() : [],
+        retry: key && result.value.state === "unavailable" && !result.value.retryAt
+          ? () => setAttempt(n => n + 1) : undefined,
+      }
     : { state: key ? "loading" : "unavailable", products: key ? visibleProducts() : [] };
 }
 

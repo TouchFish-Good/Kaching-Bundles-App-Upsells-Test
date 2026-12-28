@@ -32,3 +32,11 @@ test('theme uses public order while receiving legacy-compatible module objects',
  const h=setupOffers({campaign});await h.theme.mountBlock(h.block);
  assert.deepEqual([...h.block.querySelectorAll('[data-offer-module]')].map(el=>el.dataset.offerModule),['bundles','gifts']);
 });
+
+test('sold out modules leave no empty headings or receipt rows', async () => {
+  const h = setupOffers();
+  h.block.querySelectorAll('[data-offer-variant]').forEach(node => node.dataset.available = 'false');
+  await h.theme.mountBlock(h.block);
+  assert.equal(h.block.querySelectorAll('[data-offer-module]:not([hidden])').length, 0);
+  assert.equal(h.block.querySelectorAll('.qb-offer-receipt').length, 0);
+});

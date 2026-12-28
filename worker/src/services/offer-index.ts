@@ -28,7 +28,7 @@ async function request(session: AuthContext, path: string, init: RequestInit = {
 /** Existing authenticated Admin product API establishes nested Product/variant ownership; never accepts editable handles. */
 type VerifiedOfferRef = OfferProductRef & {
   status?: string; title: string; imageUrl: string | null; optionNames: string[];
-  variants: Array<{ catalogCompareAtPrice?: unknown; id: string; status?: string; title: string; imageUrl: string | null; options: Array<{ name: string; value: string }> }>;
+  variants: Array<{ catalogPosition: number; catalogCompareAtPrice?: unknown; id: string; status?: string; title: string; imageUrl: string | null; options: Array<{ name: string; value: string }> }>;
 };
 export async function verifiedOfferReferences(session: AuthContext, selections: OfferSelection[], signal?: AbortSignal): Promise<VerifiedOfferRef[]> {
   const refs = new Map<string, VerifiedOfferRef>();
@@ -44,10 +44,10 @@ export async function verifiedOfferReferences(session: AuthContext, selections: 
       if (!object(product) || typeof product.id !== 'string' || refs.has(product.id)) throw new OfferIndexError('Configured Product identity is invalid.');
       const selected = batch.find(item => item.productId === product.id);
       if (!selected || typeof product.handle !== 'string' || !product.handle.trim() || product.handle.length > 255 || /[\u0000-\u001f]/.test(product.handle) || !Array.isArray(product.variants)) throw new OfferIndexError('Configured Product handle/identity is unverified.');
-      const variants = new Set<string>();
+      const variants = new Map<string, number>();
       for (const variant of product.variants) {
         if (!object(variant) || typeof variant.id !== 'string' || !variant.id || variants.has(variant.id) || (variant.product_id !== undefined && variant.product_id !== product.id)) throw new OfferIndexError('Configured variant identity is unverified.');
-        variants.add(variant.id);
+        variants.set(variant.id, variants.size);
       }
       if (!selected.variantIds.every(id => variants.has(id))) throw new OfferIndexError('Configured variant ownership is unverified.');
       const productVariants = product.variants;
@@ -58,9 +58,10 @@ export async function verifiedOfferReferences(session: AuthContext, selections: 
         imageUrl: object(product.image) && typeof product.image.src === 'string' && product.image.src.startsWith('https://') ? product.image.src : null,
         optionNames,
         variants: selected.variantIds.map(id => {
-          const variant = productVariants.find(item => object(item) && item.id === id) as Record<string, unknown>;
+          const catalogPosition = variants.get(id)!;
+          const variant = productVariants[catalogPosition] as Record<string, unknown>;
           const options = variantOptions(variant, optionNames);
-          return { id, catalogCompareAtPrice: variant.compare_at_price, title: typeof variant.title === 'string' ? variant.title : options.map(option => option.value).join(' / ') || id,
+          return { id, catalogPosition, catalogCompareAtPrice: variant.compare_at_price, title: typeof variant.title === 'string' ? variant.title : options.map(option => option.value).join(' / ') || id,
             imageUrl: object(variant.image) && typeof variant.image.src === 'string' && variant.image.src.startsWith('https://') ? variant.image.src : null,
             options,
           };

@@ -587,6 +587,7 @@ function normalizeOfferModule(raw, kind) {
   if (errors.length) throw new Error(errors.join(' '));
   // Validate historical values before reducing them: malformed quantities/IDs
   // must never become a valid discounted item by normalization.
+  candidate.items.sort((a, b) => a.displayOrder - b.displayOrder);
   if (kind === 'bundles') candidate.items = candidate.items.map(rule => ({ ...rule, quantity: 1 }));
   return candidate;
 }
@@ -1069,7 +1070,7 @@ return exports; })();
         const selectionLayouts=[];
         grid.style.setProperty('--qb-offer-column-gap',`${device.layout.columnGapPx}px`);grid.style.setProperty('--qb-offer-row-gap',`${device.layout.rowGapPx}px`);
         grid.style.setProperty('--qb-offer-image-size',`${Math.min(200,device.image.sizePx)}px`);grid.style.setProperty('--qb-offer-image-radius',`${device.image.radiusPx}px`);
-        const cards=module.items.slice().sort((a,b)=>a.displayOrder-b.displayOrder).filter(rule=>!inline || OfferCore.offerEligible(rule,campaign.tiers,quantity)).map(rule=>{
+        const cards=module.items.filter(rule=>!inline || OfferCore.offerEligible(rule,campaign.tiers,quantity)).map(rule=>{
           const ref=trusted && entry.refs.find(r=>r.id===rule.productId);
           const actual=ref && native.products.get(rule.productId);
           const product=actual && actual.handle===ref.handle && ref.variantIds.length===new Set(ref.variantIds).size && rule.allowedVariantIds.every(id=>ref.variantIds.includes(id)) ? actual : null;
@@ -1107,7 +1108,7 @@ return exports; })();
           ready=ready && safeAmount(original) && safeAmount(savings) && safeAmount(original-savings) && safeAmount(displaySavings) && safeAmount(original-displaySavings);
           return {kind,module,rule,override,product,eligible,choice,count,options,selected,ready,original,savings,displaySavings,unlockTier,soldOut,included:ready && eligible && (kind==='gifts' || choice.selected)};
         }).filter(c=>!c.soldOut && !(trusted && !c.product && entry.refs.some(ref=>ref.id===c.rule.productId && native.unpublished.get(ref.id)===ref.handle)));
-        if(inline && cards.length===0)continue;
+        if(cards.length===0)continue;
         section.hidden=(!inline && tiered) || (module.display?.hideUntilUnlocked===true && !cards.some(c=>c.eligible));
         if(section.hidden)section.style.display='none';
         if(kind==='bundles' && module.selectionMode==='single') {
@@ -1224,6 +1225,13 @@ return exports; })();
         const rtl=()=>scope.getComputedStyle?.(grid).direction==='rtl';
         const updateBounds=()=>{const position=rtl()?-grid.scrollLeft:grid.scrollLeft;navButtons.forEach((button,index)=>{button.disabled=index===0 ? !(position>1) : !(position+grid.clientWidth<grid.scrollWidth-1);button.hidden=button.disabled;});};
         const measureLayout=()=>{
+          if(carousel && grid.getBoundingClientRect && doc.documentElement?.clientWidth) {
+            const rect=grid.getBoundingClientRect();
+            const left=Math.max(0,Math.min(14,rect.left));
+            const right=Math.max(0,Math.min(14,doc.documentElement.clientWidth-rect.right));
+            list.style.setProperty('--qb-nav-start',-(rtl()?right:left)+'px');
+            list.style.setProperty('--qb-nav-end',-(rtl()?left:right)+'px');
+          }
           const actualWidth=grid.clientWidth || block.getBoundingClientRect?.().width || width;
           effectiveColumns=OfferCore.effectiveOfferColumns(actualWidth,layout);
           grid.dataset.effectiveColumns=String(effectiveColumns);
@@ -1271,7 +1279,7 @@ return exports; })();
         allCards.push(...cards);
       }
       const sections=Array.from(container.querySelectorAll('[data-offer-module]'));
-      container.hidden=sections.length>0 && sections.every(section=>section.hidden);
+      container.hidden=sections.every(section=>section.hidden);
       container.style.display=container.hidden?'none':'';
       const included=allCards.filter(c=>c.included);
       const original=included.reduce((n,c)=>n+c.original,0),savings=included.reduce((n,c)=>n+c.savings,0),count=included.reduce((n,c)=>n+c.count,0);

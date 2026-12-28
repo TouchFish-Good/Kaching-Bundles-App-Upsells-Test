@@ -47,6 +47,36 @@ describe('preview market price request pacing', () => {
     expect(failure).toBe('TimeoutError');
   });
 
+  it('releases a cancelled preview immediately while preserving the store queue', async () => {
+    vi.useFakeTimers();
+    let resume!: () => void;
+    const calls: string[] = [];
+    const request = createMarketPriceRequest(async url => {
+      calls.push(new URL(String(url)).pathname);
+      if (calls.length === 1) await new Promise<void>(resolve => { resume = resolve; });
+      return Response.json({ market_prices: [] });
+    });
+    const session = { handle: 'one', accessToken: 'secret' };
+    const first = request(session, '/markets/first/price.json');
+    const controller = new AbortController();
+    let failure: string | undefined;
+    const expired = request(session, '/markets/expired/price.json', controller.signal)
+      .catch(error => { failure = error.name; });
+    const last = request(session, '/markets/last/price.json');
+    await vi.advanceTimersByTimeAsync(10);
+    controller.abort();
+    await vi.advanceTimersByTimeAsync(600);
+    const earlyFailure = failure;
+    const started = calls.length;
+    resume();
+    await vi.advanceTimersByTimeAsync(500);
+    await Promise.all([first, expired, last]);
+    expect(earlyFailure).toBe('AbortError');
+    expect(started).toBe(1);
+    expect(calls).toHaveLength(2);
+    expect(calls[1]).toContain('/last/');
+  });
+
   it('bounds retries and cancels a queued lookup before sending it', async () => {
     vi.useFakeTimers();
     let calls = 0;

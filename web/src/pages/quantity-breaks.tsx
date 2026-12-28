@@ -268,7 +268,6 @@ function StoreWorkspace({ app, fetcher }: { app: ReturnType<typeof useAppBridge>
     const isInitialLoad = !campaignCacheReady.current;
     setCampaignRefreshing(true);
     if (isInitialLoad) setCampaignStatus("loading");
-    let appliedVersion = 0;
     let confirmationTimer: ReturnType<typeof setTimeout> | undefined;
     const scheduleConfirmation = () => {
       clearTimeout(confirmationTimer);
@@ -285,7 +284,6 @@ function StoreWorkspace({ app, fetcher }: { app: ReturnType<typeof useAppBridge>
     }, () => active);
     const apply = ({ items, campaigns }: { items: ServerCampaign[]; campaigns: Campaign[] }) => {
       if (!active) return;
-      const version = ++appliedVersion;
       setActivationConfirmations((current) => {
         if (!current || current.storeId !== shop.storeId) return null;
         const ids = current.ids.filter((id) => items.some((item) => item.id === id && ['publishing', 'activating', 'needs_reconciliation'].includes(item.platformOperationState ?? '') && item.platformStatus !== 'active' && item.platformStatus !== 'paused' && item.platformStatus !== 'missing'));
@@ -300,10 +298,6 @@ function StoreWorkspace({ app, fetcher }: { app: ReturnType<typeof useAppBridge>
       setCampaigns(campaigns.filter((item) => keepCampaign(shop.storeId, item.id)));
       setCampaignStatus("ready");
       markStartup('campaigns-ready');
-      const productIds = items.flatMap((item) => item.scope.kind === 'products' ? item.scope.productIds ?? [] : []);
-      void readCampaignProductTitles(productIds, fetcher).then((titles) => {
-        if (active && version === appliedVersion) setCampaigns(items.filter((item) => keepCampaign(shop.storeId, item.id)).map((item) => toAdminCampaign(item, titles)));
-      }).catch(() => undefined);
     };
     read(isInitialLoad).then(async (result) => {
       if (!active) return;
@@ -323,6 +317,22 @@ function StoreWorkspace({ app, fetcher }: { app: ReturnType<typeof useAppBridge>
     }).finally(() => { if (active) setCampaignRefreshing(false); });
     return () => { active = false; clearTimeout(confirmationTimer); };
   }, [shop?.storeId, campaignRefresh, fetcher, needsCampaigns, subscriptionStatus, shopStatus]);
+  // Only list/detail views display single-product titles. Never replace a newer
+  // campaign snapshot with an older list response just to fill in a name.
+  useEffect(() => {
+    if (!['dashboard', 'campaigns', 'detail'].includes(page) || !shop?.storeId || campaignStatus !== 'ready') return;
+    const ids = serverCampaigns.flatMap(({scope}) => scope.kind === 'products' && scope.productIds?.length === 1 ? scope.productIds : []);
+    if (!ids.length) return;
+    let active = true;
+    void readCampaignProductTitles(ids, fetcher).then(titles => {
+      if (active) setCampaigns(current => current.map(item => {
+        const scope = item.scope;
+        const id = scope?.kind === 'products' && scope.productIds?.length === 1 ? scope.productIds[0] : undefined;
+        return id && titles[id] ? { ...item, products: titles[id] } : item;
+      }));
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, [page, shop?.storeId, campaignStatus, serverCampaigns, fetcher]);
   const refreshCampaignsAfterWrite = (pending: boolean) => {
     if (pending && shop?.storeId) confirmationPolling.current = { storeId: shop.storeId, until: Date.now() + 60_000 };
     setCampaignRefresh((value) => value + 1);

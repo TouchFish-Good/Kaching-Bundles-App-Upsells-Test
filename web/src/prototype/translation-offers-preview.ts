@@ -5,13 +5,13 @@ import { useOfferModulePreview } from './offer-preview-client';
 import { selectPreviewMarket } from './market-preview';
 import type { MarketsResponse } from './market-config';
 
-export function sampleTranslationOffers(products: Product[], random = Math.random, excludedId?: string): Product[] {
+export function sampleTranslationOffers(products: Product[], random = Math.random, excludedId?: string, limit = 4): Product[] {
   const pool = [...new Map(products.filter(p => p.id !== excludedId && p.variants?.some(v => v.available === true)).map(p => [p.id, p])).values()];
   for (let i = pool.length - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1));
     [pool[i], pool[j]] = [pool[j], pool[i]];
   }
-  return pool.slice(0, 4);
+  return pool.slice(0, limit);
 }
 export function translationOfferModule(kind: OfferModuleKind, products: Product[]): OfferModuleConfig {
   return { ...defaultOfferModule(kind), enabled: true, ...(kind === 'bundles' ? { selectionMode: 'multiple' as const } : {}), items: products.map((p, i) => ({
@@ -39,27 +39,27 @@ export async function readTranslationPreviewData(path: string, fetcher: typeof f
     });
   }
 }
-export function useTranslationOffersPreview(shopId: string | null, fetcher: typeof fetch, mainProductId?: string) {
+export function useTranslationOffersPreview(shopId: string | null, fetcher: typeof fetch, catalog: Product[], mainProductId?: string) {
   const [data, setData] = useState<{ shopId: string; products: Product[]; markets: MarketsResponse }>();
   const [error, setError] = useState(false);
   const [retry, setRetry] = useState(0);
   useEffect(() => {
-    if (!shopId || !mainProductId) return;
+    if (!shopId || !catalog.length) return;
     const controller = new AbortController();
     setError(false);
     void (async () => {
       const markets = await readTranslationPreviewData('/api/quantity-breaks/markets', fetcher, controller.signal) as MarketsResponse;
-      const page = await readTranslationPreviewData('/api/quantity-breaks/products?limit=50', fetcher, controller.signal) as { products: Product[] };
-      if (!Array.isArray(markets.markets) || !Array.isArray(page.products)) throw new Error('Invalid preview data');
-      if (!controller.signal.aborted) setData(current => ({ shopId, markets, products: current?.shopId === shopId ? current.products : sampleTranslationOffers(page.products, Math.random, mainProductId) }));
+      if (!Array.isArray(markets.markets)) throw new Error('Invalid preview data');
+      // One spare keeps four examples available when the shopper changes the main product.
+      if (!controller.signal.aborted) setData({ shopId, markets, products: sampleTranslationOffers(catalog, Math.random, undefined, 5) });
     })().catch(() => { if (!controller.signal.aborted) setError(true); });
     return () => controller.abort();
-  }, [shopId, fetcher, retry, mainProductId]);
+  }, [shopId, fetcher, retry, catalog]);
   const current = data?.shopId === shopId ? data : undefined;
   const gifts = useMemo(() => translationOfferModule('gifts', current?.products.filter(p => p.id !== mainProductId).slice(0, 2) ?? []), [current, mainProductId]);
   const bundles = useMemo(() => translationOfferModule('bundles', current?.products.filter(p => p.id !== mainProductId).slice(2, 4) ?? []), [current, mainProductId]);
   const market = current && selectPreviewMarket(current.markets.markets);
-  const context = { sessionKey: shopId ?? undefined, marketId: market?.id, currencyCode: market?.currencyCode ?? undefined, countryCode: market?.regionCodes[0], locale: market?.defaultLocale ?? 'en' };
+  const context = { primary: market?.primary, sessionKey: shopId ?? undefined, marketId: market?.id, currencyCode: market?.currencyCode ?? undefined, countryCode: market?.regionCodes[0], locale: market?.defaultLocale ?? 'en' };
   const giftPreview = useOfferModulePreview('gifts', gifts, context, fetcher);
   const bundlePreview = useOfferModulePreview('bundles', bundles, context, fetcher);
   return { gifts, bundles, preview: { gifts: giftPreview, bundles: bundlePreview }, currencyCode: market?.currencyCode ?? undefined, marketId: market?.id, error, retry: () => setRetry(n => n + 1) };

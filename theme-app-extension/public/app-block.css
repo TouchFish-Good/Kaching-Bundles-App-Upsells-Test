@@ -292,8 +292,8 @@
 [data-qb-test-block] .qb-offer-nav { position: absolute; inset: 0; display: flex; align-items: center; justify-content: space-between; pointer-events: none; }
 [data-qb-test-block] .qb-offer-nav button { position: absolute; top: 50%; transform: translateY(-50%); pointer-events: auto; z-index: 4; display: flex; align-items: center; justify-content: center; }
 [data-qb-test-block] .qb-offer-nav button svg { display: block; flex: none; width: 16px; height: 16px; }
-[data-qb-test-block] .qb-offer-nav button:first-child { inset-inline-start: -14px; }
-[data-qb-test-block] .qb-offer-nav button:last-child { inset-inline-end: -14px; }
+[data-qb-test-block] .qb-offer-nav button:first-child { inset-inline-start: var(--qb-nav-start, 0px); }
+[data-qb-test-block] .qb-offer-nav button:last-child { inset-inline-end: var(--qb-nav-end, 0px); }
 [data-qb-test-block] .qb-offer-nav button[hidden] { display: none; }
 [data-qb-test-block] .qb-offer-nav button:disabled { border-color: #dedede; background: #f4f4f4; color: #a3a3a3; cursor: default; }
 [data-qb-test-block] .qb-offer-receipt .qb-receipt-label { flex: 1 1 8em; min-width: 0; }
@@ -369,8 +369,8 @@
 /* Preserve the existing OS2.1-specific carousel controls during asset sync. */
 [data-qb-test-block][data-theme-version="2.1"] .qb-offer-unlock,[data-qb-test-block][data-theme-version="2.1"] .qb-offer-nav button { width:28px; height:28px; min-height:0; padding:6px 12px; line-height:14px; }
 [data-qb-test-block][data-theme-version="2.1"] .qb-offer-nav button { padding:6px; }
-[data-qb-test-block][data-theme-version="2.1"] .qb-offer-nav button:first-child { left:-14px !important; }
-[data-qb-test-block][data-theme-version="2.1"] .qb-offer-nav button:last-child { right:-14px !important; }
+[data-qb-test-block][data-theme-version="2.1"] .qb-offer-nav button:first-child { inset-inline-start:var(--qb-nav-start, 0px) !important; }
+[data-qb-test-block][data-theme-version="2.1"] .qb-offer-nav button:last-child { inset-inline-end:var(--qb-nav-end, 0px) !important; }
 
 
 [data-qb-test-block] [data-tier-gifts] .qb-offer-card:has(> .qb-offer-label) { padding-top:calc(var(--qb-offer-badge-size,11px) + 12px); }
