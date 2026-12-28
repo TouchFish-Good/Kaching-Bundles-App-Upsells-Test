@@ -16,7 +16,7 @@ import type { OfferPreviewState, OfferModulePreviewState } from './offer-preview
 import { useOfferSelection } from './offer-selection';
 import { OfferPreview, OfferReceipt } from './OfferPreview';
 import { offerText } from './offer-messages';
-import { selectionButtonDefaults } from './storefront-translation-defaults';
+import { initialTranslationDraft, selectionButtonDefaults } from './storefront-translation-defaults';
 import { formatBundleLabel } from '../../../shared/offer-core.mjs';
 
 const firstSlots: SlotSelection[] = [
@@ -96,7 +96,8 @@ type WidgetProps = {
 
 const safeColor = (value: string, fallback: string) => /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/.test(value) ? value : fallback;
 
-export function StorefrontWidget({ device, accent, locale, config, notify, tiers, compact = false, translations = {}, campaignConfig, previewOnly = false, autoSelectPreviewVariant = false, previewCartOutcome, campaignProduct, previewPricing, previewMarketId, previewMessages, onPreviewPriceDemand, onRetryPreviewPrices, gifts, bundles, offerPreview, offerCurrencyCode, showEmptyOfferHeadings }: WidgetProps) {
+export function StorefrontWidget({ device, accent, locale, config, notify, tiers, compact = false, translations: overrides, campaignConfig, previewOnly = false, autoSelectPreviewVariant = false, previewCartOutcome, campaignProduct, previewPricing, previewMarketId, previewMessages, onPreviewPriceDemand, onRetryPreviewPrices, gifts, bundles, offerPreview, offerCurrencyCode, showEmptyOfferHeadings }: WidgetProps) {
+  const translations = useMemo(() => initialTranslationDraft(locale, overrides ?? {}), [locale, overrides]);
   const tierChoicesRef = useRef<HTMLFieldSetElement>(null);
   const copy = (key: StorefrontCopyKey, variables?: Record<string, string | number>) => renderStorefrontCopy(key, translations, variables);
   const activeTiers = useMemo(() => {
@@ -139,7 +140,7 @@ export function StorefrontWidget({ device, accent, locale, config, notify, tiers
   const manuallySelectSlots = manualRequested && (multiple || showSelectors);
   const previousManualSelection = useRef(manuallySelectSlots);
   const slotsProductId = useRef(campaignProduct?.id);
-  const [quantity, setQuantity] = useState(() => activeTiers.find((option) => option.recommended)?.quantity ?? activeTiers.at(-1)?.quantity ?? 1);
+  const [quantity, setQuantity] = useState(() => activeTiers.find((option) => option.recommended)?.quantity ?? activeTiers[0]?.quantity ?? 1);
   const [slots, setSlots] = useState<(SlotSelection | null)[]>(() => manuallySelectSlots ? Array(slotCount(quantity)).fill(null) : normalizeSlots(previewFallback || autoSelectPreview ? [] : firstSlots, quantity, catalog, previewFallback));
   const [adding, setAdding] = useState(false);
   const [cartFailure, setCartFailure] = useState(false);
@@ -469,7 +470,7 @@ export function StorefrontWidget({ device, accent, locale, config, notify, tiers
             {showOfferDetails && <OfferReceipt device={device} selection={offers} translations={translations} locale={locale} currencyCode={previewPricing?.currencyCode ?? offerCurrencyCode ?? 'USD'} />}
             {showTotals && <>
               <div className={styles.totalRow}><span>{copy("widget.original")}</span><b>{moneyFor(combinedOriginal)}</b></div>
-              <div className={styles.savingsRow}><span>{copy("widget.savings")}</span><b>-{moneyFor(combinedOriginal - combinedTotal)}</b></div>
+              <div className={styles.savingsRow}><span>{copy("widget.savings")}</span><b>{combinedOriginal > combinedTotal ? '-' : ''}{moneyFor(combinedOriginal - combinedTotal)}</b></div>
               <div className={styles.grandTotal}><span>{copy("widget.total")}</span><b>{moneyFor(combinedTotal)}</b></div>
             </>}
             {showCheckoutNote && <p className={styles.checkoutNote}>{calculatedAtCheckout}</p>}
@@ -514,14 +515,15 @@ function VariantSlot({ index, slot, discounted, showComparison, config, onChange
   return <fieldset className={slotClassName}>{slotHeader}<div className={styles.slotControls}>{optionLabels.map((option, optionIndex) => {
     const name = option.name;
     const values = optionValues[optionIndex] ?? [];
-    if (config.selectorStyle === "Dropdown") return <label className={styles.dropdownLine} key={name}>{name}<select value={slot?.[name] ?? ''} onChange={(event) => onChange(index, { [name]: event.target.value })}>{!slot?.[name] && <option value="" disabled>{copy("widget.choose_option")}</option>}{values.map((value) => { const unavailable = !hasPurchasableOption(catalog, name, value, slot); return <option key={value} value={value}>{value}{unavailable ? ` (${copy("widget.sold_out")})` : ""}</option>; })}</select></label>;
+    const earlier = optionLabels.slice(0, optionIndex).map(item => item.name);
+    if (config.selectorStyle === "Dropdown") return <label className={styles.dropdownLine} key={name}>{name}<select value={slot?.[name] ?? ''} onChange={(event) => onChange(index, { [name]: event.target.value })}>{!slot?.[name] && <option value="" disabled>{copy("widget.choose_option")}</option>}{values.map((value) => { const unavailable = !hasPurchasableOption(catalog, name, value, slot, earlier); return <option key={value} value={value}>{value}{unavailable ? ` (${copy("widget.sold_out")})` : ""}</option>; })}</select></label>;
     if (config.selectorStyle === "Original variant images" && optionIndex === 0) return <div className={styles.optionLine} key={name}><span>{name}</span><div className={styles.imageTileGrid} style={{ '--variant-tile-size': `${normalizeImageTileSize(config.imageTileSize)}px`, '--variant-tile-radius': `${config.imageTileRadius}px` } as React.CSSProperties}>{values.map((value) => {
-      const unavailable = !hasPurchasableOption(catalog, name, value, slot);
+      const unavailable = !hasPurchasableOption(catalog, name, value, slot, earlier);
       const candidate = catalog.find((item) => item.options[name] === value && Object.entries(slot ?? {}).every(([otherName, selected]) => otherName === name || item.options[otherName] === selected)) ?? catalog.find((item) => item.options[name] === value);
       return <button type="button" key={value} aria-label={value} aria-pressed={slot?.[name] === value} className={`${styles.imageTile} ${slot?.[name] === value ? styles.imageTileActive : ''} ${unavailable ? styles.optionSoldOut : ''}`} style={{ borderRadius: config.imageTileRadius }} onClick={() => onChange(index, { [name]: value })}>{candidate?.image ? <img src={candidate.image} alt="" style={{ borderRadius: config.imageTileRadius, clipPath: `inset(0 round ${config.imageTileRadius}px)` }} /> : <span className={styles.imageTileBlank} aria-hidden="true" />}{config.showImageColorValue && <span>{value}</span>}</button>;
     })}</div></div>;
     return <div className={styles.optionLine} key={name}><span>{name}</span><div>{values.map((value) => {
-      const unavailable = !hasPurchasableOption(catalog, name, value, slot);
+      const unavailable = !hasPurchasableOption(catalog, name, value, slot, earlier);
       const active = slot?.[name] === value;
       return <button type="button" key={value} aria-label={value} aria-pressed={active} className={`${styles.sizeButton} ${unavailable ? styles.optionSoldOut : ''} ${active ? styles.sizeActive : ''}`} onClick={() => onChange(index, { [name]: value })}>{value}</button>;
     })}</div></div>;

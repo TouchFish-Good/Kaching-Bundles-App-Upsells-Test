@@ -128,3 +128,25 @@ for (const themeVersion of ['2.1', '3.0']) test(`all 22 editable keys reach OS${
   await h.theme.mountBlock(h.block); collectKeys(observed, h.block.outerHTML);
   assert.deepEqual(translationCopy.map(entry => entry.key).filter(key => !observed.has(key)), [], 'editable keys with no app-block consumer');
 });
+
+test('preview uses first displayed tier without recommendation, no negative zero and localized defaults',()=>{
+  const p=props();
+  p.locale='ja';
+  p.tiers=[1,3].map(quantity=>({tierId:'t'+quantity,quantity,discountType:'none',discountPercent:0,label:''}));
+  p.previewPricing={state:'ready',currencyCode:'JPY',amountsByVariant:{v:20}};
+  p.campaignProduct={id:'main',title:'Main',optionNames:['Size'],variants:[{id:'v',price:20,inventory:8,available:true,options:[{name:'Size',value:'S'}]}]};
+  const text=render(p).body.textContent;
+  assert.match(text,/1個をカートに追加/);
+  assert.doesNotMatch(text,/-[￥¥]0/);
+  assert.match(text,/まとめ買いでお得/);
+});
+
+test('all theme language defaults match editable checkout and receipt copy',async()=>{
+  const {readFileSync}=await import('node:fs');
+  for(const locale of locales){
+    const code=locale.toLowerCase().replace('zh-hans','zh-hans-cn').replace('zh-hant','zh-hant-tw');
+    const widget=JSON.parse(readFileSync(new URL('../../theme-app-extension/i18n/'+code+'.json',import.meta.url))).app_block.widget;
+    const draft=initialTranslationDraft(locale,{});
+    for (const key of ['cart_failure','cart_uncertain','total','tier_items'])assert.equal(draft['widget.'+key],widget[key],locale+' '+key);
+  }
+});

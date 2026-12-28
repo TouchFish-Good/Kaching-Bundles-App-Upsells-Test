@@ -1,4 +1,4 @@
-import { Fragment, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { SelectionDialog } from './SelectionDialog';
 import { workspaceText } from './admin-workspace-messages';
@@ -38,11 +38,32 @@ export function ScheduleTimePicker({ field, value, minimum = '', timeZone, local
   const format = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(locale, { timeZone: 'UTC', ...options });
   const weekday = format({ weekday: 'short' });
   const fullDate = format({ dateStyle: 'long' });
-  const today = toDateTimeInput(new Date().toISOString(), timeZone).slice(0, 10);
+  const [today, setToday] = useState(() => toDateTimeInput(new Date().toISOString(), timeZone).slice(0, 10));
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    function syncToday() {
+      clearTimeout(timer);
+      const local = toDateTimeInput(new Date().toISOString(), timeZone).slice(0, 10);
+      setToday(local);
+      const tomorrow = new Date(Date.parse(local + 'T00:00:00Z') + 86400000).toISOString().slice(0, 10);
+      const midnight = fromDateTimeInput(tomorrow + 'T00:00:00', undefined, timeZone);
+      timer = setTimeout(syncToday, midnight ? Math.max(1000, Date.parse(midnight) - Date.now()) : 60000);
+    }
+    syncToday();
+    document.addEventListener('visibilitychange', syncToday);
+    window.addEventListener('pageshow', syncToday);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', syncToday);
+      window.removeEventListener('pageshow', syncToday);
+    };
+  }, [timeZone]);
   const todayDisabled = today < minimum.slice(0, 10);
   const chooseToday = () => {
-    if (todayDisabled) return;
-    const next = atLeastMinimum(today + draft.slice(10));
+    const current = toDateTimeInput(new Date().toISOString(), timeZone).slice(0, 10);
+    setToday(current);
+    if (current < minimum.slice(0, 10)) return;
+    const next = atLeastMinimum(current + draft.slice(10));
     setDraft(next);
     setMonth(next.slice(0, 7));
   };

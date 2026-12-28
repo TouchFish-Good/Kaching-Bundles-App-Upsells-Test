@@ -694,3 +694,39 @@ test('a transient campaign detail failure retries the read without exposing the 
     assert.equal(reads, 2);
   });
 });
+
+test('new editor waits for shop timezone even with open-ended subscription', async()=>{
+  let resolve;
+  const pending=new Promise(r=>{resolve=r});
+  await workspace('/quantity-breaks/new',url=>url.endsWith('/shop-timezone')?pending:null,async({document,flush})=>{
+    assert.ok(!document.querySelector('#schedule-starts-at'));
+    resolve(Response.json({timeZone:'Asia/Shanghai'}));
+    await flush(30);
+    assert.match(document.querySelector('#schedule-starts-at').closest('label').textContent,/Asia\/Shanghai/);
+  });
+});
+
+test('dashboard honors explicit denial in delayed subscription refresh',async()=>{
+  let checks=0;
+  await workspace('/quantity-breaks',url=>url.endsWith('/subscription') && ++checks>1
+    ?Response.json({...subscription,access:false,planPageRequired:true}):null,async({window,flush})=>{
+      await flush(3200);
+      assert.equal(window.location.pathname,'/quantity-breaks/plan');
+    });
+});
+
+test('dashboard coalesces start and end at a single schedule boundary',async()=>{
+  let at;
+  await workspace('/quantity-breaks',url=>{
+    if(!url.split('?')[0].endsWith('/campaigns'))return null;
+    at??=new Date(Date.now()+650).toISOString();
+    return Response.json({campaigns:['a','b'].map((id,i)=>({...deletableOffer,id,name:id,platformDiscountId:id,platformStatus:'active',status:i?'scheduled':'active',startsAt:i?at:'2020-01-01T00:00:00Z',endsAt:i?undefined:at,neverExpires:!!i}))});
+  },async({document,flush,calls})=>{
+    const before=calls.length;
+    await flush(1100);
+    assert.equal(calls.slice(before).filter(u=>u.split('?')[0].endsWith('/campaigns')).length,1);
+    const row=id=>document.querySelector('a[href$="/'+id+'/edit"]').closest('tr').textContent;
+    assert.match(row('a'),/Ended|Expired|Inactive/i);
+    assert.match(row('b'),/Active/i);
+  });
+});

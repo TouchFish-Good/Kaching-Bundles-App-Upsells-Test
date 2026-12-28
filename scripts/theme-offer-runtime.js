@@ -77,7 +77,7 @@
     finally{clearTimeout(timer);}
   }
 
-  async function addComposite(items, fetcher, cartReader) {
+  async function addComposite(items, fetcher, cartReader, beforeWrite) {
     const expected = compositeQuantities({items});
     if (!expected || !items.length) return {status:'invalid'};
     const read = cartReader || (async signal => {
@@ -86,6 +86,7 @@
     });
     let before = null;
     try { before = compositeQuantities(await boundedCartRequest(read)); } catch (_) { /* unknown pre-write state */ }
+    if (beforeWrite && !await beforeWrite()) return {status:'cancelled'};
     async function confirm() {
       let cart = null;
       try { cart = await boundedCartRequest(read); } catch (_) { /* read only, never retry writes */ }

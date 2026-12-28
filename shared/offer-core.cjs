@@ -280,3 +280,13 @@ function formatBundleLabel(template, discountText, savingAmount, discountValue) 
   return template.replace(/\{(discount_text|saving_amount|discount_value)\}/g, (_match, key) => values[key]);
 }
 exports.formatBundleLabel = formatBundleLabel;
+
+const bundleCartLabels = {
+ en:'Bundled products',id:'Produk bundel',ms:'Produk pakej',ar:'منتجات الحزمة',bg:'Продукти в комплект',cs:'Produkty v sadě',da:'Produkter i pakken',de:'Bundle-Produkte',el:'Προϊόντα πακέτου',es:'Productos del paquete',et:'Komplekti tooted',fi:'Pakettituotteet',fr:'Produits du lot',hi:'बंडल उत्पाद',hr:'Proizvodi u paketu',hu:'Csomagtermékek',it:'Prodotti del pacchetto',ja:'セット商品',ko:'묶음 상품',lt:'Rinkinio prekės',lv:'Komplekta preces',nb:'Pakkeprodukter',nl:'Bundelproducten',pl:'Produkty w zestawie','pt-br':'Produtos do pacote','pt-pt':'Produtos do conjunto',ro:'Produse din pachet',ru:'Товары в комплекте',sk:'Produkty v súprave',sl:'Izdelki v paketu',sv:'Paketprodukter',th:'สินค้าในชุด',tr:'Paket ürünleri',uk:'Товари в комплекті',vi:'Sản phẩm theo bộ','zh-hans':'捆绑商品','zh-hant':'捆綁商品'
+};
+function bundleCartLabel(locale) {
+  const code = String(locale || 'en').toLowerCase();
+  const prefix = bundleCartLabels[code] || bundleCartLabels[code.split('-')[0]] || bundleCartLabels.en;
+  return prefix + ' · {product_title} · {variant_name}';
+}
+exports.bundleCartLabel = bundleCartLabel;

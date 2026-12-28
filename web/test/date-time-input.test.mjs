@@ -66,9 +66,10 @@ test('Today uses the campaign time zone, keeps the clock and requires confirmati
   const previous=Object.fromEntries(keys.map(key=>[key,globalThis[key]]));
   Object.assign(globalThis,{window:dom.window,document:dom.window.document,HTMLElement:dom.window.HTMLElement,IS_REACT_ACT_ENVIRONMENT:true});
   const ActualDate=globalThis.Date;
+  let instant='2026-12-16T17:30:00Z';
   globalThis.Date=class extends ActualDate {
-    constructor(...args){super(...(args.length?args:['2026-12-16T17:30:00Z']));}
-    static now(){return ActualDate.parse('2026-12-16T17:30:00Z');}
+    constructor(...args){super(...(args.length?args:[instant]));}
+    static now(){return ActualDate.parse(instant);}
   };
   let root;
   try {
@@ -95,6 +96,13 @@ test('Today uses the campaign time zone, keeps the clock and requires confirmati
     assert.deepEqual(confirmed,['2026-12-17T11:22:33']);
     await render({field:'endsAt',minimum:'2026-12-18T10:00:00'});
     assert.equal(today().disabled,true);
+    instant='2026-12-17T17:30:00Z';
+    await act(()=>document.dispatchEvent(new window.Event('visibilitychange')));
+    assert.equal(today().disabled,false);
+    instant='2026-12-18T17:30:00Z';
+    await act(()=>today().click());
+    assert.ok(document.querySelector('[data-day="2026-12-19"][aria-pressed="true"]'));
+    instant='2026-12-16T17:30:00Z';
     await render({field:'endsAt',minimum:'2026-12-17T14:25:40'});
     await act(()=>today().click());
     assert.deepEqual(clock(),['14','25','40']);

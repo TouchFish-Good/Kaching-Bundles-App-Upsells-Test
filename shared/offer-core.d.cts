@@ -49,3 +49,5 @@ export function formatGiftLabelParts(template: string, originalPrice: string | u
 
 /** Bundle badge values use current-market formatted savings and configured discount. */
 export function formatBundleLabel(template: string, discountText: string, savingAmount: string | undefined, discountValue: string | undefined): string;
+
+export function bundleCartLabel(locale: string): string;

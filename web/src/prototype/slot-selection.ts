@@ -14,11 +14,12 @@ export function hasPurchasableOption(
   option: string,
   value: string,
   current: SlotSelection | null,
+  earlier = Object.keys(current ?? {}).filter(name => name !== option),
 ): boolean {
   return variants.some((variant) => {
     const options = variantOptions(variant);
     if (options[option] !== value) return false;
-    if (current && Object.entries(current).some(([name, selected]) => name !== option && options[name] !== selected)) return false;
+    if (current && earlier.some(name => current[name] && options[name] !== current[name])) return false;
     return !isVariantSoldOut(variant);
   });
 }

@@ -62,7 +62,7 @@
       typeof message === 'string' && /^(?:out of stock|stock not enough)[.!]?$/i.test(message.trim()));
   }
 
-  async function addBundle(selections, variants, fetcher, cartReader, badgeContext) {
+  async function addBundle(selections, variants, fetcher, cartReader, badgeContext, beforeWrite) {
     const validation = validateSelections(selections, variants);
     if (validation.reason) return { status: 'invalid', reason: validation.reason, id: validation.id };
     const items = buildCartItems(selections, variants, badgeContext);
@@ -80,6 +80,7 @@
       try { return cartQuantities(await boundedCartRequest(readCart)); } catch (_) { return null; }
     }
     const before = await snapshot();
+    if (beforeWrite && !await beforeWrite()) return {status:'cancelled'};
     async function confirmUncertain() {
       let cart = null;
       try { cart = await boundedCartRequest(readCart); } catch (_) { /* A failed read cannot confirm a write. */ }
@@ -829,6 +830,16 @@ function formatBundleLabel(template, discountText, savingAmount, discountValue) 
 }
 exports.formatBundleLabel = formatBundleLabel;
 
+const bundleCartLabels = {
+ en:'Bundled products',id:'Produk bundel',ms:'Produk pakej',ar:'منتجات الحزمة',bg:'Продукти в комплект',cs:'Produkty v sadě',da:'Produkter i pakken',de:'Bundle-Produkte',el:'Προϊόντα πακέτου',es:'Productos del paquete',et:'Komplekti tooted',fi:'Pakettituotteet',fr:'Produits du lot',hi:'बंडल उत्पाद',hr:'Proizvodi u paketu',hu:'Csomagtermékek',it:'Prodotti del pacchetto',ja:'セット商品',ko:'묶음 상품',lt:'Rinkinio prekės',lv:'Komplekta preces',nb:'Pakkeprodukter',nl:'Bundelproducten',pl:'Produkty w zestawie','pt-br':'Produtos do pacote','pt-pt':'Produtos do conjunto',ro:'Produse din pachet',ru:'Товары в комплекте',sk:'Produkty v súprave',sl:'Izdelki v paketu',sv:'Paketprodukter',th:'สินค้าในชุด',tr:'Paket ürünleri',uk:'Товари в комплекті',vi:'Sản phẩm theo bộ','zh-hans':'捆绑商品','zh-hant':'捆綁商品'
+};
+function bundleCartLabel(locale) {
+  const code = String(locale || 'en').toLowerCase();
+  const prefix = bundleCartLabels[code] || bundleCartLabels[code.split('-')[0]] || bundleCartLabels.en;
+  return prefix + ' · {product_title} · {variant_name}';
+}
+exports.bundleCartLabel = bundleCartLabel;
+
 return exports; })();
   // Included in the existing app-block asset. No accessory asset/network request
   // is introduced for legacy or disabled modules. Business math comes from core.
@@ -909,7 +920,7 @@ return exports; })();
     finally{clearTimeout(timer);}
   }
 
-  async function addComposite(items, fetcher, cartReader) {
+  async function addComposite(items, fetcher, cartReader, beforeWrite) {
     const expected = compositeQuantities({items});
     if (!expected || !items.length) return {status:'invalid'};
     const read = cartReader || (async signal => {
@@ -918,6 +929,7 @@ return exports; })();
     });
     let before = null;
     try { before = compositeQuantities(await boundedCartRequest(read)); } catch (_) { /* unknown pre-write state */ }
+    if (beforeWrite && !await beforeWrite()) return {status:'cancelled'};
     async function confirm() {
       let cart = null;
       try { cart = await boundedCartRequest(read); } catch (_) { /* read only, never retry writes */ }
@@ -1295,7 +1307,7 @@ return exports; })();
 
   // END GENERATED OFFERS
 
-  async function mountBlock(block, fetcher = scope.fetch, lifecycle = {}) {
+  async function mountBlock(block, fetcher = scope.fetch, lifecycle = {}, refreshed) {
     if (!block.matches(blockSelector)) return;
     const hideBlock = () => { if (lifecycle.disposed) return; block.replaceChildren(); block.setAttribute('hidden', ''); };
     if (block.dataset.productAvailable === 'false') { hideBlock(); return; }
@@ -1334,7 +1346,7 @@ return exports; })();
     const catalog = saved.catalog;
     if (!catalog.variants.length) return;
     const locale = normalizeLocale(block.dataset.locale);
-    let campaign, envelope;
+    let campaign, envelope, readCampaign;
     try {
       const url = new URL('/public/quantity-breaks/campaign', origin);
       if (shopId) {
@@ -1359,9 +1371,24 @@ return exports; })();
         url.search = '';
       }
       const requestKey = contextKey + url.href + (init.body || '');
-      let pending = campaignRequests.get(requestKey);
-      if (!pending) { pending = (async()=>{const response=await fetcher(url.href,init); return response.ok ? response.json() : null;})(); campaignRequests.set(requestKey,pending); pending.finally(()=>{if(campaignRequests.get(requestKey)===pending)campaignRequests.delete(requestKey);}).catch(()=>{}); }
-      envelope = await pending;
+      readCampaign = () => {
+        let pending = campaignRequests.get(requestKey);
+        if (!pending) {
+          pending = boundedCartRequest(async signal => {
+            const response = await fetcher(url.href, signal ? {...init,signal} : init);
+            if (response.status === 404) return null;
+            if (!response.ok) throw Error('Campaign unavailable');
+            const data = await response.json();
+            if (!Array.isArray(data?.campaign?.tiers) || !data.campaign.tiers.length) throw Error('Invalid campaign');
+            return data;
+          });
+          campaignRequests.set(requestKey,pending);
+          const release = () => { if (campaignRequests.get(requestKey) === pending) campaignRequests.delete(requestKey); };
+          pending.then(release,release);
+        }
+        return pending;
+      };
+      envelope = refreshed || await readCampaign();
       if (!current()) return;
       campaign = envelope?.campaign;
       if (!campaign || !Array.isArray(campaign.tiers) || !campaign.tiers.length) { hideBlock(); return; }
@@ -1679,7 +1706,7 @@ return exports; })();
       if (!incomplete && !accessoryActive && accessory.quantity > 0) accessory = offers.invalidate();
       for(const line of accessoryActive?accessory.lines:[]) {
         const row=element(doc,'div','qb-summary-row qb-offer-receipt');row.dataset.offerRole=line.role;
-        const roleLabel=copy(line.role==='gift'?'widget.gifts.cart_label':'widget.bundles.cart_label',line.role==='gift'?'🎁 {product_title} {variant_name}':'Bundled products · {product_title} · {variant_name}');
+        const roleLabel=copy(line.role==='gift'?'widget.gifts.cart_label':'widget.bundles.cart_label',line.role==='gift'?'🎁 {product_title} {variant_name}':OfferCore.bundleCartLabel(locale));
         const { title, detail } = OfferCore.offerReceiptParts(roleLabel, line.title, line.variantTitle);
         const suffix = line.role === 'gift' ? '' : ` × ${line.quantity}`;
         const label = element(doc, 'span', 'qb-receipt-label', title + (detail ? ' ' : suffix));
@@ -1705,7 +1732,8 @@ return exports; })();
         lineItems.append(row);
       }
       originalAmount.textContent = showTotals ? moneyMinor(summaryPricing.original + (accessoryActive ? accessory.original : 0), currency, locale) : '';
-      savingsAmount.textContent = showTotals ? `-${moneyMinor(summaryPricing.savings + (accessoryActive ? accessory.savings : 0), currency, locale)}` : '';
+      const savings = showTotals ? summaryPricing.savings + (accessoryActive ? accessory.savings : 0) : 0;
+      savingsAmount.textContent = showTotals ? (savings > 0 ? '-' : '') + moneyMinor(savings, currency, locale) : '';
       total.textContent = showTotals ? moneyMinor(summaryPricing.discounted + (accessoryActive ? accessory.discounted : 0), currency, locale) : '';
       const showPrices = activeConfig().showPriceSummary !== false;
       const requiresCheckoutNote = showPrices && !validity.reason && !unavailable && !summaryPricing;
@@ -1733,15 +1761,77 @@ return exports; })();
       const result=saved.cartResult;
       status.textContent = tooLarge && !transaction ? copy('widget.offer_unavailable', 'Unavailable') : incomplete && !transaction ? '' : result?.status === 'added' ? copy('widget.cart_success', '{quantity} items were added as {lines} cart lines.', {quantity:result.quantity,lines:result.lines}) : transaction?.status==='uncertain' || result?.status==='uncertain'
         ? copy('widget.cart_uncertain', 'We could not confirm your cart. Check it before trying again.') : result?.status==='invalid'
-          ? copy('widget.no_stock', 'Not enough available variants for this quantity.') : result?.status==='failed' ? copy('widget.cart_failure', 'Bundle could not be added. Your selections have been kept so you can retry.') : '';
+          ? copy('widget.no_stock', 'Not enough available variants for this quantity.') : result?.status==='unavailable' ? copy('widget.offer_unavailable','Unavailable') : result?.status==='failed' ? copy('widget.cart_failure', 'Bundle could not be added. Your selections have been kept so you can retry.') : '';
     }
     saved.render=render;
+    // Keep an immutable comparison even if the theme shares its initial request
+    // between blocks. Legacy responses without a revision still include tiers.
+    const snapshot = JSON.stringify(envelope);
+    const expires = Date.parse(campaign.endsAt);
+    let expiryTimer, verifying;
+    const expired = () => Number.isFinite(expires) && Date.now() >= expires;
+    const retire = () => {
+      lifecycle.cleanup?.();
+      lifecycle.resume = undefined;
+      saved.generation++;
+      hideBlock();
+    };
+    const verify = (transaction = null) => {
+      if (verifying) return verifying;
+      verifying = (async () => {
+        try {
+          const latest = await readCampaign();
+          if (!current() || !block.isConnected || (saved.transaction ?? null) !== transaction) return false;
+          if (!latest || Date.parse(latest.campaign.endsAt) <= Date.now()) {
+            retire();
+            return false;
+          }
+          if (JSON.stringify(latest) === snapshot) return true;
+          // Changed rules require a new buyer click. Reuse the fresh response
+          // and native catalog but never carry accessory choices to a new rule.
+          saved.choices = new Map();
+          saved.tierId = undefined;
+          saved.cartResult = null;
+          await mountBlock(block, fetcher, lifecycle, latest);
+        } catch {
+          if (current()) {
+            saved.cartResult = {status:transaction ? 'failed' : 'unavailable'};
+            render();
+          }
+        }
+        return false;
+      })().finally(() => { verifying = undefined; });
+      return verifying;
+    };
+    const onReturn = event => {
+      if (event?.type === 'pageshow' && !event.persisted) return;
+      if (current() && !saved.transaction && !adding && doc.visibilityState !== 'hidden') void verify();
+    };
+    const scheduleExpiry = () => {
+      if (expiryTimer !== undefined) clearTimeout(expiryTimer);
+      if (!Number.isFinite(expires) || !current()) return;
+      if (expired()) {
+        // A pending write must keep its read-only recovery action available.
+        if (!saved.transaction) retire();
+        return;
+      }
+      if (typeof setTimeout === 'function') expiryTimer = setTimeout(scheduleExpiry,Math.min(2147483647,expires-Date.now()));
+    };
+    saved.scheduleExpiry = scheduleExpiry;
+    const watchCampaign = () => {
+      doc.addEventListener?.('visibilitychange',onReturn);
+      scope.addEventListener?.('pageshow',onReturn);
+      scheduleExpiry();
+    };
     const onViewportChange = () => render();
     const resizeObserver=typeof scope.ResizeObserver==='function'?new scope.ResizeObserver(()=>render()):null;
     resizeObserver?.observe(block);
     if (typeof mediaQuery.addEventListener === 'function') mediaQuery.addEventListener('change', onViewportChange);
     else if (typeof mediaQuery.addListener === 'function') mediaQuery.addListener(onViewportChange);
     lifecycle.cleanup = () => {
+      if (expiryTimer !== undefined) clearTimeout(expiryTimer);
+      doc.removeEventListener?.('visibilitychange',onReturn);
+      scope.removeEventListener?.('pageshow',onReturn);
       offers.dispose?.();
       tierOffers.forEach(view=>view.dispose());tierOffers=[];
       resizeObserver?.disconnect();
@@ -1750,6 +1840,9 @@ return exports; })();
     };
     saved.cleanup=lifecycle.cleanup;
     lifecycle.resume = () => {
+      watchCampaign();
+      if (!current()) return;
+      onReturn();
       resizeObserver?.observe(block);
       if (typeof mediaQuery.addEventListener === 'function') mediaQuery.addEventListener('change', onViewportChange);
       else if (typeof mediaQuery.addListener === 'function') mediaQuery.addListener(onViewportChange);
@@ -1781,7 +1874,18 @@ return exports; })();
       const items=useComposite?buildCompositeItems(mainItems,accessory.safe && safeComposite?accessory.lines:[],{campaignId:campaign.id,productId,productHandle:block.dataset.productHandle || '',context,shopHandle:campaign.shopHandle || shop || scope.Shopline?.handle,campaignName:campaign.name,productTitle:block.dataset.productTitle || block.dataset.productHandle || productId}):buildCartItems(selectedItems,catalog.variants,{campaignId:campaign.id,productId,shopHandle:campaign.shopHandle || shop || scope.Shopline?.handle,campaignName:campaign.name});
       const transaction={status:'pending',items,productId,productHandle:block.dataset.productHandle || '',themeVersion:block.dataset.themeVersion,fetcher};
       saved.transaction=transaction;
-      const result = useComposite?await addComposite(items,fetcher):await addBundle(selectedItems,catalog.variants,fetcher,undefined,{campaignId:campaign.id,productId,shopHandle:campaign.shopHandle || shop || scope.Shopline?.handle,campaignName:campaign.name});
+      // Freeze the buyer's choices at click time. Verify after the (potentially
+      // slow) cart snapshot, immediately before POST. Never replay an unknown write.
+      const beforeWrite = async () => {
+        if (verifying) await verifying;
+        if (!current() || !block.isConnected || saved.transaction !== transaction) return false;
+        return await verify(transaction) && current() && block.isConnected && !expired();
+      };
+      const result = useComposite
+        ? await addComposite(items, fetcher, undefined, beforeWrite)
+        : await addBundle(selectedItems, catalog.variants, fetcher, undefined, {
+            campaignId:campaign.id, productId, shopHandle:campaign.shopHandle || shop || scope.Shopline?.handle, campaignName:campaign.name,
+          }, beforeWrite);
       adding = false;
       await settleCart(result,items,transaction);
     });
@@ -1790,14 +1894,21 @@ return exports; })();
       if(transaction && result.status==='uncertain') {
         transaction.status='uncertain';transaction.resolve=result.resolve;transaction.checking=false;
       } else if(transaction) saved.transaction=null;
+      if (result.status === 'cancelled') {
+        saved.render?.();
+        saved.scheduleExpiry?.();
+        return;
+      }
       saved.cartResult={status:result.status,quantity:items.reduce((n,item)=>n+item.quantity,0),lines:items.length};
       saved.render?.();
+      if (!saved.transaction) saved.scheduleExpiry?.();
       if(result.status==='added')await notifyThemeCartUpdated(items,{
         productId:transaction?.productId || productId,productHandle:transaction?.productHandle || block.dataset.productHandle || '',themeVersion:transaction?.themeVersion || block.dataset.themeVersion,
         cartResponse:result.cartResponse,fetcher:transaction?.fetcher || fetcher,
       },scope).catch(()=>{ /* Optional notification cannot change a confirmed result. */ });
     }
     render();
+    watchCampaign();
   }
 
   const blockSelector = '[data-qb-test-block]';

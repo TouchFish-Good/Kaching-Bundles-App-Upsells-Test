@@ -1,3 +1,4 @@
+import { bundleCartLabel } from '../../../shared/offer-core.mjs';
 import offerLocale0 from '../../../theme-app-extension/i18n/ar.json';
 import offerLocale2 from '../../../theme-app-extension/i18n/bg.json';
 import offerLocale4 from '../../../theme-app-extension/i18n/cs.json';
@@ -191,9 +192,6 @@ function baseLocale(locale: string): string {
   return code.toLowerCase();
 }
 
-const bundleCartLabels: Record<string,string> = {
- en:'Bundled products',id:'Produk bundel',ms:'Produk pakej',ar:'منتجات الحزمة',bg:'Продукти в комплект',cs:'Produkty v sadě',da:'Produkter i pakken',de:'Bundle-Produkte',el:'Προϊόντα πακέτου',es:'Productos del paquete',et:'Komplekti tooted',fi:'Pakettituotteet',fr:'Produits du lot',hi:'बंडल उत्पाद',hr:'Proizvodi u paketu',hu:'Csomagtermékek',it:'Prodotti del pacchetto',ja:'セット商品',ko:'묶음 상품',lt:'Rinkinio prekės',lv:'Komplekta preces',nb:'Pakkeprodukter',nl:'Bundelproducten',pl:'Produkty w zestawie','pt-br':'Produtos do pacote','pt-pt':'Produtos do conjunto',ro:'Produse din pachet',ru:'Товары в комплекте',sk:'Produkty v súprave',sl:'Izdelki v paketu',sv:'Paketprodukter',th:'สินค้าในชุด',tr:'Paket ürünleri',uk:'Товари в комплекті',vi:'Sản phẩm theo bộ','zh-hans':'捆绑商品','zh-hant':'捆綁商品'
-};
 export function selectionButtonDefaults(locale: string) {
   const code = baseLocale(locale);
   const widget = themeWidgetDefaults[code as keyof typeof themeWidgetDefaults].app_block.widget;
@@ -217,14 +215,14 @@ export function initialTranslationDraft(locale: string, saved: StorefrontTransla
     'widget.gifts.discount_text': themeWidget?.gift_discount_text ?? 'FREE',
     'widget.tier_discount_text': (themeWidget?.tier_discount_text ?? themeWidget?.bundle_discount_text ?? localizedTierBadge.replace(/\s*\{saving_amount\}/, '').trim()) || 'Save',
     'widget.gifts.cart_label': '🎁 {product_title} {variant_name}',
-    'widget.bundles.cart_label': `${bundleCartLabels[resolvedLocale] ?? 'Bundled products'} · {product_title} · {variant_name}`,
+    'widget.bundles.cart_label': bundleCartLabel(resolvedLocale),
     'widget.tier_savings_badge': tierSavingsBadgeDefaults[resolvedLocale] ?? 'Save {saving_amount}',
     'widget.checkout_note': checkoutNoteDefaults[resolvedLocale],
     ...(runtimeDefaults[resolvedLocale] ?? {}),
   };
   const initial = Object.fromEntries(storefrontCopy.map((entry) => [
     entry.key,
-    localized?.[defaultCopyOrder.indexOf(entry.key)] ?? extras[entry.key] ?? (themeWidget as Record<string,string> | undefined)?.[entry.key.replace('widget.', '')] ?? entry.source,
+    themeWidget?.[entry.key.replace('widget.', '')] ?? extras[entry.key] ?? localized?.[defaultCopyOrder.indexOf(entry.key)] ?? entry.source,
   ])) as StorefrontTranslations;
   return { ...initial, ...saved };
 }

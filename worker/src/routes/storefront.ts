@@ -48,7 +48,8 @@ function publicOfferModule(module: OfferModuleConfig): OfferModuleConfig {
 
 function publicCampaign(campaign: Campaign) {
   return {
-    id: campaign.id, name: campaign.name,
+    id: campaign.id, name: campaign.name, revision: campaign.revision,
+    ...(campaign.endsAt ? { endsAt: campaign.endsAt } : {}),
     tiers: [...campaign.tiers].sort((left, right) => left.displayOrder - right.displayOrder).map((tier) => ({
       tierId: tier.tierId, quantity: tier.quantity, discountType: tier.discountType,
       ...(tier.discountValue === undefined ? {} : { discountValue: tier.discountValue }),
@@ -169,7 +170,7 @@ export function registerStorefrontRoutes(app: App): void {
       const currentNow = v2 ? (c.env.now?.() ?? Date.now()) : Date.now();
       if (!isCampaignLive(latest, currentNow) || (await repository.getPublication(shop, selected.id)).state !== 'active' || (await sessions.installationScope(shop))?.cacheKey !== installed.cacheKey || !hasSubscriptionAccess(await new D1SubscriptionRepository(c.env.DB).readEntitlement(c.env.SHOPLINE_APP_KEY, shop))) return c.json({ error: 'No published campaign for this product.' }, 404);
       if (digest) {
-        return c.json({ version: 2, clientFeatures: 'gift-bundles-v1', campaign: { ...publicCampaign(selected), shopHandle:shop, revision: selected.revision, ...(marketId ? { marketId } : {}), widgetTitle: copy['widget.title']?.trim() ?? '', copy,
+        return c.json({ version: 2, clientFeatures: 'gift-bundles-v1', campaign: { ...publicCampaign(selected), shopHandle:shop, ...(marketId ? { marketId } : {}), widgetTitle: copy['widget.title']?.trim() ?? '', copy,
           ...(selected.gifts?.enabled ? { gifts: publicOfferModule(selected.gifts) } : {}), ...(selected.bundles?.enabled ? { bundles: publicOfferModule(selected.bundles) } : {}),
           offerModuleOrder: offerModuleOrder(selected.gifts, selected.bundles),
           offerTitles: { gifts: copy['widget.gifts.title'] ?? '🎁 Free gifts with your order', bundles: copy['widget.bundles.title'] ?? 'Frequently Bought Together' },

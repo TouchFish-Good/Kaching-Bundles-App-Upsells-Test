@@ -32,6 +32,7 @@ function startsInFuture(startsAt: string | undefined): boolean {
 function displayStatus(campaign: ServerCampaign): Campaign['status'] {
   if (['publishing', 'activating'].includes(campaign.platformOperationState ?? '') && (!campaign.platformStatus || campaign.platformStatus === 'unverified')) return 'Starting';
   if (campaign.platformOperationState === 'pausing' && campaign.platformStatus !== 'unverified') return 'Pausing';
+  if (campaign.platformStatus === 'active' && !campaign.neverExpires && campaign.endsAt && Date.parse(campaign.endsAt) <= Date.now()) return 'Ended';
   if (campaign.platformStatus === 'active') return campaign.platformDiscountId && startsInFuture(campaign.startsAt) ? 'Scheduled' : 'Active';
   if (campaign.platformStatus === 'paused') return 'Ended';
   if (campaign.platformStatus === 'missing') return 'Draft';
@@ -110,8 +111,9 @@ export function toAdminCampaign(server: ServerCampaign, productTitles: Record<st
       : server.scope.kind === 'products'
         ? `${productIds.length} selected products`
         : `${server.scope.collectionIds?.length ?? 0} collections`;
+  const status = displayStatus(server);
   return {
-    id: server.id, name: server.name, discountName: server.discountName?.trim() || server.name, products, scope: server.scope, status: displayStatus(server), listStatus: listStatusLabels[displayStatus(server)], revision: server.revision, collectionConflict: server.collectionConflict,
+    id: server.id, name: server.name, discountName: server.discountName?.trim() || server.name, products, scope: server.scope, status, listStatus: listStatusLabels[status], revision: server.revision, collectionConflict: server.collectionConflict,
     gifts: normalizeOfferModule(server.gifts, 'gifts'),
     bundles: normalizeOfferModule(server.bundles, 'bundles'),
     widget: server.widget ? normalizeCampaignWidgetConfig(server.widget) : defaultCampaignWidgetConfig(),

@@ -165,3 +165,12 @@ test("each inactive tier prices only its own quantity of selected slots", async 
     assert.match(html, /Single[\s\S]*?\$100\.00[\s\S]*?Three/);
   } finally { await vite.close(); }
 });
+
+test('earlier choices are not marked sold out by later selections', async()=>{
+  const vite=await createServer({server:{middlewareMode:true},appType:'custom'});
+  try{
+    const {hasPurchasableOption}=await vite.ssrLoadModule('/src/prototype/slot-selection.ts');
+    const variants=[{options:{Color:'Red',Size:'M'},inventory:3,available:true}];
+    assert.equal(hasPurchasableOption(variants,'Color','Red',{Color:'Blue',Size:'S'},[]),true);
+  } finally {await vite.close();}
+});

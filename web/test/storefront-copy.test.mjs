@@ -25,7 +25,7 @@ test("storefront copy only exposes merchant-editable storefront text and permits
   } finally { await vite.close(); }
 });
 
-test("widget renders a merchant translation and falls back on missing keys", async () => {
+test("widget keeps merchant translations and falls back to the selected storefront language", async () => {
   const vite = await createServer({ server: { middlewareMode: true }, appType: "custom" });
   try {
     const { StorefrontWidget } = await vite.ssrLoadModule("/src/prototype/StorefrontWidget.tsx");
@@ -36,7 +36,8 @@ test("widget renders a merchant translation and falls back on missing keys", asy
     }));
     assert.match(html, /Acheter plus/);
     assert.match(html, /Ajouter 3 au panier/);
-    assert.match(html, /Estimated savings/);
+    assert.match(html, /Économies estimées/);
+    assert.doesNotMatch(html, /Estimated savings/);
   } finally { await vite.close(); }
 });
 
