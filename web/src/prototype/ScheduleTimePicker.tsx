@@ -4,12 +4,13 @@ import { SelectionDialog } from './SelectionDialog';
 import { workspaceText } from './admin-workspace-messages';
 import { campaignText } from './campaign-editor-messages';
 import { editorSaveBarText } from './editor-save-bar-messages';
-import { fromDateTimeInput, withSeconds } from './campaign-datetime';
+import { fromDateTimeInput, toDateTimeInput, withSeconds } from './campaign-datetime';
 import styles from '../pages/quantity-breaks.module.css';
 
 type Props = {
   value: string;
-  minimum: string;
+  field: 'startsAt' | 'endsAt';
+  minimum?: string;
   timeZone: string;
   locale: string;
   onClose: () => void;
@@ -19,17 +20,20 @@ type Props = {
 const units = ['hour', 'minute', 'second'] as const;
 const pad = (n: number) => String(n).padStart(2, '0');
 
-export function EndTimePicker({ value, minimum, timeZone, locale, onClose, onConfirm }: Props) {
-  const title = campaignText(locale, 'endsAt');
+export function ScheduleTimePicker({ field, value, minimum = '', timeZone, locale, onClose, onConfirm }: Props) {
+  const title = campaignText(locale, field);
   const copy = editorSaveBarText(locale);
   const atLeastMinimum = (candidate: string) => candidate < minimum ? minimum : candidate;
-  const [draft, setDraft] = useState(() => atLeastMinimum(withSeconds(value)));
+  const [draft, setDraft] = useState(() => {
+    if (fromDateTimeInput(value, undefined, timeZone)) return atLeastMinimum(withSeconds(value));
+    return minimum || toDateTimeInput(new Date().toISOString(), timeZone);
+  });
   const [month, setMonth] = useState(draft.slice(0, 7));
   const day = draft.slice(0, 10);
   // Calendar arithmetic uses UTC to keep the browser's time zone out of the grid.
   const first = new Date(month + '-01T00:00:00Z');
-  const dateAt = (index: number) => new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth(), index));
-  const days = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
+  const dateAt = (index: number) => new Date(first.getTime() + (index - 1) * 86_400_000);
+  const days = 32 - dateAt(32).getUTCDate();
   const changeMonth = (index: number) => setMonth(dateAt(index).toISOString().slice(0, 7));
   const format = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(locale, { timeZone: 'UTC', ...options });
   const weekday = format({ weekday: 'short' });
@@ -43,7 +47,7 @@ export function EndTimePicker({ value, minimum, timeZone, locale, onClose, onCon
     </>}>
     <div className={styles.endTimePicker}>
       <div className={styles.pickerMonth}>
-        <button type="button" disabled={month <= minimum.slice(0, 7)} aria-label={workspaceText(locale, 'previous')}
+        <button type="button" disabled={month === '0001-01' || month <= minimum.slice(0, 7)} aria-label={workspaceText(locale, 'previous')}
           onClick={() => changeMonth(0)}><ChevronLeft size={18} /></button>
         <strong aria-live="polite">{format({ year: 'numeric', month: 'long' }).format(first)}</strong>
         <button type="button" disabled={month === '9999-12'} aria-label={workspaceText(locale, 'next')}
@@ -76,7 +80,7 @@ export function EndTimePicker({ value, minimum, timeZone, locale, onClose, onCon
         })}
       </div>
       <small>{fullDate.format(new Date(day + 'T00:00:00Z'))} · {timeZone}</small>
-      {!valid && <span role="alert">{campaignText(locale, 'endRequired')}</span>}
+      {!valid && <span role="alert">{campaignText(locale, field === 'startsAt' ? 'startRequired' : 'endRequired')}</span>}
     </div>
   </SelectionDialog>;
 }

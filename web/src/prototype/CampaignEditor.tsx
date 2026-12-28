@@ -37,7 +37,6 @@ import { CampaignCollectionPicker } from './CampaignCollectionPicker';
 import { SelectionDialog } from './SelectionDialog';
 import { formatCampaignDateTime } from './campaign-adapter';
 import { toDateTimeInput, fromDateTimeInput, scheduleTimeZone, minimumEndInput, withSeconds, validScheduleRange } from "./campaign-datetime";
-import { EndTimePicker } from './EndTimePicker';
 import { DateTimeInput } from './DateTimeInput';
 import { getEnabledCombinationTypes, getSpecifiedMarketCombinationRows } from './combination-policy';
 import { readTranslations } from './translations-api';
@@ -186,7 +185,6 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
     setPriorityNotices([]);
   };
   const [scheduleTouched, setScheduleTouched] = useState(false);
-  const [pickerOpen, setPickerOpen] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   // Pin the zone once editing begins. A late shop lookup must not reinterpret typed values.
   const [timeZone] = useState(() => scheduleTimeZone(campaign ? campaign.timeZone : shopTimeZone));
@@ -357,7 +355,6 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
   const updateEnd = (value: string) => {
     setScheduleTouched(true);
     setEndsAt(value);
-    setPickerOpen(false);
   };
   const validationError = configError || (!summaryStartsAt ? ct('startRequired')
     : !neverExpires && !summaryEndsAt ? ct('endRequired')
@@ -700,26 +697,15 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
         </div>
         <div className={styles.scheduleFields}>
           <label className={styles.field}>{ct('startsAt')} <small>({timeZone})</small>
-            <DateTimeInput id="schedule-starts-at" required value={startsAt}
-              onChange={event => { setScheduleTouched(true); setStartsAt(event.target.value); }} />
+            <DateTimeInput id="schedule-starts-at" field="startsAt" required value={startsAt}
+              timeZone={timeZone} locale={i18n.language || 'en'}
+              onValueChange={value => { setScheduleTouched(true); setStartsAt(value); }} />
           </label>
           <label className={styles.field}>{ct('endsAt')}
-            <DateTimeInput id="schedule-ends-at" required={!neverExpires} disabled={neverExpires} value={endsAt}
-              min={minimumEnd || undefined} aria-invalid={showRangeError} aria-describedby={showRangeError ? 'editor-error' : undefined}
-              aria-haspopup={minimumEnd ? 'dialog' : undefined} aria-expanded={minimumEnd ? pickerOpen : undefined}
-              onChange={event => updateEnd(event.target.value)}
-              onInvalid={() => setScheduleTouched(true)}
-              onClick={event => {
-                if (!minimumEnd) return;
-                event.preventDefault();
-                setPickerOpen(true);
-              }}
-              onKeyDown={event => {
-                if (minimumEnd && (event.key === 'F4' || (event.altKey && event.key === 'ArrowDown'))) {
-                  event.preventDefault();
-                  setPickerOpen(true);
-                }
-              }} />
+            <DateTimeInput id="schedule-ends-at" field="endsAt" required={!neverExpires} disabled={neverExpires} value={endsAt}
+              timeZone={timeZone} locale={i18n.language || 'en'} minimum={minimumEnd}
+              aria-invalid={showRangeError} aria-describedby={showRangeError ? 'editor-error' : undefined}
+              onValueChange={updateEnd} onInvalid={() => setScheduleTouched(true)} />
           </label>
           <label><input id="schedule-never-expires" type="checkbox" checked={neverExpires}
             onChange={event => { setNeverExpires(event.target.checked); if (event.target.checked) updateEnd(''); }} />{ct('neverExpires')}</label>
@@ -789,8 +775,6 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
     </div>
     {pendingDeleteId && <TierDeleteDialog title={ct('deleteTierTitle')} body={ct('deleteTierBody').replace('{tier}', tiers.find((tier) => tier.tierId === pendingDeleteId)?.label || ct('offerBar'))} cancelLabel={ct('cancelDeleteTier')} confirmLabel={ct('confirmDeleteTier')} onCancel={() => setPendingDeleteId(null)} onConfirm={confirmDeleteTier} returnFocus={deleteTriggerRef.current} />}
     {!app && dirty && <div className={styles.editorSaveBar} role="status"><Button type="button" variant="secondary" onClick={requestExit} disabled={saving}>{saveBarCopy.exit}</Button><Button type="button" onClick={() => { void save(campaign ? 'update' : 'publish'); }} disabled={saving}>{saving ? `${saveBarFinishText}...` : saveBarFinishText}</Button></div>}
-    {pickerOpen && minimumEnd && <EndTimePicker value={endsAt} minimum={minimumEnd} timeZone={timeZone}
-      locale={i18n.language || 'en'} onClose={() => setPickerOpen(false)} onConfirm={updateEnd} />}
     {coverageDetails && <SelectionDialog ariaLabel={ct('collectionPriorityNotice')} title={ct('collectionPriorityNotice')} closeLabel={t('cancel')} onClose={() => setCoverageDetails(null)} footer={<button type="button" data-dialog-autofocus onClick={() => setCoverageDetails(null)}>{t('cancel')}</button>}>{priorityTable(priorityNotices)}</SelectionDialog>}
     {campaign && confirmAction && <BridgeConfirmation title={actionTitle}
       content={confirmationText}

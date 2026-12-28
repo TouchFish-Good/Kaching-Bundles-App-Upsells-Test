@@ -26,7 +26,7 @@ export function withSeconds(value: string): string {
 }
 
 export function fromDateTimeInput(value: string, original?: string, timeZone?: string, after?: string): string | undefined {
-  if (!value) return undefined;
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(value)) return undefined;
   const zone = scheduleTimeZone(timeZone);
   const local = withSeconds(value);
   // Preserve milliseconds and which occurrence of a repeated hour the merchant saved.

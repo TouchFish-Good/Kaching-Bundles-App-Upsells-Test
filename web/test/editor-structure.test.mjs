@@ -163,11 +163,12 @@ test('rule summary lists enabled discount combinations one per row and includes 
     assert.match(html, /<dt>Starts at<\/dt><dd><time dateTime="2026-11-04T10:00:13\.000Z">[^<]+:13</);
     assert.match(html, /<dt>Ends at<\/dt><dd><time dateTime="2026-11-05T10:00:57\.000Z">[^<]+:57</);
 
-    assert.match(html, /id="schedule-starts-at"[^>]*value="2026-11-04T18:00:13"/);
+    assert.match(html, /id="schedule-starts-at"[^>]*value="2026-11-04 18:00:13"/);
     assert.match(html, /Asia\/Shanghai/);
     for (const id of ['schedule-starts-at', 'schedule-ends-at']) {
       const input = html.match(new RegExp('<input[^>]*id="' + id + '"[^>]*>'))?.[0] ?? '';
-      assert.match(input, /step="1"/);
+      assert.match(input, /aria-haspopup="dialog"/);
+      assert.match(input, /type="text"/);
     }
     const continuous = renderToStaticMarkup(React.createElement(CampaignEditor, { campaign: { ...campaign, neverExpires: true }, campaigns: [], onCancel: () => {}, onSave: async () => {}, notify: () => {} }));
     assert.match(continuous, /<dt>Ends at<\/dt><dd>Never expires<\/dd>/);

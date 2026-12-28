@@ -4,7 +4,7 @@ import React, { act } from 'react';
 import { JSDOM } from 'jsdom';
 import { createServer } from 'vite';
 
-test('date-time inputs open the picker on click and tolerate disabled or unavailable native pickers', async () => {
+test('schedule fields use only SelectionDialog, including before a start is set', async () => {
   const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
   const dom = new JSDOM('<div id="root"></div>');
   const keys = ['window', 'document', 'HTMLElement', 'IS_REACT_ACT_ENVIRONMENT'];
@@ -17,23 +17,40 @@ test('date-time inputs open the picker on click and tolerate disabled or unavail
     const calls = [];
     dom.window.HTMLInputElement.prototype.showPicker = function () { calls.push(this.id); };
     root = createRoot(document.getElementById('root'));
+    const changes = [];
     const render = disabled => act(() => root.render(React.createElement(React.Fragment, null,
-      React.createElement(DateTimeInput, { id: 'start', required: true, defaultValue: '2026-12-24T09:30' }),
-      React.createElement(DateTimeInput, { id: 'end', required: !disabled, disabled }))));
+      ...['startsAt', 'endsAt'].map(field => React.createElement(DateTimeInput, {
+        key:field, id:field, field, required:true, disabled:field === 'endsAt' && disabled,
+        locale:'en', timeZone:'Asia/Shanghai', value:'',
+        onValueChange:value => changes.push([field,value]),
+      })))));
     await render(false);
-    await act(() => { document.getElementById('start').click(); document.getElementById('end').click(); });
-    assert.deepEqual(calls, ['start', 'end']);
-    assert.equal(document.getElementById('start').type, 'datetime-local');
-    assert.equal(document.getElementById('start').value, '2026-12-24T09:30');
+    const dialog = () => document.querySelector('[role=dialog]');
+    const start = document.getElementById('startsAt');
+    const end = document.getElementById('endsAt');
+    assert.equal(start.type, 'text');
+    await act(() => start.click());
+    assert.match(dialog().className, /selectionDialog/);
+    assert.equal(dialog().getAttribute('aria-label'), 'Starts at');
+    assert.equal(start.getAttribute('aria-expanded'), 'true');
+    assert.equal(dialog().querySelector('[data-day]:disabled'), null);
+    assert.equal(dialog().querySelector('option:disabled'), null);
+    await act(() => dialog().querySelector('footer button').click());
+    assert.equal(start.value, '');
+    assert.equal(dialog(), null);
+    await act(() => end.click());
+    assert.equal(dialog().getAttribute('aria-label'), 'Ends at');
+    assert.equal(dialog().querySelectorAll('select').length, 3);
+    await act(() => document.dispatchEvent(new dom.window.KeyboardEvent('keydown', {key:'Escape'})));
+    assert.deepEqual(changes, []);
+    await act(() => start.dispatchEvent(new dom.window.KeyboardEvent('keydown',{key:'ArrowDown',altKey:true,bubbles:true})));
+    await act(() => dialog().querySelector('footer button:last-child').click());
+    assert.equal(changes[0][0], 'startsAt');
+    assert.match(changes[0][1], /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/);
     await render(true);
-    await act(() => document.getElementById('end').click());
-    assert.deepEqual(calls, ['start', 'end']);
-    delete dom.window.HTMLInputElement.prototype.showPicker;
-    await act(() => document.getElementById('start').click());
-    dom.window.HTMLInputElement.prototype.showPicker = () => { throw new dom.window.DOMException('Embedded picker restriction', 'SecurityError'); };
-    await act(() => document.getElementById('start').click());
-    assert.equal(document.getElementById('end').disabled, true);
-    assert.equal(document.getElementById('end').required, false);
+    await act(() => end.click());
+    assert.equal(dialog(), null);
+    assert.deepEqual(calls, []);
   } finally {
     if (root) await act(() => root.unmount());
     Object.assign(globalThis, previous);
