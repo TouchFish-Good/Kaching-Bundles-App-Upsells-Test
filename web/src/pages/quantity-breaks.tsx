@@ -600,6 +600,17 @@ function StoreWorkspace({ app, fetcher }: { app: ReturnType<typeof useAppBridge>
     }
   };
   const isHome = page === "dashboard" || page === "campaigns";
+  // The list timer is stopped in the editor. Revalidate on return, including
+  // browser Back, without waiting for the next future boundary.
+  const lastView = useRef({ page, campaignRefresh });
+  useEffect(() => {
+    const previous = lastView.current;
+    lastView.current = { page, campaignRefresh };
+    if (isHome && previous.campaignRefresh === campaignRefresh && (previous.page === 'editor' || previous.page === 'detail')) {
+      setCampaignRefresh(value => value + 1);
+    }
+  }, [isHome, page, campaignRefresh]);
+  const listTime = Date.now();
   const [currency, setCurrency] = useState<{ store: string; code: string } | null>(null);
   const needsCurrency = (isHome || page === 'detail') && campaigns.some(campaign =>
     campaign.tiers.some(tier => tier.discountType && !['none', 'percentage'].includes(tier.discountType)));
@@ -657,7 +668,7 @@ function StoreWorkspace({ app, fetcher }: { app: ReturnType<typeof useAppBridge>
         <div className={styles.subscriptionNoticeCopy}><span>{subscriptionNoticeParts(notice.current, i18n.language ?? "en").map((part, index) => part.emphasized ? <strong key={index}>{part.text}</strong> : part.text)}{notice.next && <> {notice.next}</>}</span></div>
         <Button variant="secondary" onClick={() => { void renewPlan(); }}>{subscriptionText(i18n.language, 'renew')}</Button>
       </div>}
-      {isHome && <Dashboard fetcher={fetcher} storeId={shop?.storeId} currency={shopCurrency} key={shop?.storeId ?? "unverified"} campaigns={identityReady ? campaigns.map((campaign) => activationConfirmations?.storeId === shop?.storeId && activationConfirmations?.ids.includes(campaign.id) ? { ...campaign, listStatus: 'Starting' } : campaign) : []} onCreate={() => openEditor()} onEdit={openEditor} onBatchAction={batchCampaignAction} onStatusAction={toggleCampaign} languageControl={languageControl} refreshing={campaignRefreshing} onRefresh={() => { setCampaignRefreshing(true); setCampaignRefresh((value) => value + 1); }}
+      {isHome && <Dashboard fetcher={fetcher} storeId={shop?.storeId} currency={shopCurrency} key={shop?.storeId ?? "unverified"} campaigns={identityReady ? campaigns.map((campaign) => activationConfirmations?.storeId === shop?.storeId && activationConfirmations?.ids.includes(campaign.id) ? { ...campaign, listStatus: 'Starting' } : advanceSchedule(campaign, listTime)) : []} onCreate={() => openEditor()} onEdit={openEditor} onBatchAction={batchCampaignAction} onStatusAction={toggleCampaign} languageControl={languageControl} refreshing={campaignRefreshing} onRefresh={() => { setCampaignRefreshing(true); setCampaignRefresh((value) => value + 1); }}
         loadState={hasPageLoadError ? 'error' : identityReady && campaignStatus === 'ready' ? 'ready' : 'loading'} onRetry={retryStartupRegion} />}
       {isIndependentPage && !identityReady && <header className={page === 'translations' ? styles.translationsHeader : styles.feedbackHeader}><div>{page === 'translations' ? <><span className={styles.eyebrow}>{t('translationTitle')}</span><p className={styles.feedbackContact}>{t('feedbackContact')}<a href="mailto:appideasbox@gmail.com">appideasbox@gmail.com</a></p></> : <h1>{t('feedbackTitle')}</h1>}</div><div className={styles.headerButtons}>{languageControl}</div></header>}
       {!isHome && usesCampaignLoadingFrame && pageLoading && <CampaignLoading />}
@@ -666,7 +677,7 @@ function StoreWorkspace({ app, fetcher }: { app: ReturnType<typeof useAppBridge>
       {!isHome && hasPageLoadError && <div role="alert"><p>{startupLoadError(i18n.language)}</p><Button onClick={retryStartupRegion}>{t('retry')}</Button></div>}
       {!hasPageLoadError && identityReady && <>
         {page === 'editor' && !pageLoading && (editorHasSnapshot || campaignStatus === 'ready') && (!location.campaignId || editing
-          ? <CampaignEditor backGuard={editorBackGuard} shopTimeZone={shopTimeZone?.storeId === shop?.storeId ? shopTimeZone?.value ?? undefined : undefined} previewSessionKey={shop?.storeId} key={`${shop?.storeId ?? "unverified"}:${location.campaignId ?? "new"}`} campaign={editing} campaigns={campaigns} onCancel={() => navigate("dashboard")} onSave={saveCampaign} notify={notify} fetcher={fetcher} languageControl={languageControl} />
+          ? <CampaignEditor hasPlatformDiscount={Boolean(serverCampaigns.find(row => row.id === editing?.id)?.platformDiscountId)} backGuard={editorBackGuard} shopTimeZone={shopTimeZone?.storeId === shop?.storeId ? shopTimeZone?.value ?? undefined : undefined} previewSessionKey={shop?.storeId} key={`${shop?.storeId ?? "unverified"}:${location.campaignId ?? "new"}`} campaign={editing} campaigns={campaigns} onCancel={() => navigate("dashboard")} onSave={saveCampaign} notify={notify} fetcher={fetcher} languageControl={languageControl} />
           : <div role="alert"><h1>{wt('campaignNotFound')}</h1><Button onClick={() => navigate("dashboard")}>{wt('backToCampaigns')}</Button></div>)}
         {campaignStatus === 'ready' && page === 'detail' && (detailCampaign
           ? <CampaignDetail currency={shopCurrency} campaign={detailCampaign} onEdit={() => openEditor(detailCampaign)} onBack={() => navigate('dashboard')} />
@@ -688,6 +699,7 @@ function CampaignLoading() {
 export function Dashboard({ fetcher = fetch, storeId, currency, campaigns, onCreate, onEdit, onBatchAction, languageControl, loadState = 'ready', onRetry, onRefresh, refreshing = false }: { fetcher?: typeof fetch; storeId?: string; currency?: string; campaigns: Campaign[]; onCreate: () => void; onEdit: (campaign: Campaign) => void; onBatchAction: (ids: string[], action: 'activate' | 'pause' | 'delete') => Promise<void>; onStatusAction?: (id: string) => Promise<void>; languageControl?: React.ReactNode; loadState?: 'loading' | 'ready' | 'error'; onRetry?: () => void; onRefresh?: () => void; refreshing?: boolean }) {
   const { t, i18n } = useTranslation();
   const [setupGuideOpen, setSetupGuideOpen] = useState(false);
+  const [searchVersion, setSearchVersion] = useState(0);
   const setupGuide = themeSetupGuideText(i18n.language);
   const wt = (key: Parameters<typeof workspaceText>[1], params: Record<string, string | number> = {}) => workspaceText(i18n.language, key, params);
   const [metricFilter, setMetricFilter] = useState<Campaign['listStatus'] | 'All'>('All');
@@ -695,11 +707,11 @@ export function Dashboard({ fetcher = fetch, storeId, currency, campaigns, onCre
   const listCampaigns = campaigns.map((campaign) => ({ ...campaign, products: campaignProductsLabel(campaign, i18n.language), listStatus: normalizedListStatus(campaign) }));
   return <div className={styles.homeContent}>
     <ThemeSetupGuide storeId={storeId} language={i18n.language} onOpenGuide={() => setSetupGuideOpen(true)} />
-    <header className={styles.homePageHeader}><div><h1>{t('campaignTitle')}</h1><p className={styles.feedbackContact}>{t('feedbackContact')}<a href="mailto:appideasbox@gmail.com">appideasbox@gmail.com</a></p></div><div className={styles.headerButtons}>{languageControl}{onRefresh && <button type="button" data-refresh-campaigns className={styles.translationRefreshButton} disabled={refreshing || loadState !== 'ready'} aria-busy={refreshing} aria-label={t('translationRefresh')} title={t('translationRefresh')} onClick={onRefresh}><RefreshCw size={14} aria-hidden="true" /><span>{t(refreshing ? 'translationRefreshing' : 'translationRefresh')}</span></button>}<button type="button" className={styles.themeSetupGuideButton} onClick={() => setSetupGuideOpen(true)}>{setupGuide.setupGuide}</button><Button disabled={loadState !== 'ready'} onClick={onCreate}>{t('createCampaign')}</Button></div></header>
+    <header className={styles.homePageHeader}><div><h1>{t('campaignTitle')}</h1><p className={styles.feedbackContact}>{t('feedbackContact')}<a href="mailto:appideasbox@gmail.com">appideasbox@gmail.com</a></p></div><div className={styles.headerButtons}>{languageControl}{onRefresh && <button type="button" data-refresh-campaigns className={styles.translationRefreshButton} disabled={refreshing || loadState !== 'ready'} aria-busy={refreshing} aria-label={t('translationRefresh')} title={t('translationRefresh')} onClick={() => { setSearchVersion(v => v + 1); onRefresh(); }}><RefreshCw size={14} aria-hidden="true" /><span>{t(refreshing ? 'translationRefreshing' : 'translationRefresh')}</span></button>}<button type="button" className={styles.themeSetupGuideButton} onClick={() => setSetupGuideOpen(true)}>{setupGuide.setupGuide}</button><Button disabled={loadState !== 'ready'} onClick={onCreate}>{t('createCampaign')}</Button></div></header>
     {loadState === 'loading' && <CampaignLoading />}
     {loadState === 'error' && <div role="alert"><p>{startupLoadError(i18n.language)}</p><Button onClick={onRetry}>{t('retry')}</Button></div>}
     {loadState === 'ready' && <><section className={styles.overviewSurface} aria-label={t('overview')}><div className={styles.metricGrid}><Metric value={String(count("Active"))} label={wt('activeCampaigns')} onClick={() => setMetricFilter('Active')} /><Metric value={String(count("Scheduled"))} label={wt('scheduledCampaigns')} onClick={() => setMetricFilter('Scheduled')} /><Metric value={String(count("Ended"))} label={endedCampaignsLabel(i18n.language)} onClick={() => setMetricFilter('Ended')} /><Metric value={String(campaigns.length)} label={wt('allCampaigns')} onClick={() => setMetricFilter('All')} /></div></section>
-    <CampaignListBatchOnly fetcher={fetcher} currency={currency} campaigns={listCampaigns} status={metricFilter} setStatus={setMetricFilter} onEdit={onEdit} onBatchAction={onBatchAction} /></>}
+    <CampaignListBatchOnly searchVersion={searchVersion} fetcher={fetcher} currency={currency} campaigns={listCampaigns} status={metricFilter} setStatus={setMetricFilter} onEdit={onEdit} onBatchAction={onBatchAction} /></>}
     {setupGuideOpen && <ThemeSetupGuideDialog language={i18n.language} onClose={() => setSetupGuideOpen(false)} />}
   </div>;
 }
@@ -715,7 +727,7 @@ function CombinationList({ campaign, text }: { campaign: Campaign; text: (key: P
 }
 
 
-function CampaignListBatchOnly({ fetcher, currency, campaigns, status, setStatus, onEdit, onBatchAction }: { fetcher: typeof fetch; currency?: string; campaigns: Campaign[]; status: Campaign['listStatus'] | 'All'; setStatus: (status: Campaign['listStatus'] | 'All') => void; onEdit: (campaign: Campaign) => void; onBatchAction: (ids: string[], action: 'activate' | 'pause' | 'delete') => Promise<void> }) {
+function CampaignListBatchOnly({ searchVersion, fetcher, currency, campaigns, status, setStatus, onEdit, onBatchAction }: { searchVersion: number; fetcher: typeof fetch; currency?: string; campaigns: Campaign[]; status: Campaign['listStatus'] | 'All'; setStatus: (status: Campaign['listStatus'] | 'All') => void; onEdit: (campaign: Campaign) => void; onBatchAction: (ids: string[], action: 'activate' | 'pause' | 'delete') => Promise<void> }) {
   const { t, i18n } = useTranslation();
   const wt = (key: Parameters<typeof workspaceText>[1], params: Record<string, string | number> = {}) => workspaceText(i18n.language, key, params);
   const ct = (key: Parameters<typeof campaignText>[1]) => campaignText(i18n.language, key);
@@ -751,25 +763,25 @@ function CampaignListBatchOnly({ fetcher, currency, campaigns, status, setStatus
   // count in the table and load titles once per distinct set of IDs.
   const searchIds = searchOpen && deferredQuery ? JSON.stringify([...new Set(campaigns.flatMap(({scope}) =>
     scope?.kind === 'products' && scope.productIds && scope.productIds.length > 1 ? scope.productIds : []))].sort()) : '[]';
-  const [index, setIndex] = useState<{ ids: string; titles: Record<string, string>; failed?: boolean }>();
-  const loadingTitles = searchIds !== '[]' && index?.ids !== searchIds;
+  const [index, setIndex] = useState<{ version: number; ids: string; titles: Record<string, string>; failed?: boolean }>();
+  const loadingTitles = searchIds !== '[]' && (index?.ids !== searchIds || index.version !== searchVersion);
   useEffect(() => {
     if (!loadingTitles) return;
     let active = true;
     const controller = new AbortController();
     void readCampaignProductTitles(JSON.parse(searchIds), fetcher, controller.signal).then(titles => {
-      if (active) setIndex({ ids: searchIds, titles });
+      if (active) setIndex({ version: searchVersion, ids: searchIds, titles });
     }).catch(() => {
-      if (active) setIndex({ ids: searchIds, titles: {}, failed: true });
+      if (active) setIndex({ version: searchVersion, ids: searchIds, titles: {}, failed: true });
     });
     return () => { active = false; controller.abort(); };
-  }, [searchIds, fetcher, loadingTitles]);
+  }, [searchIds, fetcher, loadingTitles, searchVersion]);
   const filtered = useMemo(() => campaigns.filter((campaign) =>
     (status === 'All' || campaign.listStatus === status)
       && (!deferredQuery || `${campaign.name} ${campaign.discountName ?? ''} ${campaign.products}`.toLowerCase().includes(deferredQuery)
-        || (index?.ids === searchIds && campaign.scope?.kind === 'products'
+        || (!loadingTitles && index?.ids === searchIds && campaign.scope?.kind === 'products'
           && campaign.scope.productIds?.some(id => index.titles[id]?.toLowerCase().includes(deferredQuery)))),
-  ), [campaigns, deferredQuery, status, index, searchIds]);
+  ), [campaigns, deferredQuery, status, index, searchIds, loadingTitles]);
   const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, pageCount);
   const pageItems = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
@@ -815,7 +827,7 @@ function CampaignListBatchOnly({ fetcher, currency, campaigns, status, setStatus
       : <><div className={styles.campaignTabs} role="group" aria-label={wt('filterStatus')}>{(['All', 'Active', 'Scheduled', 'Ended', 'Draft'] as const).map((tab) => <button type="button" aria-pressed={status === tab} key={tab} className={status === tab ? styles.campaignTabActive : ''} onClick={() => setStatus(tab)}>{tab === 'All' ? wt('allCampaigns') : wt(`status${tab}` as Parameters<typeof workspaceText>[1])}</button>)}</div><button type="button" ref={searchTriggerRef} className={styles.searchTrigger} aria-label={wt('searchCampaigns')} title={wt('searchCampaigns')} onClick={() => setSearchOpen(true)}><Search size={16} strokeWidth={2} aria-hidden="true" /></button></>}
     </div>
     {selectedCount > 0 && <div className={styles.bulkToolbar} role="toolbar"><span>{wt('selectedCampaigns', { count: selectedCount })}</span><button type="button" disabled={submittingBatch} onClick={() => setPendingBatch('activate')}>{runningBatch?.action === 'activate' ? wt('statusStarting') : wt('enable')}</button><button type="button" disabled={submittingBatch} onClick={() => setPendingBatch('pause')}>{runningBatch?.action === 'pause' ? wt('statusPausing') : wt('pause')}</button><button type="button" className={styles.bulkDanger} disabled={submittingBatch} onClick={() => setPendingBatch('delete')}>{wt('deleteAction')}</button><button type="button" disabled={submittingBatch} onClick={() => setSelectedIds(new Set())}>{wt('clearSelection')}</button></div>}
-    {index?.ids === searchIds && index.failed && <div role="alert">{startupLoadError(i18n.language)} <Button variant="secondary" onClick={() => setIndex(undefined)}>{t('retry')}</Button></div>}
+    {!loadingTitles && index?.ids === searchIds && index.failed && <div role="alert">{startupLoadError(i18n.language)} <Button variant="secondary" onClick={() => setIndex(undefined)}>{t('retry')}</Button></div>}
     {loadingTitles && !filtered.length ? <CampaignLoading /> : filtered.length ? <>
       <div className={styles.campaignTableScroll}><table className={styles.homeCampaignTable}><colgroup><col className={styles.listCheckCol} /><col className={styles.listCampaignCol} /><col className={styles.listDiscountNameCol} /><col className={styles.listProductsCol} /><col className={styles.listTiersCol} /><col className={styles.listStatusCol} /><col className={styles.listDateCol} /><col className={styles.listDateCol} /><col className={styles.listCombinationsCol} /></colgroup><thead><tr><th scope="col" className={styles.checkboxColumn}><input type="checkbox" aria-label={wt('selectAllCampaigns')} disabled={submittingBatch} checked={allPageSelected} onChange={togglePage} /></th><th scope="col">{wt('campaign')}</th><th scope="col">{wt('discountName')}</th><th scope="col">{wt('products')}</th><th scope="col">{wt('tiers')}</th><th scope="col">{wt('status')}</th><th scope="col">{wt('startTime')}</th><th scope="col">{wt('endTime')}</th><th scope="col">{wt('combinableDiscounts')}</th></tr></thead><tbody>{pageItems.map((campaign) => <tr key={campaign.id} onClick={() => { if (!submittingBatch && !rowBusy(campaign)) onEdit(campaign); }}><td className={styles.checkboxColumn} onClick={(event) => event.stopPropagation()}><input type="checkbox" aria-label={wt('selectCampaign', { name: campaign.name })} disabled={submittingBatch || rowBusy(campaign)} checked={selectedIds.has(campaign.id)} onChange={() => toggleSelected(campaign.id)} /></td><td><a href={workspaceHref('editor', campaign.id)} className={styles.campaignName} aria-disabled={submittingBatch || rowBusy(campaign)} onClick={(event) => { event.stopPropagation(); if (submittingBatch || rowBusy(campaign)) { event.preventDefault(); return; } if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) { event.preventDefault(); onEdit(campaign); } }}>{campaign.name}</a></td><td>{campaign.discountName || campaign.name}</td><td>{campaign.products}</td><td className={styles.tierCell}>{formatTierRows(campaign.tiers, i18n.language, currency).map((row) => <span key={row}>{row}</span>)}</td><td><StatusPill status={displayStatus(campaign)} /></td><td>{formatCampaignDateTime(campaign.startsAt, i18n.language, campaign.timeZone)}</td><td>{formatCampaignDateTime(campaign.endsAt, i18n.language, campaign.timeZone)}</td><td className={styles.combinationCell}><CombinationList campaign={campaign} text={ct} /></td></tr>)}</tbody></table></div>
       <div className={styles.mobileCampaignList}>{pageItems.map((campaign) => <article key={campaign.id} className={styles.mobileCampaignCard} onClick={() => { if (!submittingBatch && !rowBusy(campaign)) onEdit(campaign); }}><header><div><input type="checkbox" aria-label={wt('selectCampaign', { name: campaign.name })} disabled={submittingBatch || rowBusy(campaign)} checked={selectedIds.has(campaign.id)} onClick={(event) => event.stopPropagation()} onChange={() => toggleSelected(campaign.id)} /><a href={workspaceHref('editor', campaign.id)} className={styles.campaignName} aria-disabled={submittingBatch || rowBusy(campaign)} onClick={(event) => { event.stopPropagation(); event.preventDefault(); if (!submittingBatch && !rowBusy(campaign)) onEdit(campaign); }}>{campaign.name}</a></div><StatusPill status={displayStatus(campaign)} /></header><dl><div><dt>{wt('discountName')}</dt><dd>{campaign.discountName || campaign.name}</dd></div><div><dt>{wt('products')}</dt><dd>{campaign.products}</dd></div><div><dt>{wt('tiers')}</dt><dd>{formatTierRows(campaign.tiers, i18n.language, currency).map((row) => <span key={row}>{row}</span>)}</dd></div><div><dt>{wt('startTime')}</dt><dd>{formatCampaignDateTime(campaign.startsAt, i18n.language, campaign.timeZone)}</dd></div><div><dt>{wt('endTime')}</dt><dd>{formatCampaignDateTime(campaign.endsAt, i18n.language, campaign.timeZone)}</dd></div><div><dt>{wt('combinableDiscounts')}</dt><dd className={styles.combinationCell}><CombinationList campaign={campaign} text={ct} /></dd></div></dl></article>)}</div>

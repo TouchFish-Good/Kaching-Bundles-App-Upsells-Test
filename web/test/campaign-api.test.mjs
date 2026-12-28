@@ -162,3 +162,29 @@ test('editor status writes carry the edited snapshot and revision in the same PU
     }
   } finally { await vite.close(); }
 });
+
+test('a lost create response recovers only the same unlinked first revision', async () => {
+  const vite=await createServer({server:{middlewareMode:true,hmr:false},appType:'custom'});
+  try {
+    const {saveCampaign}=await vite.ssrLoadModule('/src/prototype/campaign-api.ts');
+    const draft={id:'local-abc',name:'Sale',status:'draft',scope:{kind:'products',productIds:['1']},tiers:[],combinesWith:{}};
+    for(const failure of [0,409,503]){
+      const calls=[];
+      const fetcher=async (url,opts)=>{
+        calls.push([url,opts.method ?? 'GET']);
+        if(opts.method==='POST'){
+          if(!failure) throw new TypeError('lost response');
+          return Response.json({error:'conflict'},{status:failure});
+        }
+        return Response.json({campaign:{...draft,revision:1,platformOperationState:'idle',updatedAt:'now'}});
+      };
+      assert.equal((await saveCampaign(draft,0,fetcher)).revision,1);
+      assert.deepEqual(calls.map(x=>x[1]),['POST','GET']);
+      assert.equal(calls[1][0],'/api/quantity-breaks/campaigns/local-abc');
+    }
+    for(const changes of [{id:'other'},{revision:2},{name:'Changed'},{platformDiscountId:'linked'},{platformOperationState:'publishing'}]){
+      await assert.rejects(()=>saveCampaign(draft,0,async (_,opts)=>opts.method==='POST'
+        ? Response.json({error:'conflict'},{status:409}) : Response.json({campaign:{...draft,revision:1,...changes}})));
+    }
+  } finally { await vite.close(); }
+});

@@ -879,3 +879,31 @@ test('viewport changes recompute defaults for untouched slots', async () => {
   media.matches=false; change();
   assert.equal(block.querySelectorAll('[data-product-row]').length,1);
 });
+
+test('a later explicit SKU reserves its inventory before earlier automatic slots', async () => {
+  const {theme,block,window} = setup(async()=>Response.json({campaign}));
+  Object.assign(block.querySelector('[data-variant-id="black-s"]').dataset,
+    {inventoryTracker:'true',inventoryPolicy:'deny',inventoryQuantity:'1'});
+  await theme.mountBlock(block);
+  const field = block.querySelector('select[data-slot-index="1"][data-option-name="Color"]');
+  field.querySelector('option[value="Black"]').selected = true;
+  field.dispatchEvent(new window.Event('change'));
+  assert.deepEqual([...block.querySelectorAll('select[data-option-name="Color"]')].map(node=>node.value),['White','Black','White']);
+});
+
+test('partial choices can be completed after switching to hidden automatic selectors', async () => {
+  let resize;
+  const media = {matches:false,addEventListener(_,fn){resize=fn;}};
+  const widget={variants:{defaultSelection:'none'},mobile:{variants:{defaultSelection:'first_available',showSelectors:false}}};
+  const {theme,block,window}=setup(async()=>Response.json({campaign:{...campaign,widget}}),media);
+  await theme.mountBlock(block);
+  const field=block.querySelector('select[data-option-name="Color"]');
+  field.querySelector('option[value="White"]').selected=true;
+  field.dispatchEvent(new window.Event('change'));
+  media.matches=true; resize();
+  assert.equal(block.querySelector('.qb-add').disabled,false);
+  assert.equal(block.querySelectorAll('[data-product-row]').length,2);
+  media.matches=false; resize();
+  assert.equal(block.querySelector('select[data-option-name="Color"]').value,'White');
+  assert.equal(block.querySelector('.qb-add').disabled,true);
+});

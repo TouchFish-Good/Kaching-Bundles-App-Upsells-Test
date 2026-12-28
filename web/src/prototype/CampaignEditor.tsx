@@ -22,7 +22,7 @@ import { isHexColor } from './color-picker';
 import { defaultCampaignWidgetConfig, normalizeCampaignWidgetConfig, type CampaignWidgetStyleConfig } from './widget-config';
 import { campaignText, type CampaignEditorMessageKey } from './campaign-editor-messages';
 import { browserStorage } from './browser-storage';
-import { recoveryCopy } from './recovery-copy';
+import { recoveryCopy, editorButtons } from './recovery-copy';
 import { campaignRecovery } from './campaign-recovery';
 import { editorActionFor, editorActionMessage, type EditorAction } from './editor-status';
 import { workspaceText } from './admin-workspace-messages';
@@ -62,6 +62,7 @@ import { offerBundleLabelVariables } from './offer-ui-copy';
 import offerStyles from './offers.module.css';
 
 type Props = {
+  hasPlatformDiscount?: boolean;
   fetcher: typeof fetch;
   previewSessionKey?: string;
   backGuard?: React.MutableRefObject<(() => boolean) | null>;
@@ -129,6 +130,32 @@ function SortableTierRow({ tier, children, onKeyboardMove, label, hint }: { tier
   </div>;
 }
 
+function editorFields({ campaign, shopTimeZone }: Props): import('./campaign-recovery').Fields {
+  const timeZone = (scheduleTimeZone(campaign ? campaign.timeZone : shopTimeZone));
+  return {
+    name: campaign?.name ?? "",
+    discountName: campaign?.discountName ?? campaign?.name ?? "",
+    scope: (campaign?.scope?.kind === 'collections' ? 'Product collections' : 'Specific products'),
+    selectedProductIds: campaign?.scope?.productIds ?? [],
+    selectedCollectionIds: campaign?.scope?.collectionIds ?? [],
+    tiers: (campaign?.tiers ?? defaultTiers).map((tier) => ({ ...tier, tierId: tier.tierId ?? crypto.randomUUID() })),
+    startsAt: toDateTimeInput(campaign?.startsAt, timeZone),
+    endsAt: toDateTimeInput(campaign?.endsAt, timeZone),
+    neverExpires: campaign?.neverExpires ?? !campaign?.endsAt,
+    timeZone,
+    combineOrder: campaign?.combineOrder ?? false,
+    combineProduct: campaign?.combineProduct ?? false,
+    combineShipping: campaign?.combineShipping ?? false,
+    widget: (campaign?.widget ? normalizeCampaignWidgetConfig(campaign.widget) : defaultCampaignWidgetConfig()),
+    gifts: campaign?.gifts ?? defaultOfferModule('gifts'),
+    bundles: campaign?.bundles ?? defaultOfferModule('bundles'),
+    amountDrafts: {},
+    amountErrors: {},
+    marketAmountDrafts: {},
+    marketAmountErrors: {},
+  };
+}
+
 export function CampaignEditor(props: Props) {
   const { i18n } = useTranslation();
   const recovery = campaignRecovery(browserStorage('sessionStorage'), props.previewSessionKey, props.campaign?.id, props.campaign?.revision);
@@ -141,14 +168,15 @@ export function CampaignEditor(props: Props) {
       <Button type="button" variant="secondary" onClick={() => { recovery.clear(); setConflict(undefined); }}>{latest}</Button>
       <Button type="button" onClick={() => {
         // Only an explicit choice may rebase local fields onto the detail read.
-        recovery.write(conflict.values, conflict.initial);
+        recovery.write(conflict.values, JSON.stringify({ ...editorFields(props), giftDraftError: '', bundleDraftError: '' }));
         setConflict(undefined);
       }}>{restore}</Button>
     </div>
   </section>;
 }
 
-function EditorForm({ campaign, campaigns, onCancel: leave, onSave, notify, fetcher, languageControl, previewSessionKey, shopTimeZone, backGuard }: Props) {
+function EditorForm(props: Props) {
+  const { campaign, campaigns, onCancel: leave, onSave, notify, fetcher, languageControl, previewSessionKey, shopTimeZone, backGuard } = props;
   const { t, i18n } = useTranslation();
   const app = useAppBridge();
   const ct = (key: CampaignEditorMessageKey, params: Record<string, string | number> = {}) => campaignText(i18n.language ?? 'en', key, params);
@@ -159,7 +187,7 @@ function EditorForm({ campaign, campaigns, onCancel: leave, onSave, notify, fetc
   const recovery = useMemo(() => campaignRecovery(browserStorage('sessionStorage'), previewSessionKey, campaign?.id, campaign?.revision),
     [previewSessionKey, campaign?.id, campaign?.revision]);
   const [snapshot] = useState(() => recovery.read());
-  const restored = snapshot?.values;
+  const [initial] = useState(() => snapshot?.values ?? editorFields(props));
   const onCancel = useCallback(() => { recovery.clear(); leave(); }, [recovery, leave]);
   const settingsRef = useRef<HTMLDetailsElement>(null);
   const scopeRef = useRef<HTMLDetailsElement>(null);
@@ -174,8 +202,8 @@ function EditorForm({ campaign, campaigns, onCancel: leave, onSave, notify, fetc
   const onMoneyProducts = useCallback((products: Product[]) => {
     setMoneyProductTitles(current => products.some(p => current[p.id] !== p.title) ? { ...current, ...Object.fromEntries(products.map(p => [p.id, p.title])) } : current);
   }, []);
-  const [name, setName] = useState(restored?.name ?? campaign?.name ?? "");
-  const [discountName, setDiscountName] = useState(restored?.discountName ?? campaign?.discountName ?? campaign?.name ?? "");
+  const [name, setName] = useState(initial.name);
+  const [discountName, setDiscountName] = useState(initial.discountName);
   const [saving, setSaving] = useState(false);
   const saveLock = useRef(false);
   const [confirmAction, setConfirmAction] = useState<EditorAction>();
@@ -192,21 +220,21 @@ function EditorForm({ campaign, campaigns, onCancel: leave, onSave, notify, fetc
   }, [campaign, scheduleNow]);
   const actionLabel = workspaceText(i18n.language, action === 'disable' ? 'pause' : 'enable');
   const actionTitle = actionLabel + ' · ' + (name.trim() || campaign?.name || '');
-  const [scope, setScope] = useState<PrototypeScope>(restored?.scope ?? (campaign?.scope?.kind === 'collections' ? 'Product collections' : 'Specific products'));
-  const [selectedProductIds, setSelectedProductIds] = useState<string[]>(restored?.selectedProductIds ?? campaign?.scope?.productIds ?? []);
-  const [selectedCollectionIds, setSelectedCollectionIds] = useState<string[]>(restored?.selectedCollectionIds ?? campaign?.scope?.collectionIds ?? []);
+  const [scope, setScope] = useState<PrototypeScope>(initial.scope);
+  const [selectedProductIds, setSelectedProductIds] = useState<string[]>(initial.selectedProductIds);
+  const [selectedCollectionIds, setSelectedCollectionIds] = useState<string[]>(initial.selectedCollectionIds);
   const { key: previewScopeKey, product: previewProduct, products: previewProducts, chooseProduct: setPreviewProduct, state: previewProductState, emptyReason: previewEmptyReason, retry: retryPreviewProduct } = useCampaignPreviewProduct({ fetcher, scope, productIds: selectedProductIds, collectionIds: selectedCollectionIds });
-  const [tiers, setTiers] = useState<EditorTier[]>(() => restored?.tiers ?? (campaign?.tiers ?? defaultTiers).map((tier) => ({ ...tier, tierId: tier.tierId ?? crypto.randomUUID() })));
-  const [amountDrafts, setAmountDrafts] = useState<Record<string, string>>(restored?.amountDrafts ?? {});
-  const [amountErrors, setAmountErrors] = useState<Record<string, string>>(restored?.amountErrors ?? {});
-  const [marketAmountDrafts, setMarketAmountDrafts] = useState<Record<string, string>>(restored?.marketAmountDrafts ?? {});
-  const [marketAmountErrors, setMarketAmountErrors] = useState<Record<string, string>>(restored?.marketAmountErrors ?? {});
+  const [tiers, setTiers] = useState<EditorTier[]>(() => initial.tiers);
+  const [amountDrafts, setAmountDrafts] = useState<Record<string, string>>(initial.amountDrafts);
+  const [amountErrors, setAmountErrors] = useState<Record<string, string>>(initial.amountErrors);
+  const [marketAmountDrafts, setMarketAmountDrafts] = useState<Record<string, string>>(initial.marketAmountDrafts);
+  const [marketAmountErrors, setMarketAmountErrors] = useState<Record<string, string>>(initial.marketAmountErrors);
   const [markets, setMarkets] = useState<{ state: "loading" | "ready" | "error"; data?: MarketsResponse; error?: string }>({ state: "loading" });
   const [marketRefresh, setMarketRefresh] = useState(0);
   const shopCurrencyCode = markets.data?.shopCurrencyCode ?? "USD";
-  const [combineOrder, setCombineOrder] = useState(restored?.combineOrder ?? campaign?.combineOrder ?? false);
-  const [combineProduct, setCombineProduct] = useState(restored?.combineProduct ?? campaign?.combineProduct ?? false);
-  const [combineShipping, setCombineShipping] = useState(restored?.combineShipping ?? campaign?.combineShipping ?? false);
+  const [combineOrder, setCombineOrder] = useState(initial.combineOrder);
+  const [combineProduct, setCombineProduct] = useState(initial.combineProduct);
+  const [combineShipping, setCombineShipping] = useState(initial.combineShipping);
   const [checkState, setCheckState] = useState<"idle" | "checking" | "clear" | "conflict" | "unverified" | "empty">("idle");
   const [coverageConflicts, setCoverageConflicts] = useState<CampaignCoverage['conflicts']>([]);
   const [priorityNotices, setPriorityNotices] = useState<CollectionPriorityNotice[]>([]);
@@ -226,12 +254,12 @@ function EditorForm({ campaign, campaigns, onCancel: leave, onSave, notify, fetc
   const [scheduleTouched, setScheduleTouched] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   // Pin the zone once editing begins. A late shop lookup must not reinterpret typed values.
-  const [timeZone] = useState(() => restored?.timeZone ?? (scheduleTimeZone(campaign ? campaign.timeZone : shopTimeZone)));
-  const [startsAt, setStartsAt] = useState(() => restored?.startsAt ?? toDateTimeInput(campaign?.startsAt, timeZone));
-  const [endsAt, setEndsAt] = useState(() => restored?.endsAt ?? toDateTimeInput(campaign?.endsAt, timeZone));
-  const [neverExpires, setNeverExpires] = useState(restored?.neverExpires ?? campaign?.neverExpires ?? !campaign?.endsAt);
-  const [gifts, setGifts] = useState(() => restored?.gifts ?? campaign?.gifts ?? defaultOfferModule('gifts'));
-  const [bundles, setBundles] = useState(() => restored?.bundles ?? campaign?.bundles ?? defaultOfferModule('bundles'));
+  const [timeZone] = useState(() => initial.timeZone);
+  const [startsAt, setStartsAt] = useState(() => initial.startsAt);
+  const [endsAt, setEndsAt] = useState(() => initial.endsAt);
+  const [neverExpires, setNeverExpires] = useState(initial.neverExpires);
+  const [gifts, setGifts] = useState(() => initial.gifts);
+  const [bundles, setBundles] = useState(() => initial.bundles);
   const previousOfferTiers = useRef<Tier[]>(tiers);
   useEffect(() => {
     const previous = previousOfferTiers.current;
@@ -251,7 +279,7 @@ function EditorForm({ campaign, campaigns, onCancel: leave, onSave, notify, fetc
     focusMarketMoney('tier', postApplyTierFocus.id, postApplyTierFocus.marketId, postApplyTierFocus.field);
     setPostApplyTierFocus(undefined);
   }, [postApplyTierFocus, tiers]);
-  const [widget, setWidget] = useState(() => restored?.widget ?? (campaign?.widget ? normalizeCampaignWidgetConfig(campaign.widget) : defaultCampaignWidgetConfig()));
+  const [widget, setWidget] = useState(() => initial.widget);
   const [activeStyleDevice, setActiveStyleDevice] = useState<'desktop' | 'mobile'>('desktop');
   const [previewMarketId, setPreviewMarketId] = useState('');
   const [previewCountryChoice, setPreviewCountryChoice] = useState<{ marketId: string; code: string }>();
@@ -586,7 +614,7 @@ function EditorForm({ campaign, campaigns, onCancel: leave, onSave, notify, fetc
       : checkState === 'conflict' ? ct('coverageButtonConflict')
         : checkState === 'unverified' ? ct('coverageUnverified')
           : checkState === 'empty' ? collectionScopeText(i18n.language ?? 'en', 'empty') : ct('checkCoverage');
-  const coverageDetailsButton = (count: number) => i18n.language?.toLowerCase().startsWith('zh') ? `查看详情（${count}）` : `View details (${count})`;
+  const { republish, coverageDetailsButton } = editorButtons(i18n.language);
   const conflictTable = (rows: CampaignCoverage['conflicts']) => <div className={styles.coverageConflictTable}><table><thead><tr><th scope="col">{ct('conflictActivityName')}</th><th scope="col">{ct('conflictDiscountName')}</th><th scope="col">{ct(rows.every((conflict) => conflict.type === 'collections') ? 'conflictCollectionName' : 'conflictProductName')}</th></tr></thead><tbody>{rows.map((conflict) => <tr key={`${conflict.campaignId}:${conflict.itemId}`}><td>{conflict.campaignName}</td><td>{conflict.discountName}</td><td>{conflict.itemName}</td></tr>)}</tbody></table></div>;
   const priorityTable = (rows: CollectionPriorityNotice[]) => <div className={styles.coverageConflictTable}><table><thead><tr><th scope="col">{ct('conflictActivityName')}</th><th scope="col">{ct('conflictDiscountName')}</th><th scope="col">{ct('conflictProductName')}</th></tr></thead><tbody>{rows.map((notice) => <tr key={`${notice.productTitle}:${notice.campaignName}`}><td>{notice.campaignName}</td><td>{notice.discountName}</td><td>{notice.productTitle}</td></tr>)}</tbody></table></div>;
   const save = async (intent: 'draft' | 'publish' | 'update' = campaign ? 'update' : 'publish', editorAction?: EditorAction) => {
@@ -744,6 +772,8 @@ function EditorForm({ campaign, campaigns, onCancel: leave, onSave, notify, fetc
       <div className={styles.headerButtons}>
         {languageControl}
         {!campaign && <button type="button" className={styles.editorDraft} onClick={() => { void save('draft'); }} disabled={saving}>{t('saveDraft')}</button>}
+        {campaign?.status === 'Draft' && campaign.revision && campaign.startsAt && !props.hasPlatformDiscount && !dirty &&
+          <Button type="button" data-republish="true" disabled={saving || Boolean(confirmAction)} onClick={() => { void save('update'); }}>{republish}</Button>}
         {campaign && (action
           ? <Button type="button" data-editor-action={action} aria-busy={Boolean(pendingAction)}
               disabled={saving || Boolean(confirmAction) || !campaign.revision} onClick={() => setConfirmAction(action)}>

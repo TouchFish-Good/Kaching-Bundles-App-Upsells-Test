@@ -1,7 +1,7 @@
 import type { Campaign, Tier } from './model';
 import type { PrototypeScope } from './coverage';
 
-type Fields = {
+export type Fields = {
   name: string; discountName: string; scope: PrototypeScope;
   selectedProductIds: string[]; selectedCollectionIds: string[];
   tiers: (Tier & { tierId: string })[];

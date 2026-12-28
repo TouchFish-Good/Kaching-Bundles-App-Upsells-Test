@@ -22,3 +22,28 @@ const choices: Record<AdminLocale, [string, string, string]> = {
 export function recoveryCopy(language: string) {
   return choices[language as AdminLocale] ?? choices.en;
 }
+
+const buttons: Record<AdminLocale, [string, string]> = {
+  'zh-Hans': ['重新发布', '查看详情'],
+  'zh-Hant': ['重新發布', '查看詳情'],
+  en: ['Republish', 'View details'],
+  fr: ['Republier', 'Voir les détails'],
+  de: ['Erneut veröffentlichen', 'Details anzeigen'],
+  es: ['Volver a publicar', 'Ver detalles'],
+  it: ['Ripubblica', 'Vedi dettagli'],
+  nl: ['Opnieuw publiceren', 'Details bekijken'],
+  sv: ['Publicera igen', 'Visa detaljer'],
+  tr: ['Yeniden yayınla', 'Ayrıntıları görüntüle'],
+  'pt-BR': ['Publicar novamente', 'Ver detalhes'],
+  ms: ['Terbitkan semula', 'Lihat butiran'],
+  th: ['เผยแพร่อีกครั้ง', 'ดูรายละเอียด'],
+  id: ['Terbitkan ulang', 'Lihat detail'],
+  vi: ['Đăng lại', 'Xem chi tiết'],
+  ja: ['再公開', '詳細を見る'],
+};
+
+export function editorButtons(language: string) {
+  const [republish, details] = buttons[language as AdminLocale] ?? buttons.en;
+  return { republish, coverageDetailsButton: (count: number) =>
+    /^(zh|ja)/.test(language) ? `${details}（${count}）` : `${details} (${count})` };
+}

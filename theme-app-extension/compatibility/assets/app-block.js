@@ -1471,7 +1471,7 @@ return exports; })();
     const pageSize = 100, capacity = 10000;
     const maxQuantity = Math.max(0, ...campaign.tiers.map(tier => tier.quantity <= capacity ? tier.quantity : 0));
     const multiple = catalog.variants.filter(isSellableVariant).length > 1;
-    let manual;
+    let manual, needsSelectors;
     function applyDefaults() {
       const config = activeConfig().variants;
       manual = config?.defaultSelection === 'none' &&
@@ -1480,23 +1480,42 @@ return exports; })();
       const candidates = catalog.variants.filter(isSellableVariant);
       const shared = buyerSlots.get(0) ?? buyerSlots.values().next().value;
       const used = new Map();
+      const reserve = id => used.set(id, (used.get(id) || 0) + 1);
+      const remaining = v => (used.get(v.id) || 0) < v.suggestedUnits;
+      const visibleCount = Math.min(selectedTier.quantity, maxQuantity);
+      needsSelectors = manual;
+      // Explicit choices anywhere in this tier take priority over automatic slots.
+      // Remember larger tiers without reserving their hidden units.
+      for (let i = 0; i < maxQuantity; i++) {
+        const choice = mixed ? buyerSlots.get(i) : shared;
+        selections[i] = choice?.id ?? null;
+        partials[i] = choice?.partial ?? null;
+        if (i < visibleCount && selections[i]) reserve(selections[i]);
+      }
+      if (manual) return;
+      // Complete only compatible partial choices. Keep the original input in
+      // buyerSlots so returning to manual mode never confirms unchosen options.
+      for (let i = 0; i < maxQuantity; i++) {
+        if (!partials[i]) continue;
+        const compatible = candidates.filter(v => matches(v, partials[i]));
+        const match = compatible.find(remaining) || compatible[0];
+        if (match) {
+          selections[i] = match.id;
+          partials[i] = null;
+          if (i < visibleCount) reserve(match.id);
+        } else if (i < visibleCount) needsSelectors = true;
+      }
       let cursor = 0;
-      for (let index = 0; index < maxQuantity; index++) {
-        const chosen = mixed ? buyerSlots.get(index) : shared;
-        partials[index] = chosen?.partial ?? null;
-        let id = chosen?.id ?? null;
-        if (!chosen && !manual) {
-          while (mixed && cursor < candidates.length &&
-            (used.get(candidates[cursor].id) || 0) >= candidates[cursor].suggestedUnits) cursor++;
-          id = (candidates[cursor] || firstAvailable).id;
-        }
-        selections[index] = id;
-        if (id) used.set(id, (used.get(id) || 0) + 1);
+      for (let i = 0; i < maxQuantity; i++) {
+        if (selections[i] || partials[i]) continue;
+        while (mixed && cursor < candidates.length && !remaining(candidates[cursor])) cursor++;
+        selections[i] = (candidates[cursor] || firstAvailable).id;
+        reserve(selections[i]);
       }
     }
     applyDefaults();
     const canChoose = () => catalog.optionNames.length > 0 &&
-      (activeConfig().variants?.showSelectors !== false || manual);
+      (activeConfig().variants?.showSelectors !== false || needsSelectors);
     let page = 0;
     // Use the theme language as a default, independently of the merchant's dropdown wording.
     const optionPrompt = staticCopy['widget.choose_option'];
@@ -1552,6 +1571,7 @@ return exports; })();
     const chooseTier = tier => {
       if (adding || saved.transaction) return;
       selectedTier=tier;
+      applyDefaults();
       selectionChanged();
     };
     const offers=createOffers(block,campaign,envelope,saved.native,saved,doc,copy,currency,shopCurrency,locale,mediaQuery,chooseTier,selectionChanged);

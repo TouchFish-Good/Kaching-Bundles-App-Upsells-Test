@@ -439,3 +439,52 @@ test('a persisted end boundary closes stale confirmation and keeps dirty edits',
     assert.equal(name.value, 'Pending edit');
   }, {campaign});
 });
+
+test('retry publication preserves the saved start and end, unlike immediate enable', async () => {
+  const campaign={...savedCampaign('products'),status:'Draft',revision:1,neverExpires:false,
+    startsAt:'2035-04-01T06:01:02.000Z',endsAt:'2035-05-01T06:01:02.000Z'};
+  const saves=[];
+  await editor(async ({click})=>{
+    await click(document.querySelector('[data-republish]'));
+    assert.equal(saves.length,1);
+    const [draft,intent,context]=saves[0];
+    assert.equal(intent,'update');
+    assert.equal(context.editorAction,undefined);
+    assert.equal(draft.startsAt,campaign.startsAt);
+    assert.equal(draft.endsAt,campaign.endsAt);
+    assert.equal(draft.neverExpires,false);
+  },{campaign,onSave:async (...args)=>saves.push(args)});
+});
+
+test('restored edits compare to the new server values after resolving conflicts', async () => {
+  const original={...savedCampaign('products'),revision:1};
+  await editor(async ({rerender,click})=>{
+    await rerender({previewSessionKey:'42',editorKey:'first'});
+    const change = (id,value)=>act(async()=>Simulate.change(document.getElementById(id),{target:{value}}));
+    await change('campaign-name','Local change');
+    await rerender({campaign:{...original,revision:2,discountName:'Server B'},editorKey:'second'});
+    await click(document.querySelector('[role="alert"] button:last-child'));
+    await change('campaign-name',original.name);
+    assert.ok(document.querySelector('[class*="editorSaveBar"]'));
+    await change('campaign-discount-name','Server B');
+    assert.equal(document.querySelector('[class*="editorSaveBar"]'),null);
+  },{campaign:original});
+});
+
+test('priority details and republish have translations in every admin language', async () => {
+  const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
+  try {
+    const { APP_LOCALES } = await vite.ssrLoadModule('/src/prototype/admin-locale.ts');
+    const { editorButtons } = await vite.ssrLoadModule('/src/prototype/recovery-copy.ts');
+    for (const locale of APP_LOCALES) {
+      const { republish, coverageDetailsButton } = editorButtons(locale);
+      assert.ok(republish.trim());
+      assert.match(coverageDetailsButton(16), /16/);
+      if (locale !== 'en') {
+        assert.notEqual(republish, 'Republish', locale);
+        assert.notEqual(coverageDetailsButton(16), 'View details (16)', locale);
+      }
+    }
+    assert.equal(editorButtons('zh-Hant').coverageDetailsButton(6), '查看詳情（6）');
+  } finally { await vite.close(); }
+});

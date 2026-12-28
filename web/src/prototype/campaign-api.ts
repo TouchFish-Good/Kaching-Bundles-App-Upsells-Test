@@ -51,9 +51,35 @@ export async function checkCampaignCoverage(candidate: CampaignCoverageCandidate
 
 export async function saveCampaign(draft: Omit<ServerCampaign, 'revision' | 'updatedAt'>, expectedRevision: number, fetcher: Fetcher = fetch, editorAction?: EditorAction): Promise<ServerCampaign> {
   const existing = expectedRevision > 0;
-  return (await request<{ campaign: ServerCampaign }>(`/api/quantity-breaks/campaigns${existing ? `/${encodeURIComponent(draft.id)}` : ''}`, {
-    method: existing ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ campaign: draft, expectedRevision, editorAction }),
-  }, fetcher)).campaign;
+  try {
+    const result = await request<{ campaign: ServerCampaign }>(`/api/quantity-breaks/campaigns${existing ? `/${encodeURIComponent(draft.id)}` : ''}`, {
+      method: existing ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ campaign: draft, expectedRevision, editorAction }),
+    }, fetcher);
+    if (!result.campaign) throw new CampaignApiError(502, 'Missing campaign response.');
+    return result.campaign;
+  } catch (error) {
+    // Never replay a POST or promote a newer revision. A lost response may
+    // leave a committed draft even when a subsequent create returns 409.
+    const status = (error as {status?: number})?.status;
+    if (existing || editorAction || draft.status !== 'draft' || !draft.id.startsWith('local-') ||
+        (status && status !== 408 && status !== 409 && status < 500)) throw error;
+    const found = await readCampaign(draft.id, fetcher).catch(() => null);
+    if (!found || found.id !== draft.id || found.status !== 'draft' || found.revision !== 1 ||
+        found.platformDiscountId || (found.platformStatus && found.platformStatus !== 'missing') ||
+        (found.platformOperationState ?? found.platformState ?? 'idle') !== 'idle') throw error;
+    // Compare the client-owned fields without server timestamps, handle
+    // snapshots or publication metadata. Preserve array ordering.
+    const configuration = (value: typeof draft) => {
+      const {id, name, discountName, status, scope, tiers, combinesWith, startsAt, endsAt, neverExpires, timeZone, widget, gifts, bundles} = value;
+      const {kind, productIds, collectionIds, excludedProductIds} = scope;
+      return JSON.stringify({id, name, discountName, status, scope:{kind, productIds, collectionIds, excludedProductIds},
+        tiers, combinesWith, startsAt, endsAt, neverExpires, timeZone, widget, gifts, bundles},
+        (_, item) => item && typeof item === 'object' && !Array.isArray(item)
+          ? Object.fromEntries(Object.keys(item).sort().map(key => [key, item[key]])) : item);
+    };
+    if (configuration(found) !== configuration(draft)) throw error;
+    return found;
+  }
 }
 
 export async function deleteCampaign(id: string, expectedRevision: number, fetcher: Fetcher = fetch): Promise<void> {

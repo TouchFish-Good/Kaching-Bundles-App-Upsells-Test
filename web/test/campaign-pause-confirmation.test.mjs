@@ -69,12 +69,12 @@ test('campaign status changes are available only from the multi-select confirmat
     let opened = 0, requests = 0;
     const fetcher = async () => {
       requests++;
-      return Response.json({products:[{id:'100',title:'Blue Shirt'},{id:'101',title:'Red Jacket'}]});
+      return Response.json({products:[{id:'100',title:'Blue Shirt'},{id:'101',title:requests===1?'Red Jacket':'Green Coat'}]});
     };
     const busy = {...campaign, listStatus:'Pausing', status:'Pausing', discountName:'Promo',
       scope:{kind:'products', productIds:['100','101']}};
     await act(async () => root.render(React.createElement(I18nextProvider, { i18n }, React.createElement(Dashboard, {
-      campaigns:[busy], fetcher, onEdit:()=>opened++, onCreate:()=>{}, onBatchAction:async()=>{},
+      campaigns:[busy], fetcher, onRefresh:()=>{}, onEdit:()=>opened++, onCreate:()=>{}, onBatchAction:async()=>{},
     }))));
     const link = document.querySelector('article a[href$="/edit"]');
     assert.equal(link.getAttribute('aria-disabled'),'true');
@@ -88,6 +88,10 @@ test('campaign status changes are available only from the multi-select confirmat
       assert.equal(document.querySelectorAll('tbody tr').length,count,query);
     }
     assert.equal(requests,1);
+    await act(async () => document.querySelector('[data-refresh-campaigns]').click());
+    await act(async () => Simulate.change(document.querySelector('#campaign-search'),{target:{value:'green coat'}}));
+    assert.equal(requests,2);
+    assert.equal(document.querySelectorAll('tbody tr').length,1);
     await act(async () => root.unmount());
   } finally {
     Object.assign(globalThis, previous);
