@@ -125,6 +125,9 @@
         title: node.dataset.variantTitle || block.dataset.productTitle || 'Product',
         options,
         available: node.dataset.available === 'true',
+        // Hints for automatic defaults only. Never infer sellability from stock.
+        suggestedUnits: node.dataset.inventoryTracker === 'true' && node.dataset.inventoryPolicy === 'deny'
+          && /^[1-9]\d*$/.test(node.dataset.inventoryQuantity) ? Number(node.dataset.inventoryQuantity) : Infinity,
         // SLine prices use hundredths even for JPY; the pricing helpers take major units.
         price: Number(node.dataset.price) / (block.dataset.themeVersion === '2.1' ? 10 ** currencyFractionDigits(block.dataset.currency || block.dataset.shopCurrency || 'USD') : 100),
         compareAtPrice: node.dataset.compareAtPrice === '' || node.dataset.compareAtPrice == null ? null : Number(node.dataset.compareAtPrice) / (block.dataset.themeVersion === '2.1' ? 10 ** currencyFractionDigits(block.dataset.currency || block.dataset.shopCurrency || 'USD') : 100),
@@ -1357,7 +1360,7 @@ return exports; })();
       Object.assign(saved, {
         catalog: readCatalog(block), collections: readCollections(block), native: readNativeOffers(block),
         copy: Object.fromEntries(Array.from(block.querySelectorAll('[data-qb-copy]'), node => [node.dataset.qbCopy, node.textContent?.trim() || ''])),
-        choices: new Map(), selections: [], partialOptions: [], marker: lifecycle.marker,
+        choices: new Map(), buyerSlots: new Map(), marker: lifecycle.marker,
       });
       offerBlockState.set(block, saved);
     }
@@ -1456,7 +1459,9 @@ return exports; })();
       if (key === 'widget.tier_items' && template === '{quantity} items' && variables.quantity === 1) return '1 item';
       return template.replace(/\{([a-z_]+)\}/g, (match, name) => Object.prototype.hasOwnProperty.call(variables, name) ? String(variables[name]) : match);
     };
-    const selections = saved.selections || []; saved.selections=selections;
+    const selections = [], partials = [];
+    // Carry only deliberate choices through a refresh, never old automatic defaults.
+    const buyerSlots = saved.buyerSlots;
     let adding = false;
     campaign.tiers=campaign.tiers.filter(tier=>Number.isSafeInteger(tier.quantity) && tier.quantity>0);
     if (!campaign.tiers.length) { hideBlock(); return; }
@@ -1466,14 +1471,33 @@ return exports; })();
     const pageSize = 100, capacity = 10000;
     const maxQuantity = Math.max(0, ...campaign.tiers.map(tier => tier.quantity <= capacity ? tier.quantity : 0));
     const multiple = catalog.variants.filter(isSellableVariant).length > 1;
-    const manual = activeConfig().variants?.defaultSelection === 'none' &&
-      (multiple || (activeConfig().variants?.showSelectors !== false && catalog.optionNames.length > 0));
+    let manual;
+    function applyDefaults() {
+      const config = activeConfig().variants;
+      manual = config?.defaultSelection === 'none' &&
+        (multiple || ((manual || config?.showSelectors !== false) && catalog.optionNames.length > 0));
+      const mixed = config?.allowMixedVariants !== false;
+      const candidates = catalog.variants.filter(isSellableVariant);
+      const shared = buyerSlots.get(0) ?? buyerSlots.values().next().value;
+      const used = new Map();
+      let cursor = 0;
+      for (let index = 0; index < maxQuantity; index++) {
+        const chosen = mixed ? buyerSlots.get(index) : shared;
+        partials[index] = chosen?.partial ?? null;
+        let id = chosen?.id ?? null;
+        if (!chosen && !manual) {
+          while (mixed && cursor < candidates.length &&
+            (used.get(candidates[cursor].id) || 0) >= candidates[cursor].suggestedUnits) cursor++;
+          id = (candidates[cursor] || firstAvailable).id;
+        }
+        selections[index] = id;
+        if (id) used.set(id, (used.get(id) || 0) + 1);
+      }
+    }
+    applyDefaults();
     const canChoose = () => catalog.optionNames.length > 0 &&
       (activeConfig().variants?.showSelectors !== false || manual);
-    const partials = saved.partialOptions || [];
-    saved.partialOptions = partials;
     let page = 0;
-    for (let index = selections.length; index < maxQuantity; index++) selections[index] = manual ? null : firstAvailable.id;
     // Use the theme language as a default, independently of the merchant's dropdown wording.
     const optionPrompt = staticCopy['widget.choose_option'];
     const progressTemplate = /^(zh|ja)\b/i.test(locale)
@@ -1567,13 +1591,12 @@ return exports; })();
           if (!candidates.length) wanted = { [name]: value };
         }
       }
-      selections[index] = selected?.id ?? null;
-      partials[index] = selected || !manual ? null : wanted;
+      const choice = { id: selected?.id ?? null, partial: selected || !manual ? null : wanted };
       if (activeConfig().variants?.allowMixedVariants === false) {
-        selections.fill(selections[index]);
-        partials.length = selections.length;
-        partials.fill(partials[index]);
-      }
+        buyerSlots.clear();
+        buyerSlots.set(0, choice);
+      } else buyerSlots.set(index, choice);
+      applyDefaults();
       saved.cartResult = null;
       status.textContent = '';
       render();
@@ -1895,7 +1918,7 @@ return exports; })();
       scope.addEventListener?.('pageshow',onReturn);
       scheduleExpiry();
     };
-    const onViewportChange = () => render();
+    const onViewportChange = () => { applyDefaults(); render(); };
     const resizeObserver=typeof scope.ResizeObserver==='function'?new scope.ResizeObserver(()=>render()):null;
     resizeObserver?.observe(block);
     if (typeof mediaQuery.addEventListener === 'function') mediaQuery.addEventListener('change', onViewportChange);

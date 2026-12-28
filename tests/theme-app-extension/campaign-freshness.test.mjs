@@ -142,3 +142,17 @@ test('copy changes and reordered properties preserve selected accessories and su
   assert.ok(posted[0].items.some(item=>item.id==='v-c'));
   assert.equal(h.block.querySelector('.qb-heading').textContent,'New title');
 });
+
+test('replacement campaign with manual selection drops previous automatic defaults', async () => {
+  const campaign = offerCampaign();
+  campaign.widget = { variants: { defaultSelection: 'first_available' } };
+  const h = setupOffers({campaign, fetcher:async () => Response.json({version:2,clientFeatures:'gift-bundles-v1',campaign})});
+  await h.theme.mountBlock(h.block);
+  assert.ok(h.block.querySelector('[data-product-row]'));
+  campaign.id = 'new-offer';
+  campaign.widget.variants.defaultSelection = 'none';
+  h.document.dispatchEvent(new h.window.Event('visibilitychange'));
+  await tick();
+  assert.equal(h.block.querySelector('[data-product-row]'), null);
+  assert.equal(h.block.querySelector('.qb-add').disabled,true);
+});

@@ -22,11 +22,19 @@ test('shows the store-time expiry warning and renewal action when no next period
   };
   Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, PopStateEvent: dom.window.PopStateEvent, IS_REACT_ACT_ENVIRONMENT: true });
   let nextValidFrom = null;
+  let delayedExpiry = 0, requests = 0;
+  const now = Date.now;
   globalThis.fetch = (input) => {
     const url = String(input);
+    if (delayedExpiry && url.endsWith('/subscription')) {
+      requests++;
+      Date.now = () => now() + 61_000;
+      return Promise.resolve(Response.json({ access: requests === 1, planPageRequired: requests > 1,
+        entitlement: {state:'active',validUntil:delayedExpiry,graceUntil:null}, plan:{label:'Ultra'} }));
+    }
     if (url.includes('/api/quantity-breaks/bootstrap')) return Promise.resolve(Response.json({
       subscription: { access: true, planPageRequired: false,
-        entitlement: { state: 'active', activeSubscriptionId: 'sub-1', validUntil: Date.now() + 24 * 60 * 60 * 1000, nextValidFrom: null, nextValidUntil: null, nextDisplayFrom: nextValidFrom, nextDisplayUntil: nextValidFrom ? nextValidFrom + 30 * 24 * 60 * 60 * 1000 : null, graceUntil: null, autoRecurring: false, absenceConfirmations: 0 },
+        entitlement: { state: 'active', activeSubscriptionId: 'sub-1', validUntil: delayedExpiry || Date.now() + 24 * 60 * 60 * 1000, nextValidFrom: null, nextValidUntil: null, nextDisplayFrom: nextValidFrom, nextDisplayUntil: nextValidFrom ? nextValidFrom + 30 * 24 * 60 * 60 * 1000 : null, graceUntil: null, autoRecurring: false, absenceConfirmations: 0 },
         plan: { spuKey: 'ultra', currency: 'USD', price: 14.99, periodDays: 30, label: 'Ultra' } },
       shop: { storeId: '42' }, campaigns: [],
     }));
@@ -60,8 +68,17 @@ test('shows the store-time expiry warning and renewal action when no next period
     const notice = document.querySelector('[role="status"]');
     assert.ok(notice);
     assert.equal(notice.querySelector('br'), null, 'Subscription dates must flow inline without a forced line break');
+    // An active response crossing the boundary must be checked again even
+    // without a visibility change, and must not infer expiry on its own.
+    nextValidFrom = null;
+    delayedExpiry = now() + 60_000;
+    await render('crossing');
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 3200)); });
     await act(async () => root.unmount());
+    assert.ok(requests >= 2, 'expiry rechecks: ' + requests);
+    assert.equal(window.location.pathname, '/quantity-breaks/plan');
   } finally {
+    Date.now = now;
     Object.assign(globalThis, previous);
     dom.window.close();
     await vite.close();

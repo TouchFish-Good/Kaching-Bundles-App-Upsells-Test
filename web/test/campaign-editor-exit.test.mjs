@@ -71,3 +71,20 @@ test('recover unsaved campaigns only for the original store and revision',async(
     assert.ok(!get().read());
   }finally{await vite.close();}
 });
+
+test('recover publication identity and expose stale edits separately', async () => {
+  const vite=await createServer({server:{middlewareMode:true,hmr:false},appType:'custom'});
+  try {
+    const {campaignRecovery}=await vite.ssrLoadModule('/src/prototype/campaign-recovery.ts');
+    const storage=new JSDOM('',{url:'http://localhost'}).window.sessionStorage;
+    const fields={name:'Local',tiers:[],widget:{variants:{}},timeZone:'UTC',selectedProductIds:[],selectedCollectionIds:[],gifts:{items:[]},bundles:{items:[]}};
+    const create=()=>campaignRecovery(storage,'a');
+    create().write(fields,'initial','local-abcd');
+    assert.equal(create().read().creationId,'local-abcd');
+    campaignRecovery(storage,'a','id',1).write(fields,'initial');
+    const latest=campaignRecovery(storage,'a','id',2);
+    assert.equal(latest.read(),undefined);
+    assert.equal(latest.conflict().values.name,'Local');
+    assert.equal(campaignRecovery(storage,'b','id',2).conflict(),undefined);
+  } finally { await vite.close(); }
+});

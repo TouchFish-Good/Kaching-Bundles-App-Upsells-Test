@@ -152,12 +152,12 @@ export async function endCampaign(id: string, expectedRevision: number, fetcher:
 
 export type CampaignProductTitle = { id: string; title: string };
 
-export async function readCampaignProductTitles(ids: string[], fetcher: Fetcher = fetch): Promise<Record<string, string>> {
+export async function readCampaignProductTitles(ids: string[], fetcher: Fetcher = fetch, signal?: AbortSignal): Promise<Record<string, string>> {
   const uniqueIds = [...new Set(ids)].filter(Boolean);
   if (!uniqueIds.length) return {};
   const titles: Record<string, string> = {};
   for (let index = 0; index < uniqueIds.length; index += 500) {
-    const response = await request<{ products?: CampaignProductTitle[] }>(`/api/quantity-breaks/products?ids=${encodeURIComponent(uniqueIds.slice(index, index + 500).join(','))}`, {}, fetcher);
+    const response = await request<{ products?: CampaignProductTitle[] }>(`/api/quantity-breaks/products?ids=${encodeURIComponent(uniqueIds.slice(index, index + 500).join(','))}`, { signal }, fetcher);
     for (const product of response.products ?? []) titles[product.id] = product.title;
   }
   return titles;

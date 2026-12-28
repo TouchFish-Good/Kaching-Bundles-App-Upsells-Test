@@ -22,6 +22,7 @@ import { isHexColor } from './color-picker';
 import { defaultCampaignWidgetConfig, normalizeCampaignWidgetConfig, type CampaignWidgetStyleConfig } from './widget-config';
 import { campaignText, type CampaignEditorMessageKey } from './campaign-editor-messages';
 import { browserStorage } from './browser-storage';
+import { recoveryCopy } from './recovery-copy';
 import { campaignRecovery } from './campaign-recovery';
 import { editorActionFor, editorActionMessage, type EditorAction } from './editor-status';
 import { workspaceText } from './admin-workspace-messages';
@@ -128,7 +129,26 @@ function SortableTierRow({ tier, children, onKeyboardMove, label, hint }: { tier
   </div>;
 }
 
-export function CampaignEditor({ campaign, campaigns, onCancel: leave, onSave, notify, fetcher, languageControl, previewSessionKey, shopTimeZone, backGuard }: Props) {
+export function CampaignEditor(props: Props) {
+  const { i18n } = useTranslation();
+  const recovery = campaignRecovery(browserStorage('sessionStorage'), props.previewSessionKey, props.campaign?.id, props.campaign?.revision);
+  const [conflict, setConflict] = useState(() => recovery.conflict());
+  if (!conflict) return <EditorForm {...props} />;
+  const [message, latest, restore] = recoveryCopy(i18n.language);
+  return <section className={styles.errorSummary} role="alert">
+    <p>{message}</p>
+    <div className={styles.headerButtons}>
+      <Button type="button" variant="secondary" onClick={() => { recovery.clear(); setConflict(undefined); }}>{latest}</Button>
+      <Button type="button" onClick={() => {
+        // Only an explicit choice may rebase local fields onto the detail read.
+        recovery.write(conflict.values, conflict.initial);
+        setConflict(undefined);
+      }}>{restore}</Button>
+    </div>
+  </section>;
+}
+
+function EditorForm({ campaign, campaigns, onCancel: leave, onSave, notify, fetcher, languageControl, previewSessionKey, shopTimeZone, backGuard }: Props) {
   const { t, i18n } = useTranslation();
   const app = useAppBridge();
   const ct = (key: CampaignEditorMessageKey, params: Record<string, string | number> = {}) => campaignText(i18n.language ?? 'en', key, params);
@@ -143,7 +163,7 @@ export function CampaignEditor({ campaign, campaigns, onCancel: leave, onSave, n
   const onCancel = useCallback(() => { recovery.clear(); leave(); }, [recovery, leave]);
   const settingsRef = useRef<HTMLDetailsElement>(null);
   const scopeRef = useRef<HTMLDetailsElement>(null);
-  const newCampaignId = useRef(campaign?.id ?? `local-${crypto.randomUUID()}`);
+  const newCampaignId = useRef(campaign?.id ?? snapshot?.creationId ?? `local-${crypto.randomUUID()}`);
   const styleRef = useRef<HTMLDetailsElement>(null);
   const tierPanelRefs = useRef<(HTMLDetailsElement | null)[]>([]);
   const [moneyFocus, setMoneyFocus] = useState<MarketMoneyFocus>();
@@ -400,7 +420,7 @@ export function CampaignEditor({ campaign, campaigns, onCancel: leave, onSave, n
   if (initialSnapshotRef.current === null) initialSnapshotRef.current = editorSnapshot;
   const dirty = initialSnapshotRef.current !== editorSnapshot;
   useEffect(() => {
-    if (dirty) recovery.write(fields, initialSnapshotRef.current!);
+    if (dirty) recovery.write(fields, initialSnapshotRef.current!, campaign ? undefined : newCampaignId.current);
     else recovery.clear();
   }, [recovery, dirty, editorSnapshot]);
   const confirmationText = campaign && confirmAction
@@ -647,19 +667,28 @@ export function CampaignEditor({ campaign, campaigns, onCancel: leave, onSave, n
   saveRef.current = save;
   const exitConfirmationCleanup = useRef<(() => void) | null>(null);
   useEffect(() => () => { exitConfirmationCleanup.current?.(); }, []);
-  const requestExit = useCallback(() => {
+  const backRequested = useRef(false);
+  const finishExit = useCallback(() => {
+    if (!backRequested.current || !backGuard) { onCancel(); return; }
+    backRequested.current = false;
+    recovery.clear();
+    backGuard.current = null;
+    window.history.back();
+  }, [backGuard, onCancel, recovery]);
+  const requestExit = useCallback((source?: React.MouseEvent | "back") => {
+    backRequested.current = source === "back";
     if (saving) return;
     if (!dirty) { onCancel(); return; }
     if (app) {
       exitConfirmationCleanup.current?.();
       exitConfirmationCleanup.current = openEditorExitConfirmation(app, {
         content: saveBarCopy.leaveBody, confirmText: saveBarCopy.leave, cancelText: saveBarCopy.cancel,
-        onConfirm: onCancel,
+        onConfirm: finishExit,
       });
       return;
     }
     setExitConfirmationOpen(true);
-  }, [app, dirty, onCancel, saveBarCopy.leaveBody, saveBarCopy.leave, saveBarCopy.cancel, saving]);
+  }, [app, dirty, onCancel, finishExit, saveBarCopy.leaveBody, saveBarCopy.leave, saveBarCopy.cancel, saving]);
   useEffect(() => {
     if (!dirty) return;
     const url = window.location.href;
@@ -673,7 +702,7 @@ export function CampaignEditor({ campaign, campaigns, onCancel: leave, onSave, n
       const target = getAppBridgeContext(window.location.search, app?.config.appKey, app?.config.host);
       if (app && (target.host !== app.config.host || target.appKey !== app.config.appKey)) return false;
       window.history.pushState(null, '', url);
-      if (!confirmAction && !saveLock.current) requestExit();
+      if (!confirmAction && !saveLock.current) requestExit('back');
       return true;
     };
     window.addEventListener('beforeunload', beforeUnload);
@@ -682,7 +711,7 @@ export function CampaignEditor({ campaign, campaigns, onCancel: leave, onSave, n
       if (backGuard) backGuard.current = null;
     };
   }, [app, dirty, requestExit, confirmAction, backGuard]);
-  const confirmExit = () => { setExitConfirmationOpen(false); onCancel(); };
+  const confirmExit = () => { setExitConfirmationOpen(false); finishExit(); };
   const exitFromSaveBar = useCallback(() => { if (!saveLock.current && !confirmAction) onCancel(); }, [onCancel, confirmAction]);
   const confirmStatus = () => {
     if (!confirmAction) return;

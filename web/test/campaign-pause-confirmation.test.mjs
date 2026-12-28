@@ -4,6 +4,7 @@ import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { I18nextProvider } from 'react-i18next';
 import { createInstance } from 'i18next';
+import { Simulate } from 'react-dom/test-utils';
 import { JSDOM } from 'jsdom';
 import { createServer } from 'vite';
 
@@ -65,6 +66,28 @@ test('campaign status changes are available only from the multi-select confirmat
     assert.match(document.querySelector('[role="dialog"]').textContent, /需先禁用活动，才能删除。/);
     await act(async () => [...document.querySelectorAll('[role="dialog"] button')].find((button) => button.textContent === 'cancel').click());
     assert.equal(batchActions.length, 1, 'canceling deletion must not send another action');
+    let opened = 0, requests = 0;
+    const fetcher = async () => {
+      requests++;
+      return Response.json({products:[{id:'100',title:'Blue Shirt'},{id:'101',title:'Red Jacket'}]});
+    };
+    const busy = {...campaign, listStatus:'Pausing', status:'Pausing', discountName:'Promo',
+      scope:{kind:'products', productIds:['100','101']}};
+    await act(async () => root.render(React.createElement(I18nextProvider, { i18n }, React.createElement(Dashboard, {
+      campaigns:[busy], fetcher, onEdit:()=>opened++, onCreate:()=>{}, onBatchAction:async()=>{},
+    }))));
+    const link = document.querySelector('article a[href$="/edit"]');
+    assert.equal(link.getAttribute('aria-disabled'),'true');
+    await act(async () => link.click());
+    assert.equal(opened,0);
+    assert.equal(requests,0);
+    dom.window.HTMLElement.prototype.attachEvent = () => {};
+    await act(async () => document.querySelector('button[class*="searchTrigger"]').click());
+    for (const [query, count] of [['blue shirt',1],['Jacket',1],['Promo',1],['no such item',0]]) {
+      await act(async () => Simulate.change(document.querySelector('#campaign-search'),{target:{value:query}}));
+      assert.equal(document.querySelectorAll('tbody tr').length,count,query);
+    }
+    assert.equal(requests,1);
     await act(async () => root.unmount());
   } finally {
     Object.assign(globalThis, previous);

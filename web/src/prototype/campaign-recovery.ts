@@ -12,31 +12,34 @@ type Fields = {
   amountDrafts: Record<string, string>; amountErrors: Record<string, string>;
   marketAmountDrafts: Record<string, string>; marketAmountErrors: Record<string, string>;
 };
-type Snapshot = { values: Fields; initial: string };
+type Snapshot = { values: Fields; initial: string; creationId?: string };
 
 // Never copy a server revision from storage into a write. A newer detail read
 // must not silently rebase an old local edit onto someone else's changes.
 export function campaignRecovery(storage: Pick<Storage,'getItem'|'setItem'|'removeItem'>,
   storeId?: string, campaignId?: string, revision?: number) {
   const key = 'quantity-breaks:editor:v1:' + JSON.stringify([storeId, campaignId ?? null]);
+  function read(conflict = false): Snapshot | undefined {
+    if (!storeId) return;
+    try {
+      const raw = storage.getItem(key);
+      if (!raw) return;
+      const saved = JSON.parse(raw);
+      const v = saved?.values;
+      if ((saved?.revision !== revision) !== conflict || typeof saved.initial !== 'string' ||
+        !v?.widget?.variants || !Array.isArray(v.gifts?.items) || !Array.isArray(v.bundles?.items) ||
+        !Array.isArray(v.tiers) || !Array.isArray(v.selectedProductIds) || !Array.isArray(v.selectedCollectionIds) ||
+        typeof v.name !== 'string' || typeof v.timeZone !== 'string') return;
+      if (saved.creationId && (typeof saved.creationId !== 'string' || !/^local-[a-f0-9-]+$/i.test(saved.creationId))) return;
+      return saved;
+    } catch { return; }
+  }
   return {
-    read(): Snapshot | undefined {
+    read: () => read(),
+    conflict: () => campaignId ? read(true) : undefined,
+    write(values: Fields, initial: string, creationId?: string) {
       if (!storeId) return;
-      try {
-        const raw = storage.getItem(key);
-        if (!raw) return;
-        const saved = JSON.parse(raw);
-        const v = saved?.values;
-        if (saved?.revision !== revision || typeof saved.initial !== 'string' ||
-          !v?.widget?.variants || !Array.isArray(v.gifts?.items) || !Array.isArray(v.bundles?.items) ||
-          !Array.isArray(v.tiers) || !Array.isArray(v.selectedProductIds) || !Array.isArray(v.selectedCollectionIds) ||
-          typeof v.name !== 'string' || typeof v.timeZone !== 'string') return;
-        return saved;
-      } catch { return; }
-    },
-    write(values: Fields, initial: string) {
-      if (!storeId) return;
-      try { storage.setItem(key,JSON.stringify({ revision, values, initial })); }
+      try { storage.setItem(key,JSON.stringify({ revision, values, initial, creationId })); }
       catch { /* The navigation guard also works without session storage. */ }
     },
     clear() {

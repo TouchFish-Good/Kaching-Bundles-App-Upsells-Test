@@ -23,7 +23,7 @@ const campaign = { id: 'offer-a', name: 'Bundle & save', tiers: [
 
 function setup(fetcher, mobile = false) {
   const { document, window } = parseHTML(markup);
-  const context = { globalThis: { fetch: fetcher, Event: window.Event, matchMedia: () => ({ matches: mobile, addEventListener() {}, addListener() {} }) }, URL, Intl, console };
+  const context = { globalThis: { fetch: fetcher, Event: window.Event, matchMedia: () => typeof mobile === "object" ? mobile : ({ matches: mobile, addEventListener() {}, addListener() {} }) }, URL, Intl, console };
   vm.runInNewContext(source, context);
   return { theme: context.globalThis.QuantityBreaksTestTheme, block: document.querySelector('[data-qb-test-block]'), window };
 }
@@ -857,4 +857,25 @@ test('omits original prices when currency rounding makes a nonzero discount equa
     assert.equal(Boolean(block.querySelector('.qb-product-original')), false);
     assert.equal(Boolean(block.querySelector('.qb-tier-header del')), false);
   }
+});
+
+test('tracked quantities guide defaults without blocking available variants', async () => {
+  const { theme, block } = setup(async () => ({ ok:true, json:async () => ({campaign}) }));
+  Object.assign(block.querySelector('[data-variant-id="black-s"]').dataset,
+    { inventoryTracker:'true', inventoryPolicy:'deny', inventoryQuantity:'1' });
+  await theme.mountBlock(block);
+  assert.equal(block.querySelectorAll('[data-product-row]').length, 2);
+  assert.equal(block.querySelector('.qb-add').disabled, false);
+});
+
+test('viewport changes recompute defaults for untouched slots', async () => {
+  let change;
+  const media = { matches:false, addEventListener(_, fn) { change=fn; } };
+  const styled = {...campaign, widget:{variants:{defaultSelection:'first_available'}, mobile:{variants:{defaultSelection:'none'}}}};
+  const { theme, block } = setup(async () => ({ok:true,json:async()=>({campaign:styled})}), media);
+  await theme.mountBlock(block);
+  media.matches=true; change();
+  assert.equal(block.querySelectorAll('[data-product-row]').length,0);
+  media.matches=false; change();
+  assert.equal(block.querySelectorAll('[data-product-row]').length,1);
 });
