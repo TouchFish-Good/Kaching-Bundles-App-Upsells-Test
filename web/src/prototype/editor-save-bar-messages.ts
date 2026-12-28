@@ -30,7 +30,13 @@ const createCopy: Record<AdminLocale, string> = {
   en: 'Create', fr: 'Créer', de: 'Erstellen', es: 'Crear', it: 'Crea', nl: 'Aanmaken', sv: 'Skapa', tr: 'Oluştur', 'pt-BR': 'Criar', 'zh-Hans': '创建', 'zh-Hant': '建立', ms: 'Cipta', th: 'สร้าง', id: 'Buat', vi: 'Tạo', ja: '作成',
 };
 
-export function editorSaveBarText(language: string | undefined): EditorSaveBarCopy & ConfirmationCopy & { create: string } {
+const todayCopy: Record<AdminLocale, string> = {
+  en: 'Today', fr: 'Aujourd’hui', de: 'Heute', es: 'Hoy', it: 'Oggi', nl: 'Vandaag',
+  sv: 'Idag', tr: 'Bugün', 'pt-BR': 'Hoje', 'zh-Hans': '今天', 'zh-Hant': '今天',
+  ms: 'Hari ini', th: 'วันนี้', id: 'Hari ini', vi: 'Hôm nay', ja: '今日',
+};
+
+export function editorSaveBarText(language: string | undefined): EditorSaveBarCopy & ConfirmationCopy & { create: string; today: string } {
   const locale = APP_LOCALES.find((item) => item.toLowerCase() === language?.toLowerCase()) ?? 'en';
-  return { ...copy[locale], ...confirmationCopy[locale], create: createCopy[locale] };
+  return { ...copy[locale], ...confirmationCopy[locale], create: createCopy[locale], today: todayCopy[locale] };
 }

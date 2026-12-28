@@ -38,11 +38,20 @@ export function ScheduleTimePicker({ field, value, minimum = '', timeZone, local
   const format = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(locale, { timeZone: 'UTC', ...options });
   const weekday = format({ weekday: 'short' });
   const fullDate = format({ dateStyle: 'long' });
+  const today = toDateTimeInput(new Date().toISOString(), timeZone).slice(0, 10);
+  const todayDisabled = today < minimum.slice(0, 10);
+  const chooseToday = () => {
+    if (todayDisabled) return;
+    const next = atLeastMinimum(today + draft.slice(10));
+    setDraft(next);
+    setMonth(next.slice(0, 7));
+  };
   const valid = Boolean(fromDateTimeInput(draft, undefined, timeZone));
 
   return <SelectionDialog portal ariaLabel={title} title={title} closeLabel={copy.cancel} onClose={onClose}
     footer={<>
       <button type="button" onClick={onClose}>{copy.cancel}</button>
+      <button type="button" data-picker-today disabled={todayDisabled} onClick={chooseToday}>{copy.today}</button>
       <button type="button" className={styles.scopePickerConfirm} disabled={!valid} onClick={() => onConfirm(draft)}>{copy.confirm}</button>
     </>}>
     <div className={styles.endTimePicker}>
@@ -79,7 +88,6 @@ export function ScheduleTimePicker({ field, value, minimum = '', timeZone, local
           </Fragment>;
         })}
       </div>
-      <small>{fullDate.format(new Date(day + 'T00:00:00Z'))} · {timeZone}</small>
       {!valid && <span role="alert">{campaignText(locale, field === 'startsAt' ? 'startRequired' : 'endRequired')}</span>}
     </div>
   </SelectionDialog>;

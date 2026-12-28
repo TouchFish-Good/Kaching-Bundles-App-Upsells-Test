@@ -1348,3 +1348,8 @@ label:has(:global(input#schedule-never-expires)) input { cursor:pointer; }
 .pickerDays button[aria-pressed="true"],.pickerDays button[aria-pressed="true"]:hover { background:var(--sea); color:white; font-weight:700; }
 .pickerClock { display:flex; align-items:center; gap:10px; border-top:1px solid #e1e8e4; padding-top:12px; }
 .pickerClock select { flex:1; min-width:0; min-height:36px; border:1px solid #bdcbc5; border-radius:6px; color:inherit; background:white; font:inherit; text-align:center; font-variant-numeric:tabular-nums; }
+
+.selectionDialogFooter:has(>[data-picker-today]) { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); }
+.selectionDialogFooter:has(>[data-picker-today])>button:first-child { justify-self:start; }
+.selectionDialogFooter:has(>[data-picker-today])>button:last-child { justify-self:end; }
+.selectionDialogFooter>[data-picker-today]:disabled { opacity:.5; cursor:not-allowed; }
