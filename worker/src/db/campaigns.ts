@@ -645,7 +645,7 @@ export class D1CampaignRepository {
     return keepNew ? replacement : old;
   }
 
-  async finishPausePending(shopHandle: string, id: string, expectedRevision: number, discountId: string, owner: string, nodeId: string | null = null): Promise<Campaign> {
+  async finishPausePending(shopHandle: string, id: string, expectedRevision: number, discountId: string, owner: string, nodeId: string | null = null, edited?: CampaignDraft): Promise<Campaign> {
     const lock = await this.database.prepare('SELECT owner, expires_at FROM quantity_breaks_shop_locks WHERE shop_handle = ?').bind(shopHandle).first<{ owner: string; expires_at: number }>();
     if (!lock || lock.owner !== owner || lock.expires_at <= this.clock()) {
       await this.database.prepare("UPDATE quantity_breaks_publications SET state = 'needs_reconciliation', updated_at = ? WHERE shop_handle = ? AND campaign_id = ? AND owner = ?")
@@ -658,7 +658,8 @@ export class D1CampaignRepository {
       await this.releasePublicationLock(shopHandle, owner);
       throw new CampaignConflictError('Pause transition is not in progress.');
     }
-    return this.finishTransition(shopHandle, campaign, publication, campaign, {
+    const next = edited ? { ...edited, id, revision: expectedRevision + 1, updatedAt: nowIso(this.clock) } : campaign;
+    return this.finishTransition(shopHandle, campaign, publication, next, {
       state: 'pausing', discountId, nodeId: nodeId ?? publication.nodeId,
       resumeStatus: campaign.status === 'scheduled' ? 'scheduled' : 'active',
     });

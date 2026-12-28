@@ -733,7 +733,63 @@ describe('Worker route contracts', () => {
     expect(requests.sort()).toEqual(['create', 'delete']);
   });
 
-  it('publishes an edited expired campaign as an independent scheduled activity', async () => {
+  it.each(['active', 'scheduled', 'rejected'])('editor disable saves edits only after a confirmed stop request (%s)', async mode => {
+    const repo = new D1CampaignRepository(testEnv.DB, testEnv.now);
+    const draft: CampaignDraft = {
+      id: 'stop-edit', name: 'Before', status: 'draft', neverExpires: true,
+      startsAt: mode === 'scheduled' ? '2027-01-01T00:00:00Z' : '2026-10-01T00:00:00Z',
+      scope: { kind: 'products', productIds: ['product-1'], excludedProductIds: [] },
+      tiers: [{ tierId: 'tier-1', displayOrder: 0, quantity: 2, discountType: 'percentage', discountValue: 1000 }],
+      combinesWith: { orderDiscounts: false, productDiscounts: false, shippingDiscounts: false },
+    };
+    await repo.save('route-shop', draft, 0);
+    const lease = await repo.beginPublication('route-shop', draft.id, 1, 'publish');
+    await repo.finishPublication('route-shop', draft.id, 1, 'publish', 'd1', lease.owner);
+    const updates: Array<{ ends_at: string; metafields: Array<{ value: string }> }> = [];
+    const stub = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.includes('/sales/discount_app.json')) return Response.json({ discount_apps: [{ app_discount_id: 'd1', status: 'active' }] });
+      if (url.includes('/products/products.json')) return Response.json({ products: [{ id: 'product-1', handle: 'one' }] });
+      if (url.includes('/currency/currencies.json')) return Response.json({ currencies: [{ currency: 'USD', enabled: true }] });
+      if (url.endsWith('/discount_automatic_app/d1.json') && init?.method === 'PUT') {
+        updates.push(JSON.parse(String(init.body)));
+        return mode === 'rejected' ? new Response('', { status: 422 }) : Response.json({ app_discount_id: 'd1' });
+      }
+      throw new Error(url);
+    });
+    const save = async (editorAction: string, expectedRevision = 2) => worker.fetch(new Request('https://example.test/api/quantity-breaks/campaigns/stop-edit', {
+      method: 'PUT', headers: { Authorization: 'Bearer ' + await jwt(), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ editorAction, expectedRevision, campaign: { ...draft, name: 'After', tiers: [{...draft.tiers[0], discountValue: 2000}] } }),
+    }), testEnv, createExecutionContext());
+    try {
+      expect((await save('disable', 1)).status).toBe(409);
+      expect((await save('enable')).status).toBe(409);
+      expect((await save('other')).status).toBe(400);
+      expect(updates).toHaveLength(0);
+      const response = await save('disable');
+      const result = await response.json();
+      expect(response.status, JSON.stringify(result)).toBe(mode === 'rejected' ? 502 : 200);
+      expect(updates).toHaveLength(1);
+      expect(updates[0].ends_at).toBe('2026-10-27T00:00:10.000Z');
+      if (mode === 'rejected') {
+        expect(await repo.get('route-shop', draft.id)).toMatchObject({ name: 'Before', revision: 2 });
+        return;
+      }
+      if (mode === 'scheduled') expect(JSON.parse(updates[0].metafields[0].value).tiers[0].discountType).toBe('none');
+      expect(result).toMatchObject({ campaign: { name: 'After', platformOperationState: 'pausing', revision: 3 } });
+      expect((await save('disable', 3)).status).toBe(409);
+      expect(updates).toHaveLength(1);
+      await repo.reconcilePlatformState('route-shop', draft.id, 'paused', null, '2026-10-27T00:00:10.000Z');
+      if (mode === 'scheduled') {
+        const late = new D1CampaignRepository(testEnv.DB, () => Date.parse('2026-10-27T01:00:00Z'));
+        await late.reconcilePlatformState('route-shop', draft.id, 'paused', null, '2026-10-27T00:00:10.000Z');
+        expect(await late.get('route-shop', draft.id)).toMatchObject({ startsAt: '2026-10-27T00:00:00.000Z', endsAt: '2026-10-27T00:00:00.000Z' });
+      }
+      expect(await repo.get('route-shop', draft.id)).toMatchObject({ name: 'After', status: 'paused', neverExpires: false, tiers: [{discountValue: 2000}] });
+    } finally { stub.mockRestore(); }
+  });
+
+  it.each([undefined, 'enable'])('publishes an edited expired campaign with editor action %s', async editorAction => {
     const repository = new D1CampaignRepository(testEnv.DB);
     const original = {
       id: 'edit-expired-offer', name: 'Original offer', status: 'draft' as const, startsAt: '2026-10-28T00:00:00.000Z',
@@ -758,7 +814,7 @@ describe('Worker route contracts', () => {
       if (url.includes('/sales/discount_automatic_app.json') && init?.method === 'POST') {
         requests.push('create');
         created = true;
-        expect(JSON.parse(String(init.body))).toMatchObject({ title: 'Edited offer', starts_at: '2026-11-01T00:00:00.000Z', ends_at: null });
+        expect(JSON.parse(String(init.body))).toMatchObject({ title: 'Edited offer', starts_at: editorAction ? '2026-10-27T00:00:00.000Z' : '2026-11-01T00:00:00.000Z', ends_at: null });
         return Response.json({ app_discount_id: 'edited-replacement' });
       }
       if (url.includes('/admin/openapi/v20261201/sales/discount_apps/')) {
@@ -771,12 +827,12 @@ describe('Worker route contracts', () => {
 
     const response = await worker.fetch(new Request('https://raised-stability-gaps-html.trycloudflare.com/api/quantity-breaks/campaigns/edit-expired-offer', {
       method: 'PUT', headers: { Authorization: `Bearer ${await jwt()}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ expectedRevision: 3, campaign: { ...original, name: 'Edited offer', status: 'paused', startsAt: '2026-11-01T00:00:00.000Z', neverExpires: true } }),
+      body: JSON.stringify({ editorAction, expectedRevision: 3, campaign: { ...original, name: 'Edited offer', status: 'paused', startsAt: '2026-11-01T00:00:00.000Z', neverExpires: true } }),
     }), testEnv, createExecutionContext());
 
     expect(response.status).toBe(200);
     const result = await response.json() as { campaign: { id: string; name: string; status: string } };
-    expect(result.campaign).toMatchObject({ name: 'Edited offer', status: 'scheduled' });
+    expect(result.campaign).toMatchObject({ name: 'Edited offer', status: editorAction ? 'active' : 'scheduled' });
     expect(result.campaign.id).not.toBe(original.id);
     await expect(repository.getPublication('route-shop', result.campaign.id)).resolves.toMatchObject({ state: 'active', discountId: 'edited-replacement' });
     expect(requests.sort()).toEqual(['create', 'delete']);
@@ -1574,6 +1630,9 @@ describe('Worker route contracts', () => {
     expect(mode === 'batch' ? body.results?.[0] : body).toMatchObject({
       ...(mode === 'batch' ? { outcome: 'pausing' } : {}),
       campaign: { status: future ? 'scheduled' : 'active', platformOperationState: 'pausing', platformState: 'pausing', platformDiscountId: 'scheduled-pause-1' },
+    });
+    if (future) expect(await repository.get('route-shop', scheduled.id)).toMatchObject({
+      startsAt: '2026-10-27T00:00:00.000Z', endsAt: '2026-10-27T00:00:00.000Z', neverExpires: false,
     });
     await expect(repository.getPublication('route-shop', scheduled.id)).resolves.toMatchObject({ state: 'pausing', discountId: 'scheduled-pause-1' });
   });

@@ -224,6 +224,9 @@ export function campaignForActivation<T extends CampaignDraft>(campaign: T): T {
 
 export function campaignWithConfirmedEnd<T extends CampaignDraft>(campaign: T, confirmedAt: string, platformEndsAt?: string): T {
   const validPast = (value?: string) => Boolean(value) && Number.isFinite(Date.parse(value!)) && Date.parse(value!) <= Date.parse(confirmedAt);
+  // A cancelled future schedule never ran. Its zero-duration local record
+  // must survive repeated reads of SHOPLINE's later technical stop time.
+  if (campaign.startsAt && campaign.startsAt === campaign.endsAt && campaign.neverExpires === false) return campaign;
   const endsAt = validPast(platformEndsAt) ? new Date(platformEndsAt!).toISOString()
     : validPast(campaign.endsAt) ? campaign.endsAt! : confirmedAt;
   return { ...campaign, endsAt, neverExpires: false };

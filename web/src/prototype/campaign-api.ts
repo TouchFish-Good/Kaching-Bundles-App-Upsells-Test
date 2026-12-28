@@ -1,3 +1,4 @@
+import type { EditorAction } from './editor-status';
 import type { OfferMoneyConflict } from '../../../shared/offer-money-conflicts.mjs';
 import type { ServerCampaign } from './campaign-adapter';
 
@@ -48,10 +49,10 @@ export async function checkCampaignCoverage(candidate: CampaignCoverageCandidate
   }, fetcher);
 }
 
-export async function saveCampaign(draft: Omit<ServerCampaign, 'revision' | 'updatedAt'>, expectedRevision: number, fetcher: Fetcher = fetch): Promise<ServerCampaign> {
+export async function saveCampaign(draft: Omit<ServerCampaign, 'revision' | 'updatedAt'>, expectedRevision: number, fetcher: Fetcher = fetch, editorAction?: EditorAction): Promise<ServerCampaign> {
   const existing = expectedRevision > 0;
   return (await request<{ campaign: ServerCampaign }>(`/api/quantity-breaks/campaigns${existing ? `/${encodeURIComponent(draft.id)}` : ''}`, {
-    method: existing ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ campaign: draft, expectedRevision }),
+    method: existing ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ campaign: draft, expectedRevision, editorAction }),
   }, fetcher)).campaign;
 }
 

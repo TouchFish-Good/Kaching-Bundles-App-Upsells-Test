@@ -9,7 +9,7 @@ test('quantity breaks routes identity and campaign requests through one authenti
   assert.match(page, /const fetcher = useAuthenticatedFetch\(\)/);
   assert.match(page, /readShopIdentity\(fetcher, signal\)/);
   assert.match(page, /readCampaigns\(fetcher, \{ configurationOnly, signal \}\)/);
-  assert.match(page, /persistCampaign\([^;]+, fetcher\)/);
+  assert.match(page, /persistCampaign\([^;]+, fetcher, action\)/);
   assert.match(page, /changeCampaignStatus\([^;]+, fetcher\)/);
   assert.match(page, /removeCampaign\([^;]+, fetcher\)/);
   assert.match(page, /<CampaignEditor[\s\S]*?fetcher=\{fetcher\}/);

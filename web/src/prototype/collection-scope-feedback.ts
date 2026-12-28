@@ -1,3 +1,4 @@
+import type { EditorAction } from './editor-status';
 // [no selection, preview empty, scope empty, saved draft, activation blocked, zero-product badge]
 const copy: Record<string, readonly string[]> = {
   "zh-hans": ["请选择商品分类。", "已选分类暂无商品，暂无法预览。", "所选分类暂无商品。", "草稿已保存。所选分类暂无商品，添加商品后方可启用。", "所选分类暂无商品，无法启用活动。请先添加商品或更换分类。", "0商品"],
@@ -17,7 +18,7 @@ const copy: Record<string, readonly string[]> = {
   "th": ["เลือกคอลเลกชัน", "คอลเลกชันที่เลือกไม่มีสินค้าให้ดูตัวอย่าง", "คอลเลกชันที่เลือกไม่มีสินค้า", "บันทึกฉบับร่างแล้ว เพิ่มสินค้าในคอลเลกชันก่อนเปิดใช้งาน", "เปิดใช้งานไม่ได้: คอลเลกชันไม่มีสินค้า เพิ่มสินค้าหรือเลือกคอลเลกชันอื่น", "0 สินค้า"],
   "vi": ["Chọn bộ sưu tập.", "Các bộ sưu tập đã chọn không có sản phẩm để xem trước.", "Các bộ sưu tập đã chọn không có sản phẩm.", "Đã lưu bản nháp. Thêm sản phẩm vào bộ sưu tập trước khi kích hoạt.", "Không thể kích hoạt: các bộ sưu tập trống. Thêm sản phẩm hoặc chọn bộ sưu tập khác.", "0 sản phẩm"],
 };
-export type CampaignSaveContext = { emptyCollectionScope: boolean };
+export type CampaignSaveContext = { emptyCollectionScope: boolean; editorAction?: EditorAction };
 export function collectionScopeText(locale: string, key: 'select' | 'preview' | 'empty' | 'draftSaved' | 'activateBlocked' | 'zeroProducts'): string {
   return (copy[locale.toLowerCase()] ?? copy.en)[{select: 0, preview: 1, empty: 2, draftSaved: 3, activateBlocked: 4, zeroProducts: 5}[key]];
 }

@@ -19,7 +19,9 @@ import { CampaignStyleEditor } from './CampaignStyleEditor';
 import { isHexColor } from './color-picker';
 import { defaultCampaignWidgetConfig, normalizeCampaignWidgetConfig, type CampaignWidgetStyleConfig } from './widget-config';
 import { campaignText, type CampaignEditorMessageKey } from './campaign-editor-messages';
-import { Button, Toggle } from "./ui";
+import { editorActionFor, editorActionMessage, type EditorAction } from './editor-status';
+import { workspaceText } from './admin-workspace-messages';
+import { Button, StatusPill, Toggle } from "./ui";
 import { findCollectionPriorityNotices, type CollectionPriorityNotice, type PrototypeScope } from "./coverage";
 import { checkCampaignCoverage, type CampaignCoverage, type CampaignCoverageCandidate } from "./campaign-api";
 import { createCoverageCheckCache, coverageContextKey, coverageRequestKey, type CoverageCheckSnapshot } from './coverage-check-cache';
@@ -143,6 +145,12 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
   const [name, setName] = useState(campaign?.name ?? "");
   const [discountName, setDiscountName] = useState(campaign?.discountName ?? campaign?.name ?? "");
   const [saving, setSaving] = useState(false);
+  const saveLock = useRef(false);
+  const [confirmAction, setConfirmAction] = useState<EditorAction>();
+  const [pendingAction, setPendingAction] = useState<EditorAction>();
+  const action = editorActionFor(campaign);
+  const actionLabel = workspaceText(i18n.language, action === 'disable' ? 'pause' : 'enable');
+  const actionTitle = actionLabel + ' · ' + (name.trim() || campaign?.name || '');
   const [scope, setScope] = useState<PrototypeScope>(campaign?.scope?.kind === 'collections' ? 'Product collections' : 'Specific products');
   const [selectedProductIds, setSelectedProductIds] = useState<string[]>(campaign?.scope?.productIds ?? []);
   const [selectedCollectionIds, setSelectedCollectionIds] = useState<string[]>(campaign?.scope?.collectionIds ?? []);
@@ -315,7 +323,7 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
   const invalidMobileColorKey = widget.mobile && (Object.keys(widget.mobile.colors) as Array<keyof typeof widget.mobile.colors>).find((key) => !isHexColor(widget.mobile!.colors[key]));
   const invalidActiveColorKey = (Object.keys(activeStyle.colors) as Array<keyof typeof activeStyle.colors>).find((key) => !isHexColor(activeStyle.colors[key]));
   const marketAmountError = Object.values(marketAmountErrors).find(Boolean);
-  const validationError = !name.trim() ? ct('nameRequired')
+  const configError = !name.trim() ? ct('nameRequired')
     : !discountName.trim() ? ct('discountNameRequired')
     : scope === 'Specific products' && !selectedProductIds.length ? ct('coverageBlocked')
     : scope === 'Product collections' && !selectedCollectionIds.length ? collectionScopeText(i18n.language, 'select')
@@ -328,10 +336,11 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
     : invalidPriceIndex >= 0 ? validateTierPricing(tiers[invalidPriceIndex])
     : invalidDesktopColorKey || invalidMobileColorKey ? ct('styleHexAlphaError')
     : offerValidation ? offerValidation
-    : !startsAt ? ct('startRequired')
+    : "";
+  const validationError = configError || (!startsAt ? ct('startRequired')
     : !neverExpires && !endsAt ? ct('endRequired')
     : startsAt && endsAt && new Date(startsAt) > new Date(endsAt) ? ct('endAfterStart')
-    : "";
+    : "");
   const errorTarget = !name.trim() ? "campaign-name" : !discountName.trim() ? "campaign-discount-name" : scope === 'Specific products' && !selectedProductIds.length ? 'campaign-product-search' : scope === 'Product collections' && !selectedCollectionIds.length ? 'campaign-collection-search' : invalidTierIndex >= 0 ? `tier-quantity-${invalidTierIndex}` : invalidAmountIndex >= 0 ? `tier-amount-${invalidAmountIndex}` : invalidMarketIndex >= 0 ? `tier-discount-${invalidMarketIndex}` : invalidPriceIndex >= 0 ? `tier-discount-${invalidPriceIndex}` : invalidActiveColorKey ? `widget-color-${activeStyleDevice}-${invalidActiveColorKey}` : invalidDesktopColorKey ? `widget-color-desktop-${invalidDesktopColorKey}` : invalidMobileColorKey ? `widget-color-mobile-${invalidMobileColorKey}` : offerValidation ? `offer-${invalidOfferKind}-panel` : !startsAt ? "schedule-starts-at" : "schedule-ends-at";
   const enabledCombinationTypes = getEnabledCombinationTypes({ combineOrder, combineProduct, combineShipping });
   const specifiedMarketRows = getSpecifiedMarketCombinationRows(tiers, Object.fromEntries((markets.data?.markets ?? []).map((market) => [market.id, market.name])), bundles, markets.state === 'ready' ? markets.data?.markets.filter(market => market.enabled).map(market => market.id) : undefined);
@@ -350,6 +359,8 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
   const editorSnapshot = JSON.stringify({ name, discountName, scope, selectedProductIds, selectedCollectionIds, tiers, startsAt, endsAt, neverExpires, combineOrder, combineProduct, combineShipping, widget, gifts, bundles, giftDraftError, bundleDraftError });
   if (initialSnapshotRef.current === null) initialSnapshotRef.current = editorSnapshot;
   const dirty = initialSnapshotRef.current !== editorSnapshot;
+  const confirmationText = campaign && confirmAction
+    ? editorActionMessage(i18n.language, confirmAction, (campaign.listStatus ?? campaign.status) === 'Scheduled', dirty) : '';
   const formatSummaryDateTime = (value?: string) => {
     if (!value) return ct('none');
     const date = new Date(value);
@@ -437,12 +448,13 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
     } catch (error) { setMarketAmountErrors((current) => ({ ...current, [key]: value.trim() ? (error as Error).message : marketMoneyAmountRequired(i18n.language) })); }
   };
   const toggleRecommended = (index: number) => setTiers((current) => current.map((tier, item) => ({ ...tier, recommended: item === index && !current[index]?.recommended })));
-  const checkOverlap = async (useCache = false): Promise<'clear' | 'empty' | 'blocked'> => {
+  const checkOverlap = async (useCache = false, candidate = coverageCandidate): Promise<'clear' | 'empty' | 'blocked'> => {
+    const requestKey = coverageRequestKey(coverageContext, candidate);
     coverageController.current?.abort();
     const controller = new AbortController();
     coverageController.current = controller;
     const current = () => coverageController.current === controller && !controller.signal.aborted;
-    const kind = coverageCandidate.scope.kind;
+    const kind = candidate.scope.kind;
     const ids = [...(kind === 'collections' ? selectedCollectionIds : selectedProductIds)];
     setCoverageDetails(null);
     const applySnapshot = (snapshot: CoverageCheckSnapshot) => {
@@ -451,10 +463,10 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
       setCheckState(snapshot.state);
       return snapshot.state === 'clear' ? 'clear' : snapshot.state === 'empty' ? 'empty' : 'blocked';
     };
-    const cached = useCache ? coverageCache.get(coverageKey) : undefined;
+    const cached = useCache ? coverageCache.get(requestKey) : undefined;
     if (cached) return applySnapshot(cached);
     // A failed forced refresh must not leave a previous success reusable.
-    coverageCache.delete(coverageKey);
+    coverageCache.delete(requestKey);
     setCheckState('checking');
     setCoverageConflicts([]);
     setPriorityNotices([]);
@@ -470,15 +482,15 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
         if (!current()) return 'blocked';
         if (!products.length) {
           const snapshot: CoverageCheckSnapshot = { state: 'empty', conflicts: [], priorityNotices: [] };
-          coverageCache.set(coverageKey, snapshot);
+          coverageCache.set(requestKey, snapshot);
           return applySnapshot(snapshot);
         }
         nextPriorityNotices = findCollectionPriorityNotices(campaigns, products, campaign?.id);
       }
-      const result = await checkCampaignCoverage(coverageCandidate, fetcher, controller.signal);
+      const result = await checkCampaignCoverage(candidate, fetcher, controller.signal);
       if (!current()) return 'blocked';
       const snapshot: CoverageCheckSnapshot = { ...result, priorityNotices: nextPriorityNotices };
-      coverageCache.set(coverageKey, snapshot);
+      coverageCache.set(requestKey, snapshot);
       return applySnapshot(snapshot);
     } catch {
       if (!current()) return 'blocked';
@@ -517,25 +529,28 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
   const coverageDetailsButton = (count: number) => i18n.language?.toLowerCase().startsWith('zh') ? `查看详情（${count}）` : `View details (${count})`;
   const conflictTable = (rows: CampaignCoverage['conflicts']) => <div className={styles.coverageConflictTable}><table><thead><tr><th scope="col">{ct('conflictActivityName')}</th><th scope="col">{ct('conflictDiscountName')}</th><th scope="col">{ct(rows.every((conflict) => conflict.type === 'collections') ? 'conflictCollectionName' : 'conflictProductName')}</th></tr></thead><tbody>{rows.map((conflict) => <tr key={`${conflict.campaignId}:${conflict.itemId}`}><td>{conflict.campaignName}</td><td>{conflict.discountName}</td><td>{conflict.itemName}</td></tr>)}</tbody></table></div>;
   const priorityTable = (rows: CollectionPriorityNotice[]) => <div className={styles.coverageConflictTable}><table><thead><tr><th scope="col">{ct('conflictActivityName')}</th><th scope="col">{ct('conflictDiscountName')}</th><th scope="col">{ct('conflictProductName')}</th></tr></thead><tbody>{rows.map((notice) => <tr key={`${notice.productTitle}:${notice.campaignName}`}><td>{notice.campaignName}</td><td>{notice.discountName}</td><td>{notice.productTitle}</td></tr>)}</tbody></table></div>;
-  const save = async (intent: 'draft' | 'publish' | 'update' = campaign ? 'update' : 'publish') => {
-    if (saving) return;
+  const save = async (intent: 'draft' | 'publish' | 'update' = campaign ? 'update' : 'publish', editorAction?: EditorAction) => {
+    if (saving || saveLock.current || (confirmAction && !editorAction)) return;
+    if (editorAction && (!campaign || editorAction !== action || !campaign.revision)) return;
     setSubmitted(true);
-    if (validationError) {
-      if (marketAmountError && validationError === marketAmountError) {
+    // Explicit status actions replace schedule fields. Ordinary saves still validate them.
+    const error = editorAction ? configError : validationError;
+    if (error) {
+      if (marketAmountError && error === marketAmountError) {
         const key = Object.keys(marketAmountErrors)[0];
         const tier = tiers.find(t => key.startsWith(`${t.tierId}:`));
-        if (tier) { locateMoneyRule({ kind: 'tier', id: tier.tierId }, key.slice(`${tier.tierId}:`.length), 'amount'); notify(validationError, 'error'); return; }
+        if (tier) { locateMoneyRule({ kind: 'tier', id: tier.tierId }, key.slice(`${tier.tierId}:`.length), 'amount'); notify(error, 'error'); return; }
       }
       const marketTarget = invalidOfferKind === 'gifts' ? giftMarketErrorTarget : bundleMarketErrorTarget;
-      if (validationError === offerValidation && marketTarget) {
+      if (error === offerValidation && marketTarget) {
         locateMoneyRule({ kind: invalidOfferKind === 'gifts' ? 'gift' : 'bundle', id: marketTarget.ruleId }, marketTarget.marketId, 'amount');
-        notify(validationError, 'error');
+        notify(error, 'error');
         return;
       }
       if ((invalidDesktopColorKey || invalidMobileColorKey) && errorTarget.startsWith('widget-color-')) styleRef.current?.setAttribute("open", "");
       else if ((invalidTierIndex >= 0 || invalidPriceIndex >= 0 || invalidAmountIndex >= 0 || invalidMarketIndex >= 0) && name.trim()) tierPanelRefs.current[invalidTierIndex >= 0 ? invalidTierIndex : invalidAmountIndex >= 0 ? invalidAmountIndex : invalidMarketIndex >= 0 ? invalidMarketIndex : invalidPriceIndex]?.setAttribute("open", "");
       else settingsRef.current?.setAttribute("open", "");
-      notify(validationError, "error");
+      notify(error, "error");
       window.requestAnimationFrame(() => document.getElementById(errorTarget)?.focus());
       return;
     }
@@ -546,36 +561,46 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
       notify(marketMoneySaveMessage(i18n.language ?? 'en'), 'error');
       return;
     }
-    const coverage = await checkOverlap();
-    if (coverage === 'blocked') { notify(ct('coverageBlocked'), 'error'); return; }
-    if (coverage === 'empty' && intent !== 'draft') {
-      scopeRef.current?.setAttribute('open', '');
-      notify(collectionScopeText(i18n.language, 'activateBlocked'), 'error');
-      return;
-    }
-    const status = campaign ? campaign.status : "Draft";
+    saveLock.current = true;
+    setPendingAction(editorAction);
     setSaving(true);
-    await onSave({
-      id: campaign?.id ?? newCampaignId.current,
-      name: name.trim(),
-      discountName: discountName.trim(),
-      products: scope === 'Product collections' ? `${selectedCollectionIds.length} collections` : `${selectedProductIds.length} selected products`,
-      scope: scope === 'Specific products' ? { kind: 'products', productIds: selectedProductIds, excludedProductIds: [] } : { kind: 'collections', collectionIds: selectedCollectionIds, excludedProductIds: [] },
-      tiers,
-      status,
-      schedule: startsAt ? `Starts ${new Date(startsAt).toLocaleDateString("en-US")}` : "No schedule",
-      updated: "Just now",
-      revision: campaign?.revision,
-      startsAt: fromDateTimeInput(startsAt, campaign?.startsAt),
-      endsAt: neverExpires ? undefined : fromDateTimeInput(endsAt, campaign?.endsAt),
-      neverExpires,
-      combineOrder,
-      combineProduct,
-      combineShipping,
-      widget,
-      gifts,
-      bundles,
-    }, intent, { emptyCollectionScope: coverage === 'empty' }).finally(() => setSaving(false));
+    try {
+      const activating = editorAction === 'enable';
+      const schedule = activating ? { startsAt: new Date().toISOString(), endsAt: undefined, neverExpires: true }
+        : { startsAt: summaryStartsAt, endsAt: summaryEndsAt, neverExpires };
+      const coverage = editorAction === 'disable' ? 'clear'
+        : activating ? await checkOverlap(false, { ...coverageCandidate, ...schedule }) : await checkOverlap();
+      if (coverage === 'blocked') { notify(ct('coverageBlocked'), 'error'); return; }
+      if (coverage === 'empty' && intent !== 'draft') {
+        scopeRef.current?.setAttribute('open', '');
+        notify(collectionScopeText(i18n.language, 'activateBlocked'), 'error');
+        return;
+      }
+      const status = campaign ? campaign.status : "Draft";
+      await onSave({
+        id: campaign?.id ?? newCampaignId.current,
+        name: name.trim(),
+        discountName: discountName.trim(),
+        products: scope === 'Product collections' ? `${selectedCollectionIds.length} collections` : `${selectedProductIds.length} selected products`,
+        scope: scope === 'Specific products' ? { kind: 'products', productIds: selectedProductIds, excludedProductIds: [] } : { kind: 'collections', collectionIds: selectedCollectionIds, excludedProductIds: [] },
+        tiers,
+        status,
+        schedule: startsAt ? `Starts ${new Date(startsAt).toLocaleDateString("en-US")}` : "No schedule",
+        updated: "Just now",
+        revision: campaign?.revision,
+        ...schedule,
+        combineOrder,
+        combineProduct,
+        combineShipping,
+        widget,
+        gifts,
+        bundles,
+      }, intent, { emptyCollectionScope: coverage === 'empty', ...(editorAction && { editorAction }) });
+    } finally {
+      saveLock.current = false;
+      setSaving(false);
+      setPendingAction(undefined);
+    }
   };
   const saveRef = useRef(save);
   saveRef.current = save;
@@ -595,7 +620,12 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
     setExitConfirmationOpen(true);
   }, [app, dirty, onCancel, saveBarCopy.leaveBody, saveBarCopy.leave, saveBarCopy.cancel, saving]);
   const confirmExit = () => { setExitConfirmationOpen(false); onCancel(); };
-  const exitFromSaveBar = useCallback(() => { if (!saving) onCancel(); }, [onCancel, saving]);
+  const exitFromSaveBar = useCallback(() => { if (!saveLock.current && !confirmAction) onCancel(); }, [onCancel, confirmAction]);
+  const confirmStatus = () => {
+    if (!confirmAction) return;
+    setConfirmAction(undefined);
+    void save('update', confirmAction);
+  };
 
   useEffect(() => {
     if (!app) return;
@@ -619,10 +649,20 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
   return <form className={styles.referenceEditor} onSubmit={(event) => { event.preventDefault(); void save(); }}>
     <header className={styles.editorTopbar}>
       <div><h1>{campaign ? ct('editCampaign') : t('createCampaign')}</h1></div>
-      <div className={styles.headerButtons}>{languageControl}{!campaign && <button type="button" className={styles.editorDraft} onClick={() => { void save('draft'); }} disabled={saving}>{t('saveDraft')}</button>}<Button type="button" variant="secondary" onClick={requestExit} disabled={saving}>{saveBarCopy.exit}</Button></div>
+      <div className={styles.headerButtons}>
+        {languageControl}
+        {!campaign && <button type="button" className={styles.editorDraft} onClick={() => { void save('draft'); }} disabled={saving}>{t('saveDraft')}</button>}
+        {campaign && (action
+          ? <Button type="button" data-editor-action={action} aria-busy={Boolean(pendingAction)}
+              disabled={saving || Boolean(confirmAction) || !campaign.revision} onClick={() => setConfirmAction(action)}>
+              {pendingAction ? workspaceText(i18n.language, pendingAction === 'disable' ? 'statusPausing' : 'statusStarting') : actionLabel}
+            </Button>
+          : <StatusPill status={campaign.listStatus ?? campaign.status} />)}
+        <Button type="button" variant="secondary" onClick={requestExit} disabled={saving || Boolean(confirmAction)}>{saveBarCopy.exit}</Button>
+      </div>
     </header>
     {submitted && validationError && <div className={styles.errorSummary} role="alert" tabIndex={-1}><b>{ct('saveError')}</b><a href={`#${errorTarget}`}>{validationError}</a></div>}
-    <div className={styles.editorContent}>
+    <div className={styles.editorContent} ref={node => { if (node) node.inert = saving || Boolean(confirmAction); }}>
       <div className={styles.editorFormColumn}>
       <EditorPanel title={ct('productScope')} icon={Tag} initiallyOpen panelRef={scopeRef} headerAction={<button type="button" data-coverage-state={checkState} aria-live="polite" aria-busy={checkState === 'checking'} title={checkState === 'empty' ? collectionScopeText(i18n.language ?? 'en', 'activateBlocked') : undefined} onClick={() => { if (scopeRef.current) scopeRef.current.open = true; void checkOverlap(); }} disabled={checkState === 'checking'}>{coverageButtonLabel}</button>}>
         {checkState === 'conflict' && <div className={`${styles.overlapGuard} ${styles.overlapClear} ${styles.overlapConflict}`} aria-live="polite"><div><b>{ct(coverageConflicts.every((conflict) => conflict.type === 'collections') ? 'coverageConflictCollectionsTitle' : 'coverageConflictProductsTitle')}</b>{conflictTable(coverageConflicts)}</div></div>}
@@ -704,6 +744,14 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
     {pendingDeleteId && <TierDeleteDialog title={ct('deleteTierTitle')} body={ct('deleteTierBody').replace('{tier}', tiers.find((tier) => tier.tierId === pendingDeleteId)?.label || ct('offerBar'))} cancelLabel={ct('cancelDeleteTier')} confirmLabel={ct('confirmDeleteTier')} onCancel={() => setPendingDeleteId(null)} onConfirm={confirmDeleteTier} returnFocus={deleteTriggerRef.current} />}
     {!app && dirty && <div className={styles.editorSaveBar} role="status"><Button type="button" variant="secondary" onClick={requestExit} disabled={saving}>{saveBarCopy.exit}</Button><Button type="button" onClick={() => { void save(campaign ? 'update' : 'publish'); }} disabled={saving}>{saving ? `${saveBarFinishText}...` : saveBarFinishText}</Button></div>}
     {coverageDetails && <SelectionDialog ariaLabel={ct('collectionPriorityNotice')} title={ct('collectionPriorityNotice')} closeLabel={t('cancel')} onClose={() => setCoverageDetails(null)} footer={<button type="button" data-dialog-autofocus onClick={() => setCoverageDetails(null)}>{t('cancel')}</button>}>{priorityTable(priorityNotices)}</SelectionDialog>}
+    {campaign && confirmAction && <BridgeConfirmation title={actionTitle}
+      content={confirmationText}
+      type={confirmAction === 'disable' ? 'warn' : 'confirm'} onCancel={() => setConfirmAction(undefined)} onConfirm={confirmStatus}
+      fallback={<div className={styles.modalScrim}><div className={styles.modal} role="dialog" aria-modal="true" aria-label={actionTitle}>
+        <h2>{actionTitle}</h2><p>{confirmationText}</p>
+        <div><Button type="button" variant="secondary" onClick={() => setConfirmAction(undefined)}>{t('cancel')}</Button>
+          <Button type="button" onClick={confirmStatus}>{actionLabel}</Button></div>
+      </div></div>} />}
     {exitConfirmationOpen && <BridgeConfirmation title={saveBarCopy.leaveTitle} content={saveBarCopy.leaveBody} type="confirm" onCancel={() => setExitConfirmationOpen(false)} onConfirm={confirmExit} fallback={<div className={styles.modalScrim} role="presentation"><div className={styles.modal} role="dialog" aria-modal="true" aria-labelledby="exit-editor-title"><h2 id="exit-editor-title">{saveBarCopy.leaveTitle}</h2><p>{saveBarCopy.leaveBody}</p><div><Button type="button" variant="secondary" onClick={() => setExitConfirmationOpen(false)}>{saveBarCopy.cancel}</Button><Button type="button" variant="danger" onClick={confirmExit}>{saveBarCopy.leave}</Button></div></div></div>} />}
   </form>;
 }

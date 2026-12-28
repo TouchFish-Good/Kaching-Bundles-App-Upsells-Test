@@ -191,7 +191,7 @@ test('campaign editor separates the internal and checkout discount names and ren
   assert.match(source, /id="campaign-name"[\s\S]*id="campaign-discount-name"/);
   assert.match(source, /checkCampaignCoverage\(/);
   assert.match(source, /const coverageCandidate:[\s\S]*?kind: 'collections', collectionIds: selectedCollectionIds/);
-  assert.match(source, /if \(kind === 'collections'\)[\s\S]*?loadSelectedCollectionProducts\(fetcher, ids, controller\.signal\)[\s\S]*?findCollectionPriorityNotices[\s\S]*?checkCampaignCoverage\(coverageCandidate, fetcher, controller\.signal\)/);
+  assert.match(source, /if \(kind === 'collections'\)[\s\S]*?loadSelectedCollectionProducts\(fetcher, ids, controller\.signal\)[\s\S]*?findCollectionPriorityNotices[\s\S]*?checkCampaignCoverage\(candidate, fetcher, controller\.signal\)/);
   assert.match(source, /key=\{`\$\{conflict\.campaignId\}:\$\{conflict\.itemId\}`\}/);
   assert.match(source, /<thead>[\s\S]*conflictActivityName[\s\S]*conflictDiscountName[\s\S]*rows\.every\(\(conflict\) => conflict\.type === 'collections'\) \? 'conflictCollectionName' : 'conflictProductName'/);
   assert.match(source, /priorityNotices\.length > 0 && <div className=[^\n]*styles\.collectionPriorityGuard[^\n]*priorityTable\(priorityNotices\)/);

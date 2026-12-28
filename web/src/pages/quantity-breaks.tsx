@@ -388,22 +388,46 @@ function StoreWorkspace({ app, fetcher }: { app: ReturnType<typeof useAppBridge>
     navigate("editor", campaign?.id);
   };
   const saveCampaign = async (draft: Campaign, intent: 'draft' | 'publish' | 'update', context?: CampaignSaveContext) => {
+    const storeId = shop?.storeId;
+    if (!storeId || verifiedStoreId.current !== storeId) return;
+    const action = context?.editorAction;
     const finishLoading = (intent === 'publish' || intent === 'update') && isEmbeddedAdmin() ? beginAdminLoading(app) : undefined;
     try {
       const original = serverCampaigns.find((campaign) => campaign.id === draft.id);
-      const saved = await persistCampaign(toCampaignDraft(draft, original), draft.revision ?? original?.revision ?? 0, fetcher);
+      const saved = await persistCampaign(toCampaignDraft(draft, original), draft.revision ?? original?.revision ?? 0, fetcher, action);
+      if (verifiedStoreId.current !== storeId) return;
       setServerCampaigns((items) => [saved, ...items.filter((item) => item.id !== saved.id)]);
       // A draft has no Function discount. Saving it with a schedule is therefore its first
       // publication; a future start remains scheduled and a current/past start is active.
-      const publishDraftAfterSave = intent === 'publish' || (intent === 'update' && !original?.platformDiscountId && draft.status === 'Draft');
+      const publishDraftAfterSave = action ? action === 'enable' && saved.status === 'draft'
+        : intent === 'publish' || (intent === 'update' && !original?.platformDiscountId && draft.status === 'Draft');
+      // A rejected first publication can be retried against the draft we just saved.
+      if (publishDraftAfterSave && intent === 'update') setEditorCampaign(previous =>
+        previous?.id === saved.id && previous.revision === draft.revision ? { ...previous, revision: saved.revision } : previous);
       const published = publishDraftAfterSave ? await changeCampaignStatus(saved.id, 'active', saved.revision, fetcher) : saved;
-      const pending = published.platformOperationState === 'needs_reconciliation' && published.platformStatus === 'unverified';
+      if (verifiedStoreId.current !== storeId) return;
+      const pending = published.platformOperationState === 'pausing'
+        || (published.platformOperationState === 'needs_reconciliation' && published.platformStatus === 'unverified');
+      if (action) {
+        const updated = toAdminCampaign(published);
+        setCampaigns(items => [updated, ...items.filter(item => item.id !== updated.id)]);
+        if (pending && action === 'enable') setActivationConfirmations(current => ({
+          storeId, ids: [...new Set([...(current?.storeId === storeId ? current.ids : []), updated.id])],
+        }));
+        notify(wt(action === 'disable' ? pending ? 'pausePending' : 'campaignPaused'
+          : pending ? 'activationPending' : 'campaignPublished'), pending ? 'notice' : 'success');
+        refreshCampaignsAfterWrite(pending);
+        navigate('dashboard');
+        return;
+      }
       const emptyDraft = intent === 'draft' && context?.emptyCollectionScope;
       notify(emptyDraft ? collectionScopeText(i18n.language, 'draftSaved') : pending ? wt('activationPending') : wt(intent === 'publish' ? 'published' : 'saved', { name: draft.name }), emptyDraft || pending ? 'notice' : 'success');
       refreshCampaignsAfterWrite(pending);
       navigate("dashboard");
     } catch (error) {
-      notify(wt(intent === 'publish' ? 'publishFailed' : intent === 'update' ? 'campaignUpdateFailed' : 'saveFailed', { error: await campaignSaveErrorMessage(error, i18n.language ?? 'en', fetcher) }), "error");
+      if (verifiedStoreId.current !== storeId) return;
+      const message = await campaignSaveErrorMessage(error, i18n.language ?? 'en', fetcher);
+      if (verifiedStoreId.current === storeId) notify(wt(intent === 'publish' ? 'publishFailed' : intent === 'update' ? 'campaignUpdateFailed' : 'saveFailed', { error: message }), "error");
     } finally {
       finishLoading?.();
     }

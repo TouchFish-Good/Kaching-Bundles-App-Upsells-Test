@@ -1,12 +1,13 @@
 import { campaignRepository } from '../services/offer-index';
 import type { Context, Hono } from 'hono';
-import { campaignForActivation, campaignsConflict, type Campaign, type CampaignDraft } from '../domain/campaign';
+import { normalizeOfferModules } from '../../../shared/offer-core.mjs';
+import { validateCampaign, campaignForActivation, campaignsConflict, type Campaign, type CampaignDraft } from '../domain/campaign';
 import { CampaignConflictError, CampaignValidationError, D1CampaignRepository, type CampaignPublicationProjection, type PlatformObservation, type RevisionChanges } from '../db/campaigns';
 import { D1CampaignDiagnostics } from '../db/campaign-diagnostics';
 import { D1CampaignOperationRepository } from '../db/campaign-operations';
 import { requireShoplineSession, type AuthContext } from '../auth/session';
 import type { Env } from '../env';
-import { createAutomaticDiscount, deleteAutomaticDiscount, OfferMoneyConflictError, DiscountCreationPendingError, DiscountRejectedError, DiscountUncertainError, listAutomaticDiscountStates, pauseAutomaticDiscount, readAutomaticDiscountState, updateAutomaticDiscount, updateAutomaticDiscountSchedule, type AutomaticDiscountState } from '../services/discounts';
+import { PAUSE_DELAY_MS, createAutomaticDiscount, deleteAutomaticDiscount, OfferMoneyConflictError, DiscountCreationPendingError, DiscountRejectedError, DiscountUncertainError, listAutomaticDiscountStates, pauseAutomaticDiscount, readAutomaticDiscountState, updateAutomaticDiscount, updateAutomaticDiscountSchedule, type AutomaticDiscountState } from '../services/discounts';
 import { assertPublishedCollectionScopeUnchanged, fetchCollectionTitles, fetchShopCurrency, fetchStoreId, resolveCollectionMembers, writeCollectionVariables } from '../services/collection-publication';
 import { getCampaignProducts } from '../services/shopline-admin';
 import { refreshScopeHandleSnapshots } from '../services/scope-handle-snapshots';
@@ -402,20 +403,9 @@ export async function changeCampaignStatus(repository: D1CampaignRepository, ses
     }
   }
   if (requested === 'paused' && isScheduled && publication.discountId) {
-    const startsAt = new Date(now).toISOString();
-    const endsAt = new Date(now + 10_000).toISOString();
-    let lease: Awaited<ReturnType<D1CampaignRepository['beginUpdate']>> | null = null;
     try {
-      lease = await repository.beginUpdate(session.handle, { ...campaign, startsAt, endsAt, neverExpires: false, status: 'scheduled' }, actionRevision, publication.discountId, 'scheduled');
-      const currency = await fetchShopCurrency(session);
-      await updateAutomaticDiscountSchedule(session, publication.discountId, lease.campaign, env, currency, { startsAt, endsAt });
-      const updated = await repository.finishUpdate(session.handle, id, actionRevision, publication.discountId, lease.owner);
-      const pauseLease = await repository.beginPublication(session.handle, id, updated.revision, 'pause');
-      await repository.finishPausePending(session.handle, id, updated.revision, publication.discountId, pauseLease.owner, publication.nodeId);
-      return { id, outcome: 'pausing', campaign: campaignResponse((await repository.getProjection(session.handle, id))!) };
+      return { id, outcome: 'pausing', campaign: await submitDisable(repository, session, env, campaign, campaign, publication.discountId, now) };
     } catch (error) {
-      if (lease) await repository.markUpdateFailure(session.handle, id, !(error instanceof DiscountRejectedError), lease.owner);
-      await recordCampaignOperationDiagnostic(env, session, id, 'pause', publication.discountId, error);
       return { id, outcome: error instanceof DiscountUncertainError ? 'unverified' : error instanceof CampaignConflictError ? 'conflict' : 'failed', message: error instanceof Error ? error.message : 'Campaign request failed.' };
     }
   }
@@ -490,6 +480,58 @@ export async function changeCampaignStatus(repository: D1CampaignRepository, ses
   }
 }
 
+// Do not publish the edited prices while stopping the old discount. Commit the
+// new configuration and the pending state under the same revision and shop lock.
+async function submitDisable(
+  repository: D1CampaignRepository, session: AuthContext, env: Env, current: Campaign,
+  draft: CampaignDraft, discountId: string, now = env.now?.() ?? Date.now(),
+) {
+  const scheduled = Boolean(current.startsAt && Date.parse(current.startsAt) > now);
+  if (!draft.scope || !current.startsAt) throw new CampaignValidationError('Campaign scope and start are required.');
+  const startsAt = scheduled ? new Date(now).toISOString() : current.startsAt;
+  const sameScope = draft.scope.kind === current.scope.kind
+    && JSON.stringify(draft.scope.productIds) === JSON.stringify(current.scope.productIds)
+    && JSON.stringify(draft.scope.collectionIds) === JSON.stringify(current.scope.collectionIds);
+  const edited: CampaignDraft = {
+    ...draft, createdAtMs: current.createdAtMs, startsAt, endsAt: undefined, neverExpires: true,
+    status: 'paused', pauseReason: undefined,
+    scope: sameScope ? current.scope : await refreshScopeHandleSnapshots(session, draft.scope),
+  };
+  const errors = validateCampaign(edited);
+  if (errors.length) throw new CampaignValidationError(errors.join(' '));
+  const currency = await fetchShopCurrency(session);
+  const lease = await repository.beginPublication(session.handle, current.id, current.revision, 'pause');
+  let accepted = false;
+  try {
+    // SHOPLINE needs a future end. A cancelled schedule must never briefly
+    // grant its tiers or gifts during the short stop window.
+    const stopping: CampaignDraft = scheduled ? {
+      ...current, gifts: undefined, bundles: undefined,
+      tiers: [{ tierId: current.tiers[0].tierId, quantity: 1, displayOrder: 0, discountType: 'none' }],
+    } : current;
+    const deadline = (env.now?.() ?? Date.now()) + PAUSE_DELAY_MS;
+    const endsAt = new Date(current.endsAt ? Math.min(Date.parse(current.endsAt), deadline) : deadline).toISOString();
+    await updateAutomaticDiscountSchedule(session, discountId, stopping, env, currency, { startsAt, endsAt });
+    accepted = true;
+    // Keep collection maintenance within the lease so a second publication
+    // cannot be overwritten by a stale collection list.
+    if (current.scope.kind === 'collections') {
+      try {
+        await writeCollectionVariables(session, await fetchStoreId(session), await repository.listRequiredCollectionIds(session.handle, current.id));
+      } catch (error) {
+        await recordCampaignOperationDiagnostic(env, session, current.id, 'pause', discountId, error);
+      }
+    }
+    await repository.finishPausePending(session.handle, current.id, current.revision, discountId, lease.owner, null,
+      { ...normalizeOfferModules(edited), status: scheduled ? 'scheduled' : current.status, endsAt: scheduled ? startsAt : endsAt, neverExpires: false });
+  } catch (error) {
+    await repository.markPublicationFailure(session.handle, current.id, accepted || error instanceof DiscountUncertainError, 'pause', lease.owner);
+    await recordCampaignOperationDiagnostic(env, session, current.id, 'pause', discountId, error);
+    throw error;
+  }
+  return campaignResponse((await repository.getProjection(session.handle, current.id))!);
+}
+
 export function registerCampaignRoutes(app: App): void {
   app.get('/api/quantity-breaks/campaigns', async (c) => {
     const session = await auth(c);
@@ -562,7 +604,9 @@ export function registerCampaignRoutes(app: App): void {
     if (denied) return denied;
     try {
       const input = await body(c);
-      const campaign = input.campaign as CampaignDraft;
+      let campaign = input.campaign as CampaignDraft;
+      const action = input.editorAction;
+      if (action !== undefined && action !== 'enable' && action !== 'disable') throw new CampaignValidationError('Invalid editor action.');
       if (campaign && campaign.id !== c.req.param('id')) return c.json({ error: 'Campaign ID does not match the route.' }, 400);
       if (!campaign || !Number.isInteger(input.expectedRevision)) throw new CampaignValidationError('Campaign and expectedRevision are required.');
       const expectedRevision = input.expectedRevision as number;
@@ -578,6 +622,20 @@ export function registerCampaignRoutes(app: App): void {
       if (current.revision !== actionRevision) throw new CampaignConflictError('Campaign revision has changed. Refresh and retry.');
       if (platformStatus === 'unverified') throw new CampaignConflictError('SHOPLINE status is temporarily unavailable.');
       const publication = await repository.getPublication(session.handle, campaign.id);
+      if (action === 'disable') {
+        if (platformStatus !== 'active' || publication.state !== 'active' || !publication.discountId) {
+          throw new CampaignConflictError('Campaign is no longer active. Refresh and retry.');
+        }
+        return c.json({ campaign: await submitDisable(repository, session, c.env, current, campaign, publication.discountId) });
+      }
+      if (action === 'enable') {
+        if (c.env.SHOPLINE_QUANTITY_BREAKS_PUBLICATION_ENABLED === 'false') throw new CampaignConflictError('Campaign publication is disabled for this deployment.');
+        if (publication.discountId && (platformStatus !== 'paused' || publication.state !== 'paused' || current.status !== 'paused')) {
+          throw new CampaignConflictError('Campaign status has changed. Refresh and retry.');
+        }
+        campaign = { ...campaign, status: 'draft', startsAt: new Date(c.env.now?.() ?? Date.now()).toISOString(),
+          endsAt: undefined, neverExpires: true, pauseReason: undefined };
+      }
       if (platformStatus === 'paused' && current.status === 'paused' && publication.state === 'paused' && publication.discountId) {
         const updated = await replaceExpiredCampaign(repository, session, c.env, campaign, actionRevision);
         return c.json({ campaign: updated.pending

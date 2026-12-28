@@ -147,3 +147,18 @@ test('campaign API preserves structured market money conflicts for merchant erro
   });
  } finally {await vite.close();}
 });
+
+test('editor status writes carry the edited snapshot and revision in the same PUT', async () => {
+  const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
+  try {
+    const { saveCampaign } = await vite.ssrLoadModule('/src/prototype/campaign-api.ts');
+    for (const editorAction of ['disable', 'enable', undefined]) {
+      const campaign = {id: 'abc', name: 'Edited'};
+      await saveCampaign(campaign, 4, async (url, options) => {
+        assert.equal(options.method, 'PUT');
+        assert.deepEqual(JSON.parse(options.body), {campaign, expectedRevision: 4, ...(editorAction && {editorAction})});
+        return Response.json({ campaign });
+      }, editorAction);
+    }
+  } finally { await vite.close(); }
+});

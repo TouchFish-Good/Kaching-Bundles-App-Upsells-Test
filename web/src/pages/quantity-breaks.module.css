@@ -613,6 +613,10 @@ label:has(:global(input#schedule-never-expires)) input { cursor:pointer; }
 .editorTopbar .headerButtons { align-items:center; gap:7px; }
 .editorTopbar .adminLanguage { margin-right:6px; }
 .editorTopbar .button { min-height:32px; padding-inline:10px; font-size:12px; }
+.editorTopbar .button[data-editor-action] { min-width:62px; border:1px solid #d3d3d3; background:#fff; color:#303030; font-weight:600; }
+.editorTopbar .button[data-editor-action="disable"] { color:#be123c; border-color:#fecdd3; }
+.editorTopbar .button[data-editor-action]:hover:not(:disabled) { background:#f4f4f5; }
+.editorTopbar .button[data-editor-action="disable"]:hover:not(:disabled) { background:#fff1f2; }
 .editorSaveBar { position:sticky; bottom:12px; z-index:5; display:flex; justify-content:flex-end; gap:8px; margin:16px 0 0; padding:10px; border:1px solid #d5dfda; border-radius:7px; background:#fff; box-shadow:0 8px 20px rgba(16,42,42,.12); }
 .editorDraft,.editorPublish { min-height:32px; padding:0 12px; border:1px solid #d3d3d3; border-radius:6px; color:#303030; background:#f1f1f1; font-weight:600; font-size:12px; line-height:1; font-family:inherit; white-space:nowrap; cursor:pointer; }
 .editorPublish { border-color:#292929; color:white; background:#292929; }
@@ -730,6 +734,8 @@ label:has(:global(input#schedule-never-expires)) input { cursor:pointer; }
 @media (max-width:767px) {
   .editorTopbar { display:block; }
   .editorTopbar .headerButtons { margin-top:12px; flex-wrap:wrap; }
+  .editorTopbar .headerButtons:has([data-editor-action]) .adminLanguage { flex-basis:100%; margin:0; justify-content:space-between; }
+  .editorTopbar .headerButtons:has([data-editor-action]) .button { flex:1 1 0; white-space:normal; overflow-wrap:anywhere; }
   .editorPanelBody { padding-inline:12px; }
   .editorPanelWithAction .editorPanel summary { padding-left:10px; padding-right:10px; gap:5px; }
   .editorPanelHeaderAction button { max-width:135px; }

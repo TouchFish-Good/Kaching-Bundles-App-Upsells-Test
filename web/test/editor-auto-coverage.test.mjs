@@ -363,3 +363,58 @@ test('an existing campaign without selected IDs does not send an empty automatic
     assert.ok(document.querySelector('button[data-coverage-state="idle"]'));
   }, { campaign: { ...savedCampaign('products'), scope: { kind: 'products', productIds: [], excludedProductIds: [] } } });
 });
+
+for (const [status, action] of [['Active','disable'], ['Scheduled','disable'], ['Ended','enable'], ['Draft','enable']]) {
+  test('editor confirms and saves edits with one status action for ' + status, async () => {
+    const saves = [];
+    const campaign = { ...savedCampaign('products'), status, revision: 7, neverExpires: false, endsAt: '2026-12-05T10:00:00Z' };
+    await editor(async ({ click, button, dialog, requests }) => {
+      const trigger = document.querySelector('[data-editor-action]');
+      assert.equal(trigger?.dataset.editorAction, action);
+      assert.match(trigger.nextElementSibling.textContent, /Exit/);
+      await act(() => Simulate.change(document.querySelector('#campaign-name'), { target: { value: 'Edited' } }));
+      await click(trigger);
+      await click(button('Cancel', dialog()));
+      assert.equal(saves.length, 0);
+      await click(trigger);
+      await click(dialog().querySelector('button:last-child'));
+      assert.equal(saves.length, 1);
+      const [draft, intent, context] = saves[0];
+      assert.equal(draft.name, 'Edited');
+      assert.equal(draft.revision, 7);
+      assert.equal(intent, 'update');
+      assert.equal(context.editorAction, action);
+      if (action === 'enable') {
+        assert.equal(draft.neverExpires, true);
+        assert.equal(draft.endsAt, undefined);
+        assert.equal(requests.at(-1).candidate.neverExpires, true);
+        assert.equal(requests.at(-1).candidate.endsAt, undefined);
+      }
+    }, { campaign, onSave: async (...args) => { saves.push(args); } });
+  });
+}
+
+test('create and unresolved states cannot submit an editor status action', async () => {
+  await editor(async ({ rerender }) => {
+    assert.equal(document.querySelector('[data-editor-action]'), null);
+    for (const status of ['Pausing', 'Starting', 'Unverified']) {
+      await rerender({ campaign: { ...savedCampaign('products'), status, revision: 3 } });
+      assert.equal(document.querySelector('[data-editor-action]:enabled'), null);
+    }
+  });
+});
+
+test('an expired campaign cannot be enabled when its new open-ended schedule overlaps', async () => {
+  let saves = 0;
+  const campaign = { ...savedCampaign('products'), status: 'Ended', revision: 9, neverExpires: false, endsAt: '2026-12-02T10:00:00.000Z' };
+  await editor(async ({ click, dialog, requests }) => {
+    const trigger = document.querySelector('[data-editor-action]');
+    await click(trigger);
+    await click(dialog().querySelector('button:last-child'));
+    assert.equal(requests[0].candidate.endsAt, campaign.endsAt);
+    assert.equal(requests.at(-1).candidate.neverExpires, true);
+    assert.equal(requests.at(-1).candidate.endsAt, undefined);
+    assert.equal(trigger.disabled, false);
+    assert.equal(saves, 0);
+  }, { campaign, coverage: async ({ candidate }) => response(candidate.neverExpires ? { state: 'conflict', conflicts: [] } : clear), onSave: async () => { saves++; } });
+});

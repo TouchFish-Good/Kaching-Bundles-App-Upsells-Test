@@ -501,7 +501,7 @@ async function updateAutomaticDiscountEndTime(session: AuthContext, discountId: 
 
 export type PauseAutomaticDiscountResult = { state: 'paused' | 'pausing'; discountId: string; endsAt: string };
 
-const PAUSE_DELAY_MS = 10_000;
+export const PAUSE_DELAY_MS = 10_000;
 
 export async function pauseAutomaticDiscount(
   session: AuthContext,
