@@ -141,3 +141,16 @@ test('savings label typography has a localized title in all sixteen application 
     assert.equal(campaignText('zh-Hans', 'styleTypesavingsLabel'), '预计节省标题');
   } finally { await vite.close(); }
 });
+
+test('end time validation and its summary heading are localized in every app language', async () => {
+  const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
+  try {
+    const { APP_LOCALES } = await vite.ssrLoadModule('/src/prototype/admin-locale.ts');
+    const { campaignText } = await vite.ssrLoadModule('/src/prototype/campaign-editor-messages.ts');
+    for (const locale of APP_LOCALES.filter(locale => locale !== 'en')) {
+      for (const key of ['saveError', 'endAfterStart', 'endsAt', 'endRequired']) {
+        assert.notEqual(campaignText(locale, key), campaignText('en', key), `${locale} / ${key}`);
+      }
+    }
+  } finally { await vite.close(); }
+});

@@ -36,7 +36,8 @@ import { CampaignProductPicker, productPickerLabels, type Product } from './Camp
 import { CampaignCollectionPicker } from './CampaignCollectionPicker';
 import { SelectionDialog } from './SelectionDialog';
 import { formatCampaignDateTime } from './campaign-adapter';
-import { toDateTimeInput, fromDateTimeInput, scheduleTimeZone, validScheduleRange } from "./campaign-datetime";
+import { toDateTimeInput, fromDateTimeInput, scheduleTimeZone, minimumEndInput, withSeconds, validScheduleRange } from "./campaign-datetime";
+import { EndTimePicker } from './EndTimePicker';
 import { DateTimeInput } from './DateTimeInput';
 import { getEnabledCombinationTypes, getSpecifiedMarketCombinationRows } from './combination-policy';
 import { readTranslations } from './translations-api';
@@ -184,6 +185,8 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
     setCoverageConflicts([]);
     setPriorityNotices([]);
   };
+  const [scheduleTouched, setScheduleTouched] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   // Pin the zone once editing begins. A late shop lookup must not reinterpret typed values.
   const [timeZone] = useState(() => scheduleTimeZone(campaign ? campaign.timeZone : shopTimeZone));
@@ -342,11 +345,22 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
     : offerValidation ? offerValidation
     : "";
   const summaryStartsAt = useMemo(() => fromDateTimeInput(startsAt, campaign?.startsAt, timeZone), [startsAt, campaign?.startsAt, timeZone]);
-  const summaryEndsAt = useMemo(() => neverExpires ? undefined : fromDateTimeInput(endsAt, campaign?.endsAt, timeZone), [endsAt, campaign?.endsAt, timeZone, neverExpires]);
+  const summaryEndsAt = useMemo(() => neverExpires ? undefined : fromDateTimeInput(endsAt, campaign?.endsAt, timeZone, summaryStartsAt), [endsAt, campaign?.endsAt, timeZone, neverExpires, summaryStartsAt]);
+  const minimumEnd = useMemo(() => neverExpires ? '' : minimumEndInput(summaryStartsAt, timeZone), [summaryStartsAt, timeZone, neverExpires]);
+  const invalidRange = Boolean(summaryStartsAt && summaryEndsAt && (
+    !validScheduleRange(summaryStartsAt, summaryEndsAt) || (scheduleTouched && withSeconds(endsAt) < minimumEnd)
+  ));
+  const showRangeError = (scheduleTouched || submitted) && invalidRange;
+  const updateEnd = (value: string) => {
+    setScheduleTouched(true);
+    setEndsAt(value);
+    setPickerOpen(false);
+  };
   const validationError = configError || (!summaryStartsAt ? ct('startRequired')
     : !neverExpires && !summaryEndsAt ? ct('endRequired')
-    : summaryEndsAt && !validScheduleRange(summaryStartsAt, summaryEndsAt) ? ct('endAfterStart')
+    : invalidRange ? ct('endAfterStart')
     : "");
+  const shownError = showRangeError ? ct('endAfterStart') : submitted ? validationError : '';
   const errorTarget = !name.trim() ? "campaign-name" : !discountName.trim() ? "campaign-discount-name" : scope === 'Specific products' && !selectedProductIds.length ? 'campaign-product-search' : scope === 'Product collections' && !selectedCollectionIds.length ? 'campaign-collection-search' : invalidTierIndex >= 0 ? `tier-quantity-${invalidTierIndex}` : invalidAmountIndex >= 0 ? `tier-amount-${invalidAmountIndex}` : invalidMarketIndex >= 0 ? `tier-discount-${invalidMarketIndex}` : invalidPriceIndex >= 0 ? `tier-discount-${invalidPriceIndex}` : invalidActiveColorKey ? `widget-color-${activeStyleDevice}-${invalidActiveColorKey}` : invalidDesktopColorKey ? `widget-color-desktop-${invalidDesktopColorKey}` : invalidMobileColorKey ? `widget-color-mobile-${invalidMobileColorKey}` : offerValidation ? `offer-${invalidOfferKind}-panel` : !summaryStartsAt ? "schedule-starts-at" : "schedule-ends-at";
   const enabledCombinationTypes = getEnabledCombinationTypes({ combineOrder, combineProduct, combineShipping });
   const specifiedMarketRows = getSpecifiedMarketCombinationRows(tiers, Object.fromEntries((markets.data?.markets ?? []).map((market) => [market.id, market.name])), bundles, markets.state === 'ready' ? markets.data?.markets.filter(market => market.enabled).map(market => market.id) : undefined);
@@ -662,7 +676,10 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
         <Button type="button" variant="secondary" onClick={requestExit} disabled={saving || Boolean(confirmAction)}>{saveBarCopy.exit}</Button>
       </div>
     </header>
-    {submitted && validationError && <div className={styles.errorSummary} role="alert" tabIndex={-1}><b>{ct('saveError')}</b><a href={`#${errorTarget}`}>{validationError}</a></div>}
+    {shownError && <div className={styles.errorSummary} role="alert" tabIndex={-1}>
+      <b>{ct('saveError')}</b>
+      <a id="editor-error" href={showRangeError ? '#schedule-ends-at' : `#${errorTarget}`}>{shownError}</a>
+    </div>}
     <div className={styles.editorContent} ref={node => { if (node) node.inert = saving || Boolean(confirmAction); }}>
       <div className={styles.editorFormColumn}>
       <EditorPanel title={ct('productScope')} icon={Tag} initiallyOpen panelRef={scopeRef} headerAction={<button type="button" data-coverage-state={checkState} aria-live="polite" aria-busy={checkState === 'checking'} title={checkState === 'empty' ? collectionScopeText(i18n.language ?? 'en', 'activateBlocked') : undefined} onClick={() => { if (scopeRef.current) scopeRef.current.open = true; void checkOverlap(); }} disabled={checkState === 'checking'}>{coverageButtonLabel}</button>}>
@@ -678,7 +695,32 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
         <label className={styles.field}>{ct('internalName')}<input id="campaign-name" value={name} onChange={(event) => setName(event.target.value)} aria-invalid={submitted && Boolean(validationError)} placeholder="Renewal Serum multi-buy" /></label>
         <label className={styles.field}>{ct('discountName')}<input id="campaign-discount-name" value={discountName} onChange={(event) => setDiscountName(event.target.value)} aria-invalid={submitted && Boolean(validationError)} placeholder="Buy more, save more" /></label>
         </div>
-        <div className={styles.scheduleFields}><label className={styles.field}>{ct('startsAt')} <small>({timeZone})</small><DateTimeInput id="schedule-starts-at" required value={startsAt} onChange={(event) => setStartsAt(event.target.value)} /></label><label className={styles.field}>{ct('endsAt')}<DateTimeInput id="schedule-ends-at" required={!neverExpires} disabled={neverExpires} value={endsAt} onChange={(event) => setEndsAt(event.target.value)} /></label><label><input id="schedule-never-expires" type="checkbox" checked={neverExpires} onChange={(event) => { setNeverExpires(event.target.checked); if (event.target.checked) setEndsAt(""); }} />{ct('neverExpires')}</label></div>
+        <div className={styles.scheduleFields}>
+          <label className={styles.field}>{ct('startsAt')} <small>({timeZone})</small>
+            <DateTimeInput id="schedule-starts-at" required value={startsAt}
+              onChange={event => { setScheduleTouched(true); setStartsAt(event.target.value); }} />
+          </label>
+          <label className={styles.field}>{ct('endsAt')}
+            <DateTimeInput id="schedule-ends-at" required={!neverExpires} disabled={neverExpires} value={endsAt}
+              min={minimumEnd || undefined} aria-invalid={showRangeError} aria-describedby={showRangeError ? 'editor-error' : undefined}
+              aria-haspopup={minimumEnd ? 'dialog' : undefined} aria-expanded={minimumEnd ? pickerOpen : undefined}
+              onChange={event => updateEnd(event.target.value)}
+              onInvalid={() => setScheduleTouched(true)}
+              onClick={event => {
+                if (!minimumEnd) return;
+                event.preventDefault();
+                setPickerOpen(true);
+              }}
+              onKeyDown={event => {
+                if (minimumEnd && (event.key === 'F4' || (event.altKey && event.key === 'ArrowDown'))) {
+                  event.preventDefault();
+                  setPickerOpen(true);
+                }
+              }} />
+          </label>
+          <label><input id="schedule-never-expires" type="checkbox" checked={neverExpires}
+            onChange={event => { setNeverExpires(event.target.checked); if (event.target.checked) updateEnd(''); }} />{ct('neverExpires')}</label>
+        </div>
         <h3 id="store-discount-combination-title" className={styles.combinationTitle}>{ct('storeDiscountCombinationTitle')}</h3>
         <MarketCombinationNotice locale={i18n.language ?? 'en'} rows={specifiedMarketRows} types={enabledCombinationTypes} onLocateSource={locateCombinationSource} />
         <div role="group" aria-labelledby="store-discount-combination-title" className={styles.combinationControls}><label><span>{ct('otherProductDiscounts')}</span><Toggle checked={combineProduct} onChange={() => setCombineProduct(!combineProduct)} label={ct('otherProductDiscounts')} /></label><label><span>{ct('orderDiscounts')}</span><Toggle checked={combineOrder} onChange={() => setCombineOrder(!combineOrder)} label={ct('orderDiscounts')} /></label><label><span>{ct('shippingDiscounts')}</span><Toggle checked={combineShipping} onChange={() => setCombineShipping(!combineShipping)} label={ct('shippingDiscounts')} /></label></div>
@@ -744,6 +786,8 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
     </div>
     {pendingDeleteId && <TierDeleteDialog title={ct('deleteTierTitle')} body={ct('deleteTierBody').replace('{tier}', tiers.find((tier) => tier.tierId === pendingDeleteId)?.label || ct('offerBar'))} cancelLabel={ct('cancelDeleteTier')} confirmLabel={ct('confirmDeleteTier')} onCancel={() => setPendingDeleteId(null)} onConfirm={confirmDeleteTier} returnFocus={deleteTriggerRef.current} />}
     {!app && dirty && <div className={styles.editorSaveBar} role="status"><Button type="button" variant="secondary" onClick={requestExit} disabled={saving}>{saveBarCopy.exit}</Button><Button type="button" onClick={() => { void save(campaign ? 'update' : 'publish'); }} disabled={saving}>{saving ? `${saveBarFinishText}...` : saveBarFinishText}</Button></div>}
+    {pickerOpen && minimumEnd && <EndTimePicker value={endsAt} minimum={minimumEnd} timeZone={timeZone}
+      locale={i18n.language || 'en'} onClose={() => setPickerOpen(false)} onConfirm={updateEnd} />}
     {coverageDetails && <SelectionDialog ariaLabel={ct('collectionPriorityNotice')} title={ct('collectionPriorityNotice')} closeLabel={t('cancel')} onClose={() => setCoverageDetails(null)} footer={<button type="button" data-dialog-autofocus onClick={() => setCoverageDetails(null)}>{t('cancel')}</button>}>{priorityTable(priorityNotices)}</SelectionDialog>}
     {campaign && confirmAction && <BridgeConfirmation title={actionTitle}
       content={confirmationText}

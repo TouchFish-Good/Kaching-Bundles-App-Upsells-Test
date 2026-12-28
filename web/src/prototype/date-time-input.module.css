@@ -11,3 +11,4 @@
   background-repeat: no-repeat;
   cursor: pointer;
 }
+.input[aria-haspopup="dialog"]::-webkit-calendar-picker-indicator { pointer-events: none; }

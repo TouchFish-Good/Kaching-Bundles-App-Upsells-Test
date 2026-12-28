@@ -21,10 +21,14 @@ export function toDateTimeInput(value?: string, timeZone?: string): string {
   return Number.isFinite(date.getTime()) ? wallTime(date, scheduleTimeZone(timeZone)) : '';
 }
 
-export function fromDateTimeInput(value: string, original?: string, timeZone?: string): string | undefined {
+export function withSeconds(value: string): string {
+  return value.length === 16 ? value + ':00' : value;
+}
+
+export function fromDateTimeInput(value: string, original?: string, timeZone?: string, after?: string): string | undefined {
   if (!value) return undefined;
   const zone = scheduleTimeZone(timeZone);
-  const local = value.length === 16 ? value + ':00' : value;
+  const local = withSeconds(value);
   // Preserve milliseconds and which occurrence of a repeated hour the merchant saved.
   if (original && local === toDateTimeInput(original, zone)) return original;
   const nominal = Date.parse(local + 'Z');
@@ -32,14 +36,29 @@ export function fromDateTimeInput(value: string, original?: string, timeZone?: s
   // Probe offsets on both sides of DST. A gap has no match. For a new ambiguous
   // time, prefer the first occurrence, as a native local date input does.
   const day = 86_400_000;
+  let firstMatch: string | undefined;
   for (const probe of [nominal - day, nominal + day]) {
     const offset = Date.parse(wallTime(new Date(probe), zone) + 'Z') - probe;
     const candidate = new Date(nominal - offset);
-    if (wallTime(candidate, zone) === local) return candidate.toISOString();
+    if (wallTime(candidate, zone) !== local) continue;
+    firstMatch ??= candidate.toISOString();
+    // A campaign may already start in the second occurrence of a repeated hour.
+    if (!after || candidate.getTime() > Date.parse(after)) return candidate.toISOString();
   }
-  return undefined;
+  return firstMatch;
 }
 
 export function validScheduleRange(start: string, end: string): boolean {
   return Date.parse(start) < Date.parse(end);
+}
+
+// datetime-local cannot distinguish the two occurrences of a repeated hour.
+// Advance both clocks so neither a DST gap nor a rollback lowers the displayed bound.
+export function minimumEndInput(start: string | undefined, zone: string): string {
+  const local = toDateTimeInput(start, zone);
+  if (!local || !start) return '';
+  const nextSecond = new Date(Math.floor(Date.parse(start) / 1000) * 1000 + 1000);
+  const nextLocal = new Date(Date.parse(local + 'Z') + 1000).toISOString().slice(0, 19);
+  const nextActual = toDateTimeInput(nextSecond.toISOString(), zone);
+  return nextActual > nextLocal ? nextActual : nextLocal;
 }

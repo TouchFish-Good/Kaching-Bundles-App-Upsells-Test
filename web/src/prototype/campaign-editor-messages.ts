@@ -341,12 +341,17 @@ const scheduleExtensionValues: Record<keyof typeof values, readonly [string, str
 const endsAtLabels: Record<keyof typeof values, string> = {
   en: 'Ends at', fr: 'Se termine le', de: 'Endet am', es: 'Finaliza el', it: 'Termina il', nl: 'Eindigt op', sv: 'Slutar', tr: 'Bitiş zamanı', 'pt-BR': 'Termina em', 'zh-Hans': '结束时间', 'zh-Hant': '結束時間',
 };
-const addedScheduleMessages: Record<string, { endsAt: string; endRequired: string; neverExpires: string }> = {
-  id: { endsAt: 'Berakhir pada', endRequired: 'Masukkan waktu berakhir atau pilih Tidak pernah berakhir.', neverExpires: 'Tidak pernah berakhir' },
-  ja: { endsAt: '終了日時', endRequired: '終了日時を入力するか、期限なしを選択してください。', neverExpires: '期限なし' },
-  ms: { endsAt: 'Tamat pada', endRequired: 'Masukkan masa tamat atau pilih Tidak pernah tamat.', neverExpires: 'Tidak pernah tamat' },
-  th: { endsAt: 'สิ้นสุด', endRequired: 'กรอกเวลาสิ้นสุดหรือเลือกไม่มีวันหมดอายุ', neverExpires: 'ไม่มีวันหมดอายุ' },
-  vi: { endsAt: 'Kết thúc lúc', endRequired: 'Nhập thời gian kết thúc hoặc chọn Không hết hạn.', neverExpires: 'Không hết hạn' },
+const addedScheduleMessages: Record<string, Record<'endsAt' | 'endRequired' | 'neverExpires' | 'saveError' | 'endAfterStart', string>> = {
+  id: { saveError: 'Kampanye belum dapat disimpan', endAfterStart: 'Waktu berakhir harus setelah waktu mulai.',
+    endsAt: 'Berakhir pada', endRequired: 'Masukkan waktu berakhir atau pilih Tidak pernah berakhir.', neverExpires: 'Tidak pernah berakhir' },
+  ja: { saveError: 'キャンペーンを保存できません', endAfterStart: '終了日時は開始日時より後に設定してください。',
+    endsAt: '終了日時', endRequired: '終了日時を入力するか、期限なしを選択してください。', neverExpires: '期限なし' },
+  ms: { saveError: 'Kempen belum boleh disimpan', endAfterStart: 'Masa tamat mestilah selepas masa mula.',
+    endsAt: 'Tamat pada', endRequired: 'Masukkan masa tamat atau pilih Tidak pernah tamat.', neverExpires: 'Tidak pernah tamat' },
+  th: { saveError: 'ยังไม่สามารถบันทึกแคมเปญได้', endAfterStart: 'เวลาสิ้นสุดต้องอยู่หลังเวลาเริ่มต้น',
+    endsAt: 'สิ้นสุด', endRequired: 'กรอกเวลาสิ้นสุดหรือเลือกไม่มีวันหมดอายุ', neverExpires: 'ไม่มีวันหมดอายุ' },
+  vi: { saveError: 'Chưa thể lưu chiến dịch', endAfterStart: 'Thời gian kết thúc phải sau thời gian bắt đầu.',
+    endsAt: 'Kết thúc lúc', endRequired: 'Nhập thời gian kết thúc hoặc chọn Không hết hạn.', neverExpires: 'Không hết hạn' },
 };
 const startRequiredMessages: Record<keyof typeof values, string> = {
   en: 'Start time is required.', fr: 'La date de début est obligatoire.', de: 'Die Startzeit ist erforderlich.', es: 'La fecha de inicio es obligatoria.', it: 'La data di inizio è obbligatoria.',
@@ -473,6 +478,7 @@ const addedLocaleStyleMessages: Record<string, Partial<Record<CampaignEditorMess
   th: { styleLayoutstacked: 'เรียงซ้อน', styleLayouthorizontal: 'แนวนอน', styleLayoutgrid: 'ตาราง', styleLayoutlist: 'รายการ', styleCardRadius: 'ความโค้งการ์ด', styleCardSpacing: 'ระยะห่างการ์ด', styleColorGeneral: 'ทั่วไป', styleColorOffer: 'ข้อความข้อเสนอ', styleColorBadge: 'ป้ายกำกับ', styleColorcard: 'พื้นหลังการ์ด', styleColorselected: 'พื้นหลังที่เลือก', styleColorborder: 'เส้นขอบการ์ด', styleColorsectionTitle: 'ชื่อส่วน', styleColortitle: 'ชื่อระดับ', styleColorsubtitle: 'คำบรรยาย', styleColorprice: 'ราคา', styleColorcomparePrice: 'ราคาเดิม', styleColorbadgeBackground: 'พื้นหลังป้าย', styleColorbadgeText: 'ข้อความป้าย', styleBodySize: 'ขนาดข้อความ', styleSize: 'ขนาด', styleWeight: 'น้ำหนัก', styleAllowMixed: 'อนุญาตตัวเลือกสินค้าผสม', styleShowSelectors: 'แสดงตัวเลือกสินค้า', styleShowPrices: 'แสดงราคาเดิมและราคาลด', styleVariantDisplay: 'การแสดงตัวเลือกสินค้า', styleDropdown: 'เมนูแบบเลื่อนลง', styleImages: 'รูปภาพตัวเลือกสินค้า', styleText: 'ค่าข้อความ', styleSwatches: 'ตัวอย่างสี', styleDefaultSelection: 'การเลือกเริ่มต้น', styleFirstAvailable: 'รายการแรกที่มีสินค้า', styleNoPreselection: 'ไม่เลือกไว้ล่วงหน้า', styleImageSize: 'ขนาดรูปภาพ', styleImageRadius: 'ความโค้งรูปภาพ', styleShowColorValue: 'แสดงค่าสีใต้รูปภาพ', nameRequired: 'กรอกชื่อแคมเปญ', quantityRequired: 'จำนวนต้องเป็นจำนวนเต็มบวก', tierRequired: 'เพิ่มอย่างน้อยหนึ่งระดับ' },
   vi: { styleLayoutstacked: 'Xếp chồng', styleLayouthorizontal: 'Ngang', styleLayoutgrid: 'Lưới', styleLayoutlist: 'Danh sách', styleCardRadius: 'Bo góc thẻ', styleCardSpacing: 'Khoảng cách thẻ', styleColorGeneral: 'Chung', styleColorOffer: 'Nội dung ưu đãi', styleColorBadge: 'Nhãn', styleColorcard: 'Nền thẻ', styleColorselected: 'Nền đã chọn', styleColorborder: 'Viền thẻ', styleColorsectionTitle: 'Tiêu đề phần', styleColortitle: 'Tiêu đề mức', styleColorsubtitle: 'Phụ đề', styleColorprice: 'Giá', styleColorcomparePrice: 'Giá gốc', styleColorbadgeBackground: 'Nền nhãn', styleColorbadgeText: 'Chữ nhãn', styleBodySize: 'Cỡ chữ', styleSize: 'Kích thước', styleWeight: 'Độ đậm', styleAllowMixed: 'Cho phép biến thể kết hợp', styleShowSelectors: 'Hiện bộ chọn biến thể', styleShowPrices: 'Hiện giá gốc và giá giảm', styleVariantDisplay: 'Cách hiển thị biến thể', styleDropdown: 'Danh sách thả xuống', styleImages: 'Ảnh biến thể', styleText: 'Giá trị văn bản', styleSwatches: 'Mẫu màu', styleDefaultSelection: 'Lựa chọn mặc định', styleFirstAvailable: 'Biến thể còn hàng đầu tiên', styleNoPreselection: 'Không chọn trước', styleImageSize: 'Kích thước ảnh', styleImageRadius: 'Bo góc ảnh', styleShowColorValue: 'Hiện mã màu dưới ảnh', nameRequired: 'Nhập tên chiến dịch.', quantityRequired: 'Số lượng phải là số nguyên dương.', tierRequired: 'Thêm ít nhất một mức.' },
 };
+for (const [locale, messages] of Object.entries(addedScheduleMessages)) Object.assign(addedLocaleCampaignMessages[locale], messages);
 for (const [locale, messages] of Object.entries(addedLocaleStyleMessages)) Object.assign(addedLocaleCampaignMessages[locale], messages);
 
 const addedLocaleNameCoverageMessages: Record<string, Partial<Record<CampaignEditorMessageKey, string>>> = {
@@ -655,8 +661,6 @@ export function campaignText(locale: string, key: CampaignEditorMessageKey, para
   if (override) return override;
   const exact = Object.keys(campaignEditorMessages).find((code) => code.toLowerCase() === locale.toLowerCase()) as keyof typeof values | undefined;
   const added = addedLocaleCampaignMessages[locale.toLowerCase()];
-  const addedSchedule = addedScheduleMessages[locale.toLowerCase()];
-  if (!exact && addedSchedule && (key === 'endsAt' || key === 'endRequired' || key === 'neverExpires')) return addedSchedule[key];
   if (!exact && added?.[key]) return added[key]!.replace(/\{\{(\w+)\}\}/g, (match, name: string) => String(params[name] ?? match));
   const language = exact ?? 'en';
   const value = key === 'startRequired' ? startRequiredMessages[language]

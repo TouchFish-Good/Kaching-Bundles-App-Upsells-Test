@@ -148,3 +148,63 @@ test('saving a collection campaign blocks on a collection coverage conflict and 
     await vite.close();
   }
 });
+
+test('end picker disables earlier days and time options and shows range errors before submission', async () => {
+  const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
+  const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/quantity-breaks/new' });
+  const previous = { window: globalThis.window, document: globalThis.document, HTMLElement: globalThis.HTMLElement, ResizeObserver: globalThis.ResizeObserver, IS_REACT_ACT_ENVIRONMENT: globalThis.IS_REACT_ACT_ENVIRONMENT };
+  class ResizeObserverStub { observe() {} disconnect() {} }
+  dom.window.requestAnimationFrame = (callback) => setTimeout(callback, 0);
+  dom.window.HTMLElement.prototype.attachEvent = () => {};
+  Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, ResizeObserver: ResizeObserverStub, IS_REACT_ACT_ENVIRONMENT: true });
+  try {
+    const { CampaignEditor } = await vite.ssrLoadModule('/src/prototype/CampaignEditor.tsx');
+    const root = createRoot(document.getElementById('root'));
+    await act(() => root.render(React.createElement(CampaignEditor, {
+      campaign: null, campaigns: [], onCancel: () => {}, onSave: async () => {}, notify: () => {},
+      fetcher: async (url) => ({ ok: true, json: async () => url.includes('/campaigns/coverage') ? { state: 'clear', conflicts: [] } : { shopCurrencyCode: 'USD', markets: [] } }),
+    })));
+    const start = document.getElementById('schedule-starts-at');
+    const end = document.getElementById('schedule-ends-at');
+    const never = document.getElementById('schedule-never-expires');
+    const error = () => document.querySelector('[class*="errorSummary"] a');
+    const change = (field, value) => act(() => Simulate.change(field, { target: { value } }));
+    await change(start, '2027-03-18T14:25:39');
+    assert.equal(end.disabled, true);
+    await act(() => never.click());
+    assert.equal(end.min, '2027-03-18T14:25:40');
+    await change(end, '2027-03-18T14:25:39');
+    assert.match(error().textContent, /End date must follow/);
+    assert.equal(error().hash, '#schedule-ends-at');
+    await change(end, '2027-03-17T18:00');
+    assert.equal(end.getAttribute('aria-invalid'), 'true');
+    await act(() => end.click());
+    const dialog = document.querySelector('[role="dialog"]');
+    assert.equal(dialog.querySelector('[data-day="2027-03-17"]').disabled, true);
+    assert.equal(dialog.querySelector('[data-day="2027-03-18"]').disabled, false);
+    const [hour, minute, second] = dialog.querySelectorAll('select');
+    assert.deepEqual([hour.value, minute.value, second.value], ['14','25','40']);
+    assert.equal(hour.options[13].disabled, true);
+    assert.equal(minute.options[24].disabled, true);
+    assert.equal(second.options[39].disabled, true);
+    assert.equal(second.options[40].disabled, false);
+    await act(() => dialog.querySelector('[data-day="2027-03-19"]').click());
+    assert.equal(hour.options[0].disabled, false);
+    await act(() => dialog.querySelector('[data-day="2027-03-18"]').click());
+    await act(() => [...dialog.querySelectorAll('button')].find(button => button.textContent === 'Confirm').click());
+    assert.match(end.value, /^2027-03-18T14:25:40(?:\.000)?$/);
+    assert.equal(error(), null);
+    await change(start, '2027-03-18T14:26');
+    assert.ok(error());
+    await change(start, '2027-12-31T23:59:59');
+    assert.equal(end.min, '2028-01-01T00:00:00');
+    await act(() => never.click());
+    assert.equal(end.disabled, true);
+    assert.equal(error(), null);
+    await act(() => root.unmount());
+  } finally {
+    Object.assign(globalThis, previous);
+    dom.window.close();
+    await vite.close();
+  }
+});
