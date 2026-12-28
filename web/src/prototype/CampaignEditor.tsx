@@ -35,6 +35,7 @@ import { TierDeleteDialog } from './TierDeleteDialog';
 import { CampaignProductPicker, productPickerLabels, type Product } from './CampaignProductPicker';
 import { CampaignCollectionPicker } from './CampaignCollectionPicker';
 import { SelectionDialog } from './SelectionDialog';
+import { formatCampaignDateTime } from './campaign-adapter';
 import { toDateTimeInput, fromDateTimeInput } from "./campaign-datetime";
 import { DateTimeInput } from './DateTimeInput';
 import { getEnabledCombinationTypes, getSpecifiedMarketCombinationRows } from './combination-policy';
@@ -361,11 +362,7 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
   const dirty = initialSnapshotRef.current !== editorSnapshot;
   const confirmationText = campaign && confirmAction
     ? editorActionMessage(i18n.language, confirmAction, (campaign.listStatus ?? campaign.status) === 'Scheduled', dirty) : '';
-  const formatSummaryDateTime = (value?: string) => {
-    if (!value) return ct('none');
-    const date = new Date(value);
-    return Number.isNaN(date.getTime()) ? ct('none') : new Intl.DateTimeFormat(i18n.language ?? 'en', { dateStyle: 'medium', timeStyle: 'short' }).format(date);
-  };
+  const formatSummaryDateTime = (value: string) => formatCampaignDateTime(value, i18n.language, campaign?.timeZone);
   const combinationLabels = enabledCombinationTypes.map((type) => type === 'product' ? ct('otherProductDiscounts') : type === 'order' ? ct('orderDiscounts') : ct('shippingDiscounts'));
   const previewConfig: WidgetPreviewConfig = {
     allowMixed: true,

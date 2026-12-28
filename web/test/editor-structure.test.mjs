@@ -145,7 +145,7 @@ test('rule summary lists enabled discount combinations one per row and includes 
     const campaign = {
       id: 'c1', name: 'Scheduled offer', discountName: 'Cart checkout offer', products: 'All eligible products', scope: { kind: 'all', excludedProductIds: [] },
       tiers: [{ tierId: 'single', quantity: 1, label: 'Single', discountPercent: 10 }], status: 'Scheduled', schedule: '', updated: '',
-      startsAt: '2026-11-04T10:00:00.000Z', endsAt: '2026-11-05T10:00:00.000Z',
+      startsAt: '2026-11-04T10:00:13.000Z', endsAt: '2026-11-05T10:00:57.000Z',
       combineProduct: true, combineOrder: true, combineShipping: true,
     };
     const html = renderToStaticMarkup(React.createElement(CampaignEditor, { campaign, campaigns: [], onCancel: () => {}, onSave: async () => {}, notify: () => {} }));
@@ -160,9 +160,13 @@ test('rule summary lists enabled discount combinations one per row and includes 
     assert.doesNotMatch(source, /<th>\{ct\('offerBar'\)\} \{ct\('tierLabel'\)\}<\/th>/);
     const combination = html.match(/<dt>Combine with store discounts<\/dt><dd>([\s\S]*?)<\/dd>/)?.[1] ?? '';
     assert.deepEqual([...combination.matchAll(/<span>([^<]+)<\/span>/g)].map((match) => match[1]), ['Product discounts', 'Order discounts', 'Shipping discounts']);
-    assert.match(html, /<dt>Starts at<\/dt><dd><time dateTime="2026-11-04T10:00:00\.000Z">/);
-    assert.match(html, /<dt>Ends at<\/dt><dd><time dateTime="2026-11-05T10:00:00\.000Z">/);
+    assert.match(html, /<dt>Starts at<\/dt><dd><time dateTime="2026-11-04T10:00:13\.000Z">[^<]+:13</);
+    assert.match(html, /<dt>Ends at<\/dt><dd><time dateTime="2026-11-05T10:00:57\.000Z">[^<]+:57</);
 
+    for (const id of ['schedule-starts-at', 'schedule-ends-at']) {
+      const input = html.match(new RegExp('<input[^>]*id="' + id + '"[^>]*>'))?.[0] ?? '';
+      assert.match(input, /step="1"/);
+    }
     const continuous = renderToStaticMarkup(React.createElement(CampaignEditor, { campaign: { ...campaign, neverExpires: true }, campaigns: [], onCancel: () => {}, onSave: async () => {}, notify: () => {} }));
     assert.match(continuous, /<dt>Ends at<\/dt><dd>Never expires<\/dd>/);
   } finally { await vite.close(); }
