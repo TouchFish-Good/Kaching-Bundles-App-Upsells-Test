@@ -11,7 +11,7 @@ function setup(context = os21Context) {
   const host = { fetch: async (url, init) => { calls.push({ url, init }); return { ok: true, json: async () => ({ campaign: os21Campaign }) }; },
     Event: window.Event, matchMedia: () => ({ matches: false, addEventListener() {} }) };
   vm.runInNewContext(readFileSync(new URL('public/app-block.js', extension), 'utf8'), { globalThis: host, URL, Intl });
-  return { document, block: document.querySelector('.quantity-breaks-app-block'), theme: host.QuantityBreaksTheme, calls };
+  return { document, block: document.querySelector('[data-qb-test-block]'), theme: host.QuantityBreaksTestTheme, calls };
 }
 test('renders OS2.1 escaped metadata, five option groups and localized theme copy', () => {
   const { block, theme } = setup();
@@ -70,7 +70,7 @@ test('initializes theme editor replacement blocks exactly once without duplicate
   document.body.innerHTML = renderOs21();
   await new Promise(resolve => setTimeout(resolve, 10));
   assert.equal(requests, 1);
-  assert.equal(document.querySelector('.quantity-breaks-app-block').hidden, false);
+  assert.equal(document.querySelector('[data-qb-test-block]').hidden, false);
   vm.runInNewContext(source, context);
   await new Promise(resolve => setTimeout(resolve, 10));
   assert.equal(requests, 1, 'repeated asset loads do not mount the same node again');
@@ -112,7 +112,7 @@ test('preserves metadata when a removed pending block fails and later returns to
   vm.runInNewContext(readFileSync(new URL('public/app-block.js', extension), 'utf8'), { globalThis: host, URL, Intl });
   document.body.innerHTML = renderOs21();
   await new Promise(resolve => setTimeout(resolve, 10));
-  const block = document.querySelector('.quantity-breaks-app-block'); block.remove();
+  const block = document.querySelector('[data-qb-test-block]'); block.remove();
   await new Promise(resolve => setTimeout(resolve, 10));
   rejectFirst(new Error('network failure'));
   await new Promise(resolve => setTimeout(resolve, 10));

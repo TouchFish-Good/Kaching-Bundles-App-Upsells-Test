@@ -359,3 +359,18 @@ test('reauthorization response header works on non-403 responses', async () => {
   assert.equal((await client('/api/quantity-breaks/shop')).status, 401);
   assert.deepEqual(redirects, [`${origin}/?uninstalled=true&embedded=1&appkey=test-app&handle=test-store&shop=test-store&host=test-store.myshopline.com&scope=read_products&redirectUri=https%3A%2F%2Fapp.example.com%2Fapi%2Fauth%2Fcallback`]);
 });
+
+test('a client bound to a workspace sends its shop hint and refuses stale saves after a switch', async () => {
+  const { createAuthenticatedFetch } = await loadFactory();
+  let scope = 'key:a.myshopline.com';
+  const sent = [];
+  const client = createAuthenticatedFetch({
+    origin, embedded: true, getSessionScope: () => scope, workspaceScope: scope, shopHandle: 'a',
+    getSessionToken: async () => 'session', redirectToAuth: () => {},
+    fetcher: async (_url, init) => { sent.push(init.headers.get('X-QB-Shop-Handle')); return new Response('ok'); },
+  });
+  await client('/api/quantity-breaks/feedback');
+  scope = 'key:b.myshopline.com';
+  await assert.rejects(client('/api/quantity-breaks/feedback', { method: 'POST' }), {code:'SESSION_CONTEXT_CHANGED'});
+  assert.deepEqual(sent, ['a']);
+});

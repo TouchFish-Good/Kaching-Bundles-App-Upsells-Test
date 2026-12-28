@@ -1,8 +1,15 @@
-import { storefrontCopy, type StorefrontTranslations } from './storefront-copy';
+import type { StorefrontCopyKey, StorefrontTranslations } from './storefront-copy';
+import { translationCopy } from './translation-preview';
 import type { StoreLanguages } from './store-languages';
 import { initialTranslationDraft } from './storefront-translation-defaults';
 
-export type TranslationDraft = { saved: StorefrontTranslations; draft: StorefrontTranslations };
+export type TranslationDraft = {
+  saved: StorefrontTranslations;
+  draft: StorefrontTranslations;
+  // Older session caches only contain the default-filled saved/draft pair.
+  stored?: StorefrontTranslations;
+  conflicts: StorefrontCopyKey[];
+};
 export type TranslationDrafts = Record<string, TranslationDraft>;
 
 const storageKey = (shopId: string) => `quantity-breaks:translation-drafts:${shopId}`;
@@ -11,16 +18,45 @@ const languagesStorageKey = (shopId: string) => `quantity-breaks:translation-lan
 
 export function createTranslationDraft(locale: string, saved: StorefrontTranslations): TranslationDraft {
   const initial = initialTranslationDraft(locale, saved);
-  return { saved: initial, draft: { ...initial } };
+  return { saved: initial, draft: { ...initial }, stored: saved, conflicts: [] };
 }
 
-// Only acknowledge fields that have not changed since this request started.
-export function finishTranslationSave(locale: string, submitted: StorefrontTranslations, current: StorefrontTranslations, response: StorefrontTranslations): TranslationDraft {
+export function translationPatch(state: TranslationDraft) {
+  const changes: StorefrontTranslations = {};
+  const expected: StorefrontTranslations = {};
+  for (const { key } of translationCopy) {
+    if (state.draft[key] === state.saved[key]) continue;
+    changes[key] = state.draft[key] ?? '';
+    if (state.stored?.[key] !== undefined) expected[key] = state.stored[key];
+  }
+  return { changes, expected };
+}
+
+export function refreshTranslationDraft(
+  locale: string,
+  previous: TranslationDraft | undefined,
+  response: StorefrontTranslations,
+  rejectedDraft?: StorefrontTranslations,
+): TranslationDraft {
   const next = createTranslationDraft(locale, response);
-  for (const { key } of storefrontCopy) {
-    if (current[key] !== submitted[key]) next.draft[key] = current[key];
+  if (!previous) return next;
+  for (const { key } of translationCopy) {
+    const editedAfterSubmit = rejectedDraft && previous.draft[key] !== rejectedDraft[key];
+    if (!editedAfterSubmit && previous.draft[key] === previous.saved[key]) continue;
+    if (previous.draft[key] === next.saved[key]) continue;
+    next.draft[key] = previous.draft[key];
+    const changed = previous.stored ? previous.stored[key] !== response[key] : previous.saved[key] !== next.saved[key];
+    if (changed || previous.conflicts?.includes(key)) next.conflicts.push(key);
   }
   return next;
+}
+
+// Compare later edits against the values this request actually sent.
+export function finishTranslationSave(locale: string, submitted: TranslationDraft, current: StorefrontTranslations, response: StorefrontTranslations): TranslationDraft {
+  return refreshTranslationDraft(locale, {
+    saved: submitted.draft, draft: current,
+    stored: { ...submitted.stored, ...translationPatch(submitted).changes }, conflicts: [],
+  }, response);
 }
 
 export function restoreTranslationDrafts(shopId: string, storage: Pick<Storage, 'getItem'>): TranslationDrafts {

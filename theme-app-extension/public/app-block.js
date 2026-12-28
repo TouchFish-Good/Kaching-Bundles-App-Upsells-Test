@@ -2,8 +2,8 @@
   'use strict';
 
   // A product template can contain several blocks using the same script.
-  if (scope.QuantityBreaksTheme?.start) {
-    scope.QuantityBreaksTheme.start();
+  if (scope.QuantityBreaksTestTheme?.start) {
+    scope.QuantityBreaksTestTheme.start();
     return;
   }
 
@@ -986,8 +986,13 @@ return exports; })();
     for (const node of root.querySelectorAll('[data-offer-entry]')) entries.push({id:node.dataset.offerEntry,digest:node.dataset.digest,refs:Array.from(node.querySelectorAll('[data-offer-ref]'),r=>({id:r.dataset.offerRef,handle:r.dataset.handle,variantIds:Array.from(r.querySelectorAll('[data-offer-allowed]'),v=>v.dataset.offerAllowed)}))});
     return {currency:root.dataset.currency,locale:root.dataset.locale,country:root.dataset.countryCode || '',products,entries,unpublished};
   }
+  const contextAttributes = [
+    'data-shop', 'data-shop-id', 'data-theme-version', 'data-product-id', 'data-product-handle',
+    'data-product-title', 'data-product-available', 'data-currency', 'data-shop-currency',
+    'data-country-code', 'data-locale', 'data-offer-native',
+  ];
   function offerContext(block) {
-    return JSON.stringify([block.dataset.shop,block.dataset.shopId,block.dataset.productId,block.dataset.currency,block.dataset.shopCurrency,block.dataset.countryCode,normalizeLocale(block.dataset.locale)]);
+    return JSON.stringify(contextAttributes.map(name => block.getAttribute(name)));
   }
   function createOffers(block,campaign,envelope,native,state,doc,copy,currency,shopCurrency,locale,mediaQuery,chooseTier,rerender,inline = false) {
     const container = element(doc,'div','qb-offers');
@@ -1283,6 +1288,7 @@ return exports; })();
   // END GENERATED OFFERS
 
   async function mountBlock(block, fetcher = scope.fetch, lifecycle = {}) {
+    if (!block.matches(blockSelector)) return;
     const hideBlock = () => { if (lifecycle.disposed) return; block.replaceChildren(); block.setAttribute('hidden', ''); };
     if (block.dataset.productAvailable === 'false') { hideBlock(); return; }
     const shop = (block.dataset.shop || '').replace(/\.myshopline\.com$/i, '');
@@ -1294,11 +1300,29 @@ return exports; })();
       if (origin.pathname !== '/' || origin.search || origin.hash) return;
     } catch (_) { return; }
     if ((!/^[a-z0-9][a-z0-9-]{0,127}$/i.test(shop) && !/^\d{1,64}$/.test(shopId)) || !/^[a-z0-9][a-z0-9_-]{0,127}$/i.test(productId)) return;
+    const contextKey = offerContext(block);
     let saved = offerBlockState.get(block);
-    if (!saved) { saved = { catalog:readCatalog(block), collections:readCollections(block), native:readNativeOffers(block), copy:Object.fromEntries(Array.from(block.querySelectorAll('[data-qb-copy]'), node=>[node.dataset.qbCopy,node.textContent?.trim() || ''])), choices:new Map(), context:null, generation:0 }; offerBlockState.set(block,saved); }
-    const contextKey = offerContext(block), generation = ++saved.generation;
-    if (saved.context && saved.context !== contextKey) { saved.choices.clear(); saved.native = null; }
-    saved.context = contextKey;
+    if (saved && saved.context !== contextKey) {
+      saved.generation++;
+      saved.cleanup?.();
+      block.hidden = true;
+      const marker = block.querySelector(':scope > ' + catalogSelector);
+      if (!marker || offerContext(marker) !== contextKey) return;
+      saved = null;
+    }
+    if (!saved || (lifecycle.marker && saved.marker !== lifecycle.marker)) {
+      // An in-flight add settles against this object. Preserve it on same-product
+      // refresh, but re-read every native value and reset variant selections.
+      saved ??= { generation: 0, context: contextKey };
+      Object.assign(saved, {
+        catalog: readCatalog(block), collections: readCollections(block), native: readNativeOffers(block),
+        copy: Object.fromEntries(Array.from(block.querySelectorAll('[data-qb-copy]'), node => [node.dataset.qbCopy, node.textContent?.trim() || ''])),
+        choices: new Map(), selections: [], partialOptions: [], marker: lifecycle.marker,
+      });
+      offerBlockState.set(block, saved);
+    }
+    const generation = ++saved.generation;
+    const current = () => !lifecycle.disposed && saved.generation === generation && block.matches(blockSelector) && offerContext(block) === contextKey;
     const catalog = saved.catalog;
     if (!catalog.variants.length) return;
     const locale = normalizeLocale(block.dataset.locale);
@@ -1330,10 +1354,10 @@ return exports; })();
       let pending = campaignRequests.get(requestKey);
       if (!pending) { pending = (async()=>{const response=await fetcher(url.href,init); return response.ok ? response.json() : null;})(); campaignRequests.set(requestKey,pending); pending.finally(()=>{if(campaignRequests.get(requestKey)===pending)campaignRequests.delete(requestKey);}).catch(()=>{}); }
       envelope = await pending;
-      if (saved.generation !== generation || offerContext(block) !== contextKey || lifecycle.disposed) return;
+      if (!current()) return;
       campaign = envelope?.campaign;
       if (!campaign || !Array.isArray(campaign.tiers) || !campaign.tiers.length) { hideBlock(); return; }
-    } catch (_) { if(saved.generation===generation && offerContext(block)===contextKey)hideBlock(); return; }
+    } catch (_) { if (current()) hideBlock(); return; }
     if (lifecycle.disposed) return;
     saved.cleanup?.();
     const doc = block.ownerDocument;
@@ -1530,7 +1554,7 @@ return exports; })();
       slot.append(row);
     }
     function render() {
-      if(lifecycle.disposed || saved.generation!==generation)return;
+      if (!current()) return;
       const focusedGift=doc.activeElement?.closest?.('[data-tier-gifts]');
       const giftFocus=focusedGift ? {rule:doc.activeElement.closest('[data-offer-rule]')?.dataset.offerRule,slot:doc.activeElement.dataset.offerSlot} : null;
       tierOffers.forEach(view=>view.dispose());tierOffers=[];
@@ -1724,7 +1748,7 @@ return exports; })();
       render();
     };
     button.addEventListener('click', async () => {
-      if (button.disabled || adding || lifecycle.disposed || saved.generation!==generation) return;
+      if (button.disabled || adding || !current() || !block.contains(button) || !block.isConnected) return;
       const pending=saved.transaction;
       if(pending) {
         if(pending.status!=='uncertain' || pending.checking || typeof pending.resolve!=='function')return;
@@ -1768,55 +1792,78 @@ return exports; })();
     render();
   }
 
-  const startedBlocks = new WeakSet();
+  const blockSelector = '[data-qb-test-block]';
+  const catalogSelector = '[data-qb-test-catalog]';
   const blockLifecycles = new WeakMap();
   let observingBlocks = false;
-  const mountOnce = (block) => {
-    if (startedBlocks.has(block)) {
-      const lifecycle = blockLifecycles.get(block);
-      if (!lifecycle?.disposed) return;
-      lifecycle.disposed = false;
-      if (lifecycle.resume) { lifecycle.resume(); return; }
-      if (lifecycle.loading) return;
-      startedBlocks.delete(block);
-    }
-    const lifecycle = { disposed: false, loading: true };
-    blockLifecycles.set(block, lifecycle);
-    startedBlocks.add(block);
-    mountBlock(block, scope.fetch, lifecycle).catch(() => block.setAttribute('hidden', '')).finally(() => { lifecycle.loading = false; });
-  };
-  const unmountBlock = (block) => {
-    if (block.isConnected) return;
-    const lifecycle = blockLifecycles.get(block);
+  const dispose = lifecycle => {
     if (!lifecycle || lifecycle.disposed) return;
     lifecycle.disposed = true;
     lifecycle.cleanup?.();
   };
+  const mountOnce = block => {
+    if (!block.isConnected) return;
+    const previous = blockLifecycles.get(block);
+    const context = offerContext(block);
+    const marker = block.querySelector(':scope > ' + catalogSelector);
+    if (previous?.context === context && (!marker || previous.marker === marker)) {
+      if (!previous.disposed) return;
+      previous.disposed = false;
+      if (previous.resume) { previous.resume(); return; }
+      if (previous.loading) return;
+    }
+    dispose(previous);
+    blockLifecycles.delete(block);
+    block.hidden = true;
+    // The template emits this marker after the last variant. Attribute-only
+    // changes must never relabel a pending request's original native catalog.
+    if (!marker || offerContext(marker) !== context || !block.querySelector('[data-variant-id]')) return;
+    const lifecycle = { context, marker, disposed: false, loading: true };
+    blockLifecycles.set(block, lifecycle);
+    mountBlock(block, scope.fetch, lifecycle).catch(() => {
+      if (!lifecycle.disposed) block.hidden = true;
+    }).finally(() => { lifecycle.loading = false; });
+  };
   const start = () => {
     if (!scope.document) return;
     const mount = () => {
-      scope.document.querySelectorAll('.quantity-breaks-app-block').forEach(mountOnce);
-      // Both theme generations may replace a section without loading the document again.
+      scope.document.querySelectorAll(blockSelector).forEach(mountOnce);
       if (observingBlocks || !scope.MutationObserver || !scope.document.documentElement) return;
       observingBlocks = true;
-      new scope.MutationObserver((records) => {
-        for (const record of records) for (const node of record.removedNodes) {
-          if (node.nodeType !== 1) continue;
-          if (node.matches('.quantity-breaks-app-block')) unmountBlock(node);
-          node.querySelectorAll('.quantity-breaks-app-block').forEach(unmountBlock);
+      new scope.MutationObserver(records => {
+        const changed = new Set();
+        for (const record of records) {
+          if (record.type === 'attributes') {
+            if (record.target.matches(blockSelector)) changed.add(record.target);
+            else if (blockLifecycles.has(record.target)) {
+              dispose(blockLifecycles.get(record.target));
+              blockLifecycles.delete(record.target);
+            }
+            continue;
+          }
+          for (const node of record.removedNodes) {
+            if (node.nodeType !== 1 || node.isConnected) continue;
+            if (node.matches(blockSelector)) dispose(blockLifecycles.get(node));
+            node.querySelectorAll(blockSelector).forEach(block => dispose(blockLifecycles.get(block)));
+          }
+          for (const node of record.addedNodes) {
+            if (node.nodeType !== 1) continue;
+            if (node.matches(blockSelector)) changed.add(node);
+            node.querySelectorAll(blockSelector).forEach(block => changed.add(block));
+            if (node.matches(catalogSelector)) {
+              const block = node.closest(blockSelector);
+              if (block) changed.add(block);
+            }
+          }
         }
-        for (const record of records) for (const node of record.addedNodes) {
-          if (node.nodeType !== 1) continue;
-          if (node.matches('.quantity-breaks-app-block')) mountOnce(node);
-          node.querySelectorAll('.quantity-breaks-app-block').forEach(mountOnce);
-        }
-      }).observe(scope.document.documentElement, { childList: true, subtree: true });
+        changed.forEach(mountOnce);
+      }).observe(scope.document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: [...contextAttributes, 'data-qb-test-block'] });
     };
     if (scope.document.readyState === 'loading') scope.document.addEventListener('DOMContentLoaded', mount, { once: true });
     else mount();
   };
 
-  scope.QuantityBreaksTheme = {
+  scope.QuantityBreaksTestTheme = {
     start,
     resolveVariant,
     visibleSelections,

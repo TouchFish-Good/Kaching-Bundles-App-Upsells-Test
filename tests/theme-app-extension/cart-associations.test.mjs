@@ -5,7 +5,7 @@ import vm from 'node:vm';
 import Handlebars from 'handlebars';
 import {parseHTML,DOMParser} from 'linkedom';
 const source=()=>fs.readFileSync(new URL('../../theme-app-extension/public/cart-associations.js',import.meta.url),'utf8');
-function load(host={}) { vm.runInNewContext(source(),{globalThis:host,URL,URLSearchParams,setTimeout,clearTimeout,AbortController,console}); return host.QuantityBreaksCart; }
+function load(host={}) { vm.runInNewContext(source(),{globalThis:host,URL,URLSearchParams,setTimeout,clearTimeout,AbortController,console}); return host.QuantityBreaksTestCart; }
 function line(role='gift',context='one',id=role,groupId=id,extra={}) {return {id,key:`${id}:${groupId}`,variant_id:id,group_id:groupId,product_id:role==='main'?'source':id,quantity:1,properties:Object.entries({_qb_protocol:'gift-bundles-v1',_qb_campaign:'campaign',_qb_context:context,_qb_source_product:'source',_qb_role:role,...(role==='main'?{}:{_qb_rule:role})}).map(([name,value])=>({name,value,type:'text',roleVisibility:'none'})),...extra};}
 const copy=v=>JSON.parse(JSON.stringify(v));
 test('only orphan gifts and bundles in the same campaign/source/add context are removed',()=>{
@@ -49,7 +49,7 @@ test('failed reads and invalid cart responses do not write',async()=>{
  const h=harness({items:[line()]},{fetcher});await h.api.reconcile();assert.equal(h.calls.some(x=>x.url==='/cart/update'),false);}
 });
 test('repeated script load installs only one fetch wrapper and event controller',async()=>{
- const h=harness({items:[]});const fetch=h.host.fetch;load(h.host);assert.equal(h.host.fetch,fetch);assert.equal(h.host.QuantityBreaksCart,h.api);
+ const h=harness({items:[]});const fetch=h.host.fetch;load(h.host);assert.equal(h.host.fetch,fetch);assert.equal(h.host.QuantityBreaksTestCart,h.api);
  await h.api.reconcile();
 });
 const tick=()=>new Promise(resolve=>setTimeout(resolve,130));
@@ -258,22 +258,22 @@ test('exclusive gift badge overlays the exact gift picture without third party s
  const h=harness({items:[line('main'),line(),line('bundle'),{id:'gift',variant_id:'gift',group_id:'ordinary',quantity:1,properties:[]}]});
  h.host.document.body.innerHTML=cartRow('main:main')+cartRow('gift:gift')+cartRow('bundle:bundle')+cartRow('gift:ordinary');
  await h.api.reconcile();const rows=h.host.document.querySelectorAll('.cart-item');
- const picture=rows[1].querySelector('.cart-item__picture'),slot=picture.querySelector('[data-qb-gift-badge]');
- assert.ok(slot);assert.equal(slot.parentElement,picture);assert.equal(slot.className,'qb-cart-gift-badge');assert.equal(slot.textContent,'Gift');
- const label=slot.querySelector('.qb-cart-gift-badge__text.notranslate');assert.ok(label);
- const icon=label.querySelector('svg.qb-cart-gift-badge__icon');assert.ok(icon);assert.equal(icon.namespaceURI,'http://www.w3.org/2000/svg');assert.equal(icon.getAttribute('viewBox'),'0 0 24 24');assert.equal(icon.getAttribute('aria-hidden'),'true');assert.equal(icon.getAttribute('focusable'),'false');assert.match(icon.querySelector('path').getAttribute('d'),/^M14.5 2C16.433/);
+ const picture=rows[1].querySelector('.cart-item__picture'),slot=picture.querySelector('[data-qb-test-gift-badge]');
+ assert.ok(slot);assert.equal(slot.parentElement,picture);assert.equal(slot.className,'qb-test-cart-gift-badge');assert.equal(slot.textContent,'Gift');
+ const label=slot.querySelector('.qb-test-cart-gift-badge__text.notranslate');assert.ok(label);
+ const icon=label.querySelector('svg.qb-test-cart-gift-badge__icon');assert.ok(icon);assert.equal(icon.namespaceURI,'http://www.w3.org/2000/svg');assert.equal(icon.getAttribute('viewBox'),'0 0 24 24');assert.equal(icon.getAttribute('aria-hidden'),'true');assert.equal(icon.getAttribute('focusable'),'false');assert.match(icon.querySelector('path').getAttribute('d'),/^M14.5 2C16.433/);
  assert.equal(h.host.document.querySelectorAll('.sales-gift-custom-tag, .slot-cart-item-info').length,0);
- const style=h.host.document.querySelector('[data-qb-cart-gift-badge-styles]');assert.ok(style);
+ const style=h.host.document.querySelector('[data-qb-test-cart-gift-badge-styles]');assert.ok(style);
  assert.match(style.textContent,/--qb-cart-gift-badge-background/);assert.doesNotMatch(style.textContent,/--plugin-gift-/);
- assert.equal(h.host.document.querySelectorAll('[data-qb-gift-badge]').length,1);
- await h.api.reconcile();assert.equal(h.host.document.querySelectorAll('[data-qb-gift-badge]').length,1);assert.equal(h.host.document.querySelectorAll('[data-qb-cart-gift-badge-styles]').length,1);
+ assert.equal(h.host.document.querySelectorAll('[data-qb-test-gift-badge]').length,1);
+ await h.api.reconcile();assert.equal(h.host.document.querySelectorAll('[data-qb-test-gift-badge]').length,1);assert.equal(h.host.document.querySelectorAll('[data-qb-test-cart-gift-badge-styles]').length,1);
 });
 test('cart rerender restores the gift badge without additional cart reads',async()=>{
  const {document,window}=parseHTML('<html><body></body></html>');let reads=0;
  const host={document,MutationObserver:window.MutationObserver,location:{href:'https://shop.test/cart',origin:'https://shop.test',reload(){}},fetch:async()=>{reads++;return {ok:true,json:async()=>({items:[line('main'),line()]})};}};
  const api=load(host);document.body.innerHTML=cartRow('gift:gift');await api.reconcile();await tick();const before=reads;
  document.body.innerHTML=cartRow('gift:gift');await tick();
- assert.equal(document.querySelectorAll('.qb-cart-gift-badge').length,1);assert.equal(reads,before);
+ assert.equal(document.querySelectorAll('.qb-test-cart-gift-badge').length,1);assert.equal(reads,before);
 });
 test('reused cart row drops only our stale gift badge and preserves native plugin content',async()=>{
  const h=harness({items:[line('main'),line()]});h.host.document.body.innerHTML=cartRow('gift:gift');
@@ -286,7 +286,7 @@ test('reused cart row drops only our stale gift badge and preserves native plugi
 test('missing picture or ambiguous gift identity does not inject a misplaced badge',async()=>{
  const h=harness({items:[line('main'),line(),line('gift','other')]});
  h.host.document.body.innerHTML=cartRow('gift:gift')+cartRow('gift:other',false)+cartRow('unknown:unknown');
- await h.api.reconcile();assert.equal(h.host.document.querySelectorAll('[data-qb-gift-badge]').length,0);
+ await h.api.reconcile();assert.equal(h.host.document.querySelectorAll('[data-qb-test-gift-badge]').length,0);
 });
 
 const quantityRow=(key)=>cartRow(key).replace('</div></div>', '</div><button name="minus">−</button><input type="number" name="quantity" value="2" max="99"><button name="plus">+</button><button name="remove">Remove</button></div>');
@@ -328,9 +328,9 @@ test('real SHOPLINE item.key matches drawer rows independently of numeric group_
  const h=harness({items:[line('main','one','main','0',{key:'main:main-hash'}),line('gift','one','gift','38',{key:'gift:gift-hash'}),line('bundle','one','gift','39',{key:'gift:bundle-hash'}),{id:'gift',variant_id:'gift',group_id:'25',key:'gift:ordinary-hash',quantity:1,properties:[]}]});
  h.host.document.body.innerHTML=quantityRow('gift:gift-hash')+quantityRow('gift:bundle-hash')+quantityRow('gift:ordinary-hash');
  await h.api.reconcile();const rows=h.host.document.querySelectorAll('.cart-item');
- assert.equal(rows[0].querySelector('[data-qb-gift-badge]')?.textContent,'Gift');
+ assert.equal(rows[0].querySelector('[data-qb-test-gift-badge]')?.textContent,'Gift');
  assert.equal(rows[0].querySelector('[name=plus]').hasAttribute('disabled'),true);assert.equal(rows[0].querySelector('input').getAttribute('max'),'1');
- for(const row of [...rows].slice(1)){assert.equal(row.querySelector('[data-qb-gift-badge]'),null);assert.equal(row.querySelector('[name=plus]').hasAttribute('disabled'),false);}
+ for(const row of [...rows].slice(1)){assert.equal(row.querySelector('[data-qb-test-gift-badge]'),null);assert.equal(row.querySelector('[name=plus]').hasAttribute('disabled'),false);}
  const before=h.calls.length;const pending=h.host.fetch('/ajax/openapi/cart/change',{method:'POST',body:JSON.stringify({id:'main:main-hash',quantity:0})});
  assert.equal(h.calls.slice(before).filter(c=>c.url==='/cart/update').length,2);await pending;await tick();
 });
@@ -338,16 +338,16 @@ test('real SHOPLINE item.key matches drawer rows independently of numeric group_
 test('missing or invalid real key never guesses a gift row from group_id',async()=>{
  for(const key of [undefined,'different:hash','gift:']){
   const h=harness({items:[line('main'),line('gift','one','gift','gift',{key})]});h.host.document.body.innerHTML=quantityRow('gift:gift');await h.api.reconcile();
-  assert.equal(h.host.document.querySelector('[data-qb-gift-badge]'),null);assert.equal(h.host.document.querySelector('[name=plus]').hasAttribute('disabled'),false);
+  assert.equal(h.host.document.querySelector('[data-qb-test-gift-badge]'),null);assert.equal(h.host.document.querySelector('[name=plus]').hasAttribute('disabled'),false);
  }
 });
 
 test('third party gift tags coexist and our picture anchor is cleaned on row reuse',async()=>{
  const h=harness({items:[line('main'),line()]});h.host.document.body.innerHTML=cartRow('gift:gift');const row=h.host.document.querySelector('.cart-item');
  row.insertAdjacentHTML('beforeend','<div class="slot-cart-item-info"><span class="sales-gift-custom-tag">Other plugin</span></div>');
- await h.api.reconcile();assert.equal(row.querySelectorAll('[data-qb-gift-badge]').length,1);assert.equal(row.querySelector('.sales-gift-custom-tag').textContent,'Other plugin');
- const picture=row.querySelector('.cart-item__picture');assert.equal(picture.classList.contains('qb-cart-gift-badge-anchor'),true);
- row.setAttribute('data-key','ordinary:ordinary');await h.api.reconcile();assert.equal(row.querySelector('[data-qb-gift-badge]'),null);assert.equal(picture.classList.contains('qb-cart-gift-badge-anchor'),false);assert.equal(row.querySelector('.sales-gift-custom-tag').textContent,'Other plugin');
+ await h.api.reconcile();assert.equal(row.querySelectorAll('[data-qb-test-gift-badge]').length,1);assert.equal(row.querySelector('.sales-gift-custom-tag').textContent,'Other plugin');
+ const picture=row.querySelector('.cart-item__picture');assert.equal(picture.classList.contains('qb-test-cart-gift-badge-anchor'),true);
+ row.setAttribute('data-key','ordinary:ordinary');await h.api.reconcile();assert.equal(row.querySelector('[data-qb-test-gift-badge]'),null);assert.equal(picture.classList.contains('qb-test-cart-gift-badge-anchor'),false);assert.equal(row.querySelector('.sales-gift-custom-tag').textContent,'Other plugin');
 });
 
 test('both app embed schemas expose gift badge switch, corners, gradient, color and size ranges',()=>{
@@ -358,24 +358,24 @@ test('both app embed schemas expose gift badge switch, corners, gradient, color 
   if(folder==='blocks')assert.deepEqual(settings.gift_badge_position.options.map(o=>o.value),['top-left','bottom-left','top-right','bottom-right','product-info']);else for(const kind of ['gift','bundle','multi']){assert.equal(settings[kind+'_badge_position'],undefined);assert.ok(!template.includes('data-position='));}
   assert.equal(settings.gift_badge_background.type,folder==='blocks'?'color_background':'color');assert.equal(settings.gift_badge_background.default,folder==='blocks'?'linear-gradient(134deg, #E91E63 0%, #FF6584 100%)':'#E91E63');assert.equal(settings.gift_badge_color.type,'color');assert.equal(settings.gift_badge_color.default,'#ffffff');
   for(const id of ['gift_badge_font_size','gift_badge_icon_size'])assert.equal(settings[id].type,'range');
-  assert.match(template,/data-qb-gift-badge-config/);
+  assert.match(template,/data-qb-test-gift-badge-config/);
  }
 });
 test('embed controls update corners, colors, sizes and hide badges without unlocking gift quantities',async()=>{
  const {document,window}=parseHTML('<html><body></body></html>');let reads=0;
  const host={document,MutationObserver:window.MutationObserver,Event:window.Event,location:{href:'https://shop.test/cart',origin:'https://shop.test',reload(){}},fetch:async()=>{reads++;return {ok:true,json:async()=>({items:[line('main'),line()]})};}};
- const api=load(host);document.body.innerHTML='<div hidden data-qb-gift-badge-config data-enabled="true" data-position="bottom-right" data-font-size="16" data-icon-size="20" style="--qb-cart-gift-badge-background:linear-gradient(90deg, red, blue);--qb-cart-gift-badge-color:#ffffff"></div>'+quantityRow('gift:gift');await api.reconcile();await tick();const before=reads;
- let badge=document.querySelector('[data-qb-gift-badge]');assert.equal(badge.style.bottom,'0');assert.equal(badge.style.right,'0');assert.equal(badge.style.top,'auto');assert.equal(badge.style.getPropertyValue('--qb-cart-gift-badge-font-size'),'16px');assert.equal(badge.style.getPropertyValue('--qb-cart-gift-badge-icon-size'),'20px');assert.equal(badge.style.getPropertyValue('--qb-cart-gift-badge-color'),'#ffffff');assert.match(badge.style.getPropertyValue('--qb-cart-gift-badge-background'),/linear-gradient/);
- const config=document.querySelector('[data-qb-gift-badge-config]');
- for(const position of ['top-left','top-right','bottom-left','bottom-right']){config.setAttribute('data-position',position);await tick();badge=document.querySelector('[data-qb-gift-badge]');assert.equal(badge.style[position.startsWith('top')?'top':'bottom'],'0');assert.equal(badge.style[position.endsWith('left')?'left':'right'],'0');}
- config.setAttribute('data-enabled','false');await tick();assert.equal(document.querySelector('[data-qb-gift-badge]'),null);assert.equal(document.querySelector('[name=plus]').hasAttribute('disabled'),true);
- config.setAttribute('data-enabled','true');await tick();assert.equal(document.querySelectorAll('[data-qb-gift-badge]').length,1);assert.equal(reads,before);
- config.remove();await tick();badge=document.querySelector('[data-qb-gift-badge]');assert.equal(badge.style.top,'0');assert.equal(badge.style.left,'0');assert.equal(badge.style.getPropertyValue('--qb-cart-gift-badge-color') || '','');
+ const api=load(host);document.body.innerHTML='<div hidden data-qb-test-gift-badge-config data-enabled="true" data-position="bottom-right" data-font-size="16" data-icon-size="20" style="--qb-cart-gift-badge-background:linear-gradient(90deg, red, blue);--qb-cart-gift-badge-color:#ffffff"></div>'+quantityRow('gift:gift');await api.reconcile();await tick();const before=reads;
+ let badge=document.querySelector('[data-qb-test-gift-badge]');assert.equal(badge.style.bottom,'0');assert.equal(badge.style.right,'0');assert.equal(badge.style.top,'auto');assert.equal(badge.style.getPropertyValue('--qb-cart-gift-badge-font-size'),'16px');assert.equal(badge.style.getPropertyValue('--qb-cart-gift-badge-icon-size'),'20px');assert.equal(badge.style.getPropertyValue('--qb-cart-gift-badge-color'),'#ffffff');assert.match(badge.style.getPropertyValue('--qb-cart-gift-badge-background'),/linear-gradient/);
+ const config=document.querySelector('[data-qb-test-gift-badge-config]');
+ for(const position of ['top-left','top-right','bottom-left','bottom-right']){config.setAttribute('data-position',position);await tick();badge=document.querySelector('[data-qb-test-gift-badge]');assert.equal(badge.style[position.startsWith('top')?'top':'bottom'],'0');assert.equal(badge.style[position.endsWith('left')?'left':'right'],'0');}
+ config.setAttribute('data-enabled','false');await tick();assert.equal(document.querySelector('[data-qb-test-gift-badge]'),null);assert.equal(document.querySelector('[name=plus]').hasAttribute('disabled'),true);
+ config.setAttribute('data-enabled','true');await tick();assert.equal(document.querySelectorAll('[data-qb-test-gift-badge]').length,1);assert.equal(reads,before);
+ config.remove();await tick();badge=document.querySelector('[data-qb-test-gift-badge]');assert.equal(badge.style.top,'0');assert.equal(badge.style.left,'0');assert.equal(badge.style.getPropertyValue('--qb-cart-gift-badge-color') || '','');
 });
 
 test('badge controls clamp size inputs and use safe corner defaults',async()=>{
- const h=harness({items:[line('main'),line()]});h.host.document.body.innerHTML='<div hidden data-qb-gift-badge-config data-position="invalid" data-font-size="1000" data-icon-size="NaN"></div>'+quantityRow('gift:gift');await h.api.reconcile();
- const badge=h.host.document.querySelector('[data-qb-gift-badge]');assert.equal(badge.style.top,'0');assert.equal(badge.style.left,'0');assert.equal(badge.style.getPropertyValue('--qb-cart-gift-badge-font-size'),'20px');assert.equal(badge.style.getPropertyValue('--qb-cart-gift-badge-icon-size'),'14px');
+ const h=harness({items:[line('main'),line()]});h.host.document.body.innerHTML='<div hidden data-qb-test-gift-badge-config data-position="invalid" data-font-size="1000" data-icon-size="NaN"></div>'+quantityRow('gift:gift');await h.api.reconcile();
+ const badge=h.host.document.querySelector('[data-qb-test-gift-badge]');assert.equal(badge.style.top,'0');assert.equal(badge.style.left,'0');assert.equal(badge.style.getPropertyValue('--qb-cart-gift-badge-font-size'),'20px');assert.equal(badge.style.getPropertyValue('--qb-cart-gift-badge-icon-size'),'14px');
  assert.equal(badge.style.getPropertyValue('--qb-cart-gift-badge-background'),'transparent');
 });
 
@@ -383,17 +383,17 @@ test('badge controls clamp size inputs and use safe corner defaults',async()=>{
 test('gift badge independently toggles localized text and icon without unlocking quantities or reading cart again',async()=>{
  const {document,window}=parseHTML('<html><body></body></html>');let reads=0;
  const host={document,MutationObserver:window.MutationObserver,Event:window.Event,location:{href:'https://shop.test/cart',origin:'https://shop.test',reload(){}},fetch:async()=>{reads++;return {ok:true,json:async()=>({items:[line('main'),line()]})};}};
- const api=load(host);document.body.innerHTML='<div hidden data-qb-gift-badge-config data-label="赠品" data-show-text="true" data-show-icon="true"></div>'+quantityRow('gift:gift');await api.reconcile();await tick();const initialReads=reads;
- const config=document.querySelector('[data-qb-gift-badge-config]');
+ const api=load(host);document.body.innerHTML='<div hidden data-qb-test-gift-badge-config data-label="赠品" data-show-text="true" data-show-icon="true"></div>'+quantityRow('gift:gift');await api.reconcile();await tick();const initialReads=reads;
+ const config=document.querySelector('[data-qb-test-gift-badge-config]');
  for(const [showText,showIcon] of [[true,true],[false,true],[true,false],[false,false],[true,true]]){
   config.setAttribute('data-show-text',String(showText));config.setAttribute('data-show-icon',String(showIcon));await tick();
-  const badge=document.querySelector('[data-qb-gift-badge]');
+  const badge=document.querySelector('[data-qb-test-gift-badge]');
   assert.equal(!!badge,showText||showIcon);
-  if(badge){assert.equal(badge.querySelector('.qb-cart-gift-badge__label').hidden,!showText);assert.equal(badge.querySelector('svg').hasAttribute('hidden'),!showIcon);assert.equal(badge.getAttribute('aria-label'),'赠品');}
+  if(badge){assert.equal(badge.querySelector('.qb-test-cart-gift-badge__label').hidden,!showText);assert.equal(badge.querySelector('svg').hasAttribute('hidden'),!showIcon);assert.equal(badge.getAttribute('aria-label'),'赠品');}
   assert.equal(document.querySelector('[name=plus]').hasAttribute('disabled'),true);
  }
  config.setAttribute('data-label','<img src=x onerror=alert(1)>');await tick();
- assert.equal(document.querySelector('.qb-cart-gift-badge__label').textContent,'<img src=x onerror=alert(1)>');assert.equal(document.querySelector('.qb-cart-gift-badge img'),null);
+ assert.equal(document.querySelector('.qb-test-cart-gift-badge__label').textContent,'<img src=x onerror=alert(1)>');assert.equal(document.querySelector('.qb-test-cart-gift-badge img'),null);
  assert.equal(reads,initialReads);
 });
 
@@ -408,35 +408,35 @@ test('every existing storefront locale renders a gift badge through the OS2.1 em
   const settings=Object.fromEntries(schema.settings.map(s=>[s.id,s.default]));
   assert.equal(settings.gift_badge_show_text,true);assert.equal(settings.gift_badge_show_icon,true);
   const h=harness({items:[line('main'),line()]});h.host.document.body.innerHTML=hb.compile(template.split('<script')[0])({block:{settings}})+'<div class="cart-item" data-key="gift:gift"><div class="cart-item__details"></div></div>';await h.api.reconcile();
-  assert.equal(h.host.document.querySelector('.qb-cart-gift-badge__label').textContent,label,locale);
+  assert.equal(h.host.document.querySelector('.qb-test-cart-gift-badge__label').textContent,label,locale);
   if(locale==='zh-hans-cn')assert.equal(label,'赠品');if(locale==='zh-hant-tw')assert.equal(label,'贈品');if(locale==='en')assert.equal(label,'Gift');
  }
 });
 
 test('missing badge copy falls back to Gift while translated copy updates after embed replacement',async()=>{
- const h=harness({items:[line('main'),line()]});h.host.document.body.innerHTML='<div hidden data-qb-gift-badge-config data-label="app_block.widget.cart_gift_badge"></div>'+quantityRow('gift:gift');await h.api.reconcile();
- assert.equal(h.host.document.querySelector('.qb-cart-gift-badge__label').textContent,'Gift');
- h.host.document.querySelector('[data-qb-gift-badge-config]').setAttribute('data-label','贈品');await h.api.reconcile();
- assert.equal(h.host.document.querySelector('.qb-cart-gift-badge__label').textContent,'贈品');
+ const h=harness({items:[line('main'),line()]});h.host.document.body.innerHTML='<div hidden data-qb-test-gift-badge-config data-label="app_block.widget.cart_gift_badge"></div>'+quantityRow('gift:gift');await h.api.reconcile();
+ assert.equal(h.host.document.querySelector('.qb-test-cart-gift-badge__label').textContent,'Gift');
+ h.host.document.querySelector('[data-qb-test-gift-badge-config]').setAttribute('data-label','贈品');await h.api.reconcile();
+ assert.equal(h.host.document.querySelector('.qb-test-cart-gift-badge__label').textContent,'贈品');
 });
 
 test('product-only runtime uses localized product copy when global embed is absent',async()=>{
- const h=harness({items:[line('main'),line()]});h.host.document.body.innerHTML='<span hidden data-qb-copy="widget.cart_gift_badge">赠品</span>'+quantityRow('gift:gift');await h.api.reconcile();
- assert.equal(h.host.document.querySelector('.qb-cart-gift-badge__label')?.textContent,'赠品');
+ const h=harness({items:[line('main'),line()]});h.host.document.body.innerHTML='<div data-qb-test-block><span hidden data-qb-copy="widget.cart_gift_badge">赠品</span></div>'+quantityRow('gift:gift');await h.api.reconcile();
+ assert.equal(h.host.document.querySelector('.qb-test-cart-gift-badge__label')?.textContent,'赠品');
 });
 
 test('bundle and main badges use separate icons, translations, controls and zero corner offsets',async()=>{
  const h=harness({items:[line('main','one','main','main',{line_level_discount_allocations:[allocation()]}),line(),line('bundle'),{...line('main','one','plain','plain'),properties:[]}]});h.host.Shopline={handle:'shop'};
- h.host.document.body.innerHTML='<div hidden data-qb-gift-badge-config data-radius="12"></div><div hidden data-qb-bundle-badge-config data-label="捆绑商品" data-radius="8" data-position="bottom-right"></div><div hidden data-qb-multi-badge-config data-label="多件商品" data-radius="0"></div>'+quantityRow('main:main')+quantityRow('gift:gift')+quantityRow('bundle:bundle')+quantityRow('plain:plain');
+ h.host.document.body.innerHTML='<div hidden data-qb-test-gift-badge-config data-radius="12"></div><div hidden data-qb-test-bundle-badge-config data-label="捆绑商品" data-radius="8" data-position="bottom-right"></div><div hidden data-qb-test-multi-badge-config data-label="多件商品" data-radius="0"></div>'+quantityRow('main:main')+quantityRow('gift:gift')+quantityRow('bundle:bundle')+quantityRow('plain:plain');
  await h.api.reconcile();
- const bundle=h.host.document.querySelector('[data-qb-bundle-badge]'),main=h.host.document.querySelector('[data-qb-multi-badge]');assert.ok(bundle);assert.ok(main);
+ const bundle=h.host.document.querySelector('[data-qb-test-bundle-badge]'),main=h.host.document.querySelector('[data-qb-test-multi-badge]');assert.ok(bundle);assert.ok(main);
  assert.equal(bundle.textContent,'捆绑商品');assert.equal(main.textContent,'多件商品');assert.equal(bundle.style.bottom,'0');assert.equal(bundle.style.right,'0');
- assert.equal(bundle.style.getPropertyValue('--qb-cart-bundle-badge-radius'),'8px');assert.equal(main.style.getPropertyValue('--qb-cart-multi-badge-radius'),'0px');assert.equal(h.host.document.querySelector('[data-qb-gift-badge]').style.getPropertyValue('--qb-cart-gift-badge-radius'),'12px');
+ assert.equal(bundle.style.getPropertyValue('--qb-cart-bundle-badge-radius'),'8px');assert.equal(main.style.getPropertyValue('--qb-cart-multi-badge-radius'),'0px');assert.equal(h.host.document.querySelector('[data-qb-test-gift-badge]').style.getPropertyValue('--qb-cart-gift-badge-radius'),'12px');
  assert.equal(bundle.querySelector('svg').getAttribute('viewBox'),'0 0 32 32');assert.equal(bundle.querySelector('svg').getAttribute('fill'),'none');assert.equal(bundle.querySelector('svg').getAttribute('stroke-width'),'1.8');assert.equal(bundle.querySelectorAll('path').length,2);
  assert.equal(main.querySelector('svg').getAttribute('viewBox'),'0 0 24 24');assert.equal(main.querySelector('svg').getAttribute('stroke-width'),'1.6');assert.equal(main.querySelectorAll('path').length,3);
- assert.equal(h.host.document.querySelector('[data-key="plain:plain"] [data-qb-multi-badge]'),null);
+ assert.equal(h.host.document.querySelector('[data-key="plain:plain"] [data-qb-test-multi-badge]'),null);
  assert.equal(h.host.document.querySelector('[data-key="main:main"] [name=plus]').hasAttribute('disabled'),false);assert.equal(h.host.document.querySelector('[data-key="bundle:bundle"] [name=plus]').hasAttribute('disabled'),false);
- h.host.document.querySelector('[data-qb-bundle-badge-config]').setAttribute('data-enabled','false');await h.api.reconcile();assert.equal(h.host.document.querySelector('[data-qb-bundle-badge]'),null);assert.ok(h.host.document.querySelector('[data-qb-multi-badge]'));assert.ok(h.host.document.querySelector('[data-qb-gift-badge]'));
+ h.host.document.querySelector('[data-qb-test-bundle-badge-config]').setAttribute('data-enabled','false');await h.api.reconcile();assert.equal(h.host.document.querySelector('[data-qb-test-bundle-badge]'),null);assert.ok(h.host.document.querySelector('[data-qb-test-multi-badge]'));assert.ok(h.host.document.querySelector('[data-qb-test-gift-badge]'));
 });
 
 test('all badge types have independent radius controls and complete localized embed labels',()=>{
@@ -455,26 +455,26 @@ test('all badge types have independent radius controls and complete localized em
 
 test('pure multi badge marker never becomes an accessory and does not block orphan cleanup',async()=>{
  const marked={id:'multi',variant_id:'multi',key:'multi:hash',product_id:'source',group_id:'0',quantity:2,properties:[{name:'_quantity_breaks_badge',value:JSON.stringify({version:1,campaignId:'campaign',productId:'source'}),type:'text',roleVisibility:'none'}]};
- const h=harness({items:[marked,line('gift')]});h.host.document.body.innerHTML=cartRow('multi:hash');await h.api.reconcile();assert.equal(h.host.document.querySelector('[data-qb-multi-badge]')??null,null);assert.equal(h.calls.filter(c=>c.url==='/cart/update').length,1);
+ const h=harness({items:[marked,line('gift')]});h.host.document.body.innerHTML=cartRow('multi:hash');await h.api.reconcile();assert.equal(h.host.document.querySelector('[data-qb-test-multi-badge]')??null,null);assert.equal(h.calls.filter(c=>c.url==='/cart/update').length,1);
  for(const extra of [{product_id:'other'},{properties:[...marked.properties,...marked.properties]},{properties:[{name:'_quantity_breaks_badge',value:'invalid'}]}]){
-  const b=harness({items:[{...marked,...extra}]});b.host.document.body.innerHTML=cartRow('multi:hash');await b.api.reconcile();assert.equal(b.host.document.querySelector('[data-qb-multi-badge]'),null);
+  const b=harness({items:[{...marked,...extra}]});b.host.document.body.innerHTML=cartRow('multi:hash');await b.api.reconcile();assert.equal(b.host.document.querySelector('[data-qb-test-multi-badge]'),null);
  }
 });
 
 test('bundle and multi controls update independently on redraw without duplicate badges or cart reads',async()=>{
  const {document,window}=parseHTML('<html><body></body></html>');let reads=0;
  const host={document,Shopline:{handle:'shop'},MutationObserver:window.MutationObserver,location:{href:'https://shop.test/cart',origin:'https://shop.test',reload(){}},fetch:async(url)=>{reads++;return {ok:true,json:async()=>String(url).includes('/cart-badges')?{version:1,discountIds:['owned']}:{items:[line('main','one','main','main',{line_level_discount_allocations:[allocation()]}),line('bundle')]}};}};
- const api=load(host);document.body.innerHTML='<div hidden data-qb-bundle-badge-config></div><div hidden data-qb-multi-badge-config></div>'+quantityRow('main:main')+quantityRow('bundle:bundle');await api.reconcile();await tick();const before=reads;
+ const api=load(host);document.body.innerHTML='<div hidden data-qb-test-bundle-badge-config></div><div hidden data-qb-test-multi-badge-config></div>'+quantityRow('main:main')+quantityRow('bundle:bundle');await api.reconcile();await tick();const before=reads;
  for(const kind of ['bundle','multi']){
-  const config=document.querySelector(`[data-qb-${kind}-badge-config]`);
+  const config=document.querySelector(`[data-qb-test-${kind}-badge-config]`);
   for(const [showText,showIcon] of [[false,true],[true,false],[false,false],[true,true]]){
    config.setAttribute('data-show-text',String(showText));config.setAttribute('data-show-icon',String(showIcon));config.setAttribute('data-radius',kind==='bundle'?'999':'-1');await tick();
-   const badge=document.querySelector(`[data-qb-${kind}-badge]`);assert.equal(!!badge,showText||showIcon);
-   if(badge){assert.equal(badge.querySelector(`.qb-cart-${kind}-badge__label`).hidden,!showText);assert.equal(badge.querySelector('svg').hasAttribute('hidden'),!showIcon);assert.equal(badge.style.getPropertyValue(`--qb-cart-${kind}-badge-radius`),kind==='bundle'?'24px':'0px');}
+   const badge=document.querySelector(`[data-qb-test-${kind}-badge]`);assert.equal(!!badge,showText||showIcon);
+   if(badge){assert.equal(badge.querySelector(`.qb-test-cart-${kind}-badge__label`).hidden,!showText);assert.equal(badge.querySelector('svg').hasAttribute('hidden'),!showIcon);assert.equal(badge.style.getPropertyValue(`--qb-cart-${kind}-badge-radius`),kind==='bundle'?'24px':'0px');}
   }
  }
  document.querySelector('[data-key="bundle:bundle"]').outerHTML=quantityRow('bundle:bundle');await tick();
- assert.equal(document.querySelectorAll('[data-qb-bundle-badge]').length,1);assert.equal(document.querySelectorAll('[data-qb-multi-badge]').length,1);assert.equal(reads,before);
+ assert.equal(document.querySelectorAll('[data-qb-test-bundle-badge]').length,1);assert.equal(document.querySelectorAll('[data-qb-test-multi-badge]').length,1);assert.equal(reads,before);
 });
 
 const allocation=(id='owned',amount=1)=>({amount,discount_application:{activity_seq:id,promotion_seq:id,title:'Same editable title',status:'enable'}});
@@ -483,14 +483,14 @@ test('actual owned discount badges ordinary and component adds, but never unrela
  const h=harness({items:[ordinary,line('main','one','main','main',{line_level_discount_allocations:[allocation()]}),line('bundle','one','bundle','bundle',{line_level_discount_allocations:[allocation()]}),line('gift','one','gift','gift',{line_level_discount_allocations:[allocation()]})]});
  h.host.Shopline={handle:'shop'};
  h.host.document.body.innerHTML=quantityRow('ordinary:hash')+quantityRow('main:main')+quantityRow('bundle:bundle')+quantityRow('gift:gift');
- await h.api.reconcile();assert.equal(h.host.document.querySelectorAll('[data-qb-multi-badge]').length,2);assert.ok(h.host.document.querySelector('[data-qb-bundle-badge]'));assert.ok(h.host.document.querySelector('[data-qb-gift-badge]'));
- for(const allocations of [null,[],[allocation('other')],[allocation('owned',0)],[allocation('owned',-1)]]){h.cart={items:[{...ordinary,line_level_discount_allocations:allocations}]};await h.api.reconcile();assert.equal(h.host.document.querySelectorAll('[data-qb-multi-badge]').length,0);}
- h.cart={items:[ordinary]};await h.api.reconcile();assert.equal(h.host.document.querySelectorAll('[data-qb-multi-badge]').length,1);
+ await h.api.reconcile();assert.equal(h.host.document.querySelectorAll('[data-qb-test-multi-badge]').length,2);assert.ok(h.host.document.querySelector('[data-qb-test-bundle-badge]'));assert.ok(h.host.document.querySelector('[data-qb-test-gift-badge]'));
+ for(const allocations of [null,[],[allocation('other')],[allocation('owned',0)],[allocation('owned',-1)]]){h.cart={items:[{...ordinary,line_level_discount_allocations:allocations}]};await h.api.reconcile();assert.equal(h.host.document.querySelectorAll('[data-qb-test-multi-badge]').length,0);}
+ h.cart={items:[ordinary]};await h.api.reconcile();assert.equal(h.host.document.querySelectorAll('[data-qb-test-multi-badge]').length,1);
 });
 
 test('unavailable, malformed or revoked discount identity responses cannot preserve a stale multi badge',async()=>{
  const item={id:'ordinary',variant_id:'ordinary',key:'ordinary:hash',quantity:2,properties:[],line_level_discount_allocations:[allocation()]};
- for(const options of [{badgeFailure:true},{badgePayload:{version:1,discountIds:[]}},{badgePayload:{discountIds:['owned']}},{badgePayload:{version:1,discountIds:[123]}}]){const h=harness({items:[item]},options);h.host.Shopline={handle:'shop'};h.host.document.body.innerHTML=quantityRow('ordinary:hash');await h.api.reconcile();assert.equal(h.host.document.querySelector('[data-qb-multi-badge]'),null);}
+ for(const options of [{badgeFailure:true},{badgePayload:{version:1,discountIds:[]}},{badgePayload:{discountIds:['owned']}},{badgePayload:{version:1,discountIds:[123]}}]){const h=harness({items:[item]},options);h.host.Shopline={handle:'shop'};h.host.document.body.innerHTML=quantityRow('ordinary:hash');await h.api.reconcile();assert.equal(h.host.document.querySelector('[data-qb-test-multi-badge]'),null);}
 });
 
 function sourceLine(extra={}) {return {...line('main','ctx','sku','group'),properties:[...line('main','ctx','sku','group').properties,{name:'Discount Source',value:'Sale',type:'link',urls:['https://shop.myshopline.com/admin/apps/duojianzhekou-ceshihuanjing?path=%2Fquantity-breaks%2Fcampaigns%2Fcampaign%2Fedit'],roleVisibility:'merchant'},{name:'Size',value:'XL',type:'text',roleVisibility:'all'}],line_level_discount_allocations:[allocation('owned',13.2),allocation('unrelated',100)],...extra};}
@@ -524,16 +524,16 @@ test('real OS2.1 cart details append gift bundle and multi badges as the last ch
  const id='18077565423296336395943770',key=id+':1d7080272ba7439eb08e459813904fba';
  for(const role of ['gift','bundle','main']){
   const item=line(role,'one',id,'numeric-group',{key,...(role==='main'?{line_level_discount_allocations:[allocation()]}:{})});
-  const h=harness({items:role==='main'?[item]:[line('main'),item]});h.host.Shopline={handle:'shop'};h.host.document.body.innerHTML='<div hidden data-qb-cart-shop-id="123"></div>'+html;
-  await h.api.reconcile();const kind=role==='main'?'multi':role,badge=h.host.document.querySelector(`[data-qb-${kind}-badge]`);
-  assert.ok(badge,role+' should render on the supplied OS2.1 row');assert.equal(badge.parentElement.classList.contains('cart-item__details'),true);assert.equal(badge.parentElement.lastElementChild,badge);assert.equal(h.host.document.querySelector('.cart-item__media [data-qb-'+kind+'-badge]'),null);assert.equal(badge.classList.contains('qb-cart-'+kind+'-badge--details'),true);assert.equal(h.host.document.querySelectorAll('[data-qb-'+kind+'-badge]').length,1);assert.ok(!badge.style.top);assert.ok(!badge.style.left);
+  const h=harness({items:role==='main'?[item]:[line('main'),item]});h.host.Shopline={handle:'shop'};h.host.document.body.innerHTML='<div hidden data-qb-test-cart-shop-id="123"></div>'+html;
+  await h.api.reconcile();const kind=role==='main'?'multi':role,badge=h.host.document.querySelector(`[data-qb-test-${kind}-badge]`);
+  assert.ok(badge,role+' should render on the supplied OS2.1 row');assert.equal(badge.parentElement.classList.contains('cart-item__details'),true);assert.equal(badge.parentElement.lastElementChild,badge);assert.equal(h.host.document.querySelector('.cart-item__media [data-qb-test-'+kind+'-badge]'),null);assert.equal(badge.classList.contains('qb-test-cart-'+kind+'-badge--details'),true);assert.equal(h.host.document.querySelectorAll('[data-qb-test-'+kind+'-badge]').length,1);assert.ok(!badge.style.top);assert.ok(!badge.style.left);
   badge.parentElement.insertAdjacentHTML('beforeend','<span class="native-note">Native note</span>');await h.api.reconcile();assert.equal(badge.parentElement.lastElementChild,badge);
   assert.equal(h.host.document.querySelector('button[name=plus]').hasAttribute('disabled'),role==='gift');
-  h.host.document.body.innerHTML='<div hidden data-qb-cart-shop-id="123"></div>'+html;await h.api.reconcile();assert.equal(h.host.document.querySelectorAll('[data-qb-'+kind+'-badge]').length,1);
+  h.host.document.body.innerHTML='<div hidden data-qb-test-cart-shop-id="123"></div>'+html;await h.api.reconcile();assert.equal(h.host.document.querySelectorAll('[data-qb-test-'+kind+'-badge]').length,1);
  }
 });
 
-function os21Drawer(h){h.host.DOMParser=DOMParser;h.host.document.body.innerHTML='<div hidden data-qb-cart-shop-id="123"></div><cart-drawer class="active"><div id="CartDrawer"><div class="cart-drawer__body"><span>stale gift</span></div></div><div id="overlay">keep overlay</div></cart-drawer><cart-drawer-items></cart-drawer-items><div id="cart-icon-bubble"><span id="cart-icon-bubble-wrapper">1</span></div>';h.host.document.querySelector('cart-drawer-items').currentItemCount=9;h.host.document.querySelector('cart-drawer-items').getSectionsToRender=()=>[{id:'CartDrawer',section:'cart-drawer',selector:'.cart-drawer__body'},{id:'cart-icon-bubble',section:'cart-icon-bubble',selector:'#cart-icon-bubble-wrapper'}];}
+function os21Drawer(h){h.host.DOMParser=DOMParser;h.host.document.body.innerHTML='<div hidden data-qb-test-cart-shop-id="123"></div><cart-drawer class="active"><div id="CartDrawer"><div class="cart-drawer__body"><span>stale gift</span></div></div><div id="overlay">keep overlay</div></cart-drawer><cart-drawer-items></cart-drawer-items><div id="cart-icon-bubble"><span id="cart-icon-bubble-wrapper">1</span></div>';h.host.document.querySelector('cart-drawer-items').currentItemCount=9;h.host.document.querySelector('cart-drawer-items').getSectionsToRender=()=>[{id:'CartDrawer',section:'cart-drawer',selector:'.cart-drawer__body'},{id:'cart-icon-bubble',section:'cart-icon-bubble',selector:'#cart-icon-bubble-wrapper'}];}
 test('OS2.1 cleanup refreshes native drawer sections and cart count without page navigation or reopening',async()=>{
  const h=harness({items:[line()]},{fetcher:async(url,init,get,set)=>{if(url==='/cart/update')set({items:[]});if(String(url).includes('sections='))return {ok:true,json:async()=>({'cart-drawer':'<div class="cart-drawer__body">empty cart</div>','cart-icon-bubble':'<div id="cart-icon-bubble-wrapper">0</div>'})};return {ok:true,json:async()=>copy(get())};}});os21Drawer(h);await h.api.reconcile();
  assert.equal(h.reloaded,0);assert.equal(h.host.document.querySelector('cart-drawer-items').currentItemCount,0);assert.equal(h.host.document.querySelector('.cart-drawer__body').textContent,'empty cart');assert.equal(h.host.document.querySelector('#cart-icon-bubble-wrapper').textContent,'0');assert.equal(h.host.document.querySelector('cart-drawer').classList.contains('active'),true);assert.equal(h.host.document.querySelector('#overlay').textContent,'keep overlay');assert.equal(h.calls.filter(c=>String(c.url).includes('sections=')).length,1);
@@ -553,7 +553,7 @@ test('OS2.1 badge colors accept real string settings as well as hex objects and 
  for(const form of ['string','object','missing']){
   const settings={};for(const kind of ['gift','bundle','multi']){settings[kind+'_badge_background']=form==='string'?'#123456':form==='object'?{hex:'#123456'}:undefined;settings[kind+'_badge_color']=form==='string'?'#abcdef':form==='object'?{hex:'#abcdef'}:undefined;}
   const {document}=parseHTML(hb.compile(source)({block:{settings},shop:{id:'123'}}));
-  for(const kind of ['gift','bundle','multi']){const node=document.querySelector('[data-qb-'+kind+'-badge-config]');assert.equal(node.style.getPropertyValue('--qb-cart-'+kind+'-badge-color').trim(),form==='missing'?'#ffffff':'#abcdef');assert.equal(node.style.getPropertyValue('--qb-cart-'+kind+'-badge-background').trim(),form==='missing'?{gift:'#E91E63',bundle:'#7C3AED',multi:'#6d57ff'}[kind]:'#123456');}
+  for(const kind of ['gift','bundle','multi']){const node=document.querySelector('[data-qb-test-'+kind+'-badge-config]');assert.equal(node.style.getPropertyValue('--qb-cart-'+kind+'-badge-color').trim(),form==='missing'?'#ffffff':'#abcdef');assert.equal(node.style.getPropertyValue('--qb-cart-'+kind+'-badge-background').trim(),form==='missing'?{gift:'#E91E63',bundle:'#7C3AED',multi:'#6d57ff'}[kind]:'#123456');}
  }
 });
 
@@ -562,20 +562,20 @@ test('source metadata updates in an open OS2.1 drawer keep DOM and avoid section
 });
 
 test('OS2.1 never falls back to an image badge if details are absent',async()=>{
- const h=harness({items:[line('main'),line('gift')]});h.host.document.body.innerHTML='<div hidden data-qb-cart-shop-id="123"></div>'+quantityRow('gift:gift');await h.api.reconcile();assert.equal(h.host.document.querySelector('[data-qb-gift-badge]'),null);assert.ok(h.host.document.querySelector('button[name=plus]').hasAttribute('disabled'));
+ const h=harness({items:[line('main'),line('gift')]});h.host.document.body.innerHTML='<div hidden data-qb-test-cart-shop-id="123"></div>'+quantityRow('gift:gift');await h.api.reconcile();assert.equal(h.host.document.querySelector('[data-qb-test-gift-badge]'),null);assert.ok(h.host.document.querySelector('button[name=plus]').hasAttribute('disabled'));
 });
 
 test('OS3 badges switch between all image corners and the last product-info child without duplicates',async()=>{
  for(const role of ['gift','bundle','main']){
   const kind=role==='main'?'multi':role,item=line(role,'one',role,role,role==='main'?{line_level_discount_allocations:[allocation()]}:{});
-  const h=harness({items:role==='main'?[item]:[line('main'),item]});h.host.Shopline={handle:'shop',themeTypeVersion:3};h.host.document.body.innerHTML='<div hidden data-qb-'+kind+'-badge-config data-position="product-info"></div>'+quantityRow(role+':'+role);
-  const config=h.host.document.querySelector('[data-qb-'+kind+'-badge-config]');
-  await h.api.reconcile();let badge=h.host.document.querySelector('[data-qb-'+kind+'-badge]'),info=h.host.document.querySelector('.cart-item__product-infos-text'),image=h.host.document.querySelector('.cart-item__picture');
-  assert.ok(badge);assert.ok(badge.parentElement===info);assert.ok(info.lastElementChild===badge);assert.ok(!image.querySelector('[data-qb-'+kind+'-badge]'));assert.ok(!badge.style.top);assert.equal(image.classList.contains('qb-cart-'+kind+'-badge-anchor'),false);
+  const h=harness({items:role==='main'?[item]:[line('main'),item]});h.host.Shopline={handle:'shop',themeTypeVersion:3};h.host.document.body.innerHTML='<div hidden data-qb-test-'+kind+'-badge-config data-position="product-info"></div>'+quantityRow(role+':'+role);
+  const config=h.host.document.querySelector('[data-qb-test-'+kind+'-badge-config]');
+  await h.api.reconcile();let badge=h.host.document.querySelector('[data-qb-test-'+kind+'-badge]'),info=h.host.document.querySelector('.cart-item__product-infos-text'),image=h.host.document.querySelector('.cart-item__picture');
+  assert.ok(badge);assert.ok(badge.parentElement===info);assert.ok(info.lastElementChild===badge);assert.ok(!image.querySelector('[data-qb-test-'+kind+'-badge]'));assert.ok(!badge.style.top);assert.equal(image.classList.contains('qb-test-cart-'+kind+'-badge-anchor'),false);
   info.insertAdjacentHTML('beforeend','<span>Native update</span>');await h.api.reconcile();assert.ok(info.lastElementChild===badge);
-  for(const position of ['top-left','bottom-left','top-right','bottom-right']){config.setAttribute('data-position',position);await h.api.reconcile();assert.ok(badge.parentElement===image);assert.equal(badge.classList.contains('qb-cart-'+kind+'-badge--details'),false);assert.equal(image.classList.contains('qb-cart-'+kind+'-badge-anchor'),true);}
-  config.setAttribute('data-position','product-info');await h.api.reconcile();assert.ok(badge.parentElement===info);assert.equal(image.classList.contains('qb-cart-'+kind+'-badge-anchor'),false);assert.equal(h.host.document.querySelectorAll('[data-qb-'+kind+'-badge]').length,1);
-  info.remove();await h.api.reconcile();assert.ok(!h.host.document.querySelector('[data-qb-'+kind+'-badge]'));
+  for(const position of ['top-left','bottom-left','top-right','bottom-right']){config.setAttribute('data-position',position);await h.api.reconcile();assert.ok(badge.parentElement===image);assert.equal(badge.classList.contains('qb-test-cart-'+kind+'-badge--details'),false);assert.equal(image.classList.contains('qb-test-cart-'+kind+'-badge-anchor'),true);}
+  config.setAttribute('data-position','product-info');await h.api.reconcile();assert.ok(badge.parentElement===info);assert.equal(image.classList.contains('qb-test-cart-'+kind+'-badge-anchor'),false);assert.equal(h.host.document.querySelectorAll('[data-qb-test-'+kind+'-badge]').length,1);
+  info.remove();await h.api.reconcile();assert.ok(!h.host.document.querySelector('[data-qb-test-'+kind+'-badge]'));
  }
 });
 test('OS3 position controls use precise image labels and include product info, OS2.1 has no position controls',()=>{
@@ -636,4 +636,28 @@ test('source-only synchronization never dispatches OS3 cart refresh events or re
  }});h.host.Shopline={handle:'shop'};h.host.ThemeEvent=class {constructor(name){this.type=name;}};h.host.themeEventCenter={addListener(){},dispatch(e){events.push(e);}};
  await h.api.reconcile();assert.equal(events.length,0);assert.equal(h.reloaded,0);assert.match(h.cart.items[0].properties.find(p=>p.name==='Discount Source').value,/USD 13\.20$/);
  await h.api.reconcile();assert.equal(h.calls.filter(c=>c.url==='/cart/update').length,1);
+});
+
+test('test cart uses only its own store and badge configuration next to a production cart', async () => {
+  const {document} = parseHTML('<html><body></body></html>');
+  document.body.innerHTML = '<div data-qb-cart-shop="live"></div><div data-qb-gift-badge-config data-label="Live"></div>' +
+    '<div data-qb-test-cart-shop="sandbox"></div><div data-qb-test-gift-badge-config data-label="Sandbox"></div>' + quantityRow('gift:gift');
+  const picture = document.querySelector('.cart-item__picture');
+  picture.insertAdjacentHTML('beforeend', '<span data-qb-gift-badge>Live</span>');
+  const requested = [];
+  const production = {};
+  const host = {document, QuantityBreaksCart: production, fetch: async url => {
+    if (url.startsWith('https://')) {
+      requested.push(new URL(url).searchParams.get('shop'));
+      return {ok:true, json:async()=>({version:1, discountIds:['owned']})};
+    }
+    return {ok:true, json:async()=>({items:[line('main','one','main','main',{line_level_discount_allocations:[allocation()]}), line()]})};
+  }};
+  const api = load(host);
+  assert.ok(api && api !== production);
+  await api.reconcile();
+  assert.equal(host.QuantityBreaksCart, production);
+  assert.deepEqual(requested, ['sandbox']);
+  assert.equal(picture.querySelector('[data-qb-gift-badge]').textContent, 'Live');
+  assert.equal(picture.querySelector('[data-qb-test-gift-badge]').textContent, 'Sandbox');
 });

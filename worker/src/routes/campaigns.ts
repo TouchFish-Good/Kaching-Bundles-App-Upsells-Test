@@ -1,7 +1,7 @@
 import { campaignRepository } from '../services/offer-index';
 import type { Context, Hono } from 'hono';
 import { campaignForActivation, campaignsConflict, type Campaign, type CampaignDraft } from '../domain/campaign';
-import { CampaignConflictError, CampaignValidationError, D1CampaignRepository, type CampaignPublicationProjection } from '../db/campaigns';
+import { CampaignConflictError, CampaignValidationError, D1CampaignRepository, type CampaignPublicationProjection, type PlatformObservation, type RevisionChanges } from '../db/campaigns';
 import { D1CampaignDiagnostics } from '../db/campaign-diagnostics';
 import { D1CampaignOperationRepository } from '../db/campaign-operations';
 import { requireShoplineSession, type AuthContext } from '../auth/session';
@@ -88,54 +88,63 @@ async function recordCampaignOperationDiagnostic(
   } catch { /* Observability must not change a merchant-facing publication response. */ }
 }
 
-export async function reconcileCampaign(repository: D1CampaignRepository, session: AuthContext, env: Env, campaignId: string, knownState?: AutomaticDiscountState, knownStates?: Map<string, AutomaticDiscountState>): Promise<PlatformStatus | null> {
-  let publication = await repository.getPublication(session.handle, campaignId);
-  if (await repository.prepareParallelReplacementReconciliation(session.handle, campaignId, publication)) {
-    return publication.stateReason === 'parallel_replacement_old' ? 'paused' : 'unverified';
-  }
-  if (publication.owner && publication.stateReason?.startsWith('parallel_replacement_')) publication = await repository.getPublication(session.handle, campaignId);
+function reconciledRevision(id: string, expected: number, changes: RevisionChanges): number {
+  const change = changes.get(id);
+  return change?.before === expected ? change.after : expected;
+}
+
+export async function reconcileCampaign(
+  repository: D1CampaignRepository, session: AuthContext, env: Env, campaignId: string,
+  revisionChanges?: RevisionChanges, snapshot?: CampaignPublicationProjection, knownStates?: Map<string, AutomaticDiscountState>,
+): Promise<PlatformStatus | null> {
+  snapshot ??= await repository.getProjection(session.handle, campaignId) ?? undefined;
+  if (!snapshot) return null;
+  const { publication } = snapshot;
+  if (publication.owner && !knownStates && await repository.hasLiveShopLock(session.handle)) return 'unverified';
   if (!publication.discountId) {
-    if (publication.state !== 'needs_reconciliation') return null;
+    if (!['needs_reconciliation', 'publishing'].includes(publication.state)) return null;
     try {
       const matches = [...(knownStates ?? await listAutomaticDiscountStates(session, env)).values()].filter((state): state is AutomaticDiscountState & { discountId: string; state: 'active' | 'paused' } =>
         state.campaignId === campaignId && Boolean(state.discountId) && (state.state === 'active' || state.state === 'paused'));
       if (matches.length > 1) return 'unverified';
       const match = matches[0];
-      await repository.reconcileUnlinkedPublication(session.handle, campaignId, match
+      const applied = await repository.reconcileUnlinkedPublication(session.handle, campaignId, match
         ? { discountId: match.discountId!, nodeId: match.nodeId, state: match.state, endsAt: match.endsAt }
-        : null);
-      return match?.state ?? null;
+        : null, revisionChanges, snapshot);
+      // A read can release an interrupted create, but must not replay it in this request.
+      return applied && match ? match.state : 'unverified';
     } catch (error) {
       await recordCampaignReadDiagnostic(env, session, campaignId, error);
       return 'unverified';
     }
   }
   try {
-    const state = knownState ?? await readAutomaticDiscountState(session, publication.discountId, env, publication.nodeId);
+    const state = await readAutomaticDiscountState(session, publication.discountId, env, publication.nodeId);
     if (state.state === 'missing' && publication.stateReason === 'creation_confirmation_pending') return 'unverified';
-    await repository.reconcilePlatformState(session.handle, campaignId, state.state, state.nodeId, state.endsAt);
-    return state.state;
+    const skipped = await repository.reconcilePlatformStates(session.handle, [{ ...state, campaignId }], revisionChanges, [snapshot]);
+    return skipped.has(campaignId) ? 'unverified' : state.state;
   } catch (error) {
     await recordCampaignReadDiagnostic(env, session, campaignId, error);
     return 'unverified';
   }
 }
 
-async function reconcileCampaignList(repository: D1CampaignRepository, session: AuthContext, env: Env, projections: CampaignPublicationProjection[], revisionChanges?: Map<string, { before: number; after: number }>): Promise<Map<string, PlatformStatus>> {
+async function reconcileCampaignList(repository: D1CampaignRepository, session: AuthContext, env: Env, projections: CampaignPublicationProjection[], revisionChanges?: RevisionChanges): Promise<Map<string, PlatformStatus>> {
   const relevant = projections.filter((item) => Boolean(item.publication.discountId)
-    || item.publication.state === 'needs_reconciliation' || item.publication.stateReason === 'parallel_replacement_new');
+    || ['needs_reconciliation', 'publishing'].includes(item.publication.state));
   const results = new Map<string, PlatformStatus>();
   if (!relevant.length) return results;
   try {
+    if (await repository.hasLiveShopLock(session.handle)) {
+      for (const { campaign } of relevant) results.set(campaign.id, 'unverified');
+      return results;
+    }
     const states = await listAutomaticDiscountStates(session, env);
-    const direct: Array<{ campaignId: string; state: 'active' | 'paused' | 'missing'; nodeId: string | null; endsAt?: string }> = [];
-    for (const { campaign, publication } of relevant) {
-      if (await repository.prepareParallelReplacementReconciliation(session.handle, campaign.id, publication)) {
-        results.set(campaign.id, publication.stateReason === 'parallel_replacement_old' ? 'paused' : 'unverified');
-        continue;
-      }
+    const direct: PlatformObservation[] = [];
+    for (const snapshot of relevant) {
+      const { campaign, publication } = snapshot;
       if (!publication.discountId) {
-        const state = await reconcileCampaign(repository, session, env, campaign.id, undefined, states);
+        const state = await reconcileCampaign(repository, session, env, campaign.id, revisionChanges, snapshot, states);
         if (state) results.set(campaign.id, state);
         continue;
       }
@@ -147,7 +156,8 @@ async function reconcileCampaignList(repository: D1CampaignRepository, session: 
       direct.push({ campaignId: campaign.id, state: state.state, nodeId: state.nodeId, endsAt: state.endsAt });
       results.set(campaign.id, state.state);
     }
-    await repository.reconcilePlatformStates(session.handle, direct, revisionChanges);
+    const skipped = await repository.reconcilePlatformStates(session.handle, direct, revisionChanges, relevant);
+    for (const id of skipped) results.set(id, 'unverified');
   } catch (error) {
     for (const { campaign } of relevant) {
       await recordCampaignReadDiagnostic(env, session, campaign.id, error);
@@ -339,16 +349,19 @@ async function replaceExpiredCampaign(
   return { campaign: published, pending: false };
 }
 
-export async function changeCampaignStatus(repository: D1CampaignRepository, session: AuthContext, env: Env, id: string, requested: RequestedStatus, expectedRevision: number, reconciledStatuses?: ReadonlyMap<string, PlatformStatus>, executionCtx?: BackgroundExecution): Promise<BatchResult> {
+export async function changeCampaignStatus(repository: D1CampaignRepository, session: AuthContext, env: Env, id: string, requested: RequestedStatus, expectedRevision: number, reconciledStatuses?: ReadonlyMap<string, PlatformStatus>, executionCtx?: BackgroundExecution, revisionChanges: RevisionChanges = new Map()): Promise<BatchResult> {
   const beforeReconciliation = await repository.get(session.handle, id);
   if (!beforeReconciliation) return { id, outcome: 'failed', message: 'Campaign not found.' };
+  const conflict: BatchResult = { id, outcome: 'conflict', message: 'Campaign revision has changed. Refresh and retry.' };
+  if (beforeReconciliation.revision !== reconciledRevision(id, expectedRevision, revisionChanges)) return conflict;
   const initialPublication = await repository.getPublication(session.handle, id);
-  // Drafts intentionally have no platform discount ID, so they must never enter an ID-based state read.
-  if (requested === 'paused' && !initialPublication.discountId) return { id, outcome: 'already_paused', campaign: beforeReconciliation };
-  const platformStatus = initialPublication.discountId
-    ? (reconciledStatuses ? reconciledStatuses.get(id) ?? null : await reconcileCampaign(repository, session, env, id))
-    : null;
+  // Ordinary drafts never require an ID-based lookup. A first publication may
+  // still be pending without a discount ID and must be verified before acting.
+  const pending = ['publishing', 'needs_reconciliation'].includes(initialPublication.state);
+  const platformStatus = reconciledStatuses ? reconciledStatuses.get(id) ?? null
+    : initialPublication.discountId || pending ? await reconcileCampaign(repository, session, env, id, revisionChanges) : null;
   if (platformStatus === 'unverified') return { id, outcome: 'unverified', message: 'SHOPLINE status is temporarily unavailable.' };
+  if (requested === 'paused' && !initialPublication.discountId && !pending) return { id, outcome: 'already_paused', campaign: beforeReconciliation };
   if (requested === 'active') {
     // Reconcile possible conflicts serially so a manually paused platform discount cannot block this campaign.
     for (const item of await repository.list(session.handle)) {
@@ -361,12 +374,14 @@ export async function changeCampaignStatus(repository: D1CampaignRepository, ses
   if (!campaign) return { id, outcome: 'failed', message: 'Campaign not found.' };
   let publication = await repository.getPublication(session.handle, id);
   if (publication.state === 'needs_reconciliation') {
-    const repaired = await reconcileCampaign(repository, session, env, id);
+    const repaired = await reconcileCampaign(repository, session, env, id, revisionChanges);
     if (repaired === 'unverified') return { id, outcome: 'unverified', message: 'SHOPLINE status is temporarily unavailable.' };
     publication = await repository.getPublication(session.handle, id);
     campaign = await repository.get(session.handle, id);
     if (!campaign) return { id, outcome: 'failed', message: 'Campaign not found.' };
   }
+  const actionRevision = reconciledRevision(id, expectedRevision, revisionChanges);
+  if (campaign.revision !== actionRevision) return conflict;
   if (requested === 'active') campaign = campaignForActivation(campaign);
   const now = env.now?.() ?? Date.now();
   // Match the list's schedule semantics: a published activity can retain an
@@ -376,14 +391,14 @@ export async function changeCampaignStatus(repository: D1CampaignRepository, ses
     const startsAt = new Date(now).toISOString();
     let lease: Awaited<ReturnType<D1CampaignRepository['beginUpdate']>> | null = null;
     try {
-      lease = await repository.beginUpdate(session.handle, { ...campaign, startsAt, status: 'active' }, expectedRevision, publication.discountId, 'active');
+      lease = await repository.beginUpdate(session.handle, { ...campaign, startsAt, status: 'active' }, actionRevision, publication.discountId, 'active');
       const currency = await fetchShopCurrency(session);
       await updateAutomaticDiscountSchedule(session, publication.discountId, lease.campaign, env, currency, { startsAt, endsAt: campaign.endsAt ?? null });
-      return { id, outcome: 'activated', campaign: await repository.finishUpdate(session.handle, id, expectedRevision, publication.discountId, lease.owner) };
+      return { id, outcome: 'activated', campaign: await repository.finishUpdate(session.handle, id, actionRevision, publication.discountId, lease.owner) };
     } catch (error) {
       if (lease) await repository.markUpdateFailure(session.handle, id, !(error instanceof DiscountRejectedError), lease.owner);
       await recordCampaignOperationDiagnostic(env, session, id, 'resume', publication.discountId, error);
-      return { id, outcome: error instanceof DiscountUncertainError ? 'unverified' : 'failed', message: error instanceof Error ? error.message : 'Campaign request failed.' };
+      return { id, outcome: error instanceof DiscountUncertainError ? 'unverified' : error instanceof CampaignConflictError ? 'conflict' : 'failed', message: error instanceof Error ? error.message : 'Campaign request failed.' };
     }
   }
   if (requested === 'paused' && isScheduled && publication.discountId) {
@@ -391,25 +406,21 @@ export async function changeCampaignStatus(repository: D1CampaignRepository, ses
     const endsAt = new Date(now + 10_000).toISOString();
     let lease: Awaited<ReturnType<D1CampaignRepository['beginUpdate']>> | null = null;
     try {
-      lease = await repository.beginUpdate(session.handle, { ...campaign, startsAt, endsAt, neverExpires: false, status: 'scheduled' }, expectedRevision, publication.discountId, 'scheduled');
+      lease = await repository.beginUpdate(session.handle, { ...campaign, startsAt, endsAt, neverExpires: false, status: 'scheduled' }, actionRevision, publication.discountId, 'scheduled');
       const currency = await fetchShopCurrency(session);
       await updateAutomaticDiscountSchedule(session, publication.discountId, lease.campaign, env, currency, { startsAt, endsAt });
-      const updated = await repository.finishUpdate(session.handle, id, expectedRevision, publication.discountId, lease.owner);
+      const updated = await repository.finishUpdate(session.handle, id, actionRevision, publication.discountId, lease.owner);
       const pauseLease = await repository.beginPublication(session.handle, id, updated.revision, 'pause');
       await repository.finishPausePending(session.handle, id, updated.revision, publication.discountId, pauseLease.owner, publication.nodeId);
       return { id, outcome: 'pausing', campaign: campaignResponse((await repository.getProjection(session.handle, id))!) };
     } catch (error) {
       if (lease) await repository.markUpdateFailure(session.handle, id, !(error instanceof DiscountRejectedError), lease.owner);
       await recordCampaignOperationDiagnostic(env, session, id, 'pause', publication.discountId, error);
-      return { id, outcome: error instanceof DiscountUncertainError ? 'unverified' : 'failed', message: error instanceof Error ? error.message : 'Campaign request failed.' };
+      return { id, outcome: error instanceof DiscountUncertainError ? 'unverified' : error instanceof CampaignConflictError ? 'conflict' : 'failed', message: error instanceof Error ? error.message : 'Campaign request failed.' };
     }
   }
   if (requested === 'active' && publication.state === 'active') return { id, outcome: 'already_active', campaign };
   if (requested === 'paused' && (publication.state === 'paused' || !publication.discountId)) return { id, outcome: 'already_paused', campaign };
-  let actionRevision = beforeReconciliation?.revision === expectedRevision && campaign.revision === expectedRevision + 1
-    ? campaign.revision
-    : expectedRevision;
-  if (campaign.revision !== actionRevision) return { id, outcome: 'conflict', message: 'Campaign revision has changed. Refresh and retry.' };
   try {
     if (requested === 'active') {
       // Replace an expired activity with an independent record while deleting the old platform entity concurrently.
@@ -558,18 +569,15 @@ export function registerCampaignRoutes(app: App): void {
       const repository = campaignRepository(c.env);
       const beforeReconciliation = await repository.get(session.handle, campaign.id);
       if (!beforeReconciliation) return c.json({ error: 'Campaign not found.' }, 404);
-      const initialPublication = await repository.getPublication(session.handle, campaign.id);
-      const platformStatus = initialPublication.discountId
-        ? await reconcileCampaign(repository, session, c.env, campaign.id)
-        : null;
-      if (platformStatus === 'unverified') throw new CampaignConflictError('SHOPLINE status is temporarily unavailable.');
-      let current = await repository.get(session.handle, campaign.id);
+      if (beforeReconciliation.revision !== expectedRevision) throw new CampaignConflictError('Campaign revision has changed. Refresh and retry.');
+      const revisionChanges: RevisionChanges = new Map();
+      const platformStatus = await reconcileCampaign(repository, session, c.env, campaign.id, revisionChanges);
+      const current = await repository.get(session.handle, campaign.id);
       if (!current) return c.json({ error: 'Campaign not found.' }, 404);
-      let actionRevision = beforeReconciliation.revision === expectedRevision && current.revision === expectedRevision + 1
-        ? current.revision
-        : expectedRevision;
+      const actionRevision = reconciledRevision(campaign.id, expectedRevision, revisionChanges);
       if (current.revision !== actionRevision) throw new CampaignConflictError('Campaign revision has changed. Refresh and retry.');
-      let publication = await repository.getPublication(session.handle, campaign.id);
+      if (platformStatus === 'unverified') throw new CampaignConflictError('SHOPLINE status is temporarily unavailable.');
+      const publication = await repository.getPublication(session.handle, campaign.id);
       if (platformStatus === 'paused' && current.status === 'paused' && publication.state === 'paused' && publication.discountId) {
         const updated = await replaceExpiredCampaign(repository, session, c.env, campaign, actionRevision);
         return c.json({ campaign: updated.pending
@@ -628,14 +636,13 @@ export function registerCampaignRoutes(app: App): void {
       const repository = campaignRepository(c.env);
       const before = await repository.get(session.handle, c.req.param('id'));
       if (!before) return c.json({ error: 'Campaign not found.' }, 404);
-      const platformStatus = await reconcileCampaign(repository, session, c.env, before.id);
+      if (before.revision !== input.expectedRevision) throw new CampaignConflictError('Campaign revision has changed. Refresh and retry.');
+      const revisionChanges: RevisionChanges = new Map();
+      const platformStatus = await reconcileCampaign(repository, session, c.env, before.id, revisionChanges);
       if (platformStatus === 'unverified') throw new CampaignConflictError('SHOPLINE status is temporarily unavailable.');
       let reconciled = await repository.get(session.handle, before.id);
       if (!reconciled) return c.json({ error: 'Campaign not found.' }, 404);
-      const requestedRevision = input.expectedRevision as number;
-      let actionRevision = before.revision === requestedRevision && reconciled.revision === requestedRevision + 1
-        ? reconciled.revision
-        : requestedRevision;
+      let actionRevision = reconciledRevision(before.id, before.revision, revisionChanges);
       if (reconciled.revision !== actionRevision) throw new CampaignConflictError('Campaign revision has changed. Refresh and retry.');
       const publication = await repository.getPublication(session.handle, before.id);
       const startsAt = reconciled.startsAt ? Date.parse(reconciled.startsAt) : Number.NEGATIVE_INFINITY;
@@ -671,29 +678,32 @@ export function registerCampaignRoutes(app: App): void {
       const id = c.req.param('id');
       const before = await repository.get(session.handle, id);
       if (!before) throw new CampaignConflictError('Campaign not found.');
-      if (before.status !== 'active') await reconcileCampaign(repository, session, c.env, id);
+      if (before.revision !== expectedRevision) throw new CampaignConflictError('Campaign revision has changed. Refresh and retry.');
+      const revisionChanges: RevisionChanges = new Map();
+      if (before.status !== 'active' && await reconcileCampaign(repository, session, c.env, id, revisionChanges) === 'unverified') {
+        throw new CampaignConflictError('SHOPLINE status is temporarily unavailable.');
+      }
       const campaign = await repository.get(session.handle, id);
       if (!campaign) throw new CampaignConflictError('Campaign not found.');
-      const actionRevision = before.revision === expectedRevision && campaign.revision === expectedRevision + 1
-        ? campaign.revision
-        : expectedRevision;
+      const actionRevision = reconciledRevision(id, before.revision, revisionChanges);
+      if (campaign.revision !== actionRevision) throw new CampaignConflictError('Campaign revision has changed. Refresh and retry.');
       if (campaign.status === 'active') {
         const publication = await repository.getPublication(session.handle, id);
-        const lease = await repository.beginPlatformDeletion(session.handle, id, actionRevision as number);
+        const lease = await repository.beginPlatformDeletion(session.handle, id, actionRevision);
         try {
           if (!publication.discountId) throw new CampaignConflictError('Campaign is not published.');
           await deleteAutomaticDiscount(session, publication.discountId, c.env, publication.nodeId);
           if (campaign.scope.kind === 'collections') {
             await writeCollectionVariables(session, await fetchStoreId(session), await repository.listRequiredCollectionIds(session.handle, id));
           }
-          const paused = await repository.finishPlatformDeletion(session.handle, id, actionRevision as number, lease.owner);
+          const paused = await repository.finishPlatformDeletion(session.handle, id, actionRevision, lease.owner);
           return c.json({ campaign: await repository.end(session.handle, id, paused.revision) });
         } catch (error) {
           await repository.markPlatformDeletionFailure(session.handle, id, !(error instanceof DiscountRejectedError), lease.owner);
           throw error;
         }
       }
-      return c.json({ campaign: await repository.end(session.handle, id, actionRevision as number) });
+      return c.json({ campaign: await repository.end(session.handle, id, actionRevision) });
     } catch (error) { return errorResponse(error); }
   });
 
@@ -724,14 +734,15 @@ export function registerCampaignRoutes(app: App): void {
       const campaigns = input.campaigns;
       if ((status !== 'active' && status !== 'paused') || !Array.isArray(campaigns) || !campaigns.length || campaigns.length > 35) throw new CampaignValidationError('A status and 1 to 35 campaigns are required.');
       const repository = campaignRepository(c.env);
-      const reconciledStatuses = await reconcileCampaignList(repository, session, c.env, await repository.listProjections(session.handle));
+      const revisionChanges: RevisionChanges = new Map();
+      const reconciledStatuses = await reconcileCampaignList(repository, session, c.env, await repository.listProjections(session.handle), revisionChanges);
       const results: BatchResult[] = [];
       for (const item of campaigns) {
         if (!item || typeof item !== 'object' || typeof (item as { id?: unknown }).id !== 'string' || !Number.isInteger((item as { expectedRevision?: unknown }).expectedRevision)) {
           results.push({ id: typeof (item as { id?: unknown })?.id === 'string' ? (item as { id: string }).id : '', outcome: 'failed', message: 'Campaign id and expected revision are required.' });
           continue;
         }
-        results.push(await changeCampaignStatus(repository, session, c.env, (item as { id: string }).id, status, (item as { expectedRevision: number }).expectedRevision, reconciledStatuses, c.executionCtx));
+        results.push(await changeCampaignStatus(repository, session, c.env, (item as { id: string }).id, status, (item as { expectedRevision: number }).expectedRevision, reconciledStatuses, c.executionCtx, revisionChanges));
       }
       return c.json({ results });
     } catch (error) { return errorResponse(error); }
@@ -760,7 +771,7 @@ export function registerCampaignRoutes(app: App): void {
         parsed.push({ id: candidate.id, expectedRevision });
       }
       const repository = campaignRepository(c.env);
-      const revisionChanges = new Map<string, { before: number; after: number }>();
+      const revisionChanges: RevisionChanges = new Map();
       const statuses = await reconcileCampaignList(repository, session, c.env, await repository.listProjections(session.handle), revisionChanges);
       const results: Array<{ id: string; outcome: 'queued' | 'requires_pause' | 'unverified' | 'failed'; message?: string }> = [];
       const eligible: Array<{ campaignId: string; expectedRevision: number }> = [];
@@ -768,8 +779,7 @@ export function registerCampaignRoutes(app: App): void {
       for (const item of parsed) {
         const campaign = await repository.get(session.handle, item.id);
         if (!campaign) { results.push({ id: item.id, outcome: 'failed', message: 'Campaign not found.' }); continue; }
-        const reconciled = revisionChanges.get(item.id);
-        const actionRevision = reconciled?.before === item.expectedRevision ? reconciled.after : item.expectedRevision;
+        const actionRevision = reconciledRevision(item.id, item.expectedRevision, revisionChanges);
         if (campaign.revision !== actionRevision) { results.push({ id: item.id, outcome: 'failed', message: 'Campaign revision has changed. Refresh and retry.' }); continue; }
         const platformStatus = statuses.get(item.id) ?? null;
         if (platformStatus === 'unverified') { results.push({ id: item.id, outcome: 'unverified', message: 'SHOPLINE status is temporarily unavailable.' }); continue; }

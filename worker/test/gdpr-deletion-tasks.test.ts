@@ -156,3 +156,29 @@ describe('GDPR deletion task repository', () => {
     await expect(tasks.get('gdpr-merchant-scheduled')).resolves.toMatchObject({ state: 'completed', shopDomain: null });
   });
 });
+
+it.each(['before', 'during'])('preserves another store when the handle is reassigned %s redaction', async phase => {
+  await applyMigrations(database);
+  const tasks = new D1GdprDeletionTasks(database, () => now);
+  await tasks.createVerified(merchantTask);
+  const reassign = () => database.prepare("INSERT INTO admin_stores VALUES ('44','beta','','installed','x','x')").run();
+  if (phase === 'before') await reassign();
+  await database.prepare("INSERT INTO quantity_breaks_translations VALUES ('beta', 'en', '{}', 'x')").run();
+  await database.prepare("INSERT INTO feedback_requests(id, submitter_store_id, title, content, normalized_title, content_hash, status, visibility, vote_count, created_at, updated_at) VALUES ('a','44','test','body','test','hash','approved','public',0,'x','x')").run();
+  await database.prepare("INSERT INTO feedback_votes VALUES ('a','43','x')").run();
+  let called = false;
+  const local = {
+    ...(env as Env), ADMIN_INTERNAL_SECRET: 'developer-platform-secret', now: () => now,
+    DEVELOPER_ADMIN: { fetch: async () => {
+      called = true;
+      if (phase === 'during') await reassign();
+      return new Response(null, { status: 204 });
+    } } as unknown as Fetcher,
+  };
+  const result = await processGdprDeletionTasks(local, now);
+  expect(await database.prepare("SELECT 1 FROM quantity_breaks_translations WHERE shop_handle = 'beta'").first()).not.toBeNull();
+  expect(await database.prepare("SELECT 1 FROM feedback_votes WHERE store_id = '43'").first()).not.toBeNull();
+  expect(called).toBe(phase === 'during');
+  expect(result.failed).toBe(1);
+  expect(await tasks.get(merchantTask.webhookId)).toMatchObject({state:'retrying'});
+});

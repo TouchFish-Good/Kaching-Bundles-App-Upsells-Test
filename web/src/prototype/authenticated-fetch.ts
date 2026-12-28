@@ -7,6 +7,8 @@ type AuthenticatedFetchOptions = {
   wait?: (ms: number) => Promise<void>;
   now?: () => number;
   getSessionScope?: () => string;
+  workspaceScope?: string;
+  shopHandle?: string;
   onSubscriptionRequired?: () => void;
 };
 import { reportBrowserError } from '../observability/browser-errors.mjs';
@@ -119,6 +121,7 @@ export function createAuthenticatedFetch(options: AuthenticatedFetchOptions): Au
 
   function readSessionToken(): Promise<string> {
     const scope = currentScope();
+    if (options.workspaceScope !== undefined && options.workspaceScope !== scope) return Promise.reject(contextChanged());
     if (scope !== sessionScope) {
       sessionScope = scope;
       cachedToken = null;
@@ -151,6 +154,7 @@ export function createAuthenticatedFetch(options: AuthenticatedFetchOptions): Au
     const headers = new Headers(input instanceof Request ? input.headers : undefined);
     new Headers(init?.headers).forEach((value, key) => headers.set(key, value));
     headers.set('X-Requested-With', 'XMLHttpRequest');
+    if (options.embedded && options.shopHandle) headers.set('X-QB-Shop-Handle', options.shopHandle);
 
     const method = (init?.method || (input instanceof Request ? input.method : 'GET')).toUpperCase();
     const readOnly = method === 'GET' || method === 'HEAD';

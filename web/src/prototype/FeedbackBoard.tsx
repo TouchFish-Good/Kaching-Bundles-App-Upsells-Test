@@ -55,7 +55,7 @@ export function FeedbackBoard({ fetcher, notify, initialSuggestionDialogOpen = f
   const [votingIds, setVotingIds] = useState<Set<string>>(() => new Set());
   const [votePulseId, setVotePulseId] = useState<string | null>(null);
   const notifyRef = useRef(notify);
-  const detailRequestRef = useRef<string | null>(null);
+  const detailRequestRef = useRef<symbol | null>(null);
   const votePulseTimerRef = useRef<number | undefined>(undefined);
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
   const loadingMoreRef = useRef(false);
@@ -125,16 +125,17 @@ export function FeedbackBoard({ fetcher, notify, initialSuggestionDialogOpen = f
   };
 
   const open = async (id: string) => {
-    detailRequestRef.current = id;
+    const request = Symbol(id);
+    detailRequestRef.current = request;
     setDetail(null);
     setDetailLoading(true);
     try {
       const loaded = await readFeedbackDetail(id, fetcher);
-      if (detailRequestRef.current === id) setDetail(loaded);
+      if (detailRequestRef.current === request) setDetail(loaded);
     } catch (caught) {
-      if (detailRequestRef.current === id) notify((caught as Error).message, 'error');
+      if (detailRequestRef.current === request) notify((caught as Error).message, 'error');
     } finally {
-      if (detailRequestRef.current === id) setDetailLoading(false);
+      if (detailRequestRef.current === request) setDetailLoading(false);
     }
   };
 
@@ -164,24 +165,27 @@ export function FeedbackBoard({ fetcher, notify, initialSuggestionDialogOpen = f
 
   const updateVote = async () => {
     if (!detail) return;
+    const request = detailRequestRef.current;
     const vote = await voteFeedback(detail.id, fetcher);
-    setDetail((current) => current ? { ...current, ...vote } : current);
+    setDetail((current) => current?.id === detail.id && detailRequestRef.current === request ? { ...current, ...vote } : current);
     setItems((current) => current.map((item) => item.id === detail.id ? { ...item, ...vote } : item));
   };
 
   const addComment = async (comment: { content: string; isAnonymous: boolean }) => {
     if (!detail) return;
+    const request = detailRequestRef.current;
     const created = await postComment(detail.id, comment, fetcher);
-    setDetail((current) => current ? { ...current, commentCount: current.commentCount + 1, comments: [...current.comments, created] } : current);
+    setDetail((current) => current?.id === detail.id && detailRequestRef.current === request ? { ...current, commentCount: current.commentCount + 1, comments: [...current.comments, created] } : current);
     setItems((current) => current.map((item) => item.id === detail.id ? { ...item, commentCount: item.commentCount + 1 } : item));
     notify(t('feedbackSubmitComment'), 'success');
   };
 
   const withdraw = async () => {
     if (!detail) return;
+    const request = detailRequestRef.current;
     await withdrawSuggestion(detail.id, fetcher);
     const removed = detail;
-    closeDetail();
+    if (detailRequestRef.current === request) closeDetail();
     setItems((current) => current.filter((item) => item.id !== removed.id));
     setCounts((current) => ({ ...current, all: Math.max(0, current.all - 1), [removed.status]: Math.max(0, current[removed.status] - 1) }));
     setMineCount((current) => Math.max(0, current - 1));

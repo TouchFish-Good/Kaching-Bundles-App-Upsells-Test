@@ -25,7 +25,7 @@ const supplementalKeys = [
   'campaignUpdateFailed', 'translationUpdate', 'discardChanges', 'discardChangesConfirm', 'batchDeletePending',
 ] as const;
 
-export type WorkspaceMessageKey = typeof keys[number] | typeof supplementalKeys[number] | 'discountName' | 'activationPending' | 'pausePending' | CampaignOperationMessageKey;
+export type WorkspaceMessageKey = typeof keys[number] | typeof supplementalKeys[number] | 'translationSwitchConfirm' | 'translationConflict' | 'translationUseSaved' | 'translationKeepDraft' | 'discountName' | 'activationPending' | 'pausePending' | CampaignOperationMessageKey;
 
 const values: Partial<Record<AdminLocale, readonly string[]>> = {
   en: [
@@ -36,7 +36,7 @@ const values: Partial<Record<AdminLocale, readonly string[]>> = {
     'Schedule','Updated','Actions','No campaigns match these filters','Try another search or status.','Clear filters','Edit','Pause',
     'Activate','Delete','Delete campaign?','{{name}} will be permanently removed.','{{quantity}} for {{discount}}','{{percent}}% off','full price',
     'Unsaved changes are retained while switching languages in this session.','Saving...','Default: {{language}}','unsaved','Loading saved translation...',
-    'Saved copy could not be read; editing is disabled to prevent overwriting it.','Keep every required placeholder before saving.','{{language}} translation saved for this store.','Translation could not be saved: {{error}}',
+    'Saved copy could not be read; editing is disabled to prevent overwriting it.','Keep every required placeholder before saving.','{{language}} translation saved for this store.','Could not save your translation. Please try again.',
     'Unsaved translation changes','Unsaved changes','Choose what to do with the edits for {{language}} before switching languages.','Stay','Discard edits','Keep draft and switch',
     'Dismiss message','Close','Campaign not found','Back to campaigns','Back to overview',
     'Language preference could not be stored in this browser.','Pause this campaign before editing its published rule.','{{name}} was published.','{{name}} was saved.','Campaign was not published: {{error}}','Campaign was not saved: {{error}}',
@@ -51,7 +51,7 @@ const values: Partial<Record<AdminLocale, readonly string[]>> = {
     'Programmation','Mise à jour','Actions','Aucune campagne ne correspond à ces filtres','Essayez une autre recherche ou un autre statut.','Effacer les filtres','Modifier','Mettre en pause',
     'Activer','Supprimer','Supprimer la campagne ?','{{name}} sera définitivement supprimée.','{{quantity}} pour {{discount}}','{{percent}} % de remise','prix normal',
     'Les modifications non enregistrées sont conservées pendant le changement de langue dans cette session.','Enregistrement...','Par défaut : {{language}}','non enregistré','Chargement de la traduction enregistrée...',
-    'La traduction enregistrée est inaccessible ; la modification est désactivée pour éviter son écrasement.','Conservez tous les paramètres requis avant d’enregistrer.','Traduction en {{language}} enregistrée pour cette boutique.','Impossible d’enregistrer la traduction : {{error}}',
+    'La traduction enregistrée est inaccessible ; la modification est désactivée pour éviter son écrasement.','Conservez tous les paramètres requis avant d’enregistrer.','Traduction en {{language}} enregistrée pour cette boutique.','Impossible d’enregistrer la traduction. Veuillez réessayer.',
     'Modifications de traduction non enregistrées','Modifications non enregistrées','Que faire des modifications en {{language}} avant de changer de langue ?','Rester','Ignorer les modifications','Conserver le brouillon et changer',
     'Fermer le message','Fermer','Campagne introuvable','Retour aux campagnes','Retour à l’aperçu',
     'Impossible d’enregistrer la langue dans ce navigateur.','Mettez la campagne en pause avant de modifier sa règle publiée.','{{name}} a été publiée.','{{name}} a été enregistrée.','La campagne n’a pas été publiée : {{error}}','La campagne n’a pas été enregistrée : {{error}}',
@@ -66,7 +66,7 @@ const values: Partial<Record<AdminLocale, readonly string[]>> = {
     'Zeitplan','Aktualisiert','Aktionen','Keine Kampagnen entsprechen diesen Filtern','Versuchen Sie eine andere Suche oder einen anderen Status.','Filter zurücksetzen','Bearbeiten','Pausieren',
     'Aktivieren','Löschen','Kampagne löschen?','{{name}} wird dauerhaft gelöscht.','{{quantity}} für {{discount}}','{{percent}} % Rabatt','regulärer Preis',
     'Nicht gespeicherte Änderungen bleiben beim Sprachwechsel in dieser Sitzung erhalten.','Speichern...','Standard: {{language}}','nicht gespeichert','Gespeicherte Übersetzung wird geladen...',
-    'Die gespeicherte Übersetzung konnte nicht gelesen werden; Bearbeiten ist deaktiviert, damit sie nicht überschrieben wird.','Behalten Sie vor dem Speichern alle erforderlichen Platzhalter bei.','Übersetzung für {{language}} wurde für diesen Shop gespeichert.','Übersetzung konnte nicht gespeichert werden: {{error}}',
+    'Die gespeicherte Übersetzung konnte nicht gelesen werden; Bearbeiten ist deaktiviert, damit sie nicht überschrieben wird.','Behalten Sie vor dem Speichern alle erforderlichen Platzhalter bei.','Übersetzung für {{language}} wurde für diesen Shop gespeichert.','Übersetzung konnte nicht gespeichert werden. Bitte erneut versuchen.',
     'Nicht gespeicherte Übersetzungsänderungen','Nicht gespeicherte Änderungen','Was soll mit den Änderungen für {{language}} geschehen, bevor Sie die Sprache wechseln?','Hier bleiben','Änderungen verwerfen','Entwurf behalten und wechseln',
     'Meldung schließen','Schließen','Kampagne nicht gefunden','Zurück zu Kampagnen','Zurück zur Übersicht',
     'Die Spracheinstellung konnte in diesem Browser nicht gespeichert werden.','Pausieren Sie die Kampagne, bevor Sie die veröffentlichte Regel bearbeiten.','{{name}} wurde veröffentlicht.','{{name}} wurde gespeichert.','Kampagne konnte nicht veröffentlicht werden: {{error}}','Kampagne konnte nicht gespeichert werden: {{error}}',
@@ -81,7 +81,7 @@ const values: Partial<Record<AdminLocale, readonly string[]>> = {
     'Programación','Actualizada','Acciones','Ninguna campaña coincide con estos filtros','Prueba otra búsqueda u otro estado.','Borrar filtros','Editar','Pausar',
     'Activar','Eliminar','¿Eliminar campaña?','{{name}} se eliminará permanentemente.','{{quantity}} por {{discount}}','{{percent}} % de descuento','precio normal',
     'Los cambios sin guardar se conservan al cambiar de idioma durante esta sesión.','Guardando...','Predeterminado: {{language}}','sin guardar','Cargando traducción guardada...',
-    'No se pudo leer la traducción guardada; la edición está desactivada para evitar sobrescribirla.','Conserva todos los marcadores obligatorios antes de guardar.','Traducción de {{language}} guardada para esta tienda.','No se pudo guardar la traducción: {{error}}',
+    'No se pudo leer la traducción guardada; la edición está desactivada para evitar sobrescribirla.','Conserva todos los marcadores obligatorios antes de guardar.','Traducción de {{language}} guardada para esta tienda.','No se pudo guardar la traducción. Inténtalo de nuevo.',
     'Cambios de traducción sin guardar','Cambios sin guardar','¿Qué deseas hacer con los cambios de {{language}} antes de cambiar de idioma?','Permanecer','Descartar cambios','Conservar borrador y cambiar',
     'Cerrar mensaje','Cerrar','Campaña no encontrada','Volver a campañas','Volver al resumen',
     'No se pudo guardar la preferencia de idioma en este navegador.','Pausa esta campaña antes de editar su regla publicada.','Se publicó {{name}}.','Se guardó {{name}}.','No se publicó la campaña: {{error}}','No se guardó la campaña: {{error}}',
@@ -96,7 +96,7 @@ const values: Partial<Record<AdminLocale, readonly string[]>> = {
     'Programmazione','Aggiornato','Azioni','Nessuna campagna corrisponde ai filtri','Prova un’altra ricerca o un altro stato.','Cancella filtri','Modifica','Metti in pausa',
     'Attiva','Elimina','Eliminare la campagna?','{{name}} verrà eliminata definitivamente.','{{quantity}} per {{discount}}','Sconto del {{percent}}%','prezzo pieno',
     'Le modifiche non salvate restano disponibili durante il cambio di lingua in questa sessione.','Salvataggio...','Predefinita: {{language}}','non salvata','Caricamento della traduzione salvata...',
-    'Impossibile leggere la traduzione salvata; la modifica è disattivata per evitare di sovrascriverla.','Mantieni tutti i segnaposto obbligatori prima di salvare.','Traduzione {{language}} salvata per questo negozio.','Impossibile salvare la traduzione: {{error}}',
+    'Impossibile leggere la traduzione salvata; la modifica è disattivata per evitare di sovrascriverla.','Mantieni tutti i segnaposto obbligatori prima di salvare.','Traduzione {{language}} salvata per questo negozio.','Impossibile salvare la traduzione. Riprova.',
     'Modifiche alla traduzione non salvate','Modifiche non salvate','Cosa fare con le modifiche per {{language}} prima di cambiare lingua?','Resta','Scarta modifiche','Mantieni bozza e cambia',
     'Chiudi messaggio','Chiudi','Campagna non trovata','Torna alle campagne','Torna alla panoramica',
     'Impossibile salvare la preferenza della lingua in questo browser.','Metti in pausa la campagna prima di modificare la regola pubblicata.','{{name}} è stata pubblicata.','{{name}} è stata salvata.','Campagna non pubblicata: {{error}}','Campagna non salvata: {{error}}',
@@ -111,7 +111,7 @@ const values: Partial<Record<AdminLocale, readonly string[]>> = {
     'Planning','Bijgewerkt','Acties','Geen campagnes voldoen aan deze filters','Probeer een andere zoekopdracht of status.','Filters wissen','Bewerken','Pauzeren',
     'Activeren','Verwijderen','Campagne verwijderen?','{{name}} wordt permanent verwijderd.','{{quantity}} voor {{discount}}','{{percent}}% korting','volledige prijs',
     'Niet-opgeslagen wijzigingen blijven tijdens het wisselen van taal in deze sessie bewaard.','Opslaan...','Standaard: {{language}}','niet opgeslagen','Opgeslagen vertaling laden...',
-    'Opgeslagen tekst kan niet worden gelezen; bewerken is uitgeschakeld om overschrijven te voorkomen.','Behoud alle verplichte plaatsaanduidingen voordat je opslaat.','Vertaling voor {{language}} opgeslagen voor deze winkel.','Vertaling kon niet worden opgeslagen: {{error}}',
+    'Opgeslagen tekst kan niet worden gelezen; bewerken is uitgeschakeld om overschrijven te voorkomen.','Behoud alle verplichte plaatsaanduidingen voordat je opslaat.','Vertaling voor {{language}} opgeslagen voor deze winkel.','De vertaling kon niet worden opgeslagen. Probeer het opnieuw.',
     'Niet-opgeslagen vertaalwijzigingen','Niet-opgeslagen wijzigingen','Wat wil je doen met de wijzigingen voor {{language}} voordat je van taal wisselt?','Blijven','Wijzigingen weggooien','Concept bewaren en wisselen',
     'Bericht sluiten','Sluiten','Campagne niet gevonden','Terug naar campagnes','Terug naar overzicht',
     'Taalvoorkeur kon niet worden opgeslagen in deze browser.','Pauzeer deze campagne voordat je de gepubliceerde regel bewerkt.','{{name}} is gepubliceerd.','{{name}} is opgeslagen.','Campagne is niet gepubliceerd: {{error}}','Campagne is niet opgeslagen: {{error}}',
@@ -126,7 +126,7 @@ const values: Partial<Record<AdminLocale, readonly string[]>> = {
     'Schema','Uppdaterad','Åtgärder','Inga kampanjer matchar dessa filter','Prova en annan sökning eller status.','Rensa filter','Redigera','Pausa',
     'Aktivera','Ta bort','Ta bort kampanj?','{{name}} tas bort permanent.','{{quantity}} för {{discount}}','{{percent}} % rabatt','ordinarie pris',
     'Osparade ändringar behålls när du byter språk under den här sessionen.','Sparar...','Standard: {{language}}','osparad','Läser in sparad översättning...',
-    'Sparad text kunde inte läsas; redigering är avstängd för att undvika överskrivning.','Behåll alla obligatoriska platshållare innan du sparar.','Översättningen till {{language}} har sparats för butiken.','Översättningen kunde inte sparas: {{error}}',
+    'Sparad text kunde inte läsas; redigering är avstängd för att undvika överskrivning.','Behåll alla obligatoriska platshållare innan du sparar.','Översättningen till {{language}} har sparats för butiken.','Översättningen kunde inte sparas. Försök igen.',
     'Osparade översättningsändringar','Osparade ändringar','Vad vill du göra med ändringarna för {{language}} innan du byter språk?','Stanna','Kasta ändringar','Behåll utkast och byt',
     'Stäng meddelande','Stäng','Kampanjen hittades inte','Tillbaka till kampanjer','Tillbaka till översikten',
     'Språkinställningen kunde inte sparas i den här webbläsaren.','Pausa kampanjen innan du redigerar den publicerade regeln.','{{name}} publicerades.','{{name}} sparades.','Kampanjen publicerades inte: {{error}}','Kampanjen sparades inte: {{error}}',
@@ -141,7 +141,7 @@ const values: Partial<Record<AdminLocale, readonly string[]>> = {
     'Planlama','Güncellendi','İşlemler','Bu filtrelerle eşleşen kampanya yok','Başka bir arama veya durum deneyin.','Filtreleri temizle','Düzenle','Duraklat',
     'Etkinleştir','Sil','Kampanya silinsin mi?','{{name}} kalıcı olarak silinecek.','{{discount}} karşılığında {{quantity}}','%{{percent}} indirim','normal fiyat',
     'Kaydedilmemiş değişiklikler bu oturumda dil değiştirirken korunur.','Kaydediliyor...','Varsayılan: {{language}}','kaydedilmedi','Kayıtlı çeviri yükleniyor...',
-    'Kayıtlı metin okunamadı; üzerine yazılmasını önlemek için düzenleme kapatıldı.','Kaydetmeden önce gerekli tüm yer tutucuları koruyun.','{{language}} çevirisi bu mağaza için kaydedildi.','Çeviri kaydedilemedi: {{error}}',
+    'Kayıtlı metin okunamadı; üzerine yazılmasını önlemek için düzenleme kapatıldı.','Kaydetmeden önce gerekli tüm yer tutucuları koruyun.','{{language}} çevirisi bu mağaza için kaydedildi.','Çeviri kaydedilemedi. Lütfen tekrar deneyin.',
     'Kaydedilmemiş çeviri değişiklikleri','Kaydedilmemiş değişiklikler','Dil değiştirmeden önce {{language}} düzenlemelerine ne yapılsın?','Kal','Değişiklikleri sil','Taslağı tut ve değiştir',
     'Mesajı kapat','Kapat','Kampanya bulunamadı','Kampanyalara dön','Genel bakışa dön',
     'Dil tercihi bu tarayıcıda kaydedilemedi.','Yayınlanan kuralı düzenlemeden önce kampanyayı duraklatın.','{{name}} yayınlandı.','{{name}} kaydedildi.','Kampanya yayınlanamadı: {{error}}','Kampanya kaydedilemedi: {{error}}',
@@ -156,7 +156,7 @@ const values: Partial<Record<AdminLocale, readonly string[]>> = {
     'Agendamento','Atualizada','Ações','Nenhuma campanha corresponde a esses filtros','Tente outra busca ou status.','Limpar filtros','Editar','Pausar',
     'Ativar','Excluir','Excluir campanha?','{{name}} será removida permanentemente.','{{quantity}} por {{discount}}','{{percent}}% de desconto','preço integral',
     'As alterações não salvas são mantidas ao trocar de idioma nesta sessão.','Salvando...','Padrão: {{language}}','não salvo','Carregando tradução salva...',
-    'Não foi possível ler o texto salvo; a edição foi desativada para evitar sobrescrevê-lo.','Mantenha todos os marcadores obrigatórios antes de salvar.','Tradução em {{language}} salva para esta loja.','Não foi possível salvar a tradução: {{error}}',
+    'Não foi possível ler o texto salvo; a edição foi desativada para evitar sobrescrevê-lo.','Mantenha todos os marcadores obrigatórios antes de salvar.','Tradução em {{language}} salva para esta loja.','Não foi possível salvar a tradução. Tente novamente.',
     'Alterações de tradução não salvas','Alterações não salvas','O que fazer com as alterações de {{language}} antes de trocar de idioma?','Permanecer','Descartar alterações','Manter rascunho e trocar',
     'Fechar mensagem','Fechar','Campanha não encontrada','Voltar às campanhas','Voltar ao resumo',
     'Não foi possível salvar o idioma neste navegador.','Pause esta campanha antes de editar a regra publicada.','{{name}} foi publicada.','{{name}} foi salva.','Campanha não publicada: {{error}}','Campanha não salva: {{error}}',
@@ -171,7 +171,7 @@ const values: Partial<Record<AdminLocale, readonly string[]>> = {
     '排期','更新时间','操作','没有符合筛选条件的活动','请尝试其他搜索词或状态。','清除筛选','编辑','暂停',
     '启用','删除','删除活动？','{{name}} 将被永久删除。','{{quantity}} 件享 {{discount}}','优惠 {{percent}}%','原价',
     '切换语言时，未保存的修改会在本次会话中保留。','正在保存...','默认：{{language}}','未保存','正在加载已保存的译文...',
-    '无法读取已保存的译文。为防止覆盖，已禁用编辑。','保存前请保留所有必需的占位符。','已为当前店铺保存 {{language}} 译文。','无法保存译文：{{error}}',
+    '无法读取已保存的译文。为防止覆盖，已禁用编辑。','保存前请保留所有必需的占位符。','已为当前店铺保存 {{language}} 译文。','无法保存译文，请重试。',
     '未保存的翻译修改','未保存的修改','切换语言前，请选择如何处理 {{language}} 的修改。','留在当前语言','放弃更改','保留草稿并切换',
     '关闭消息','关闭','找不到活动','返回活动列表','返回概览',
     '无法在当前浏览器保存语言偏好。','编辑已发布规则前请先暂停此活动。','{{name}} 已发布。','{{name}} 已保存。','活动发布失败：{{error}}','活动保存失败：{{error}}',
@@ -186,7 +186,7 @@ const values: Partial<Record<AdminLocale, readonly string[]>> = {
     '排程','更新時間','操作','沒有符合篩選條件的活動','請嘗試其他搜尋字詞或狀態。','清除篩選','編輯','暫停',
     '啟用','刪除','刪除活動？','{{name}} 將被永久刪除。','{{quantity}} 件享 {{discount}}','優惠 {{percent}}%','原價',
     '切換語言時，未儲存的修改會保留於本次工作階段。','正在儲存...','預設：{{language}}','未儲存','正在載入已儲存的譯文...',
-    '無法讀取已儲存的譯文。為避免覆寫，已停用編輯。','儲存前請保留所有必要的佔位符。','已為此商店儲存 {{language}} 譯文。','無法儲存譯文：{{error}}',
+    '無法讀取已儲存的譯文。為避免覆寫，已停用編輯。','儲存前請保留所有必要的佔位符。','已為此商店儲存 {{language}} 譯文。','無法儲存譯文，請再試一次。',
     '未儲存的翻譯修改','未儲存的變更','切換語言前，請選擇如何處理 {{language}} 的修改。','留在目前語言','放棄修改','保留草稿並切換',
     '關閉訊息','關閉','找不到活動','返回活動列表','返回總覽',
     '無法在此瀏覽器儲存語言偏好。','編輯已發佈規則前，請先暫停此活動。','{{name}} 已發佈。','{{name}} 已儲存。','活動發佈失敗：{{error}}','活動儲存失敗：{{error}}',
@@ -214,18 +214,23 @@ const supplementalValues: Partial<Record<AdminLocale, readonly string[]>> = {
 // batch actions, which are the first screen merchants see after authorization.
 const addedLocaleWorkspaceMessages: Record<string, Partial<Record<WorkspaceMessageKey, string>>> = {
   id: {
+    unsaved: 'Belum disimpan', dialogTitle: 'Perubahan belum disimpan', copyReadError: 'Terjemahan tersimpan tidak dapat dibaca. Pengeditan dinonaktifkan untuk mencegah penimpaan.', translationSaved: 'Terjemahan bahasa {{language}} untuk toko ini telah disimpan.', translationSaveFailed: 'Terjemahan tidak dapat disimpan. Silakan coba lagi.',
     campaignStatus: 'Status kampanye', activeCampaigns: 'Kampanye aktif', currentlyRunning: 'Sedang berjalan', scheduledCampaigns: 'Kampanye terjadwal', startingLater: 'Mulai nanti', pausedCampaigns: 'Kampanye dijeda', notShownInStore: 'Tidak ditampilkan di toko', allCampaigns: 'Semua kampanye', includingDraftsEnded: 'Termasuk draf dan yang berakhir', searchCampaigns: 'Cari kampanye', searchPlaceholder: 'Cari berdasarkan kampanye atau produk', filterStatus: 'Filter status kampanye', statusActive: 'Aktif', statusPaused: 'Dijeda', statusScheduled: 'Terjadwal', statusDraft: 'Draf', statusEnded: 'Berakhir', campaign: 'Kampanye', products: 'Produk', tiers: 'Tingkat', status: 'Status', schedule: 'Jadwal', updated: 'Diperbarui', actions: 'Tindakan', noMatch: 'Tidak ada kampanye yang cocok', tryAnother: 'Coba pencarian atau status lain.', clearFilters: 'Hapus filter', edit: 'Edit', pause: 'Jeda', activate: 'Aktifkan', deleteAction: 'Hapus', deleteTitle: 'Hapus kampanye?', deleteBody: '{{name}} akan dihapus permanen.', tierFor: '{{quantity}} untuk {{discount}}', tierPercentOff: 'Diskon {{percent}}%', fullPrice: 'harga penuh', saving: 'Menyimpan...', loadingTranslation: 'Memuat terjemahan tersimpan...', close: 'Tutup', campaignNotFound: 'Kampanye tidak ditemukan', backToCampaigns: 'Kembali ke kampanye', backToOverview: 'Kembali ke ringkasan', campaignPaused: 'Kampanye dijeda.', campaignPublished: 'Kampanye diterbitkan.', campaignDeleted: 'Kampanye dihapus.', combinableDiscounts: 'Diskon yang dapat digabung', startTime: 'Waktu mulai', endTime: 'Waktu berakhir', selectedCampaigns: '{{count}} dipilih', selectCampaign: 'Pilih {{name}}', selectAllCampaigns: 'Pilih semua kampanye di halaman ini', enable: 'Aktifkan', clearSelection: 'Batal', pageRange: '{{from}}–{{to}} dari {{total}}', rowsPerPage: 'Baris per halaman', previous: 'Sebelumnya', next: 'Berikutnya'
   },
   ja: {
+    unsaved: '未保存', dialogTitle: '未保存の変更', copyReadError: '保存済みの翻訳を読み込めません。上書きを防ぐため、編集を無効にしました。', translationSaved: 'このストアの{{language}}の翻訳を保存しました。', translationSaveFailed: '翻訳を保存できませんでした。もう一度お試しください。',
     campaignStatus: 'キャンペーンのステータス', activeCampaigns: '有効なキャンペーン', currentlyRunning: '現在実施中', scheduledCampaigns: '予約済みキャンペーン', startingLater: '後で開始', pausedCampaigns: '一時停止中のキャンペーン', notShownInStore: 'ストアに表示されません', allCampaigns: 'すべてのキャンペーン', includingDraftsEnded: '下書きと終了済みを含む', searchCampaigns: 'キャンペーンを検索', searchPlaceholder: 'キャンペーンまたは商品で検索', filterStatus: 'ステータスで絞り込む', statusActive: '有効', statusPaused: '一時停止', statusScheduled: '予約済み', statusDraft: '下書き', statusEnded: '終了', campaign: 'キャンペーン', products: '商品', tiers: 'ティア', status: 'ステータス', schedule: 'スケジュール', updated: '更新日', actions: '操作', noMatch: '条件に一致するキャンペーンはありません', tryAnother: '別の検索語またはステータスをお試しください。', clearFilters: 'フィルターをクリア', edit: '編集', pause: '一時停止', activate: '有効化', deleteAction: '削除', deleteTitle: 'キャンペーンを削除しますか？', deleteBody: '{{name}} は完全に削除されます。', tierFor: '{{quantity}}個で{{discount}}', tierPercentOff: '{{percent}}%オフ', fullPrice: '通常価格', saving: '保存中...', loadingTranslation: '保存済みの翻訳を読み込み中...', close: '閉じる', campaignNotFound: 'キャンペーンが見つかりません', backToCampaigns: 'キャンペーンに戻る', backToOverview: '概要に戻る', campaignPaused: 'キャンペーンを一時停止しました。', campaignPublished: 'キャンペーンを公開しました。', campaignDeleted: 'キャンペーンを削除しました。', combinableDiscounts: '併用可能な割引', startTime: '開始日時', endTime: '終了日時', selectedCampaigns: '{{count}}件を選択', selectCampaign: '{{name}}を選択', selectAllCampaigns: 'このページのすべてのキャンペーンを選択', enable: '有効化', clearSelection: 'キャンセル', pageRange: '{{from}}–{{to}} / {{total}}', rowsPerPage: 'ページあたりの行数', previous: '前へ', next: '次へ'
   },
   ms: {
+    unsaved: 'Belum disimpan', dialogTitle: 'Perubahan belum disimpan', copyReadError: 'Terjemahan yang disimpan tidak dapat dibaca. Penyuntingan dinyahdayakan untuk mengelakkan data ditulis ganti.', translationSaved: 'Terjemahan {{language}} untuk kedai ini telah disimpan.', translationSaveFailed: 'Terjemahan tidak dapat disimpan. Sila cuba lagi.',
     campaignStatus: 'Status kempen', activeCampaigns: 'Kempen aktif', currentlyRunning: 'Sedang berjalan', scheduledCampaigns: 'Kempen berjadual', startingLater: 'Bermula kemudian', pausedCampaigns: 'Kempen dijeda', notShownInStore: 'Tidak dipaparkan di kedai', allCampaigns: 'Semua kempen', includingDraftsEnded: 'Termasuk draf dan yang tamat', searchCampaigns: 'Cari kempen', searchPlaceholder: 'Cari mengikut kempen atau produk', filterStatus: 'Tapis mengikut status kempen', statusActive: 'Aktif', statusPaused: 'Dijeda', statusScheduled: 'Berjadual', statusDraft: 'Draf', statusEnded: 'Tamat', campaign: 'Kempen', products: 'Produk', tiers: 'Tahap', status: 'Status', schedule: 'Jadual', updated: 'Dikemas kini', actions: 'Tindakan', noMatch: 'Tiada kempen sepadan dengan penapis ini', tryAnother: 'Cuba carian atau status lain.', clearFilters: 'Kosongkan penapis', edit: 'Edit', pause: 'Jeda', activate: 'Aktifkan', deleteAction: 'Padam', deleteTitle: 'Padam kempen?', deleteBody: '{{name}} akan dipadam secara kekal.', tierFor: '{{quantity}} untuk {{discount}}', tierPercentOff: 'Diskaun {{percent}}%', fullPrice: 'harga penuh', saving: 'Menyimpan...', loadingTranslation: 'Memuatkan terjemahan yang disimpan...', close: 'Tutup', campaignNotFound: 'Kempen tidak ditemui', backToCampaigns: 'Kembali ke kempen', backToOverview: 'Kembali ke gambaran keseluruhan', campaignPaused: 'Kempen dijeda.', campaignPublished: 'Kempen diterbitkan.', campaignDeleted: 'Kempen dipadam.', combinableDiscounts: 'Diskaun yang boleh digabungkan', startTime: 'Masa mula', endTime: 'Masa tamat', selectedCampaigns: '{{count}} dipilih', selectCampaign: 'Pilih {{name}}', selectAllCampaigns: 'Pilih semua kempen pada halaman ini', enable: 'Aktifkan', clearSelection: 'Batal', pageRange: '{{from}}–{{to}} daripada {{total}}', rowsPerPage: 'Baris setiap halaman', previous: 'Sebelumnya', next: 'Seterusnya'
   },
   th: {
+    unsaved: 'ยังไม่บันทึก', dialogTitle: 'การเปลี่ยนแปลงที่ยังไม่ได้บันทึก', copyReadError: 'ไม่สามารถอ่านคำแปลที่บันทึกไว้ได้ จึงปิดการแก้ไขเพื่อป้องกันการเขียนทับ', translationSaved: 'บันทึกคำแปลภาษา{{language}}สำหรับร้านค้านี้แล้ว', translationSaveFailed: 'ไม่สามารถบันทึกคำแปลได้ โปรดลองอีกครั้ง',
     campaignStatus: 'สถานะแคมเปญ', activeCampaigns: 'แคมเปญที่ใช้งานอยู่', currentlyRunning: 'กำลังทำงาน', scheduledCampaigns: 'แคมเปญที่ตั้งเวลาไว้', startingLater: 'เริ่มภายหลัง', pausedCampaigns: 'แคมเปญที่หยุดชั่วคราว', notShownInStore: 'ไม่แสดงในร้านค้า', allCampaigns: 'แคมเปญทั้งหมด', includingDraftsEnded: 'รวมฉบับร่างและสิ้นสุดแล้ว', searchCampaigns: 'ค้นหาแคมเปญ', searchPlaceholder: 'ค้นหาตามแคมเปญหรือสินค้า', filterStatus: 'กรองตามสถานะแคมเปญ', statusActive: 'ใช้งานอยู่', statusPaused: 'หยุดชั่วคราว', statusScheduled: 'ตั้งเวลาแล้ว', statusDraft: 'ฉบับร่าง', statusEnded: 'สิ้นสุดแล้ว', campaign: 'แคมเปญ', products: 'สินค้า', tiers: 'ระดับ', status: 'สถานะ', schedule: 'กำหนดการ', updated: 'อัปเดต', actions: 'การดำเนินการ', noMatch: 'ไม่พบแคมเปญที่ตรงกับตัวกรอง', tryAnother: 'ลองค้นหาหรือเลือกสถานะอื่น', clearFilters: 'ล้างตัวกรอง', edit: 'แก้ไข', pause: 'หยุดชั่วคราว', activate: 'เปิดใช้งาน', deleteAction: 'ลบ', deleteTitle: 'ลบแคมเปญหรือไม่', deleteBody: '{{name}} จะถูกลบอย่างถาวร', tierFor: '{{quantity}} สำหรับ {{discount}}', tierPercentOff: 'ลด {{percent}}%', fullPrice: 'ราคาเต็ม', saving: 'กำลังบันทึก...', loadingTranslation: 'กำลังโหลดคำแปลที่บันทึกไว้...', close: 'ปิด', campaignNotFound: 'ไม่พบแคมเปญ', backToCampaigns: 'กลับไปที่แคมเปญ', backToOverview: 'กลับไปที่ภาพรวม', campaignPaused: 'หยุดแคมเปญชั่วคราวแล้ว', campaignPublished: 'เผยแพร่แคมเปญแล้ว', campaignDeleted: 'ลบแคมเปญแล้ว', combinableDiscounts: 'ส่วนลดที่ใช้ร่วมกันได้', startTime: 'เวลาเริ่มต้น', endTime: 'เวลาสิ้นสุด', selectedCampaigns: 'เลือกแล้ว {{count}} รายการ', selectCampaign: 'เลือก {{name}}', selectAllCampaigns: 'เลือกแคมเปญทั้งหมดในหน้านี้', enable: 'เปิดใช้งาน', clearSelection: 'ยกเลิก', pageRange: '{{from}}–{{to}} จาก {{total}}', rowsPerPage: 'แถวต่อหน้า', previous: 'ก่อนหน้า', next: 'ถัดไป'
   },
   vi: {
+    unsaved: 'Chưa lưu', dialogTitle: 'Thay đổi chưa lưu', copyReadError: 'Không thể đọc bản dịch đã lưu. Đã tắt chỉnh sửa để tránh ghi đè.', translationSaved: 'Đã lưu bản dịch {{language}} cho cửa hàng này.', translationSaveFailed: 'Không thể lưu bản dịch. Vui lòng thử lại.',
     campaignStatus: 'Trạng thái chiến dịch', activeCampaigns: 'Chiến dịch đang hoạt động', currentlyRunning: 'Đang chạy', scheduledCampaigns: 'Chiến dịch đã lên lịch', startingLater: 'Bắt đầu sau', pausedCampaigns: 'Chiến dịch đã tạm dừng', notShownInStore: 'Không hiển thị trong cửa hàng', allCampaigns: 'Tất cả chiến dịch', includingDraftsEnded: 'Bao gồm bản nháp và đã kết thúc', searchCampaigns: 'Tìm chiến dịch', searchPlaceholder: 'Tìm theo chiến dịch hoặc sản phẩm', filterStatus: 'Lọc theo trạng thái chiến dịch', statusActive: 'Đang hoạt động', statusPaused: 'Đã tạm dừng', statusScheduled: 'Đã lên lịch', statusDraft: 'Bản nháp', statusEnded: 'Đã kết thúc', campaign: 'Chiến dịch', products: 'Sản phẩm', tiers: 'Mức', status: 'Trạng thái', schedule: 'Lịch', updated: 'Đã cập nhật', actions: 'Thao tác', noMatch: 'Không có chiến dịch phù hợp với bộ lọc', tryAnother: 'Thử tìm kiếm hoặc trạng thái khác.', clearFilters: 'Xóa bộ lọc', edit: 'Chỉnh sửa', pause: 'Tạm dừng', activate: 'Kích hoạt', deleteAction: 'Xóa', deleteTitle: 'Xóa chiến dịch?', deleteBody: '{{name}} sẽ bị xóa vĩnh viễn.', tierFor: '{{quantity}} với {{discount}}', tierPercentOff: 'Giảm {{percent}}%', fullPrice: 'giá đầy đủ', saving: 'Đang lưu...', loadingTranslation: 'Đang tải bản dịch đã lưu...', close: 'Đóng', campaignNotFound: 'Không tìm thấy chiến dịch', backToCampaigns: 'Quay lại chiến dịch', backToOverview: 'Quay lại tổng quan', campaignPaused: 'Đã tạm dừng chiến dịch.', campaignPublished: 'Đã xuất bản chiến dịch.', campaignDeleted: 'Đã xóa chiến dịch.', combinableDiscounts: 'Ưu đãi có thể kết hợp', startTime: 'Thời gian bắt đầu', endTime: 'Thời gian kết thúc', selectedCampaigns: 'Đã chọn {{count}}', selectCampaign: 'Chọn {{name}}', selectAllCampaigns: 'Chọn tất cả chiến dịch trên trang này', enable: 'Kích hoạt', clearSelection: 'Hủy', pageRange: '{{from}}–{{to}} trên {{total}}', rowsPerPage: 'Số dòng mỗi trang', previous: 'Trước', next: 'Tiếp'
   }
 };
@@ -273,21 +278,59 @@ const activeCampaignCannotDeleteMessages: Record<AdminLocale, string> = {
 const campaignUpdateFailedMessages: Record<AdminLocale, string> = {
   en: 'Campaign update failed: {{error}}', fr: 'La mise a jour de la campagne a echoue : {{error}}', de: 'Aktualisierung der Kampagne fehlgeschlagen: {{error}}', es: 'La actualizacion de la campana fallo: {{error}}', it: 'Aggiornamento della campagna non riuscito: {{error}}', nl: 'Bijwerken van de campagne is mislukt: {{error}}', sv: 'Det gick inte att uppdatera kampanjen: {{error}}', tr: 'Kampanya guncellenemedi: {{error}}', 'pt-BR': 'Falha ao atualizar a campanha: {{error}}', 'zh-Hans': '活动更新失败：{{error}}', 'zh-Hant': '活動更新失敗：{{error}}', ms: 'Kemas kini kempen gagal: {{error}}', th: 'อัปเดตแคมเปญไม่สำเร็จ: {{error}}', id: 'Pembaruan kampanye gagal: {{error}}', vi: 'Cap nhat chien dich that bai: {{error}}', ja: 'キャンペーンの更新に失敗しました: {{error}}',
 };
+const translationSwitchMessages: Record<AdminLocale, string> = {
+  en: 'Save your changes and switch to {{language}}?',
+  fr: 'Enregistrer les modifications et passer à la langue suivante ({{language}}) ?',
+  de: 'Änderungen speichern und zu {{language}} wechseln?',
+  es: '¿Guardar los cambios y cambiar a {{language}}?',
+  it: 'Salvare le modifiche e passare a {{language}}?',
+  nl: 'Wijzigingen opslaan en overschakelen naar {{language}}?',
+  sv: 'Spara ändringarna och växla till {{language}}?',
+  tr: 'Değişiklikler kaydedilip {{language}} diline geçilsin mi?',
+  'pt-BR': 'Salvar as alterações e mudar para {{language}}?',
+  'zh-Hans': '保存当前修改并切换到{{language}}吗？',
+  'zh-Hant': '儲存目前的變更並切換至{{language}}嗎？',
+  ms: 'Simpan perubahan dan tukar bahasa kepada {{language}}?',
+  th: 'บันทึกการเปลี่ยนแปลงและเปลี่ยนเป็นภาษา{{language}}หรือไม่',
+  id: 'Simpan perubahan dan beralih ke bahasa {{language}}?',
+  vi: 'Lưu thay đổi và chuyển sang {{language}}?',
+  ja: '変更を保存して{{language}}に切り替えますか？',
+};
+const translationConflictMessages: Record<AdminLocale, [string, string, string]> = {
+  en: ['This translation changed elsewhere. Review the latest saved text.', 'Use saved text', 'Keep my draft'],
+  fr: ['Cette traduction a changé ailleurs. Vérifiez le dernier texte enregistré.', 'Utiliser le texte enregistré', 'Garder mon brouillon'],
+  de: ['Diese Übersetzung wurde anderswo geändert. Prüfe den zuletzt gespeicherten Text.', 'Gespeicherten Text verwenden', 'Entwurf behalten'],
+  es: ['Esta traducción cambió en otro lugar. Revisa el último texto guardado.', 'Usar texto guardado', 'Conservar mi borrador'],
+  it: ['La traduzione è stata modificata altrove. Controlla l’ultimo testo salvato.', 'Usa il testo salvato', 'Mantieni la mia bozza'],
+  nl: ['Deze vertaling is elders gewijzigd. Controleer de laatst opgeslagen tekst.', 'Opgeslagen tekst gebruiken', 'Mijn concept behouden'],
+  sv: ['Översättningen har ändrats på annat håll. Granska den senast sparade texten.', 'Använd sparad text', 'Behåll mitt utkast'],
+  tr: ['Bu çeviri başka bir yerde değiştirildi. Son kaydedilen metni inceleyin.', 'Kayıtlı metni kullan', 'Taslağımı koru'],
+  'pt-BR': ['Esta tradução foi alterada em outro lugar. Confira o último texto salvo.', 'Usar texto salvo', 'Manter meu rascunho'],
+  'zh-Hans': ['这条翻译已在其他地方更新，请核对最新保存的内容。', '使用最新译文', '保留我的草稿'],
+  'zh-Hant': ['這則翻譯已在其他地方更新，請核對最新儲存的內容。', '使用最新譯文', '保留我的草稿'],
+  ms: ['Terjemahan ini telah diubah di tempat lain. Semak teks terakhir yang disimpan.', 'Gunakan teks tersimpan', 'Kekalkan draf saya'],
+  th: ['มีการแก้ไขคำแปลนี้ที่อื่น โปรดตรวจสอบข้อความที่บันทึกล่าสุด', 'ใช้ข้อความที่บันทึก', 'เก็บฉบับร่างของฉัน'],
+  id: ['Terjemahan ini diubah di tempat lain. Periksa teks yang terakhir disimpan.', 'Gunakan teks tersimpan', 'Pertahankan draf saya'],
+  vi: ['Bản dịch này đã thay đổi ở nơi khác. Hãy kiểm tra nội dung lưu gần nhất.', 'Dùng nội dung đã lưu', 'Giữ bản nháp của tôi'],
+  ja: ['この翻訳は別の場所で変更されました。最後に保存された内容を確認してください。', '保存済みの翻訳を使う', '自分の下書きを残す'],
+};
 const translationUpdateMessages: Record<AdminLocale, string> = {
-  en: 'Update', fr: 'Mettre a jour', de: 'Aktualisieren', es: 'Actualizar', it: 'Aggiorna', nl: 'Bijwerken', sv: 'Uppdatera', tr: 'Guncelle', 'pt-BR': 'Atualizar', 'zh-Hans': '更新', 'zh-Hant': '更新', ms: 'Kemas kini', th: 'อัปเดต', id: 'Perbarui', vi: 'Cập nhật', ja: '更新',
+  en: 'Update', fr: 'Mettre à jour', de: 'Aktualisieren', es: 'Actualizar', it: 'Aggiorna', nl: 'Bijwerken', sv: 'Uppdatera', tr: 'Güncelle', 'pt-BR': 'Atualizar', 'zh-Hans': '更新', 'zh-Hant': '更新', ms: 'Kemas kini', th: 'อัปเดต', id: 'Perbarui', vi: 'Cập nhật', ja: '更新',
 };
 const discardChangesMessages: Record<AdminLocale, string> = {
-  en: 'Discard changes', fr: 'Abandonner les modifications', de: 'Anderungen verwerfen', es: 'Descartar cambios', it: 'Annulla modifiche', nl: 'Wijzigingen verwijderen', sv: 'Kasta andringar', tr: 'Degisiklikleri sil', 'pt-BR': 'Descartar alteracoes', 'zh-Hans': '放弃更改', 'zh-Hant': '放棄更改', ms: 'Buang perubahan', th: 'ละทิ้งการเปลี่ยนแปลง', id: 'Buang perubahan', vi: 'Huy thay đổi', ja: '変更を破棄',
+  en: 'Discard changes', fr: 'Abandonner les modifications', de: 'Änderungen verwerfen', es: 'Descartar cambios', it: 'Annulla modifiche', nl: 'Wijzigingen verwijderen', sv: 'Kasta ändringar', tr: 'Değişiklikleri sil', 'pt-BR': 'Descartar alterações', 'zh-Hans': '放弃更改', 'zh-Hant': '放棄更改', ms: 'Buang perubahan', th: 'ละทิ้งการเปลี่ยนแปลง', id: 'Buang perubahan', vi: 'Hủy thay đổi', ja: '変更を破棄',
 };
 const discardChangesConfirmMessages: Record<AdminLocale, string> = {
-  en: 'Discard current changes?', fr: 'Abandonner les modifications actuelles ?', de: 'Aktuelle Anderungen verwerfen?', es: 'Descartar los cambios actuales?', it: 'Annullare le modifiche correnti?', nl: 'Huidige wijzigingen verwijderen?', sv: 'Kasta aktuella andringar?', tr: 'Mevcut degisiklikler silinsin mi?', 'pt-BR': 'Descartar as alteracoes atuais?', 'zh-Hans': '确认放弃当前已更改的内容？', 'zh-Hant': '確認放棄目前已修改的內容？', ms: 'Buang perubahan semasa?', th: 'ละทิ้งการเปลี่ยนแปลงปัจจุบันหรือไม่', id: 'Buang perubahan saat ini?', vi: 'Hủy các thay đổi hiện tại?', ja: '現在の変更を破棄しますか？',
+  en: 'Discard current changes?', fr: 'Abandonner les modifications actuelles ?', de: 'Aktuelle Änderungen verwerfen?', es: '¿Descartar los cambios actuales?', it: 'Annullare le modifiche correnti?', nl: 'Huidige wijzigingen verwijderen?', sv: 'Kasta aktuella ändringar?', tr: 'Mevcut değişiklikler silinsin mi?', 'pt-BR': 'Descartar as alterações atuais?', 'zh-Hans': '确认放弃当前已更改的内容？', 'zh-Hant': '確認放棄目前已修改的內容？', ms: 'Buang perubahan semasa?', th: 'ละทิ้งการเปลี่ยนแปลงปัจจุบันหรือไม่', id: 'Buang perubahan saat ini?', vi: 'Hủy các thay đổi hiện tại?', ja: '現在の変更を破棄しますか？',
 };
 const discountNameMessages: Record<AdminLocale, string> = {
   en: 'Discount name', fr: 'Nom de la remise', de: 'Rabattname', es: 'Nombre del descuento', it: 'Nome dello sconto', nl: 'Kortingsnaam', sv: 'Rabattnamn', tr: 'İndirim adı', 'pt-BR': 'Nome do desconto', 'zh-Hans': '折扣名称', 'zh-Hant': '折扣名稱', ms: 'Nama diskaun', th: 'ชื่อส่วนลด', id: 'Nama diskon', vi: 'Tên giảm giá', ja: '割引名',
 };
 
 export const workspaceMessages = Object.fromEntries(APP_LOCALES.map((locale) => [locale,
-  Object.fromEntries([...keys.map((key, index) => [key, (values[locale] ?? values.en!)[index]]), ...supplementalKeys.map((key, index) => [key, supplementalValues[locale]?.[index] ?? supplementalValues.en![index]]), ...Object.entries(addedLocaleWorkspaceMessages[locale] ?? {}), ['discountName', discountNameMessages[locale]], ['activationPending', activationPendingMessages[locale]], ['batchDeletePending', batchDeletePendingMessages[locale]], ['activeCampaignCannotDelete', activeCampaignCannotDeleteMessages[locale]], ['campaignUpdateFailed', campaignUpdateFailedMessages[locale]], ['translationUpdate', translationUpdateMessages[locale]], ['discardChanges', discardChangesMessages[locale]], ['discardChangesConfirm', discardChangesConfirmMessages[locale]], ...Object.entries(campaignOperationMessages(locale))]),
+  Object.fromEntries([...keys.map((key, index) => [key, (values[locale] ?? values.en!)[index]]), ...supplementalKeys.map((key, index) => [key, supplementalValues[locale]?.[index] ?? supplementalValues.en![index]]), ...Object.entries(addedLocaleWorkspaceMessages[locale] ?? {}), ['discountName', discountNameMessages[locale]], ['activationPending', activationPendingMessages[locale]], ['batchDeletePending', batchDeletePendingMessages[locale]], ['activeCampaignCannotDelete', activeCampaignCannotDeleteMessages[locale]], ['campaignUpdateFailed', campaignUpdateFailedMessages[locale]], ['translationUpdate', translationUpdateMessages[locale]],
+    ['translationSwitchConfirm', translationSwitchMessages[locale]], ['translationConflict', translationConflictMessages[locale][0]], ['translationUseSaved', translationConflictMessages[locale][1]],
+    ['translationKeepDraft', translationConflictMessages[locale][2]], ['discardChanges', discardChangesMessages[locale]], ['discardChangesConfirm', discardChangesConfirmMessages[locale]], ...Object.entries(campaignOperationMessages(locale))]),
 ])) as Record<AdminLocale, Record<WorkspaceMessageKey, string>>;
 
 export function workspaceText(locale: string | undefined, key: WorkspaceMessageKey, params: Record<string, string | number> = {}): string {

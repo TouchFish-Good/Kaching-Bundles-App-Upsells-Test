@@ -154,6 +154,26 @@ describe('Worker route contracts', () => {
     expect(unmatchedBody.campaign.marketId).toBeUndefined();
   });
 
+  it('keeps legacy translation creates and retries safe, and merges only guarded edits', async () => {
+    const url = 'https://raised-stability-gaps-html.trycloudflare.com/api/quantity-breaks/translations/de';
+    const headers = { Authorization: `Bearer ${await jwt()}`, 'Content-Type': 'application/json' };
+    const put = (body: unknown) => worker.fetch(new Request(url, { method: 'PUT', headers, body: JSON.stringify(body) }), testEnv, createExecutionContext());
+    const original = { 'widget.title': 'Titel' };
+    expect((await put(original)).status).toBe(200);
+    expect((await put(original)).status).toBe(200);
+    expect((await put({ 'widget.title': 'Alt' })).status).toBe(409);
+    expect((await put({ changes: { 'widget.title': 'No baseline' } })).status).toBe(400);
+    const edit = await put({ changes: { 'widget.total': 'Summe' }, expected: {} });
+    expect(edit.status).toBe(200);
+    const merged = { ...original, 'widget.total': 'Summe' };
+    await expect(edit.json()).resolves.toEqual({ translations: merged });
+    const stale = await put({ changes: { 'widget.total': 'Total' }, expected: {} });
+    expect(stale.status).toBe(409);
+    await expect(stale.json()).resolves.toMatchObject({ translations: merged });
+    const read = await worker.fetch(new Request(url, { headers }), testEnv, createExecutionContext());
+    await expect(read.json()).resolves.toEqual({ translations: merged });
+  });
+
   it('returns a safe request identifier when an authenticated translation read finds malformed stored data', async () => {
     await testEnv.DB.prepare(`INSERT INTO quantity_breaks_translations (shop_handle, locale, copy_json, updated_at)
       VALUES (?, ?, ?, ?)`).bind('route-shop', 'en', '{"widget.title":"upstream-private-body"', '2026-10-28T00:00:00.000Z').run();

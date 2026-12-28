@@ -1,4 +1,5 @@
 import type { Context, Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 
 import { requireShoplineSession, type AuthContext } from '../auth/session';
 import { requireFeedbackRateLimit } from '../auth/rate-limit';
@@ -19,8 +20,19 @@ function responseError(c: FeedbackContext, error: unknown): Response {
 async function identity(c: FeedbackContext): Promise<{ storeId: string; handle: string } | Response> {
   const session = await requireShoplineSession(c.req.raw, c.env);
   if (session instanceof Response) return session;
+  c.set('auth', session);
   const store = await new D1SessionStore(c.env.DB, c.env.TOKEN_ENCRYPTION_KEY).getActiveStoreIdentity(session.handle);
-  return store ?? c.json({ error: 'Unauthorized' }, 401);
+  if (!store || (session.storeId && session.storeId !== store.storeId)) return c.json({ error: 'Unauthorized' }, 401);
+  return store;
+}
+
+async function merchantInput(c: FeedbackContext) {
+  const body = await c.req.json<Record<string, unknown>>().catch(() => null);
+  if (!body || typeof body !== 'object' || Array.isArray(body) ||
+    (body.isAnonymous !== undefined && typeof body.isAnonymous !== 'boolean')) {
+    throw new FeedbackValidationError('Invalid feedback submission.');
+  }
+  return body;
 }
 
 async function limited(c: FeedbackContext, storeId: string): Promise<Response | null> {
@@ -54,13 +66,13 @@ export function registerFeedbackRoutes(app: App): void {
     return c.json({ data: { items: result.items, counts, mineCount: ownCounts.all, page: result.page, pageSize, total: result.total, totalPages: Math.max(1, Math.ceil(result.total / pageSize)) } });
   });
 
-  app.post('/api/quantity-breaks/feedback', async (c) => {
+  app.post('/api/quantity-breaks/feedback', bodyLimit({ maxSize: 32 * 1024 }), async (c) => {
     const store = await identity(c);
     if (store instanceof Response) return store;
     const denied = await limited(c, store.storeId);
     if (denied) return denied;
     try {
-      const body = await c.req.json<Record<string, unknown>>();
+      const body = await merchantInput(c);
       const idempotencyKey = c.req.header('Idempotency-Key') ?? crypto.randomUUID();
       const feedback = await new D1FeedbackRepository(c.env.DB, () => currentTime(c.env)).createSuggestion({ storeId: store.storeId, handle: store.handle, isAnonymous: body.isAnonymous === true, title: body.title, content: body.content, idempotencyKey });
       return c.json({ data: { feedback } }, 201);
@@ -100,7 +112,7 @@ export function registerFeedbackRoutes(app: App): void {
     return vote ? c.json({ data: { vote } }) : c.json({ error: 'Not found' }, 404);
   });
 
-  app.post('/api/quantity-breaks/feedback/:id/comments', async (c) => {
+  app.post('/api/quantity-breaks/feedback/:id/comments', bodyLimit({ maxSize: 16 * 1024 }), async (c) => {
     const store = await identity(c);
     if (store instanceof Response) return store;
     const denied = await limited(c, store.storeId);
@@ -108,7 +120,7 @@ export function registerFeedbackRoutes(app: App): void {
     const id = c.req.param('id');
     if (!validId(id)) return c.json({ error: 'Not found' }, 404);
     try {
-      const body = await c.req.json<Record<string, unknown>>();
+      const body = await merchantInput(c);
       const comment = await new D1FeedbackRepository(c.env.DB, () => currentTime(c.env)).createComment({
         requestId: id,
         storeId: store.storeId,

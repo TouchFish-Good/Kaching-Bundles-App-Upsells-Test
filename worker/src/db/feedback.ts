@@ -161,6 +161,11 @@ const publicFeedbackWhere = "f.visibility = 'public' AND f.status IN ('approved'
 const authorVisibleWhere = "f.submitter_store_id = ? AND COALESCE(f.hidden_reason, '') NOT IN ('withdrawn_by_submitter', 'owner_rejected_display')";
 const publicFeedbackWhereWithoutAlias = "visibility = 'public' AND status IN ('approved', 'in_progress', 'released', 'rejected')";
 
+const interactiveFeedback = `(${publicFeedbackWhereWithoutAlias} OR (
+  submitter_store_id = ? AND status = 'pending' AND visibility = 'hidden'
+  AND reviewed_at IS NULL AND COALESCE(hidden_reason, '') = ''
+))`;
+
 const toIso = (clock: Clock): string => new Date(clock()).toISOString();
 const excerpt = (content: string): string => Array.from(content).slice(0, 160).join('');
 
@@ -240,31 +245,32 @@ export class D1FeedbackRepository {
     if (!input.storeId || !input.idempotencyKey || input.idempotencyKey.length > 200) throw new FeedbackValidationError('A store and idempotency key are required.');
     const title = normalizeFeedbackTitle(input.title);
     const content = normalizeSuggestionContent(input.content);
-    const handle = input.handle || input.storeId;
+    const handle = input.handle || '商家';
     const isAnonymous = input.isAnonymous === true;
     const contentHash = await this.hash(`${title}\n${content}\n${handle}\n${isAnonymous ? '1' : '0'}`);
-    const known = await this.database.prepare('SELECT request_id, content_hash FROM feedback_submission_keys WHERE store_id = ? AND idempotency_key = ? AND expires_at > ?')
-      .bind(input.storeId, input.idempotencyKey, this.clock()).first<{ request_id: string; content_hash: string }>();
-    if (known) {
-      if (known.content_hash !== contentHash) throw new FeedbackValidationError('This submission key has already been used.');
-      const detail = await this.readDetailForViewer(known.request_id, input.storeId);
-      if (!detail) throw new FeedbackValidationError('The saved suggestion is unavailable.');
-      return detail;
-    }
-
     const id = crypto.randomUUID();
-    const timestamp = toIso(this.clock);
-    await this.database.batch([
+    const now = this.clock();
+    const timestamp = new Date(now).toISOString();
+    // D1 runs the batch transactionally. A simultaneous retry reads the winning
+    // request and cannot create a second suggestion or an orphaned key.
+    const [, , , keys] = await this.database.batch([
+      this.database.prepare('DELETE FROM feedback_submission_keys WHERE store_id = ? AND idempotency_key = ? AND expires_at <= ?')
+        .bind(input.storeId, input.idempotencyKey, now),
       this.database.prepare(`INSERT INTO feedback_requests
         (id, submitter_store_id, submitter_handle_snapshot, is_anonymous, title, content, normalized_title, content_hash, status, visibility, vote_count, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', 'hidden', 0, ?, ?)`)
-        .bind(id, input.storeId, handle, isAnonymous ? 1 : 0, title, content, title.toLocaleLowerCase(), contentHash, timestamp, timestamp),
+        SELECT ?, ?, ?, ?, ?, ?, ?, ?, 'pending', 'hidden', 0, ?, ?
+        WHERE NOT EXISTS (SELECT 1 FROM feedback_submission_keys WHERE store_id = ? AND idempotency_key = ?)`)
+        .bind(id, input.storeId, handle, isAnonymous ? 1 : 0, title, content, title.toLocaleLowerCase(), contentHash, timestamp, timestamp, input.storeId, input.idempotencyKey),
       this.database.prepare(`INSERT INTO feedback_submission_keys (store_id, idempotency_key, request_id, content_hash, expires_at)
-        VALUES (?, ?, ?, ?, ?)`)
-        .bind(input.storeId, input.idempotencyKey, id, contentHash, this.clock() + 86_400_000),
+        SELECT ?, ?, ?, ?, ? WHERE changes() = 1`)
+        .bind(input.storeId, input.idempotencyKey, id, contentHash, now + 86_400_000),
+      this.database.prepare('SELECT request_id, content_hash FROM feedback_submission_keys WHERE store_id = ? AND idempotency_key = ?')
+        .bind(input.storeId, input.idempotencyKey),
     ]);
-    const detail = await this.readDetailForViewer(id, input.storeId);
-    if (!detail) throw new Error('Feedback suggestion was not persisted.');
+    const known = keys.results[0] as { request_id: string; content_hash: string } | undefined;
+    if (!known || known.content_hash !== contentHash) throw new FeedbackValidationError('This submission key has already been used.');
+    const detail = await this.readDetailForViewer(known.request_id, input.storeId);
+    if (!detail) throw new FeedbackValidationError('The saved suggestion is unavailable.');
     return detail;
   }
 
@@ -275,18 +281,18 @@ export class D1FeedbackRepository {
   private async readDetail(id: string, storeId: string, includeHiddenForAdmin: boolean): Promise<PublicFeedbackDetail | null> {
     const accessClause = includeHiddenForAdmin ? 'f.id = ?' : `f.id = ? AND (${publicFeedbackWhere} OR (${authorVisibleWhere}))`;
     const bindings: unknown[] = includeHiddenForAdmin ? [storeId, id] : [storeId, id, storeId];
-    const row = await this.database.prepare(`SELECT f.id, f.submitter_store_id, f.submitter_handle_snapshot, f.is_anonymous, f.title, f.content, f.status, f.visibility, f.hidden_reason, f.reviewed_at, f.vote_count, f.created_at, f.updated_at,
+    const [requests, comments, replies] = await this.database.batch([
+      this.database.prepare(`SELECT f.id, f.submitter_store_id, f.submitter_handle_snapshot, f.is_anonymous, f.title, f.content, f.status, f.visibility, f.hidden_reason, f.reviewed_at, f.vote_count, f.created_at, f.updated_at,
       (SELECT COUNT(*) FROM feedback_comments c WHERE c.request_id = f.id AND c.visibility = 'public') AS comment_count,
       EXISTS(SELECT 1 FROM feedback_votes v WHERE v.request_id = f.id AND v.store_id = ?) AS voted,
       EXISTS(SELECT 1 FROM feedback_replies r WHERE r.request_id = f.id AND r.visibility = 'public') AS has_official_reply
-      FROM feedback_requests f WHERE ${accessClause}`).bind(...bindings).first<FeedbackRow>();
-    if (!row) return null;
-
-    const [comments, replies] = await this.database.batch([
+      FROM feedback_requests f WHERE ${accessClause}`).bind(...bindings),
       this.database.prepare("SELECT id, author_handle_snapshot, is_anonymous, content, created_at FROM feedback_comments WHERE request_id = ? AND visibility = 'public' ORDER BY created_at ASC, id ASC").bind(id),
       this.database.prepare("SELECT id, content, created_at FROM feedback_replies WHERE request_id = ? AND visibility = 'public' ORDER BY created_at ASC, id ASC").bind(id),
     ]);
 
+    const row = requests.results[0] as FeedbackRow | undefined;
+    if (!row) return null;
     return {
       ...publicSummary(row, storeId),
       content: row.content,
@@ -396,32 +402,29 @@ export class D1FeedbackRepository {
   }
 
   async toggleVote(requestId: string, storeId: string): Promise<{ voted: boolean; voteCount: number } | null> {
-    const feedback = await this.database.prepare(`SELECT id FROM feedback_requests
-      WHERE id = ? AND (${publicFeedbackWhereWithoutAlias} OR (
-        submitter_store_id = ? AND status = 'pending' AND visibility = 'hidden'
-        AND reviewed_at IS NULL AND COALESCE(hidden_reason, '') <> 'withdrawn_by_submitter'
-      ))`).bind(requestId, storeId).first<{ id: string }>();
-    if (!feedback) return null;
-    const existing = await this.database.prepare('SELECT 1 AS value FROM feedback_votes WHERE request_id = ? AND store_id = ?').bind(requestId, storeId).first<{ value: number }>();
-    if (existing) await this.database.prepare('DELETE FROM feedback_votes WHERE request_id = ? AND store_id = ?').bind(requestId, storeId).run();
-    else await this.database.prepare('INSERT INTO feedback_votes (request_id, store_id, created_at) VALUES (?, ?, ?)').bind(requestId, storeId, toIso(this.clock)).run();
-    const count = await this.database.prepare('SELECT vote_count FROM feedback_requests WHERE id = ?').bind(requestId).first<{ vote_count: number }>();
-    return { voted: !existing, voteCount: count?.vote_count ?? 0 };
+    const [, , rows] = await this.database.batch([
+      this.database.prepare(`DELETE FROM feedback_votes WHERE request_id = ? AND store_id = ?
+        AND EXISTS (SELECT 1 FROM feedback_requests WHERE id = ? AND ${interactiveFeedback})`)
+        .bind(requestId, storeId, requestId, storeId),
+      this.database.prepare(`INSERT INTO feedback_votes (request_id, store_id, created_at)
+        SELECT id, ?, ? FROM feedback_requests WHERE changes() = 0 AND id = ? AND ${interactiveFeedback}`)
+        .bind(storeId, toIso(this.clock), requestId, storeId),
+      this.database.prepare(`SELECT vote_count, EXISTS(SELECT 1 FROM feedback_votes WHERE request_id = ? AND store_id = ?) AS voted
+        FROM feedback_requests WHERE id = ? AND ${interactiveFeedback}`).bind(requestId, storeId, requestId, storeId),
+    ]);
+    const row = rows.results[0] as { voted: number; vote_count: number } | undefined;
+    return row ? { voted: row.voted === 1, voteCount: Number(row.vote_count) } : null;
   }
 
   async createComment(input: { requestId: string; storeId: string; handle: string; content: unknown; isAnonymous: boolean }): Promise<PublicFeedbackComment | null> {
     const content = normalizeCommentContent(input.content);
     if (!input.storeId || !input.handle) throw new FeedbackValidationError('Comment author is invalid.');
-    const feedback = await this.database.prepare(`SELECT id FROM feedback_requests
-      WHERE id = ? AND (${publicFeedbackWhereWithoutAlias} OR (
-        submitter_store_id = ? AND status = 'pending' AND visibility = 'hidden'
-        AND reviewed_at IS NULL AND COALESCE(hidden_reason, '') <> 'withdrawn_by_submitter'
-      ))`).bind(input.requestId, input.storeId).first<{ id: string }>();
-    if (!feedback) return null;
     const id = crypto.randomUUID();
     const timestamp = toIso(this.clock);
-    await this.database.prepare(`INSERT INTO feedback_comments (id, request_id, author_store_id, author_handle_snapshot, is_anonymous, content, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?)`).bind(id, input.requestId, input.storeId, input.handle, input.isAnonymous ? 1 : 0, content, timestamp).run();
+    const inserted = await this.database.prepare(`INSERT INTO feedback_comments (id, request_id, author_store_id, author_handle_snapshot, is_anonymous, content, created_at)
+      SELECT ?, id, ?, ?, ?, ?, ? FROM feedback_requests WHERE id = ? AND ${interactiveFeedback}`)
+      .bind(id, input.storeId, input.handle, input.isAnonymous ? 1 : 0, content, timestamp, input.requestId, input.storeId).run();
+    if (!inserted.meta.changes) return null;
     return {
       id,
       authorLabel: input.isAnonymous ? '匿名用户' : input.handle,
@@ -445,23 +448,23 @@ export class D1FeedbackRepository {
 
   async updateStatus(input: { requestId: string; status: FeedbackStatus; hideFromMerchants?: boolean; note?: unknown }): Promise<PublicFeedbackDetail | null> {
     const note = normalizeStatusNote(input.note);
-    const existing = await this.database.prepare("SELECT status FROM feedback_requests WHERE id = ? AND COALESCE(hidden_reason, '') <> 'withdrawn_by_submitter'").bind(input.requestId).first<{ status: FeedbackStatus }>();
-    if (!existing) return null;
-
     const timestamp = toIso(this.clock);
     const { visibility, hiddenReason } = visibilityForFeedbackChange(input.status, input.hideFromMerchants === true);
     const action = hiddenReason === 'owner_rejected_display' ? 'rejected_hidden_by_owner' : 'status_changed';
-    await this.database.batch([
+    const eligible = "id = ? AND COALESCE(hidden_reason, '') <> 'withdrawn_by_submitter'";
+    const [, updated] = await this.database.batch([
+      this.database.prepare(`INSERT INTO feedback_status_history (id, request_id, previous_status, next_status, public_note, changed_by_admin_id, created_at)
+        SELECT ?, id, status, ?, ?, 'developer-platform', ? FROM feedback_requests WHERE ${eligible}`)
+        .bind(crypto.randomUUID(), input.status, note, timestamp, input.requestId),
       this.database.prepare(`UPDATE feedback_requests
         SET status = ?, visibility = ?, reviewed_at = ?, updated_at = ?, hidden_reason = ?,
           hidden_at = CASE WHEN ? = 'hidden' THEN ? ELSE NULL END,
           hidden_by_admin_id = CASE WHEN ? = 'hidden' THEN 'developer-platform' ELSE NULL END
-        WHERE id = ?`).bind(input.status, visibility, timestamp, timestamp, hiddenReason, visibility, timestamp, visibility, input.requestId),
-      this.database.prepare(`INSERT INTO feedback_status_history (id, request_id, previous_status, next_status, public_note, changed_by_admin_id, created_at)
-        VALUES (?, ?, ?, ?, ?, 'developer-platform', ?)`).bind(crypto.randomUUID(), input.requestId, existing.status, input.status, note, timestamp),
+        WHERE ${eligible}`).bind(input.status, visibility, timestamp, timestamp, hiddenReason, visibility, timestamp, visibility, input.requestId),
       this.database.prepare(`INSERT INTO feedback_admin_audit_logs (id, request_id, target_type, target_id, action, actor_service, created_at)
-        VALUES (?, ?, 'feedback', ?, ?, 'developer-platform', ?)`).bind(crypto.randomUUID(), input.requestId, input.requestId, action, timestamp),
+        SELECT ?, ?, 'feedback', ?, ?, 'developer-platform', ? WHERE changes() = 1`).bind(crypto.randomUUID(), input.requestId, input.requestId, action, timestamp),
     ]);
+    if (!updated.meta.changes) return null;
     return this.readDetail(input.requestId, '', true);
   }
 
@@ -480,12 +483,12 @@ export class D1FeedbackRepository {
 
   async createOfficialReply(requestId: string, content: unknown): Promise<PublicFeedbackReply | null> {
     const normalized = normalizeOfficialReplyContent(content);
-    const feedback = await this.database.prepare(`SELECT id FROM feedback_requests WHERE id = ? AND ${publicFeedbackWhereWithoutAlias}`).bind(requestId).first<{ id: string }>();
-    if (!feedback) return null;
     const id = crypto.randomUUID();
     const timestamp = toIso(this.clock);
-    await this.database.prepare(`INSERT INTO feedback_replies (id, request_id, content, visibility, author_service, created_at, updated_at)
-      VALUES (?, ?, ?, 'public', 'developer-platform', ?, ?)`).bind(id, requestId, normalized, timestamp, timestamp).run();
+    const inserted = await this.database.prepare(`INSERT INTO feedback_replies (id, request_id, content, visibility, author_service, created_at, updated_at)
+      SELECT ?, id, ?, 'public', 'developer-platform', ?, ? FROM feedback_requests WHERE id = ? AND ${publicFeedbackWhereWithoutAlias}`)
+      .bind(id, normalized, timestamp, timestamp, requestId).run();
+    if (!inserted.meta.changes) return null;
     return { id, authorLabel: '多件折扣', isOfficial: true, content: normalized, createdAt: timestamp };
   }
 

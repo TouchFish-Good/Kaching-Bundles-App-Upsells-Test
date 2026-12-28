@@ -56,7 +56,7 @@ function setup(type = 'drawer', fetcher = async () => json(drawerSections), time
     };
   }
   vm.runInNewContext(source, { globalThis: host, URL, Intl, setTimeout, clearTimeout, AbortController, ...timers });
-  return { host, document, ui, theme: host.QuantityBreaksTheme };
+  return { host, document, ui, theme: host.QuantityBreaksTestTheme };
 }
 
 test('OS2.1 refreshes server-rendered drawer and both badges before opening, without generic duplicate events', async () => {
@@ -237,7 +237,7 @@ test('mounted OS2.1 block keeps confirmed add successful even if section refresh
     return json({ campaign: os21Campaign });
   });
   document.body.insertAdjacentHTML('beforeend', renderOs21());
-  const block = document.querySelector('.quantity-breaks-app-block');
+  const block = document.querySelector('[data-qb-test-block]');
   await theme.mountBlock(block, host.fetch);
   block.querySelector('[data-add-bundle]').click();
   await new Promise(resolve => setTimeout(resolve, 20));

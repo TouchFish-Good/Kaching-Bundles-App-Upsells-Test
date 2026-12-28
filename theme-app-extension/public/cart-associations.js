@@ -1,6 +1,6 @@
 (function (host) {
   'use strict';
-  if (host.QuantityBreaksCart) return;
+  if (host.QuantityBreaksTestCart) return;
   const protocol = 'gift-bundles-v1';
   const text = value => typeof value === 'string' && value.length > 0 && value.length <= 256;
   function association(line) {
@@ -48,7 +48,7 @@
   const quantityControls = new Map();
   const badgeAnchors = new Set();
   const api = { plan, reconcile, schedule, sourceUpdates };
-  host.QuantityBreaksCart = api;
+  host.QuantityBreaksTestCart = api;
   function isCartWrite(input, init) {
     try {
       const url = new URL(typeof input === 'string' ? input : input.url, host.location.href);
@@ -129,8 +129,8 @@
     event.stopImmediatePropagation();
   }
   const badgeKinds = ['gift', 'bundle', 'multi'];
-  const badgeSelector = badgeKinds.map(kind => `[data-qb-${kind}-badge]`).join(', ');
-  const badgeConfigSelector = badgeKinds.map(kind => `[data-qb-${kind}-badge-config]`).join(', ');
+  const badgeSelector = badgeKinds.map(kind => `[data-qb-test-${kind}-badge]`).join(', ');
+  const badgeConfigSelector = badgeKinds.map(kind => `[data-qb-test-${kind}-badge-config]`).join(', ');
   const badgeDefaults = {
     gift:{label:'Gift', iconSize:14, background:'linear-gradient(134deg, #E91E63 0%, #FF6584 100%)'},
     bundle:{label:'Bundle', iconSize:18, background:'linear-gradient(134deg, #7C3AED 0%, #C084FC 100%)'},
@@ -148,9 +148,9 @@
   }
   async function readBadgeDiscountIds(cart) {
     if (!cart?.items?.some(line => line.properties?.some(p => p.name === 'Discount Source') || (Array.isArray(line.line_level_discount_allocations) && line.line_level_discount_allocations.some(a => Number(a?.amount) > 0)))) return {ids:new Set(),sources:[]};
-    const config = host.document.querySelector('[data-qb-cart-shop], [data-qb-cart-shop-id]');
-    const shop = config?.getAttribute('data-qb-cart-shop') || host.Shopline?.handle;
-    const shopId = config?.getAttribute('data-qb-cart-shop-id');
+    const config = host.document.querySelector('[data-qb-test-cart-shop], [data-qb-test-cart-shop-id]');
+    const shop = config?.getAttribute('data-qb-test-cart-shop') || host.Shopline?.handle;
+    const shopId = config?.getAttribute('data-qb-test-cart-shop-id');
     const query = new URLSearchParams();
     if (shopId) query.set('shopId', shopId);
     else if (typeof shop === 'string') query.set('shop', shop.replace(/\.myshopline\.com$/i, ''));
@@ -193,7 +193,7 @@
         }
       } else try {
         if (!Array.isArray(property.urls) || property.urls.length !== 1) continue;
-        const url = new URL(property.urls[0]), shop = host.document.querySelector('[data-qb-cart-shop]')?.getAttribute('data-qb-cart-shop')?.replace(/\.myshopline\.com$/i,'') || host.Shopline?.handle;
+        const url = new URL(property.urls[0]), shop = host.document.querySelector('[data-qb-test-cart-shop]')?.getAttribute('data-qb-test-cart-shop')?.replace(/\.myshopline\.com$/i,'') || host.Shopline?.handle;
         if (url.protocol !== 'https:' || url.hostname !== shop + '.myshopline.com' || url.pathname !== '/admin/apps/duojianzhekou-ceshihuanjing') continue;
         const match = url.searchParams.get('path')?.match(/^\/quantity-breaks\/campaigns\/([^/]+)\/edit$/); if (!match) continue;
         campaignId = decodeURIComponent(match[1]);
@@ -243,10 +243,10 @@
     return roles;
   }
   function badgeConfig(kind) {
-    const node = host.document.querySelector(`[data-qb-${kind}-badge-config]`);
+    const node = host.document.querySelector(`[data-qb-test-${kind}-badge-config]`);
     const position = node?.getAttribute('data-position');
     const key = `app_block.widget.cart_${kind}_badge`;
-    const label = (node?.getAttribute('data-label') || host.document.querySelector(`[data-qb-copy="widget.cart_${kind}_badge"]`)?.textContent)?.trim();
+    const label = (node?.getAttribute('data-label') || host.document.querySelector(`[data-qb-test-block] [data-qb-copy="widget.cart_${kind}_badge"]`)?.textContent)?.trim();
     const size = (name, min, max, fallback) => {
       const raw = node?.getAttribute(name), value = Number(raw);
       return raw && Number.isFinite(value) ? Math.max(min, Math.min(max, Math.round(value))) : fallback;
@@ -273,8 +273,8 @@
     }
   }
   function createBadge(kind) {
-    const doc = host.document, prefix = `qb-cart-${kind}-badge`;
-    const slot = doc.createElement('div'); slot.className = prefix; slot.setAttribute(`data-qb-${kind}-badge`, '');
+    const doc = host.document, prefix = `qb-test-cart-${kind}-badge`;
+    const slot = doc.createElement('div'); slot.className = prefix; slot.setAttribute(`data-qb-test-${kind}-badge`, '');
     const tag = doc.createElement('span'); tag.className = `${prefix}__text notranslate`;
     const icon = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
     const attrs = {class:`${prefix}__icon`, width:'1em', height:'1em', viewBox:kind === 'bundle' ? '0 0 32 32' : '0 0 24 24', fill:kind === 'gift' ? 'currentColor' : 'none', 'aria-hidden':'true', focusable:'false'};
@@ -295,17 +295,17 @@
       renderGiftQuantityLimits(giftQuantities());
       const roles = cartBadgeRoles(), liveAnchors = new Set();
       const configs = Object.fromEntries(badgeKinds.map(kind => [kind, badgeConfig(kind)]));
-      const legacy = !!host.document.querySelector('[data-qb-cart-shop-id]') || String(host.Shopline?.themeTypeVersion) === '2.1';
+      const legacy = !!host.document.querySelector('[data-qb-test-cart-shop-id]') || String(host.Shopline?.themeTypeVersion) === '2.1';
       for (const row of host.document.querySelectorAll('.cart-item[data-key]')) {
         const kind = roles.get(row.getAttribute('data-key')), config = configs[kind];
         const inline = legacy || config?.position === 'product-info';
         const picture = legacy ? row.querySelector('.cart-item__details') : inline ? row.querySelector('.cart-item__product-infos-text') : row.querySelector('.cart-item__picture');
         const owned = [...row.querySelectorAll(badgeSelector)];
         const visible = config?.enabled && (config.showText || config.showIcon) && picture;
-        const slot = visible && owned.find(node => node.hasAttribute(`data-qb-${kind}-badge`)) || null;
+        const slot = visible && owned.find(node => node.hasAttribute(`data-qb-test-${kind}-badge`)) || null;
         owned.filter(node => node !== slot).forEach(node => node.remove());
         if (!visible) continue;
-        const badge = slot || createBadge(kind), prefix = `qb-cart-${kind}-badge`;
+        const badge = slot || createBadge(kind), prefix = `qb-test-cart-${kind}-badge`;
         const label = badge.querySelector(`.${prefix}__label`);
         if (label.textContent !== config.label) label.textContent = config.label;
         for (const [node, shown] of [[label, config.showText], [badge.querySelector('svg'), config.showIcon]]) {
@@ -316,19 +316,19 @@
         if (badge.getAttribute('aria-label') !== config.label) badge.setAttribute('aria-label', config.label);
         applyBadgeConfig(badge, kind, config, inline);
         badge.classList.toggle(prefix+'--details', inline);
-        for (const other of badgeKinds) picture.classList.toggle(`qb-cart-${other}-badge-anchor`, !inline && other === kind);
+        for (const other of badgeKinds) picture.classList.toggle(`qb-test-cart-${other}-badge-anchor`, !inline && other === kind);
         badgeAnchors.add(picture); liveAnchors.add(picture);
         if (badge.parentElement !== picture || (inline && picture.lastElementChild !== badge)) picture.appendChild(badge);
       }
       for (const picture of badgeAnchors) {
         if (liveAnchors.has(picture)) continue;
-        for (const kind of badgeKinds) picture.classList.remove(`qb-cart-${kind}-badge-anchor`);
+        for (const kind of badgeKinds) picture.classList.remove(`qb-test-cart-${kind}-badge-anchor`);
         badgeAnchors.delete(picture);
       }
-      if (liveAnchors.size && !host.document.querySelector('[data-qb-cart-gift-badge-styles]')) {
-        const style = host.document.createElement('style'); style.setAttribute('data-qb-cart-gift-badge-styles', '');
+      if (liveAnchors.size && !host.document.querySelector('[data-qb-test-cart-gift-badge-styles]')) {
+        const style = host.document.createElement('style'); style.setAttribute('data-qb-test-cart-gift-badge-styles', '');
         style.textContent = badgeKinds.map(kind => {
-          const cls = `.qb-cart-${kind}-badge`, token = `--qb-cart-${kind}-badge-`;
+          const cls = `.qb-test-cart-${kind}-badge`, token = `--qb-cart-${kind}-badge-`;
           return `
 :where(${cls}-anchor) { position: relative; }
 ${cls} { position: absolute; top: 0; left: 0; z-index: 1; display: inline-flex; max-width: 100%; box-sizing: border-box; pointer-events: none; }
@@ -485,7 +485,7 @@ ${cls}__icon { flex: none; color: inherit; font-size: var(${token}icon-size, ${b
       }
     }
     // Known OS2.1 themes must never navigate just because an adapter is not ready.
-    if (!targets.length) return recognized || !!doc.querySelector('[data-qb-cart-shop-id]');
+    if (!targets.length) return recognized || !!doc.querySelector('[data-qb-test-cart-shop-id]');
     const version = generation;
     if (activeWrites || typeof host.DOMParser !== 'function') return true;
     try {

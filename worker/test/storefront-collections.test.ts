@@ -2,6 +2,7 @@ import { env, createExecutionContext } from 'cloudflare:test';
 import { beforeEach, describe, expect, it } from 'vitest';
 import worker from '../src';
 import { applyMigrations } from '../src/db/migrate';
+import { D1SessionStore } from '../src/db/sessions';
 import { D1CampaignRepository } from '../src/db/campaigns';
 import { D1SubscriptionRepository } from '../src/db/subscriptions';
 import type { CampaignDraft, CampaignScope } from '../src/domain/campaign';
@@ -37,6 +38,9 @@ function request(ids?: string[], complete = true) {
 describe('storefront current product collection membership', () => {
   beforeEach(async () => {
     await applyMigrations(testEnv.DB);
+    await new D1SessionStore(testEnv.DB, 'MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY').upsert({
+      handle: shop, storeId: '701', accessToken: 'test', refreshToken: 'test', scope: 'read_products', expiresAt: '2099-01-01T00:00:00Z', installed: true,
+    });
     await new D1SubscriptionRepository(testEnv.DB).writeEntitlement({
       appKey: testEnv.SHOPLINE_APP_KEY, handle: shop, state: 'active', featureKeys: ['quantity_breaks_access'],
       activeSubscriptionId: 'sub', activeSpuKey: 'ultra', validFrom: null, validUntil: null,

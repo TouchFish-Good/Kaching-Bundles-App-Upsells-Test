@@ -8,6 +8,8 @@ type Entry = { expiresAt: number; pending: boolean; result: Promise<string[]> };
 const caches = new WeakMap<D1Database, Map<string, Entry>>();
 const MAX_CACHE = 256;
 const MAX_PENDING = 16;
+// A single store cannot fill the entire per-isolate budget.
+const MAX_PENDING_PER_STORE = 8;
 const ID = /^[a-z0-9][a-z0-9_-]{0,63}$/i;
 
 type Lane = { tail: Promise<void>; nextAt: number; cooldownUntil: number; pending: number };
@@ -24,7 +26,7 @@ async function collectionRequest(handle: string, url: string, headers: HeadersIn
     lane = { tail: Promise.resolve(), nextAt: 0, cooldownUntil: 0, pending: 0 };
     storeLanes.set(key, lane);
   }
-  if (lane.pending >= MAX_PENDING || lane.cooldownUntil > now) throw new Error('Collection lookup busy.');
+  if (lane.pending >= MAX_PENDING_PER_STORE || lane.cooldownUntil > now) throw new Error('Collection lookup busy.');
   const current = lane;
   current.pending++;
   const task = current.tail.then(async () => {
@@ -83,15 +85,21 @@ async function load(handle: string, productId: string, env: Env, readOnly: boole
   throw new Error('Collection membership exceeds display lookup limit.');
 }
 
-export async function resolveStorefrontCollections(handle: string, productId: string, env: Env, readOnly = false): Promise<string[]> {
+export async function resolveStorefrontCollections(handle: string, productId: string, env: Env, readOnly = false, installationKey?: string): Promise<string[]> {
   let cache = caches.get(env.DB);
   if (!cache) { cache = new Map(); caches.set(env.DB, cache); }
   const now = env.now?.() ?? Date.now();
-  const key = `${env.SHOPLINE_APP_KEY}:${handle}:${productId}:${readOnly}`;
+  const prefix = `${env.SHOPLINE_APP_KEY}:${handle}:`;
+  const scope = installationKey ?? (await new D1SessionStore(env.DB, env.TOKEN_ENCRYPTION_KEY).installationScope(handle))?.cacheKey;
+  if (!scope) throw new Error('Collection store context unavailable.');
+  const key = `${prefix}${scope}:${productId}:${readOnly}`;
   for (const [key, entry] of cache) if (!entry.pending && entry.expiresAt <= now) cache.delete(key);
   const existing = cache.get(key);
   if (existing) return existing.result;
-  if ([...cache.values()].filter(entry => entry.pending).length >= MAX_PENDING) throw new Error('Collection lookup busy.');
+  const pending = [...cache].filter(([, entry]) => entry.pending);
+  if (pending.length >= MAX_PENDING || pending.filter(([id]) => id.startsWith(prefix)).length >= MAX_PENDING_PER_STORE) {
+    throw new Error('Collection lookup busy.');
+  }
   if (cache.size >= MAX_CACHE) {
     const oldest = [...cache].find(([, entry]) => !entry.pending);
     if (oldest) cache.delete(oldest[0]);

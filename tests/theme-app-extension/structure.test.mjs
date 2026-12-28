@@ -35,7 +35,7 @@ test('product metadata and corner badges stay scoped to their own tier cards', (
   assert.match(block, /data-product-title="\{\{ product\.title \}\}"/);
   assert.match(block, /data-variant-title="\{\{ variant\.title \}\}"/);
   assert.match(block, /data-compare-at-price="\{\{ variant\.compare_at_price \}\}"/);
-  assert.match(css, /\.quantity-breaks-app-block \.qb-tier \{[^}]*position:\s*relative;/);
+  assert.match(css, /\[data-qb-test-block\] \.qb-tier \{[^}]*position:\s*relative;/);
   assert.match(css, /\.qb-tiers\[data-desktop-badge-position="corner"\] \.qb-badge \{[^}]*position:\s*absolute;/);
   assert.match(css, /\.qb-tiers\[data-mobile-badge-position="corner"\] \.qb-badge \{[^}]*position:\s*absolute;/);
 });

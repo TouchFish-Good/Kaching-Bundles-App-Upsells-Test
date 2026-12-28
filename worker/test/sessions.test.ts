@@ -72,3 +72,61 @@ describe('D1 session store', () => {
     });
   });
 });
+
+describe('stable tenant identity', () => {
+  const database = (env as Env).DB;
+  const store = new D1SessionStore(database, testKey);
+  const session = { handle: 'tenant-a', storeId: '103', accessToken: 'a', refreshToken: 'r', scope: 'read_products', expiresAt: '2030-01-01T00:00:00.000Z', installed: true };
+  it('cannot rebind an uninstalled handle or refresh a different session', async () => {
+    await applyMigrations(database);
+    await store.upsert(session);
+    await store.markUninstalled(session.handle);
+    await expect(store.upsert({ ...session, storeId: '104', accessToken: 'b' })).rejects.toThrow();
+    expect(await store.getInstalledStoreId(session.handle)).toBeNull();
+    await store.upsert(session);
+    await expect(store.updateRefreshed(session, { ...session, handle: 'tenant-b' })).resolves.toBe(false);
+    expect(await store.get(session.handle)).toMatchObject({ accessToken: 'a' });
+  });
+
+  it('rejects an old token refresh after a different installation takes the handle', async () => {
+    await applyMigrations(database);
+    await store.upsert(session);
+    const old = (await store.get(session.handle))!;
+    await database.prepare('DELETE FROM shopline_sessions WHERE handle = ?').bind(session.handle).run();
+    await store.upsert({ ...session, storeId: '104', accessToken: 'new' });
+    expect(await store.updateRefreshed(old, { ...old, accessToken: 'old-refresh' })).toBe(false);
+    expect(await store.get(session.handle)).toMatchObject({ accessToken: 'new' });
+  });
+
+  it('allows the same store to reinstall but refuses a different store on its handle', async () => {
+    await applyMigrations(database);
+    await store.install(session, '2026-11-01T00:00:00Z');
+    await store.recordUninstalled({ handle: session.handle, storeId: '103', webhookId: 'remove-103',
+      topic: 'apps/installed_uninstalled', occurredAt: '2026-11-02T00:00:00Z' });
+    await expect(store.install({ ...session, storeId: '104' }, '2026-11-03T00:00:00Z')).rejects.toThrow();
+    expect(await store.getInstalledStoreId(session.handle)).toBeNull();
+    await store.install(session, '2026-11-04T00:00:00Z');
+    expect(await store.getActiveStoreIdentity(session.handle)).toMatchObject({storeId: '103'});
+  });
+
+  it('rolls back the session when recording the installation fails', async () => {
+    await applyMigrations(database);
+    await database.prepare("CREATE TRIGGER fail_install BEFORE INSERT ON admin_stores BEGIN SELECT RAISE(ABORT, 'install failed'); END").run();
+    try {
+      await expect(store.install(session, '2026-12-01T00:00:00.000Z')).rejects.toThrow('install failed');
+      expect(await store.get(session.handle)).toBeNull();
+    } finally { await database.prepare('DROP TRIGGER fail_install').run(); }
+  });
+
+  it('fails closed on conflicting historical store identities in both lookup directions', async () => {
+    await applyMigrations(database);
+    await store.upsert(session);
+    await store.recordInstallation({ ...session, at: '2026-12-01T00:00:00.000Z' });
+    await database.prepare("UPDATE shopline_sessions SET store_id = '104' WHERE handle = 'tenant-a'").run();
+    expect(await store.getInstalledStoreId(session.handle)).toBeNull();
+    expect(await store.getInstalledHandleByStoreId('104')).toBeNull();
+    expect(await store.getActiveStoreIdentity(session.handle)).toBeNull();
+    expect(await store.get(session.handle)).toBeNull();
+    expect((await store.listInstalled({limit: 100, offset: 0})).sessions).not.toContainEqual(expect.objectContaining({handle: session.handle}));
+  });
+});

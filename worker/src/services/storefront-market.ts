@@ -10,7 +10,7 @@ const CACHE_TTL_MS = 5 * 60 * 1000;
 type MarketRecord = { id: string; name: string | null; currencyCode: string | null; enabled: boolean; regions: string[] };
 type CacheEntry = { expiresAt: number; markets: MarketRecord[] };
 
-const cache = new Map<string, CacheEntry>();
+const caches = new WeakMap<D1Database, Map<string, CacheEntry>>();
 
 function country(value: string | undefined): string | null {
   const normalized = String(value || '').trim().toUpperCase();
@@ -36,8 +36,13 @@ function marketsFromPayload(payload: unknown): MarketRecord[] {
   });
 }
 
-async function loadMarkets(shopHandle: string, env: Env, readOnly = false): Promise<MarketRecord[]> {
-  const existing = cache.get(shopHandle);
+async function loadMarkets(shopHandle: string, env: Env, readOnly = false, installationKey?: string): Promise<MarketRecord[]> {
+  const scope = installationKey ?? (await new D1SessionStore(env.DB, env.TOKEN_ENCRYPTION_KEY).installationScope(shopHandle))?.cacheKey;
+  if (!scope) throw new Error('Market store context unavailable.');
+  const key = `${env.SHOPLINE_APP_KEY}:${scope}`;
+  let cache = caches.get(env.DB);
+  if (!cache) { cache = new Map(); caches.set(env.DB, cache); }
+  const existing = cache.get(key);
   const now = env.now?.() ?? Date.now();
   if (existing && existing.expiresAt > now) return existing.markets;
   const session = readOnly ? await new D1SessionStore(env.DB, env.TOKEN_ENCRYPTION_KEY).get(shopHandle) : await withFreshAccessToken(shopHandle, env);
@@ -47,15 +52,16 @@ async function loadMarkets(shopHandle: string, env: Env, readOnly = false): Prom
   });
   if (!response.ok) throw new Error(`SHOPLINE markets request failed: ${response.status}`);
   const markets = marketsFromPayload(await response.json());
-  cache.set(shopHandle, { expiresAt: now + CACHE_TTL_MS, markets });
+  if (cache.size >= 256) cache.delete(cache.keys().next().value!);
+  cache.set(key, { expiresAt: now + CACHE_TTL_MS, markets });
   return markets;
 }
 
-export async function resolveStorefrontMarketId(shopHandle: string, countryCode: string | undefined, env: Env, readOnly = false): Promise<string | undefined> {
+export async function resolveStorefrontMarketId(shopHandle: string, countryCode: string | undefined, env: Env, readOnly = false, installationKey?: string): Promise<string | undefined> {
   const normalized = country(countryCode);
   if (!normalized) return undefined;
   try {
-    const markets = await loadMarkets(shopHandle, env, readOnly);
+    const markets = await loadMarkets(shopHandle, env, readOnly, installationKey);
     return markets.find((market) => market.enabled && market.regions.includes(normalized))?.id;
   } catch {
     return undefined;

@@ -1,4 +1,4 @@
-<div hidden data-qb-cart-shop="{{ shop.permanent_domain }}"></div>
+<div hidden data-qb-test-cart-shop="{{ shop.permanent_domain }}"></div>
 <script src="{{ "cart-associations.js" | asset_url() }}" defer></script>
 {{#if product != nil && product.available}}
 <link rel="stylesheet" href="{{ "app-block.css" | asset_url() }}">
@@ -6,7 +6,7 @@
 {{#var quantity_breaks_variants = product | get_variants() /}}
 {{#var quantity_breaks_collections = product | get_collection_pagination(100, page=1) /}}
 {{#var qb_offer_collections = "|" /}}
-<div class="quantity-breaks-app-block"
+<div data-qb-test-block
   data-offer-native="1"
   data-shop="{{ shop.permanent_domain }}"
   data-product-id="{{ product.id }}"
@@ -143,6 +143,17 @@
     data-available="{{ variant.available }}"
     data-image="{{ variant.image | image_url(width=100, height=100) }}" hidden></span>
   {{/for}}
+  <span hidden data-qb-test-catalog
+    data-offer-native="1"
+    data-shop="{{ shop.permanent_domain }}"
+    data-product-id="{{ product.id }}"
+    data-product-available="{{ product.available }}"
+    data-product-handle="{{ product.handle }}"
+    data-product-title="{{ product.title }}"
+    data-country-code="{{ localization.country.iso_code }}"
+    data-currency="{{ localization.country.currency.iso_code }}"
+    data-shop-currency="{{ shop.currency.iso_code }}"
+    data-locale="{{ localization.language.iso_code }}"></span>
 </div>
 {{/if}}
 

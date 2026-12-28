@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { beginOAuth, beginOAuthFromAppEntry, finishOAuth } from './auth/oauth';
+import { purgeExpiredRequestState } from './auth/rate-limit';
 import { verifyWebhook } from './auth/webhook';
 import { D1SessionStore } from './db/sessions';
 import { recordAdminError } from './db/admin-diagnostics';
@@ -36,6 +37,7 @@ app.use('*', async (c, next) => {
   try { await next(); }
   catch (error) { failure = error; c.res = c.json({ error: 'Internal server error' }, 500); }
   const response = withTraceHeaders(c.res, traceId);
+  if (c.req.path.startsWith('/api/quantity-breaks/') || c.req.path.startsWith('/internal/')) response.headers.set('Cache-Control', 'private, no-store');
   c.res = response;
   const url = new URL(c.req.url);
   if (!url.pathname.startsWith('/api/') || url.pathname === '/api/observability/errors') return;
@@ -184,6 +186,8 @@ const worker = {
           code: error instanceof Error && error.message.includes('Exceeded maximum DB size') ? 'D1_STORAGE_FULL' : 'D1_MAINTENANCE_FAILED',
         }));
       }
+      try { await purgeExpiredRequestState(env.DB, now); }
+      catch { console.error(JSON.stringify({ event: 'request_state_cleanup_failed' })); }
       await new D1CampaignDiagnostics(env.DB, () => now).purgeExpired(now);
       await new D1ApplicationRequestEvents(env.DB, () => now).purgeExpired(now);
       await processGdprDeletionTasks(env, now);

@@ -490,6 +490,66 @@ describe('D1 campaign repository', () => {
     await expect(repository.getStagedUpdate('shop-a', 'offer-a')).resolves.toMatchObject({ candidate: { name: 'Changed title', status: 'active' }, expectedRevision: 2, discountId: 'discount-1' });
   });
 
+  it('keeps a newer staged candidate when an expired update reports a late failure', async () => {
+    let now = Date.parse('2026-10-27T00:00:00.000Z');
+    const repository = new D1CampaignRepository(database, () => now);
+    await repository.save('shop-a', { ...directProductCampaign, status: 'draft' }, 0);
+    const publication = await repository.beginPublication('shop-a', 'offer-a', 1, 'publish');
+    await repository.finishPublication('shop-a', 'offer-a', 1, 'publish', 'discount-1', publication.owner);
+    const expired = await repository.beginUpdate('shop-a', { ...directProductCampaign, name: 'Old' }, 2, 'discount-1');
+    now += 60_001;
+    await repository.reconcilePlatformState('shop-a', 'offer-a', 'active', null);
+    const newer = await repository.beginUpdate('shop-a', { ...directProductCampaign, name: 'New' }, 2, 'discount-1');
+    await repository.markUpdateFailure('shop-a', 'offer-a', false, expired.owner);
+    expect(await repository.getStagedUpdate('shop-a', 'offer-a')).toMatchObject({ candidate: { name: 'New' } });
+    expect(await repository.finishUpdate('shop-a', 'offer-a', 2, 'discount-1', newer.owner)).toMatchObject({ name: 'New', revision: 3 });
+  });
+
+  it('rejects completion of a deletion after its lease expired', async () => {
+    let now = Date.parse('2026-10-27T00:00:00.000Z');
+    const repository = new D1CampaignRepository(database, () => now);
+    await repository.save('shop-a', { ...directProductCampaign, status: 'draft' }, 0);
+    const publication = await repository.beginPublication('shop-a', 'offer-a', 1, 'publish');
+    await repository.finishPublication('shop-a', 'offer-a', 1, 'publish', 'discount-1', publication.owner);
+    const deletion = await repository.beginPlatformDeletion('shop-a', 'offer-a', 2);
+    now += 60_001;
+    await expect(repository.finishPlatformDeletion('shop-a', 'offer-a', 2, deletion.owner)).rejects.toThrow(/lease/);
+    expect(await repository.get('shop-a', 'offer-a')).toMatchObject({ revision: 2, status: 'active' });
+    await repository.reconcilePlatformState('shop-a', 'offer-a', 'missing', null);
+    expect(await repository.getPublication('shop-a', 'offer-a')).toMatchObject({ state: 'missing', owner: null });
+  });
+
+  it.each(['update', 'pause', 'pause-pending', 'delete'] as const)('does not commit %s if the lease changes after reading the transition', async (operation) => {
+    const repository = new D1CampaignRepository(database);
+    await repository.save('shop-a', { ...directProductCampaign, status: 'draft' }, 0);
+    const published = await repository.beginPublication('shop-a', 'offer-a', 1, 'publish');
+    await repository.finishPublication('shop-a', 'offer-a', 1, 'publish', 'discount-1', published.owner);
+    const { owner } = operation === 'update'
+      ? await repository.beginUpdate('shop-a', { ...directProductCampaign, name: 'Stale' }, 2, 'discount-1')
+      : operation === 'delete' ? await repository.beginPlatformDeletion('shop-a', 'offer-a', 2)
+        : await repository.beginPublication('shop-a', 'offer-a', 2, 'pause');
+
+    // Reproduce lease takeover between the preflight reads and the atomic commit.
+    class InterruptedRepository extends D1CampaignRepository {
+      override async getPublication(handle: string, id: string) {
+        const snapshot = await super.getPublication(handle, id);
+        await database.prepare('UPDATE quantity_breaks_shop_locks SET owner = ? WHERE shop_handle = ?')
+          .bind('new-owner', handle).run();
+        return snapshot;
+      }
+    }
+    const interrupted = new InterruptedRepository(database);
+    const finishing = operation === 'update' ? interrupted.finishUpdate('shop-a', 'offer-a', 2, 'discount-1', owner)
+      : operation === 'delete' ? interrupted.finishPlatformDeletion('shop-a', 'offer-a', 2, owner)
+        : operation === 'pause-pending' ? interrupted.finishPausePending('shop-a', 'offer-a', 2, 'discount-1', owner)
+          : interrupted.finishPublication('shop-a', 'offer-a', 2, 'pause', 'discount-1', owner);
+    await expect(finishing).rejects.toThrow(CampaignConflictError);
+    expect(await repository.get('shop-a', 'offer-a')).toMatchObject({ revision: 2, name: 'Direct product', status: 'active' });
+    expect(await repository.getPublication('shop-a', 'offer-a')).toMatchObject({ owner });
+    if (operation === 'update') expect(await repository.getStagedUpdate('shop-a', 'offer-a')).toBeTruthy();
+    await repository.assertShopLease('shop-a', 'new-owner');
+  });
+
   it('retains an uncertain staged update and blocks a second update until reconciliation', async () => {
     const repository = new D1CampaignRepository(database);
     await repository.save('shop-a', { ...directProductCampaign, status: 'draft' }, 0);

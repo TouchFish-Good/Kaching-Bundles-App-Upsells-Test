@@ -20,6 +20,8 @@ type PublicationProjectionRow = PublicationRow & { campaign_id: string };
 type CollectionConflictRow = { campaign_id: string; state: CollectionConflict['state']; campaign_ids_json: string; synced_at: string | null };
 type StagedUpdateRow = { candidate_json: string; expected_revision: number; discount_id: string };
 type Clock = () => number;
+export type RevisionChanges = Map<string, { before: number; after: number }>;
+export type PlatformObservation = { campaignId: string; state: 'active' | 'paused' | 'missing'; nodeId: string | null; endsAt?: string };
 
 const nowIso = (clock: Clock) => new Date(clock()).toISOString();
 
@@ -156,29 +158,60 @@ export class D1CampaignRepository {
     return this.publication(row);
   }
 
-  async prepareParallelReplacementReconciliation(shopHandle: string, id: string, knownPublication?: Publication): Promise<boolean> {
-    const publication = knownPublication ?? await this.getPublication(shopHandle, id);
-    if (!publication.owner || !['parallel_replacement_old', 'parallel_replacement_new'].includes(publication.stateReason ?? '')) return false;
-    const lock = await this.database.prepare('SELECT owner, expires_at FROM quantity_breaks_shop_locks WHERE shop_handle = ?')
-      .bind(shopHandle).first<{ owner: string; expires_at: number }>();
-    if (lock?.owner === publication.owner && lock.expires_at > this.clock()) return true;
-    // A terminated Worker can leave either request's result unknown. Read SHOPLINE;
-    // never send another create just because the publication lease has expired.
-    await this.database.batch([
-      this.database.prepare(`UPDATE quantity_breaks_publications SET state = ?, owner = NULL, updated_at = ?
-        WHERE shop_handle = ? AND campaign_id = ? AND owner = ?`)
-        .bind(publication.discountId ? 'paused' : 'needs_reconciliation', nowIso(this.clock), shopHandle, id, publication.owner),
-      this.database.prepare('DELETE FROM quantity_breaks_staged_updates WHERE shop_handle = ? AND campaign_id = ?').bind(shopHandle, id),
-    ]);
-    return false;
+  async hasLiveShopLock(shopHandle: string): Promise<boolean> {
+    return Boolean(await this.database.prepare('SELECT 1 FROM quantity_breaks_shop_locks WHERE shop_handle = ? AND expires_at > ?')
+      .bind(shopHandle, this.clock()).first());
   }
 
-  private async removeConfirmedReplacementOld(shopHandle: string, campaign: Campaign): Promise<void> {
+  // Reconciliation may only commit the snapshot taken before the SHOPLINE read.
+  // Writers must still hold their own lease. D1 batches are atomic, so changes()
+  // gates each dependent write on the preceding compare-and-swap.
+  private transitionStatements(
+    shopHandle: string, snapshot: CampaignPublicationProjection, next: Campaign,
+    result: Omit<Publication, 'owner'>, mode: 'reconcile' | 'finish', clearStaged = false,
+  ): D1PreparedStatement[] {
+    const { campaign, publication } = snapshot;
+    const verifiedAt = nowIso(this.clock);
+    const leaseGuard = mode === 'finish'
+      ? 'EXISTS (SELECT 1 FROM quantity_breaks_shop_locks WHERE shop_handle = ? AND expires_at > ? AND owner = ?)'
+      : 'NOT EXISTS (SELECT 1 FROM quantity_breaks_shop_locks WHERE shop_handle = ? AND expires_at > ?)';
+    const statements = [this.database.prepare(`UPDATE quantity_breaks_publications
+      SET state = ?, discount_id = ?, platform_node_id = ?, owner = NULL, last_verified_at = ?, state_reason = ?, updated_at = ?, resume_status = ?
+      WHERE shop_handle = ? AND campaign_id = ? AND state = ? AND discount_id IS ? AND owner IS ? AND state_reason IS ?
+        AND EXISTS (SELECT 1 FROM quantity_breaks_campaigns WHERE shop_handle = ? AND id = ? AND revision = ?)
+        AND ${leaseGuard}`)
+      .bind(result.state, result.discountId, result.nodeId, verifiedAt, result.stateReason ?? null, verifiedAt, result.resumeStatus ?? null,
+        shopHandle, campaign.id, publication.state, publication.discountId, publication.owner, publication.stateReason ?? null,
+        shopHandle, campaign.id, campaign.revision, shopHandle, this.clock(), ...(mode === 'finish' ? [publication.owner] : []))];
+    if (next.revision !== campaign.revision) {
+      statements.push(this.database.prepare(`UPDATE quantity_breaks_campaigns SET campaign_json = ?, revision = ?, updated_at = ?
+        WHERE changes() = 1 AND shop_handle = ? AND id = ? AND revision = ?`)
+        .bind(JSON.stringify(next), next.revision, next.updatedAt, shopHandle, campaign.id, campaign.revision));
+    }
+    if (clearStaged) statements.push(this.database.prepare(`DELETE FROM quantity_breaks_staged_updates
+      WHERE changes() = 1 AND shop_handle = ? AND campaign_id = ?`).bind(shopHandle, campaign.id));
+    return statements;
+  }
+
+  private async finishTransition(
+    shopHandle: string, campaign: Campaign, publication: Publication, next: Campaign, result: Omit<Publication, 'owner'>,
+  ): Promise<Campaign> {
+    const statements = this.transitionStatements(shopHandle, { campaign, publication }, next, result, 'finish', publication.state === 'updating');
+    statements.push(this.database.prepare('DELETE FROM quantity_breaks_shop_locks WHERE shop_handle = ? AND owner = ?')
+      .bind(shopHandle, publication.owner));
+    const [commit] = await this.database.batch(statements);
+    if (commit.meta.changes !== 1) throw new CampaignConflictError('Publication lease or campaign revision changed before commit.');
+    return next;
+  }
+
+  private async removeConfirmedReplacementOld(shopHandle: string, { campaign, publication }: CampaignPublicationProjection): Promise<void> {
     await this.database.batch([
       this.database.prepare(`DELETE FROM quantity_breaks_campaigns WHERE shop_handle = ? AND id = ? AND revision = ?
         AND EXISTS (SELECT 1 FROM quantity_breaks_publications WHERE shop_handle = ? AND campaign_id = ?
-          AND state_reason = 'parallel_replacement_old' AND owner IS NULL)`)
-        .bind(shopHandle, campaign.id, campaign.revision, shopHandle, campaign.id),
+          AND state_reason = 'parallel_replacement_old' AND state = ? AND discount_id = ? AND owner IS ?)
+        AND NOT EXISTS (SELECT 1 FROM quantity_breaks_shop_locks WHERE shop_handle = ? AND expires_at > ?)`)
+        .bind(shopHandle, campaign.id, campaign.revision, shopHandle, campaign.id, publication.state, publication.discountId,
+          publication.owner, shopHandle, this.clock()),
       ...['quantity_breaks_publications', 'quantity_breaks_collection_conflicts', 'quantity_breaks_staged_updates'].map((table) =>
         this.database.prepare(`DELETE FROM ${table} WHERE shop_handle = ? AND campaign_id = ?
           AND NOT EXISTS (SELECT 1 FROM quantity_breaks_campaigns WHERE shop_handle = ? AND id = ?)`)
@@ -186,9 +219,13 @@ export class D1CampaignRepository {
     ]);
   }
 
-  async reconcilePlatformStates(shopHandle: string, states: ReadonlyArray<{ campaignId: string; state: 'active' | 'paused' | 'missing'; nodeId: string | null; endsAt?: string }>, revisionChanges?: Map<string, { before: number; after: number }>): Promise<void> {
-    if (!states.length) return;
-    const projections = await this.listProjections(shopHandle);
+  async reconcilePlatformStates(
+    shopHandle: string, states: ReadonlyArray<PlatformObservation>, revisionChanges?: RevisionChanges,
+    snapshots?: CampaignPublicationProjection[],
+  ): Promise<Set<string>> {
+    const skipped = new Set<string>();
+    if (!states.length) return skipped;
+    const projections = snapshots ?? await this.listProjections(shopHandle);
     const byCampaign = new Map(projections.map((projection) => [projection.campaign.id, projection]));
     const now = nowIso(this.clock);
     const statements: D1PreparedStatement[] = [];
@@ -197,9 +234,8 @@ export class D1CampaignRepository {
       const projection = byCampaign.get(state.campaignId);
       if (!projection?.publication.discountId) continue;
       const { campaign, publication } = projection;
-      if (await this.prepareParallelReplacementReconciliation(shopHandle, campaign.id, publication)) continue;
       if (state.state === 'missing' && publication.stateReason === 'parallel_replacement_old') {
-        await this.removeConfirmedReplacementOld(shopHandle, campaign);
+        await this.removeConfirmedReplacementOld(shopHandle, projection);
         continue;
       }
       const pausePending = publication.state === 'pausing' && state.state === 'active';
@@ -213,68 +249,42 @@ export class D1CampaignRepository {
       const nextReason = publication.stateReason === 'parallel_replacement_old' ? publication.stateReason : null;
       const confirmed = state.state === 'paused' ? campaignWithConfirmedEnd(campaign, now, state.endsAt) : campaign;
       const changedCampaign = campaign.status !== nextStatus || (campaign.pauseReason ?? null) !== null || campaign.endsAt !== confirmed.endsAt || campaign.neverExpires !== confirmed.neverExpires;
-      if (changedCampaign) {
-        const next: Campaign = { ...confirmed, status: nextStatus, pauseReason: undefined, revision: campaign.revision + 1, updatedAt: now };
-        changes.push({ index: statements.length, id: campaign.id, before: campaign.revision, after: next.revision });
-        statements.push(this.database.prepare('UPDATE quantity_breaks_campaigns SET campaign_json = ?, revision = ?, updated_at = ? WHERE shop_handle = ? AND id = ? AND revision = ?')
-          .bind(JSON.stringify(next), next.revision, now, shopHandle, campaign.id, campaign.revision));
-      }
-      statements.push(this.database.prepare('UPDATE quantity_breaks_publications SET state = ?, discount_id = ?, platform_node_id = ?, owner = NULL, last_verified_at = ?, state_reason = ?, updated_at = ? WHERE shop_handle = ? AND campaign_id = ?')
-        .bind(nextPublication, nextDiscountId, nextNodeId, now, nextReason, now, shopHandle, campaign.id));
+      const next: Campaign = { ...confirmed, status: nextStatus, pauseReason: undefined, revision: campaign.revision + Number(changedCampaign), updatedAt: now };
+      changes.push({ index: statements.length, id: campaign.id, before: campaign.revision, after: next.revision });
+      statements.push(...this.transitionStatements(shopHandle, projection, next, {
+        state: nextPublication, discountId: nextDiscountId, nodeId: nextNodeId,
+        stateReason: nextReason ?? undefined, resumeStatus: publication.resumeStatus,
+      }, 'reconcile', publication.stateReason === 'parallel_replacement_old' && Boolean(publication.owner)));
     }
     if (statements.length) {
       const results = await this.database.batch(statements);
-      // Carry forward only revisions written by this reconciliation, never a concurrent edit.
-      for (const change of changes) if (results[change.index].meta.changes === 1)
-        revisionChanges?.set(change.id, { before: change.before, after: change.after });
+      for (const change of changes) {
+        if (results[change.index].meta.changes !== 1) skipped.add(change.id);
+        else if (change.before !== change.after && results[change.index + 1].meta.changes === 1) {
+          revisionChanges?.set(change.id, { before: change.before, after: change.after });
+        }
+      }
     }
+    return skipped;
   }
 
   async reconcilePlatformState(shopHandle: string, id: string, state: 'active' | 'paused' | 'missing', nodeId: string | null, endsAt?: string): Promise<Campaign | null> {
-    const campaign = await this.get(shopHandle, id);
-    const publication = await this.getPublication(shopHandle, id);
-    if (!campaign || !publication.discountId) return campaign;
-    if (await this.prepareParallelReplacementReconciliation(shopHandle, id, publication)) return campaign;
-    if (state === 'missing' && publication.stateReason === 'parallel_replacement_old') {
-      await this.removeConfirmedReplacementOld(shopHandle, campaign);
-      return this.get(shopHandle, id);
-    }
-    const now = nowIso(this.clock);
-    const pausePending = publication.state === 'pausing' && state === 'active';
-    const nextStatus: CampaignStatus = pausePending
-      ? campaign.status
-      : state === 'active' ? (campaign.status === 'scheduled' ? 'scheduled' : 'active')
-        : state === 'missing' ? 'draft' : 'paused';
-    const nextPublication: PublicationState = pausePending ? 'pausing' : state === 'missing' ? 'missing' : state;
-    const nextDiscountId = state === 'missing' ? null : publication.discountId;
-    const nextNodeId = state === 'missing' ? null : nodeId;
-    const nextReason = publication.stateReason === 'parallel_replacement_old' ? publication.stateReason : null;
-    const confirmed = state === 'paused' ? campaignWithConfirmedEnd(campaign, now, endsAt) : campaign;
-    const nextCampaign: Campaign = {
-      ...confirmed,
-      status: nextStatus,
-      pauseReason: undefined,
-      revision: campaign.status === nextStatus && (campaign.pauseReason ?? null) === null && campaign.endsAt === confirmed.endsAt && campaign.neverExpires === confirmed.neverExpires ? campaign.revision : campaign.revision + 1,
-      updatedAt: now,
-    };
-    await this.database.batch([
-      ...(nextCampaign.revision === campaign.revision ? [] : [this.database.prepare('UPDATE quantity_breaks_campaigns SET campaign_json = ?, revision = ?, updated_at = ? WHERE shop_handle = ? AND id = ?')
-        .bind(JSON.stringify(nextCampaign), nextCampaign.revision, now, shopHandle, id)]),
-      this.database.prepare('UPDATE quantity_breaks_publications SET state = ?, discount_id = ?, platform_node_id = ?, owner = NULL, last_verified_at = ?, state_reason = ?, updated_at = ? WHERE shop_handle = ? AND campaign_id = ?')
-        .bind(nextPublication, nextDiscountId, nextNodeId, now, nextReason, now, shopHandle, id),
-    ]);
-    return nextCampaign;
+    const snapshot = await this.getProjection(shopHandle, id);
+    if (!snapshot) return null;
+    await this.reconcilePlatformStates(shopHandle, [{ campaignId: id, state, nodeId, endsAt }], undefined, [snapshot]);
+    return this.get(shopHandle, id);
   }
 
   async reconcileUnlinkedPublication(
     shopHandle: string,
     id: string,
     matched: { discountId: string; nodeId: string | null; state: 'active' | 'paused'; endsAt?: string } | null,
+    revisionChanges?: RevisionChanges, snapshot?: CampaignPublicationProjection,
   ): Promise<Campaign | null> {
-    const campaign = await this.get(shopHandle, id);
-    const publication = await this.getPublication(shopHandle, id);
-    if (!campaign || publication.discountId || publication.state !== 'needs_reconciliation') return campaign;
-    if (await this.prepareParallelReplacementReconciliation(shopHandle, id, publication)) return campaign;
+    snapshot ??= await this.getProjection(shopHandle, id) ?? undefined;
+    if (!snapshot) return null;
+    const { campaign, publication } = snapshot;
+    if (publication.discountId || !['needs_reconciliation', 'publishing'].includes(publication.state)) return campaign;
     const now = nowIso(this.clock);
     const replacementDeleted = publication.stateReason === 'expired_replacement_deleted';
     const staged = replacementDeleted ? await this.getStagedUpdate(shopHandle, id) : null;
@@ -290,14 +300,14 @@ export class D1CampaignRepository {
       revision: campaign.status === nextStatus && confirmed === campaign && campaign.pauseReason === pauseReason ? campaign.revision : campaign.revision + 1,
       updatedAt: now,
     };
-    await this.database.batch([
-      ...(next.revision === campaign.revision ? [] : [this.database.prepare('UPDATE quantity_breaks_campaigns SET campaign_json = ?, revision = ?, updated_at = ? WHERE shop_handle = ? AND id = ?')
-        .bind(JSON.stringify(next), next.revision, now, shopHandle, id)]),
-      this.database.prepare(`UPDATE quantity_breaks_publications SET state = ?, discount_id = ?, platform_node_id = ?, owner = NULL,
-        last_verified_at = ?, state_reason = ?, updated_at = ? WHERE shop_handle = ? AND campaign_id = ?`)
-        .bind(nextPublication, matched?.discountId ?? null, matched?.nodeId ?? null, now, matched ? null : 'platform_discount_not_found', now, shopHandle, id),
-      ...(staged ? [this.database.prepare('DELETE FROM quantity_breaks_staged_updates WHERE shop_handle = ? AND campaign_id = ?').bind(shopHandle, id)] : []),
-    ]);
+    const results = await this.database.batch(this.transitionStatements(shopHandle, snapshot, next, {
+      state: nextPublication, discountId: matched?.discountId ?? null, nodeId: matched?.nodeId ?? null,
+      stateReason: matched ? undefined : 'platform_discount_not_found', resumeStatus: publication.resumeStatus,
+    }, 'reconcile', Boolean(staged)));
+    if (results[0].meta.changes !== 1) return null;
+    if (next.revision !== campaign.revision && results[1].meta.changes === 1) {
+      revisionChanges?.set(id, { before: campaign.revision, after: next.revision });
+    }
     return next;
   }
 
@@ -472,7 +482,7 @@ export class D1CampaignRepository {
     }
     const publication = await this.getPublication(shopHandle, id);
     const expectedState = action === 'publish' ? (publication.discountId ? 'activating' : 'publishing') : 'pausing';
-    if (publication.state !== expectedState) {
+    if (publication.state !== expectedState || publication.owner !== owner) {
       await this.releasePublicationLock(shopHandle, owner);
       throw new CampaignConflictError('Publication transition is not in progress.');
     }
@@ -489,14 +499,10 @@ export class D1CampaignRepository {
     const startsAt = campaign.startsAt ? Date.parse(campaign.startsAt) : Number.NaN;
     const publishStatus: CampaignStatus = Number.isFinite(startsAt) && startsAt > this.clock() ? 'scheduled' : 'active';
     const next: Campaign = { ...(action === 'publish' ? campaignForActivation(campaign) : campaignWithConfirmedEnd(campaign, nowIso(this.clock))), status: action === 'publish' ? (publication.resumeStatus ?? publishStatus) : 'paused', revision: expectedRevision + 1, updatedAt: nowIso(this.clock) };
-    await this.database.batch([
-      this.database.prepare('UPDATE quantity_breaks_campaigns SET campaign_json = ?, revision = ?, updated_at = ? WHERE shop_handle = ? AND id = ?')
-        .bind(JSON.stringify(next), next.revision, next.updatedAt, shopHandle, id),
-      this.database.prepare('UPDATE quantity_breaks_publications SET state = ?, discount_id = ?, platform_node_id = ?, owner = NULL, resume_status = ?, last_verified_at = ?, state_reason = NULL WHERE shop_handle = ? AND campaign_id = ? AND owner = ?')
-        .bind(action === 'publish' ? 'active' : 'paused', confirmedDiscountId, confirmedNodeId, action === 'publish' ? null : (campaign.status === 'scheduled' ? 'scheduled' : 'active'), next.updatedAt, shopHandle, id, owner),
-      this.database.prepare('DELETE FROM quantity_breaks_shop_locks WHERE shop_handle = ? AND owner = ?').bind(shopHandle, owner),
-    ]);
-    return next;
+    return this.finishTransition(shopHandle, campaign, publication, next, {
+      state: action === 'publish' ? 'active' : 'paused', discountId: confirmedDiscountId, nodeId: confirmedNodeId,
+      resumeStatus: action === 'publish' ? undefined : campaign.status === 'scheduled' ? 'scheduled' : 'active',
+    });
   }
 
   async beginExpiredReplacement(
@@ -636,13 +642,10 @@ export class D1CampaignRepository {
       await this.releasePublicationLock(shopHandle, owner);
       throw new CampaignConflictError('Pause transition is not in progress.');
     }
-    const now = nowIso(this.clock);
-    await this.database.batch([
-      this.database.prepare('UPDATE quantity_breaks_publications SET state = ?, discount_id = ?, platform_node_id = ?, owner = NULL, resume_status = ?, last_verified_at = ?, state_reason = NULL, updated_at = ? WHERE shop_handle = ? AND campaign_id = ? AND owner = ?')
-        .bind('pausing', discountId, nodeId ?? publication.nodeId, campaign.status === 'scheduled' ? 'scheduled' : 'active', now, now, shopHandle, id, owner),
-      this.database.prepare('DELETE FROM quantity_breaks_shop_locks WHERE shop_handle = ? AND owner = ?').bind(shopHandle, owner),
-    ]);
-    return campaign;
+    return this.finishTransition(shopHandle, campaign, publication, campaign, {
+      state: 'pausing', discountId, nodeId: nodeId ?? publication.nodeId,
+      resumeStatus: campaign.status === 'scheduled' ? 'scheduled' : 'active',
+    });
   }
 
   async beginPlatformDeletion(shopHandle: string, id: string, expectedRevision: number): Promise<PublicationLease> {
@@ -673,21 +676,16 @@ export class D1CampaignRepository {
   }
 
   async finishPlatformDeletion(shopHandle: string, id: string, expectedRevision: number, owner: string): Promise<Campaign> {
+    await this.assertShopLease(shopHandle, owner);
     const campaign = await this.get(shopHandle, id);
     const publication = await this.getPublication(shopHandle, id);
     if (!campaign || campaign.revision !== expectedRevision || publication.state !== 'deleting' || publication.owner !== owner) {
       throw new CampaignConflictError('Campaign deletion transition is not in progress.');
     }
     const next: Campaign = { ...campaignWithConfirmedEnd(campaign, nowIso(this.clock)), status: 'paused', revision: expectedRevision + 1, updatedAt: nowIso(this.clock) };
-    await this.database.batch([
-      this.database.prepare('UPDATE quantity_breaks_campaigns SET campaign_json = ?, revision = ?, updated_at = ? WHERE shop_handle = ? AND id = ?')
-        .bind(JSON.stringify(next), next.revision, next.updatedAt, shopHandle, id),
-      this.database.prepare(`UPDATE quantity_breaks_publications SET state = 'removed', discount_id = NULL, platform_node_id = NULL, owner = NULL,
-        resume_status = NULL, last_verified_at = ?, state_reason = 'platform_deleted', updated_at = ? WHERE shop_handle = ? AND campaign_id = ? AND owner = ?`)
-        .bind(next.updatedAt, next.updatedAt, shopHandle, id, owner),
-      this.database.prepare('DELETE FROM quantity_breaks_shop_locks WHERE shop_handle = ? AND owner = ?').bind(shopHandle, owner),
-    ]);
-    return next;
+    return this.finishTransition(shopHandle, campaign, publication, next, {
+      state: 'removed', discountId: null, nodeId: null, stateReason: 'platform_deleted',
+    });
   }
 
   async markPlatformDeletionFailure(shopHandle: string, id: string, uncertain: boolean, owner: string): Promise<void> {
@@ -765,23 +763,14 @@ export class D1CampaignRepository {
       throw new CampaignConflictError('Campaign changed during update.');
     }
     const next: Campaign = { ...staged.candidate, revision: expectedRevision + 1, updatedAt: nowIso(this.clock) };
-    const update = await this.database.prepare(`UPDATE quantity_breaks_campaigns SET campaign_json = ?, revision = ?, updated_at = ?
-      WHERE shop_handle = ? AND id = ? AND revision = ?`).bind(JSON.stringify(staged.candidate), next.revision, next.updatedAt, shopHandle, id, expectedRevision).run();
-    if ((update.meta.changes ?? 0) !== 1) throw new CampaignConflictError('Campaign revision has changed.');
-    await this.database.batch([
-      this.database.prepare(`UPDATE quantity_breaks_publications SET state = 'active', owner = NULL, updated_at = ?
-        WHERE shop_handle = ? AND campaign_id = ? AND owner = ?`).bind(next.updatedAt, shopHandle, id, owner),
-      this.database.prepare('DELETE FROM quantity_breaks_staged_updates WHERE shop_handle = ? AND campaign_id = ?').bind(shopHandle, id),
-      this.database.prepare('DELETE FROM quantity_breaks_shop_locks WHERE shop_handle = ? AND owner = ?').bind(shopHandle, owner),
-    ]);
-    return next;
+    return this.finishTransition(shopHandle, current, publication, next, { ...publication, state: 'active' });
   }
 
   async markUpdateFailure(shopHandle: string, id: string, uncertain: boolean, owner: string): Promise<void> {
     await this.database.batch([
       this.database.prepare(`UPDATE quantity_breaks_publications SET state = ?, owner = NULL, updated_at = ?
         WHERE shop_handle = ? AND campaign_id = ? AND owner = ?`).bind(uncertain ? 'needs_reconciliation' : 'active', nowIso(this.clock), shopHandle, id, owner),
-      ...(uncertain ? [] : [this.database.prepare('DELETE FROM quantity_breaks_staged_updates WHERE shop_handle = ? AND campaign_id = ?').bind(shopHandle, id)]),
+      ...(uncertain ? [] : [this.database.prepare('DELETE FROM quantity_breaks_staged_updates WHERE changes() = 1 AND shop_handle = ? AND campaign_id = ?').bind(shopHandle, id)]),
       this.database.prepare('DELETE FROM quantity_breaks_shop_locks WHERE shop_handle = ? AND owner = ?').bind(shopHandle, owner),
     ]);
   }

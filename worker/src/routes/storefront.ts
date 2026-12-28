@@ -64,15 +64,18 @@ export function registerStorefrontRoutes(app: App): void {
   app.get('/public/quantity-breaks/cart-badges', async c => {
     c.header('Cache-Control', 'no-store');
     c.header('Access-Control-Allow-Origin', '*');
-    const limited = await requirePublicRateLimit(c.req.raw, c.env); if (limited) return limited;
     try {
       const sessions = new D1SessionStore(c.env.DB, c.env.TOKEN_ENCRYPTION_KEY);
       const shopId = c.req.query('shopId');
       if (shopId !== undefined && !/^\d{1,64}$/.test(shopId)) return c.json({error:'Invalid shop identity.'}, 400);
       const shop = shopId ? await sessions.getInstalledHandleByStoreId(shopId) : c.req.query('shop');
       if (!shop || !/^[a-z0-9][a-z0-9-]{0,127}$/i.test(shop)) return c.json({error:'Invalid shop identity.'}, 400);
+      if (shopId && c.req.query('shop') !== undefined && c.req.query('shop') !== shop) return c.json({error:'Shop identity mismatch.'}, 400);
       const empty = {version:1, discountIds:[] as string[], sources:[] as Array<{id:string;campaignId:string;name:string}>};
-      if (!(await sessions.getInstalledStoreId(shop)) || !hasSubscriptionAccess(await new D1SubscriptionRepository(c.env.DB).readEntitlement(c.env.SHOPLINE_APP_KEY, shop))) return c.json(empty);
+      const installed = await sessions.installationScope(shop);
+      const limited = await requirePublicRateLimit(c.req.raw, c.env, installed ? shop : '');
+      if (limited) return limited;
+      if (!installed?.storeId || (shopId && installed.storeId !== shopId) || !hasSubscriptionAccess(await new D1SubscriptionRepository(c.env.DB).readEntitlement(c.env.SHOPLINE_APP_KEY, shop))) return c.json(empty);
       const repository = new D1CampaignRepository(c.env.DB), now = c.env.now?.() ?? Date.now();
       const discountIds: string[] = [], sources: Array<{id:string;campaignId:string;name:string}> = [];
       for (const campaign of await repository.list(shop)) {
@@ -80,6 +83,7 @@ export function registerStorefrontRoutes(app: App): void {
         const publication = await repository.getPublication(shop, campaign.id);
         if (publication.state === 'active' && publication.discountId) { discountIds.push(publication.discountId); sources.push({id:publication.discountId,campaignId:campaign.id,name:campaign.name}); }
       }
+      if (sources.length && (await sessions.installationScope(shop))?.cacheKey !== installed.cacheKey) return c.json(empty);
       return c.json({version:1, discountIds:[...new Set(discountIds)], sources});
     } catch { return c.json({error:'Badge identity unavailable.'}, 503); }
   });
@@ -90,8 +94,6 @@ export function registerStorefrontRoutes(app: App): void {
     await next();
   });
   app.on(['GET', 'POST'], '/public/quantity-breaks/campaign', bodyLimit({ maxSize: 128 * 1024 }), async (c) => {
-    const limited = await requirePublicRateLimit(c.req.raw, c.env);
-    if (limited) return limited;
     let params: URLSearchParams;
     if (c.req.method === 'POST') {
       if (c.req.header('Content-Type')?.split(';')[0].trim().toLowerCase() !== 'application/x-www-form-urlencoded') return c.json({ error: 'Expected form data.' }, 415);
@@ -122,7 +124,11 @@ export function registerStorefrontRoutes(app: App): void {
       collections = { complete: complete === 'true', ids };
     }
     try {
-      if (v2 && !(await new D1SessionStore(c.env.DB, c.env.TOKEN_ENCRYPTION_KEY).getInstalledStoreId(shop))) return c.json({ error: 'No published campaign for this product.' }, 404);
+      const sessions = new D1SessionStore(c.env.DB, c.env.TOKEN_ENCRYPTION_KEY);
+      const installed = await sessions.installationScope(shop);
+      const limited = await requirePublicRateLimit(c.req.raw, c.env, installed ? shop : '');
+      if (limited) return limited;
+      if (!installed || (v2 && !installed.storeId) || (shopId && installed.storeId !== shopId)) return c.json({ error: 'No published campaign for this product.' }, 404);
       const entitlement = await new D1SubscriptionRepository(c.env.DB).readEntitlement(c.env.SHOPLINE_APP_KEY, shop);
       if (!hasSubscriptionAccess(entitlement)) {
         return c.json({ error: 'No published campaign for this product.' }, 404);
@@ -142,7 +148,7 @@ export function registerStorefrontRoutes(app: App): void {
       }
       const candidates = published.filter(campaign => !campaign.scope.excludedProductIds?.includes(productId) && ((os21 && campaign.scope.kind === 'collections') || includesProduct(campaign.scope, productId, collections)));
       if (os21 && !candidates.some(campaign => campaign.scope.kind === 'products' && includesProduct(campaign.scope, productId)) && candidates.some(campaign => campaign.scope.kind === 'collections')) {
-        collections = { complete: true, ids: await resolveStorefrontCollections(shop, productId, c.env, v2) };
+        collections = { complete: true, ids: await resolveStorefrontCollections(shop, productId, c.env, v2, installed.cacheKey) };
       }
       const matches: Campaign[] = [];
       for (const campaign of candidates) {
@@ -156,14 +162,14 @@ export function registerStorefrontRoutes(app: App): void {
       const locale = normalizeStorefrontLocale(params.get('locale') ?? undefined) ?? 'en';
       const copy: Record<string, string> = await new D1TranslationRepository(c.env.DB).read(shop, locale).catch(() => ({}));
       const countryCode = params.get('countryCode') ?? undefined;
-      const marketId = await resolveStorefrontMarketId(shop, countryCode, c.env, v2);
+      const marketId = await resolveStorefrontMarketId(shop, countryCode, c.env, v2, installed.cacheKey);
       const selected = preferred[0];
       if (v2 && hasEnabledOffers(selected)) {
         const digest = await offerConfigDigest(selected);
         const latest = await repository.get(shop, selected.id);
         if (!latest || latest.revision !== selected.revision) return c.json({ error: 'Campaign revision changed.', code: 'STALE_REVISION' }, 409);
         const currentNow = c.env.now?.() ?? Date.now();
-        if (latest.status !== 'active' || (latest.startsAt && Date.parse(latest.startsAt) > currentNow) || (latest.endsAt && Date.parse(latest.endsAt) <= currentNow) || (await repository.getPublication(shop, selected.id)).state !== 'active' || !(await new D1SessionStore(c.env.DB, c.env.TOKEN_ENCRYPTION_KEY).getInstalledStoreId(shop)) || !hasSubscriptionAccess(await new D1SubscriptionRepository(c.env.DB).readEntitlement(c.env.SHOPLINE_APP_KEY, shop))) return c.json({ error: 'No published campaign for this product.' }, 404);
+        if (latest.status !== 'active' || (latest.startsAt && Date.parse(latest.startsAt) > currentNow) || (latest.endsAt && Date.parse(latest.endsAt) <= currentNow) || (await repository.getPublication(shop, selected.id)).state !== 'active' || (await sessions.installationScope(shop))?.cacheKey !== installed.cacheKey || !hasSubscriptionAccess(await new D1SubscriptionRepository(c.env.DB).readEntitlement(c.env.SHOPLINE_APP_KEY, shop))) return c.json({ error: 'No published campaign for this product.' }, 404);
         return c.json({ version: 2, clientFeatures: 'gift-bundles-v1', campaign: { ...publicCampaign(selected), shopHandle:shop, revision: selected.revision, ...(marketId ? { marketId } : {}), widgetTitle: copy['widget.title']?.trim() ?? '', copy,
           ...(selected.gifts?.enabled ? { gifts: publicOfferModule(selected.gifts) } : {}), ...(selected.bundles?.enabled ? { bundles: publicOfferModule(selected.bundles) } : {}),
           offerModuleOrder: offerModuleOrder(selected.gifts, selected.bundles),
@@ -171,6 +177,9 @@ export function registerStorefrontRoutes(app: App): void {
           catalogSource: 'theme', catalogIndex: { namespace: OFFER_INDEX_NAMESPACE, key: OFFER_INDEX_KEY, version: 1, digest },
           offerCapability: { protocol: 'gift-bundles-v1', functionVerified: supportedOfferFunction(shop, c.env) },
         } });
+      }
+      if ((await sessions.installationScope(shop))?.cacheKey !== installed.cacheKey) {
+        return c.json({ error: 'No published campaign for this product.' }, 404);
       }
       return c.json({ campaign: { ...publicCampaign(preferred[0]), shopHandle:shop, ...(marketId ? { marketId } : {}), widgetTitle: copy['widget.title']?.trim() ?? '', copy } });
     } catch { return c.json({ error: 'Campaign data is unavailable.' }, 503); }
@@ -182,7 +191,7 @@ export function registerStorefrontRoutes(app: App): void {
     c.set('auth', session);
     const denied = await requireSubscriptionAccess(c.env.DB, c.env.SHOPLINE_APP_KEY, session.handle);
     if (denied) return denied;
-    const limited = await requirePublicRateLimit(c.req.raw, c.env); if (limited) return limited;
+    const limited = await requirePublicRateLimit(c.req.raw, c.env, session.handle); if (limited) return limited;
     let body: { selection?: OfferSelection[]; marketId?: string; currencyCode?: string; countryCode?: string; locale?: string; revision?: string };
     try { body = await c.req.json(); } catch { return c.json({ error: 'Invalid preview payload.' }, 400); }
     if (!body || !validOfferSelection(body.selection) || typeof body.revision !== 'string' || !body.revision || body.revision.length > 128 || [body.marketId, body.currencyCode, body.countryCode, body.locale].some(value => value !== undefined && (typeof value !== 'string' || value.length > 128))) return c.json({ error: 'Invalid preview payload.' }, 400);

@@ -1,6 +1,6 @@
 import { collectionScopeText, type CampaignSaveContext } from '../prototype/collection-scope-feedback';
 import { campaignSaveErrorMessage } from '../prototype/offer-money-conflict-details';
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { Search, RefreshCw } from "lucide-react";
 import { waitForCampaignOperationBatch, deleteCampaigns, readCampaign, readCampaignByPlatformDiscount, readCampaigns, saveCampaign as persistCampaign, deleteCampaign as removeCampaign, changeCampaignStatus, changeCampaignStatuses, readCampaignProductTitles } from "../prototype/campaign-api";
@@ -19,6 +19,7 @@ import { DEFAULT_ADMIN_LOCALE, resolveAdminLocale, setAdminLocale } from "../pro
 import { AdminLanguageSelect } from "../prototype/AdminLanguageSelect";
 import { workspaceText } from "../prototype/admin-workspace-messages";
 import { useAuthenticatedFetch } from "../hooks/useAuthenticatedFetch";
+import { getAppBridgeContext } from '../prototype/embedded-context';
 import { useAppBridge } from "../hooks/useAppBridge";
 import { beginAdminLoading, isEmbeddedAdmin, showAdminMessage } from "../prototype/admin-feedback";
 import { BridgeConfirmation } from "../prototype/BridgeConfirmation";
@@ -38,11 +39,23 @@ import styles from "./quantity-breaks.module.css";
 const tierSummary = (tiers: Tier[], locale: string) => formatTierSummary(tiers, locale);
 const normalizedListStatus = (campaign: Campaign): Campaign['listStatus'] => campaign.listStatus ?? (campaign.status === 'Paused' ? 'Ended' : campaign.status);
 
+function subscribeWorkspace(onChange: () => void) {
+  window.addEventListener('popstate', onChange);
+  return () => window.removeEventListener('popstate', onChange);
+}
+
 export default function QuantityBreaksPrototype() {
+  const search = useSyncExternalStore(subscribeWorkspace, () => window.location.search, () => '');
+  const app = useAppBridge();
+  const fetcher = useAuthenticatedFetch();
+  const context = getAppBridgeContext(search, app?.config.appKey, app?.config.host);
+  // Drop forms, pending UI and read caches together, before the next bootstrap resolves.
+  return <StoreWorkspace key={`${context.appKey ?? ''}:${context.host ?? ''}`} app={app} fetcher={fetcher} />;
+}
+
+function StoreWorkspace({ app, fetcher }: { app: ReturnType<typeof useAppBridge>; fetcher: typeof fetch }) {
   const { t, i18n } = useTranslation();
   const wt = (key: Parameters<typeof workspaceText>[1], params: Record<string, string | number> = {}) => workspaceText(i18n.language, key, params);
-  const fetcher = useAuthenticatedFetch();
-  const app = useAppBridge();
   const [location, setLocation] = useState(() => readWorkspaceLocation(typeof window === "undefined" ? "/quantity-breaks" : window.location.pathname));
   useEffect(() => { if (window.location.pathname === "/quantity-breaks/widget") window.history.replaceState(null, "", "/quantity-breaks"); }, []);
   const page = location.page;
@@ -532,7 +545,7 @@ export default function QuantityBreaksPrototype() {
         <div className={styles.subscriptionNoticeCopy}><span>{subscriptionNoticeParts(notice.current, i18n.language ?? "en").map((part, index) => part.emphasized ? <strong key={index}>{part.text}</strong> : part.text)}{notice.next && <> {notice.next}</>}</span></div>
         <Button variant="secondary" onClick={() => { void renewPlan(); }}>{subscriptionText(i18n.language, 'renew')}</Button>
       </div>}
-      {isHome && <Dashboard currency={shopCurrency} key={shop?.storeId ?? "unverified"} campaigns={identityReady ? campaigns.map((campaign) => activationConfirmations?.storeId === shop?.storeId && activationConfirmations?.ids.includes(campaign.id) ? { ...campaign, listStatus: 'Starting' } : campaign) : []} onCreate={() => openEditor()} onEdit={openEditor} onBatchAction={batchCampaignAction} onStatusAction={toggleCampaign} languageControl={languageControl} refreshing={campaignRefreshing} onRefresh={() => { setCampaignRefreshing(true); setCampaignRefresh((value) => value + 1); }}
+      {isHome && <Dashboard storeId={shop?.storeId} currency={shopCurrency} key={shop?.storeId ?? "unverified"} campaigns={identityReady ? campaigns.map((campaign) => activationConfirmations?.storeId === shop?.storeId && activationConfirmations?.ids.includes(campaign.id) ? { ...campaign, listStatus: 'Starting' } : campaign) : []} onCreate={() => openEditor()} onEdit={openEditor} onBatchAction={batchCampaignAction} onStatusAction={toggleCampaign} languageControl={languageControl} refreshing={campaignRefreshing} onRefresh={() => { setCampaignRefreshing(true); setCampaignRefresh((value) => value + 1); }}
         loadState={hasPageLoadError ? 'error' : identityReady && campaignStatus === 'ready' ? 'ready' : 'loading'} onRetry={retryStartupRegion} />}
       {isIndependentPage && !identityReady && <header className={page === 'translations' ? styles.translationsHeader : styles.feedbackHeader}><div>{page === 'translations' ? <><span className={styles.eyebrow}>{t('translationTitle')}</span><p className={styles.feedbackContact}>{t('feedbackContact')}<a href="mailto:appideasbox@gmail.com">appideasbox@gmail.com</a></p></> : <h1>{t('feedbackTitle')}</h1>}</div><div className={styles.headerButtons}>{languageControl}</div></header>}
       {!isHome && usesCampaignLoadingFrame && pageLoading && <CampaignLoading />}
@@ -548,7 +561,7 @@ export default function QuantityBreaksPrototype() {
           : <div role="alert"><h1>{wt('campaignNotFound')}</h1><Button onClick={() => navigate('dashboard')}>{wt('backToCampaigns')}</Button></div>)}
         {page === 'discount-detail' && deepLinkStatus === 'missing' && <div role="alert"><h1>{wt('campaignNotFound')}</h1><p>{wt('campaignMissing')}</p><Button onClick={() => navigate('dashboard')}>{wt('backToCampaigns')}</Button></div>}
         {page === "translations" && <Translations key={shop?.storeId ?? "unverified"} shopId={shop?.storeId ?? null} notify={notify} fetcher={fetcher} languageControl={languageControl} />}
-        {page === 'feedback' && <FeedbackBoard fetcher={fetcher} notify={notify} languageControl={languageControl} />}
+        {page === 'feedback' && <FeedbackBoard key={shop?.storeId} fetcher={fetcher} notify={notify} languageControl={languageControl} />}
       </>}
       {page === "not-found" && <div role="alert"><h1>{t('404')}</h1><Button onClick={() => navigate("dashboard")}>{wt('backToOverview')}</Button></div>}
     </main>
@@ -560,7 +573,7 @@ function CampaignLoading() {
   return <div className={styles.loadingFrame} role="status"><div className={styles.loadingFrameCards}><span /><span /><span /><span /></div><p>{t('loadingCampaigns')}</p></div>;
 }
 
-export function Dashboard({ currency, campaigns, onCreate, onEdit, onBatchAction, languageControl, loadState = 'ready', onRetry, onRefresh, refreshing = false }: { currency?: string; campaigns: Campaign[]; onCreate: () => void; onEdit: (campaign: Campaign) => void; onBatchAction: (ids: string[], action: 'activate' | 'pause' | 'delete') => Promise<void>; onStatusAction?: (id: string) => Promise<void>; languageControl?: React.ReactNode; loadState?: 'loading' | 'ready' | 'error'; onRetry?: () => void; onRefresh?: () => void; refreshing?: boolean }) {
+export function Dashboard({ storeId, currency, campaigns, onCreate, onEdit, onBatchAction, languageControl, loadState = 'ready', onRetry, onRefresh, refreshing = false }: { storeId?: string; currency?: string; campaigns: Campaign[]; onCreate: () => void; onEdit: (campaign: Campaign) => void; onBatchAction: (ids: string[], action: 'activate' | 'pause' | 'delete') => Promise<void>; onStatusAction?: (id: string) => Promise<void>; languageControl?: React.ReactNode; loadState?: 'loading' | 'ready' | 'error'; onRetry?: () => void; onRefresh?: () => void; refreshing?: boolean }) {
   const { t, i18n } = useTranslation();
   const [setupGuideOpen, setSetupGuideOpen] = useState(false);
   const setupGuide = themeSetupGuideText(i18n.language);
@@ -569,7 +582,7 @@ export function Dashboard({ currency, campaigns, onCreate, onEdit, onBatchAction
   const count = (status: CampaignStatus) => campaigns.filter((campaign) => normalizedListStatus(campaign) === status).length;
   const listCampaigns = campaigns.map((campaign) => ({ ...campaign, products: campaignProductsLabel(campaign, i18n.language), listStatus: normalizedListStatus(campaign) }));
   return <div className={styles.homeContent}>
-    <ThemeSetupGuide language={i18n.language} onOpenGuide={() => setSetupGuideOpen(true)} />
+    <ThemeSetupGuide storeId={storeId} language={i18n.language} onOpenGuide={() => setSetupGuideOpen(true)} />
     <header className={styles.homePageHeader}><div><h1>{t('campaignTitle')}</h1><p className={styles.feedbackContact}>{t('feedbackContact')}<a href="mailto:appideasbox@gmail.com">appideasbox@gmail.com</a></p></div><div className={styles.headerButtons}>{languageControl}{onRefresh && <button type="button" data-refresh-campaigns className={styles.translationRefreshButton} disabled={refreshing || loadState !== 'ready'} aria-busy={refreshing} aria-label={t('translationRefresh')} title={t('translationRefresh')} onClick={onRefresh}><RefreshCw size={14} aria-hidden="true" /><span>{t(refreshing ? 'translationRefreshing' : 'translationRefresh')}</span></button>}<button type="button" className={styles.themeSetupGuideButton} onClick={() => setSetupGuideOpen(true)}>{setupGuide.setupGuide}</button><Button disabled={loadState !== 'ready'} onClick={onCreate}>{t('createCampaign')}</Button></div></header>
     {loadState === 'loading' && <CampaignLoading />}
     {loadState === 'error' && <div role="alert"><p>{startupLoadError(i18n.language)}</p><Button onClick={onRetry}>{t('retry')}</Button></div>}

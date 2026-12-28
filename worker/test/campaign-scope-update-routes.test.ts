@@ -171,4 +171,150 @@ describe('published campaign scope updates', () => {
     expect(lock).toBeNull();
   });
 
+  describe('concurrent campaign requests', () => {
+    const app = new Hono<{ Bindings: Env; Variables: { auth: AuthContext } }>();
+    registerCampaignRoutes(app);
+    const repository = new D1CampaignRepository(testEnv.DB);
+    const handle = 'scope-shop';
+    let beforeRead: (() => Promise<void>) | undefined;
+    let beforeWrite: (() => Promise<void>) | undefined;
+    let writes: string[];
+
+    function barrier() {
+      let signal!: () => void;
+      let release!: () => void;
+      const reached = new Promise<void>((resolve) => { signal = resolve; });
+      const wait = new Promise<void>((resolve) => { release = resolve; });
+      return { reached, release, block: async () => { signal(); await wait; } };
+    }
+
+    async function request(path: string, method = 'GET', body?: unknown) {
+      const ctx = createExecutionContext();
+      const response = await app.fetch(new Request(`https://example.test/api/quantity-breaks/campaigns${path}`, {
+        method, headers: { Authorization: `Bearer ${await jwt()}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      }), testEnv, ctx);
+      await waitOnExecutionContext(ctx);
+      return response;
+    }
+
+    beforeEach(() => {
+      beforeRead = beforeWrite = undefined;
+      writes = [];
+      vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url.includes('/sales/discount_app.json')) {
+          await beforeRead?.();
+          return Response.json({ discount_apps: [{ app_discount_id: 'edited-discount', status: 'active' }, { app_discount_id: 'new-discount', status: 'active' }] });
+        }
+        if (url.includes('/products/products.json')) return Response.json({ products: [{ id: 'product-original', handle: 'original' }] });
+        if (url.includes('/currency/currencies.json')) return Response.json({ currencies: [{ currency: 'USD', enabled: true }] });
+        if (init?.method === 'PUT' || init?.method === 'POST') {
+          writes.push(init.method);
+          await beforeWrite?.();
+          return Response.json({ app_discount_id: init.method === 'PUT' ? 'edited-discount' : 'new-discount' });
+        }
+        throw new Error('Unexpected platform request');
+      });
+    });
+
+    it.each(['', '/edited'])('protects an in-flight update from a GET of campaigns%s', async (path) => {
+      const current = await publish(repository, 'edited', products);
+      const gate = barrier();
+      beforeWrite = gate.block;
+      const saving = request('/edited', 'PUT', { expectedRevision: 2, campaign: { ...current, name: 'new' } });
+      await gate.reached;
+      const owner = (await repository.getPublication(handle, 'edited')).owner;
+      const read = await request(path);
+      const during = await repository.getPublication(handle, 'edited');
+      gate.release();
+      expect((await saving).status).toBe(200);
+      expect(read.status).toBe(200);
+      expect(owner).toBeTruthy();
+      expect(during).toMatchObject({ state: 'updating', owner });
+      expect(await repository.get(handle, 'edited')).toMatchObject({ name: 'new', revision: 3 });
+      expect(await repository.getStagedUpdate(handle, 'edited')).toBeNull();
+    });
+
+    it('preserves the pause owner while listing campaigns', async () => {
+      await publish(repository, 'edited', products);
+      const gate = barrier();
+      beforeWrite = gate.block;
+      const pausing = request('/edited/status', 'POST', { status: 'paused', expectedRevision: 2 });
+      await gate.reached;
+      const read = await request('');
+      const during = await repository.getPublication(handle, 'edited');
+      gate.release();
+      expect((await pausing).status).toBe(200);
+      expect(read.status).toBe(200);
+      expect(during).toMatchObject({ state: 'pausing', owner: expect.any(String) });
+    });
+
+    it('rejects a stale edit delayed during a platform read', async () => {
+      const current = await publish(repository, 'edited', products);
+      const gate = barrier();
+      beforeRead = gate.block;
+      const save = (name: string) => request('/edited', 'PUT', { expectedRevision: 2, campaign: { ...current, name } });
+      const stale = save('stale');
+      await gate.reached;
+      beforeRead = undefined;
+      const winner = await save('winner');
+      gate.release();
+      expect((await stale).status).toBe(409);
+      expect(winner.status).toBe(200);
+      expect(writes).toEqual(['PUT']);
+      expect(await repository.get(handle, 'edited')).toMatchObject({ name: 'winner', revision: 3 });
+    });
+
+    it('never activates a draft changed while reconciling a different campaign', async () => {
+      const other = await publish(repository, 'edited', { ...products, productIds: ['other'] });
+      const draft = { ...other, id: 'draft', scope: products, status: 'draft' as const };
+      await repository.save(handle, draft, 0);
+      const gate = barrier();
+      beforeRead = gate.block;
+      const activating = request('/draft/status', 'POST', { status: 'active', expectedRevision: 1 });
+      await gate.reached;
+      await repository.save(handle, { ...draft, tiers: [{ ...draft.tiers[0], discountValue: 3000 }] }, 1);
+      gate.release();
+      expect((await activating).status).toBe(409);
+      expect(writes).toEqual([]);
+      expect(await repository.get(handle, 'draft')).toMatchObject({ status: 'draft', revision: 2, tiers: [{ discountValue: 3000 }] });
+    });
+
+    it('does not report a pending first publication as already paused', async () => {
+      const other = await publish(repository, 'edited', { ...products, productIds: ['other'] });
+      await repository.save(handle, { ...other, id: 'draft', scope: products, status: 'draft' }, 0);
+      await repository.beginPublication(handle, 'draft', 1, 'publish');
+      const response = await request('/draft/status', 'POST', { status: 'paused', expectedRevision: 1 });
+      expect(response.status).toBe(409);
+      expect(writes).toEqual([]);
+      expect(await repository.getPublication(handle, 'draft')).toMatchObject({ state: 'publishing', owner: expect.any(String) });
+    });
+
+    it('only checks an interrupted first publication after lease expiry without replaying the create', async () => {
+      const other = await publish(repository, 'edited', { ...products, productIds: ['other'] });
+      await repository.save(handle, { ...other, id: 'draft', scope: products, status: 'draft' }, 0);
+      await repository.beginPublication(handle, 'draft', 1, 'publish');
+      await testEnv.DB.prepare('UPDATE quantity_breaks_shop_locks SET expires_at = 0 WHERE shop_handle = ?').bind(handle).run();
+      const response = await request('/draft/status', 'POST', { status: 'active', expectedRevision: 1 });
+      expect(response.status).toBe(409);
+      expect(writes).toEqual([]);
+      expect(await repository.getPublication(handle, 'draft')).toMatchObject({ state: 'idle', owner: null });
+    });
+
+    it.each(['', '/edited'])('ignores late active results from campaigns%s after a pause commits', async (path) => {
+      await publish(repository, 'edited', products);
+      const gate = barrier();
+      beforeRead = gate.block;
+      const reading = request(path);
+      await gate.reached;
+      const lease = await repository.beginPublication(handle, 'edited', 2, 'pause');
+      await repository.finishPublication(handle, 'edited', 2, 'pause', 'edited-discount', lease.owner);
+      gate.release();
+      const response = await reading;
+      expect(response.status).toBe(200);
+      expect(await repository.get(handle, 'edited')).toMatchObject({ status: 'paused', revision: 3 });
+      expect(await repository.getPublication(handle, 'edited')).toMatchObject({ state: 'paused', owner: null });
+    });
+  });
 });

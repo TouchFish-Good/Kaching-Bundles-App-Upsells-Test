@@ -12,9 +12,13 @@ test("translation API preserves server errors and sends only the selected locale
       return { ok: true, json: async () => ({ translations: { "widget.title": "Acheter plus" } }) };
     };
     assert.deepEqual(await readTranslations("fr", fetcher), { "widget.title": "Acheter plus" });
-    assert.deepEqual(await writeTranslations("fr", { "widget.title": "Acheter plus" }, fetcher), { "widget.title": "Acheter plus" });
+    const patch = { changes: { "widget.title": "Acheter plus" }, expected: { "widget.title": "Acheter" } };
+    assert.deepEqual(await writeTranslations("fr", patch, fetcher), { "widget.title": "Acheter plus" });
     assert.equal(calls[1].options.method, "PUT");
-    assert.equal(calls[1].options.body, JSON.stringify({ "widget.title": "Acheter plus" }));
-    await assert.rejects(() => writeTranslations("fr", {}, async () => ({ ok: false, status: 502, json: async () => ({ error: "Save failed" }) })), /Save failed/);
+    assert.equal(calls[1].options.body, JSON.stringify(patch));
+    await assert.rejects(() => writeTranslations("fr", patch, async () => ({ ok: false, status: 502, json: async () => ({ error: "Save failed" }) })), /Save failed/);
+    await assert.rejects(() => writeTranslations("fr", patch, async () => Response.json({
+      error: "Conflict", translations: { "widget.title": "Nouveau" },
+    }, { status: 409 })), { status: 409, translations: { "widget.title": "Nouveau" } });
   } finally { await vite.close(); }
 });

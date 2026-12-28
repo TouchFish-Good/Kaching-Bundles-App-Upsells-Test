@@ -1,9 +1,9 @@
-<div hidden data-qb-cart-shop-id="{{ shop.id }}"></div>
+<div hidden data-qb-test-cart-shop-id="{{ shop.id }}"></div>
 <script src="{{ asset_url 'cart-associations.js' }}" defer></script>
 {{#if product.available}}
 <link rel="stylesheet" href="{{ asset_url 'app-block.css' }}">
 <script src="{{ asset_url 'app-block.js' }}" defer></script>
-<div class="quantity-breaks-app-block"
+<div data-qb-test-block
   data-offer-native="1"
   data-shop-id="{{ shop.id }}"
   data-theme-version="2.1"
@@ -20,11 +20,9 @@
   {{ assign 'qb_offer_count' 0 }}
   <div data-offer-native-catalog data-currency="{{ localization.country.currency.iso_code }}" data-locale="{{ localization.language.iso_code }}" data-country-code="{{ localization.country.iso_code }}" hidden>
   {{#if shop.metafields.qb_test_offers.catalog_v1.value.version '==' 1}}
-    {{!-- Preload only; missing clock/complete collection context must not hide a real Worker winner. --}}
     {{#each (JSONparse '["products","collections","all"]') as |priority|}}
       {{#each @root.shop.metafields.qb_test_offers.catalog_v1.value.entries as |entry|}}
         {{#if entry.scope.kind '==' priority}}
-          {{!-- Shared flags/counters belong to root, not the current entry/ref. --}}
           {{#with @root}}
           {{ assign 'qb_offer_scope' false }}
           {{ assign 'qb_offer_excluded' false }}
@@ -68,38 +66,40 @@
     {{/each}}
   {{/if}}
   </div>
-  <span data-qb-copy="widget.cart_bundle_badge" hidden>{{ t 'app_block.widget.cart_bundle_badge' }}</span>
-  <span data-qb-copy="widget.cart_multi_badge" hidden>{{ t 'app_block.widget.cart_multi_badge' }}</span>
-  <span data-qb-copy="widget.cart_gift_badge" hidden>{{ t 'app_block.widget.cart_gift_badge' }}</span>
-  <span data-qb-copy="widget.tier_discount_text" hidden>{{ t 'app_block.widget.bundle_discount_text' }}</span>
-  <span data-qb-copy="widget.bundles.discount_text" hidden>{{ t 'app_block.widget.bundle_discount_text' }}</span>
-  <span data-qb-copy="widget.gifts.discount_text" hidden>{{ t 'app_block.widget.gift_discount_text' }}</span>
-  <span data-qb-copy="widget.offer_unavailable" hidden>{{ t 'app_block.widget.offer_unavailable' }}</span>
-  <span data-qb-copy="widget.offer_included" hidden>{{ t 'app_block.widget.offer_included' }}</span>
-  <span data-qb-copy="widget.offer_quantity" hidden>{{ t 'app_block.widget.offer_quantity' }}</span>
-  <span data-qb-copy="widget.offer_previous" hidden>{{ t 'app_block.widget.offer_previous' }}</span>
-  <span data-qb-copy="widget.offer_next" hidden>{{ t 'app_block.widget.offer_next' }}</span>
-  <span data-qb-copy="widget.offer_select" hidden>{{ t 'app_block.widget.offer_select' }}</span>
-  <span data-qb-copy="widget.offer_unlock" hidden>{{ t 'app_block.widget.offer_unlock' }}</span>
-  <span data-qb-copy="widget.title" hidden>{{ t 'app_block.widget.title' }}</span>
-  <span data-qb-copy="widget.tier_savings_badge" hidden>{{ t 'app_block.widget.tier_savings_badge' }}</span>
-  <span data-qb-copy="widget.description" hidden>{{ t 'app_block.widget.description' }}</span>
-  <span data-qb-copy="widget.tier_rule" hidden>{{ t 'app_block.widget.tier_rule' }}</span>
-  <span data-qb-copy="widget.original" hidden>{{ t 'app_block.widget.original' }}</span>
-  <span data-qb-copy="widget.savings" hidden>{{ t 'app_block.widget.savings' }}</span>
-  <span data-qb-copy="widget.total" hidden>{{ t 'app_block.widget.total' }}</span>
-  <span data-qb-copy="widget.add_to_cart" hidden>{{ t 'app_block.widget.add_to_cart' }}</span>
-  <span data-qb-copy="widget.add_to_cart_quantity" hidden>{{ t 'app_block.widget.add_to_cart_quantity' }}</span>
-  <span data-qb-copy="widget.cart_failure" hidden>{{ t 'app_block.widget.cart_failure' }}</span>
-  <span data-qb-copy="widget.cart_success" hidden>{{ t 'app_block.widget.cart_success' }}</span>
-  <span data-qb-copy="widget.check_cart" hidden>{{ t 'app_block.widget.check_cart' }}</span>
-  <span data-qb-copy="widget.cart_uncertain" hidden>{{ t 'app_block.widget.cart_uncertain' }}</span>
-  <span data-qb-copy="widget.choose_option" hidden>{{ t 'app_block.widget.choose_option' }}</span>
-  <span data-qb-copy="widget.item_option" hidden>{{ t 'app_block.widget.item_option' }}</span>
-  <span data-qb-copy="widget.tier_items" hidden>{{ t 'app_block.widget.tier_items' }}</span>
-  <span data-qb-copy="widget.sold_out" hidden>{{ t 'app_block.widget.sold_out' }}</span>
-  <span data-qb-copy="widget.no_stock" hidden>{{ t 'app_block.widget.no_stock' }}</span>
-  <span data-qb-copy="widget.calculated_at_checkout" hidden>{{ t 'app_block.widget.calculated_at_checkout' }}</span>
+  <div hidden>
+  <span data-qb-copy="widget.cart_bundle_badge">{{ t 'app_block.widget.cart_bundle_badge' }}</span>
+  <span data-qb-copy="widget.cart_multi_badge">{{ t 'app_block.widget.cart_multi_badge' }}</span>
+  <span data-qb-copy="widget.cart_gift_badge">{{ t 'app_block.widget.cart_gift_badge' }}</span>
+  <span data-qb-copy="widget.tier_discount_text">{{ t 'app_block.widget.bundle_discount_text' }}</span>
+  <span data-qb-copy="widget.bundles.discount_text">{{ t 'app_block.widget.bundle_discount_text' }}</span>
+  <span data-qb-copy="widget.gifts.discount_text">{{ t 'app_block.widget.gift_discount_text' }}</span>
+  <span data-qb-copy="widget.offer_unavailable">{{ t 'app_block.widget.offer_unavailable' }}</span>
+  <span data-qb-copy="widget.offer_included">{{ t 'app_block.widget.offer_included' }}</span>
+  <span data-qb-copy="widget.offer_quantity">{{ t 'app_block.widget.offer_quantity' }}</span>
+  <span data-qb-copy="widget.offer_previous">{{ t 'app_block.widget.offer_previous' }}</span>
+  <span data-qb-copy="widget.offer_next">{{ t 'app_block.widget.offer_next' }}</span>
+  <span data-qb-copy="widget.offer_select">{{ t 'app_block.widget.offer_select' }}</span>
+  <span data-qb-copy="widget.offer_unlock">{{ t 'app_block.widget.offer_unlock' }}</span>
+  <span data-qb-copy="widget.title">{{ t 'app_block.widget.title' }}</span>
+  <span data-qb-copy="widget.tier_savings_badge">{{ t 'app_block.widget.tier_savings_badge' }}</span>
+  <span data-qb-copy="widget.description">{{ t 'app_block.widget.description' }}</span>
+  <span data-qb-copy="widget.tier_rule">{{ t 'app_block.widget.tier_rule' }}</span>
+  <span data-qb-copy="widget.original">{{ t 'app_block.widget.original' }}</span>
+  <span data-qb-copy="widget.savings">{{ t 'app_block.widget.savings' }}</span>
+  <span data-qb-copy="widget.total">{{ t 'app_block.widget.total' }}</span>
+  <span data-qb-copy="widget.add_to_cart">{{ t 'app_block.widget.add_to_cart' }}</span>
+  <span data-qb-copy="widget.add_to_cart_quantity">{{ t 'app_block.widget.add_to_cart_quantity' }}</span>
+  <span data-qb-copy="widget.cart_failure">{{ t 'app_block.widget.cart_failure' }}</span>
+  <span data-qb-copy="widget.cart_success">{{ t 'app_block.widget.cart_success' }}</span>
+  <span data-qb-copy="widget.check_cart">{{ t 'app_block.widget.check_cart' }}</span>
+  <span data-qb-copy="widget.cart_uncertain">{{ t 'app_block.widget.cart_uncertain' }}</span>
+  <span data-qb-copy="widget.choose_option">{{ t 'app_block.widget.choose_option' }}</span>
+  <span data-qb-copy="widget.item_option">{{ t 'app_block.widget.item_option' }}</span>
+  <span data-qb-copy="widget.tier_items">{{ t 'app_block.widget.tier_items' }}</span>
+  <span data-qb-copy="widget.sold_out">{{ t 'app_block.widget.sold_out' }}</span>
+  <span data-qb-copy="widget.no_stock">{{ t 'app_block.widget.no_stock' }}</span>
+  <span data-qb-copy="widget.calculated_at_checkout">{{ t 'app_block.widget.calculated_at_checkout' }}</span>
+  </div>
   {{#each product.options as |option|}}
   <span data-product-option="{{ option }}" hidden></span>
   {{/each}}
@@ -111,6 +111,18 @@
     data-available="{{ variant.available }}"
     data-image="{{ image_url variant.image width=100 height=100 }}" hidden></span>
   {{/each}}
+  <span hidden data-qb-test-catalog
+    data-offer-native="1"
+    data-shop-id="{{ shop.id }}"
+    data-theme-version="2.1"
+    data-product-id="{{ product.id }}"
+    data-product-available="{{ product.available }}"
+    data-product-handle="{{ product.handle }}"
+    data-product-title="{{ product.title }}"
+    data-country-code="{{ localization.country.iso_code }}"
+    data-currency="{{ localization.country.currency.iso_code }}"
+    data-shop-currency="{{ shop.currency.iso_code }}"
+    data-locale="{{ localization.language.iso_code }}"></span>
 </div>
 {{/if}}
 

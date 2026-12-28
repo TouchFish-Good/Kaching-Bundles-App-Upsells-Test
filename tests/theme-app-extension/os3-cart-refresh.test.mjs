@@ -74,7 +74,7 @@ function setup(type = 'notification', fetcher = async () => json(sections)) {
     }
   });
   vm.runInNewContext(source, { globalThis: host, URL, Intl, setTimeout, clearTimeout, AbortController });
-  return { host, document, events, reads, theme: host.QuantityBreaksTheme, opened: () => opened };
+  return { host, document, events, reads, theme: host.QuantityBreaksTestTheme, opened: () => opened };
 }
 const settle = () => new Promise(resolve => setTimeout(resolve, 0));
 

@@ -35,6 +35,21 @@ describe('merchant campaign operations', () => {
     });
   });
 
+  it('selects the earliest due task per available shop before limiting the batch', async () => {
+    let now = 1_000;
+    const repository = new D1CampaignOperationRepository(database, () => now);
+    await repository.enqueueBatch({ handle: 'busy', type: 'delete', campaigns: Array.from({ length: 35 }, (_, index) => ({
+      campaignId: `campaign-${index}`, expectedRevision: 1,
+    })) });
+    now += 100;
+    await repository.enqueueBatch({ handle: 'second', type: 'delete', campaigns: [{ campaignId: 'campaign-0', expectedRevision: 1 }] });
+    expect(await repository.claimDue(now, 20)).toMatchObject([
+      { handle: 'busy', campaignId: 'campaign-0' }, { handle: 'second', campaignId: 'campaign-0' },
+    ]);
+    await repository.enqueueBatch({ handle: 'third', type: 'delete', campaigns: [{ campaignId: 'campaign-0', expectedRevision: 1 }] });
+    expect(await repository.claimDue(now, 1)).toMatchObject([{ handle: 'third', campaignId: 'campaign-0' }]);
+  });
+
   it('returns a running operation to retrying after an interrupted lease expires', async () => {
     const repository = new D1CampaignOperationRepository(database, () => 1_000);
     await repository.enqueueBatch({ handle: 'demo', type: 'delete', campaigns: [{ campaignId: 'expired-1', expectedRevision: 3 }] });

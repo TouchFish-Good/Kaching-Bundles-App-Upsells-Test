@@ -8,11 +8,12 @@ import { createServer } from 'vite';
 
 const source = readFileSync(new URL('../../theme-app-extension/public/app-block.js', import.meta.url), 'utf8');
 const css = readFileSync(new URL('../../theme-app-extension/public/app-block.css', import.meta.url), 'utf8');
-const markup = `<div class="quantity-breaks-app-block" data-shop="shop-a" data-product-id="product-1" hidden>
+const markup = `<div data-qb-test-block data-shop="shop-a" data-product-id="product-1" hidden>
   <span data-product-option="Color"></span><span data-product-option="Size"></span>
   <span data-variant-id="black-s" data-option1="Black" data-option2="S" data-price="10000" data-available="true" data-inventory-quantity="2"></span>
   <span data-variant-id="white-l" data-option1="White" data-option2="L" data-price="11600" data-available="true" data-inventory-policy="continue" data-inventory-quantity="3"></span>
   <span data-variant-id="black-m" data-option1="Black" data-option2="M" data-price="9800" data-available="false" data-inventory-tracker="true" data-inventory-quantity="0"></span>
+  <span data-qb-test-catalog data-shop="shop-a" data-product-id="product-1" hidden></span>
 </div>`;
 const badgeProperties = [{name:'_quantity_breaks_badge',value:'{"version":1,"campaignId":"offer-a","productId":"product-1"}',type:'text',roleVisibility:'none'},{name:'Discount Source',value:'Bundle & save',type:'text',roleVisibility:'merchant'}];
 const campaign = { id: 'offer-a', name: 'Bundle & save', tiers: [
@@ -24,7 +25,7 @@ function setup(fetcher, mobile = false) {
   const { document, window } = parseHTML(markup);
   const context = { globalThis: { fetch: fetcher, Event: window.Event, matchMedia: () => ({ matches: mobile, addEventListener() {}, addListener() {} }) }, URL, Intl, console };
   vm.runInNewContext(source, context);
-  return { theme: context.globalThis.QuantityBreaksTheme, block: document.querySelector('.quantity-breaks-app-block'), window };
+  return { theme: context.globalThis.QuantityBreaksTestTheme, block: document.querySelector('[data-qb-test-block]'), window };
 }
 
 test('converts SLine hundredths to major-unit catalog prices, including zero-decimal currencies', () => {
@@ -281,8 +282,8 @@ test('emits mobile style values while CSS owns the responsive switch', async () 
   const { document, window } = parseHTML(markup);
   const context = { globalThis: { fetch: async () => ({ ok: true, json: async () => ({ campaign: styled }) }), Event: window.Event, matchMedia: () => ({ matches: true, addEventListener() {}, addListener() {} }) }, URL, Intl, console };
   vm.runInNewContext(source, context);
-  const block = document.querySelector('.quantity-breaks-app-block');
-  await context.globalThis.QuantityBreaksTheme.mountBlock(block);
+  const block = document.querySelector('[data-qb-test-block]');
+  await context.globalThis.QuantityBreaksTestTheme.mountBlock(block);
   assert.equal(block.querySelector('.qb-layout-grid') !== null, true);
   assert.equal(block.style.getPropertyValue('--qb-desktop-card-gap'), '8px');
   assert.equal(block.style.getPropertyValue('--qb-mobile-card-gap'), '3px');

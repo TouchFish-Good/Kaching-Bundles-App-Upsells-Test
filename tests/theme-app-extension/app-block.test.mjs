@@ -6,7 +6,7 @@ import vm from 'node:vm';
 const source = readFileSync(new URL('../../theme-app-extension/public/app-block.js', import.meta.url), 'utf8');
 const context = { globalThis: {} };
 vm.runInNewContext(source, context);
-const theme = context.globalThis.QuantityBreaksTheme;
+const theme = context.globalThis.QuantityBreaksTestTheme;
 
 const variants = [
   { id: 'black-s', options: { Color: 'Black', Size: 'S' }, available: true, inventoryQuantity: 2 },

@@ -105,7 +105,7 @@ export class D1CampaignOperationRepository {
     if (!batch) return null;
     const operations = await this.database.prepare(`SELECT id, batch_id, shop_handle, campaign_id, type, expected_revision, candidate_json,
       state, attempts, lease_expires_at, next_attempt_at, last_error, created_at, updated_at
-      FROM quantity_breaks_campaign_operations WHERE batch_id = ? ORDER BY created_at, id`).bind(id).all<OperationRow>();
+      FROM quantity_breaks_campaign_operations WHERE batch_id = ? AND shop_handle = ? ORDER BY created_at, id`).bind(id, handle).all<OperationRow>();
     return { id: batch.id, handle: batch.shop_handle, type: batch.type, state: batch.state, operations: operations.results.map(decodeOperation) };
   }
 
@@ -120,10 +120,14 @@ export class D1CampaignOperationRepository {
     await this.database.prepare(`UPDATE quantity_breaks_campaign_operations
       SET state = 'retrying', lease_expires_at = NULL, next_attempt_at = ?, updated_at = ?
       WHERE state = 'running' AND lease_expires_at IS NOT NULL AND lease_expires_at <= ?`).bind(now, this.clock(), now).run();
-    const due = await this.database.prepare(`SELECT id, batch_id, shop_handle, campaign_id, type, expected_revision, candidate_json,
-      state, attempts, lease_expires_at, next_attempt_at, last_error, created_at, updated_at
-      FROM quantity_breaks_campaign_operations
-      WHERE state IN ('queued', 'retrying') AND next_attempt_at <= ? ORDER BY next_attempt_at, created_at, id LIMIT ?`)
+    // A long backlog in one shop must not consume other shops' claim slots.
+    const due = await this.database.prepare(`WITH ranked AS (
+      SELECT pending.*, ROW_NUMBER() OVER (PARTITION BY shop_handle ORDER BY next_attempt_at, created_at, id) AS position
+      FROM quantity_breaks_campaign_operations AS pending
+      WHERE state IN ('queued', 'retrying') AND next_attempt_at <= ?
+        AND NOT EXISTS (SELECT 1 FROM quantity_breaks_campaign_operations AS running
+          WHERE running.shop_handle = pending.shop_handle AND running.state = 'running')
+    ) SELECT * FROM ranked WHERE position = 1 ORDER BY next_attempt_at, created_at, id LIMIT ?`)
       .bind(now, Math.max(1, Math.min(limit, 50))).all<OperationRow>();
     const claimed: CampaignOperation[] = [];
     for (const row of due.results) {

@@ -30,7 +30,7 @@ test('receipt templates round trip SQL with both, either or neither variable', a
   const repository = new D1TranslationRepository(db);
   for (const text of ['🎁 {product_title} {variant_name}', '{variant_name} {product_title} 🎁', '{product_title}', '{variant_name}', '🎁 Gift', '']) {
    const copy = {'widget.gifts.cart_label':text,'widget.bundles.cart_label':text,'widget.bundles.discount_text':text};
-   await repository.write('test-shop','en',copy);
+   await repository.write('test-shop','en',copy,await repository.read('test-shop','en'));
    assert.deepEqual(await repository.read('test-shop','en'),copy);
    assert.deepEqual(await repository.read('other-shop','en'),{});
   }

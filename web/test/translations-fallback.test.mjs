@@ -42,7 +42,7 @@ test('unsaved translation state uses a SaveBar and confirms before discarding', 
   assert.match(source, /saveAndSwitch/);
   assert.doesNotMatch(source, /UnsavedTranslationDialog/);
   assert.match(source, /BridgeConfirmation/);
-  assert.match(source, /!app && discardConfirmationOpen/);
+  assert.match(source, /discardConfirmationOpen && dirty && <BridgeConfirmation/);
   assert.doesNotMatch(source, /EXIT_SAVE_BAR_CONFIRM/);
   assert.match(source, /discardChangesConfirm/);
 });

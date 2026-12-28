@@ -155,8 +155,13 @@
     for (const node of root.querySelectorAll('[data-offer-entry]')) entries.push({id:node.dataset.offerEntry,digest:node.dataset.digest,refs:Array.from(node.querySelectorAll('[data-offer-ref]'),r=>({id:r.dataset.offerRef,handle:r.dataset.handle,variantIds:Array.from(r.querySelectorAll('[data-offer-allowed]'),v=>v.dataset.offerAllowed)}))});
     return {currency:root.dataset.currency,locale:root.dataset.locale,country:root.dataset.countryCode || '',products,entries,unpublished};
   }
+  const contextAttributes = [
+    'data-shop', 'data-shop-id', 'data-theme-version', 'data-product-id', 'data-product-handle',
+    'data-product-title', 'data-product-available', 'data-currency', 'data-shop-currency',
+    'data-country-code', 'data-locale', 'data-offer-native',
+  ];
   function offerContext(block) {
-    return JSON.stringify([block.dataset.shop,block.dataset.shopId,block.dataset.productId,block.dataset.currency,block.dataset.shopCurrency,block.dataset.countryCode,normalizeLocale(block.dataset.locale)]);
+    return JSON.stringify(contextAttributes.map(name => block.getAttribute(name)));
   }
   function createOffers(block,campaign,envelope,native,state,doc,copy,currency,shopCurrency,locale,mediaQuery,chooseTier,rerender,inline = false) {
     const container = element(doc,'div','qb-offers');

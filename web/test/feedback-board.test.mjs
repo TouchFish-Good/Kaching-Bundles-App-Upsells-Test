@@ -574,3 +574,36 @@ test('feedback board switches back to all statuses when my suggestions is select
     await vite.close();
   }
 });
+
+test('a late vote result cannot update the next suggestion dialog', async () => {
+  const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
+  const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/quantity-breaks/feedback' });
+  const previous = { window: globalThis.window, document: globalThis.document, HTMLElement: globalThis.HTMLElement, IS_REACT_ACT_ENVIRONMENT: globalThis.IS_REACT_ACT_ENVIRONMENT };
+  Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true });
+  let release;
+  const vote = new Promise(resolve => { release = resolve; });
+  const items = ['one','two'].map(id => ({id, title:id, authorLabel:'merchant', status:'approved', content:id, voteCount:0, voted:false, createdAt:'2026-10-29T00:00:00Z', comments:[], replies:[]}));
+  const fetcher = async path => {
+    if (path.endsWith('/one/vote')) return vote;
+    if (path.includes('?')) return Response.json({data:{items}});
+    return Response.json({data:{feedback:items.find(item=>path.endsWith('/'+item.id))}});
+  };
+  const root = createRoot(document.getElementById('root'));
+  try {
+    const { FeedbackBoard } = await vite.ssrLoadModule('/src/prototype/FeedbackBoard.tsx');
+    await act(async () => root.render(React.createElement(FeedbackBoard, {fetcher, notify:()=>{}})));
+    await act(async () => { await new Promise(resolve => setTimeout(resolve,25)); });
+    const open = async title => act(async () => [...document.querySelectorAll('h3')].find(h=>h.textContent===title).click());
+    await open('one');
+    await act(async () => document.querySelector('[role=dialog] button[aria-pressed]').click());
+    await act(async () => document.querySelector('[role=dialog] header button').click());
+    await open('two');
+    await act(async () => release(Response.json({data:{vote:{voted:true,voteCount:1}}})));
+    assert.equal(document.querySelector('[role=dialog] button[aria-pressed]').getAttribute('aria-pressed'),'false');
+  } finally {
+    await act(async () => root.unmount());
+    Object.assign(globalThis, previous);
+    dom.window.close();
+    await vite.close();
+  }
+});

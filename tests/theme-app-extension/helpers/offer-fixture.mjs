@@ -19,12 +19,12 @@ export function offerCampaign() {
 }
 export function offerMarkup(campaign = offerCampaign()) {
   const rules = [...campaign.gifts.items, ...campaign.bundles.items];
-  return `<div class="quantity-breaks-app-block" data-shop="test" data-product-id="main" data-product-handle="main-handle" data-currency="USD" data-country-code="US" data-shop-currency="USD" data-locale="en" data-offer-native="1" hidden>
+  return `<div data-qb-test-block data-shop="test" data-product-id="main" data-product-handle="main-handle" data-currency="USD" data-country-code="US" data-shop-currency="USD" data-locale="en" data-offer-native="1" hidden>
     <span data-product-option="Size"></span><span data-variant-id="v-main" data-option1="S" data-price="1000" data-available="true"></span>
     <div data-offer-native-catalog data-currency="USD" data-locale="en" data-country-code="US" hidden>
       <div data-offer-entry="offers" data-digest="${digest}">${rules.map(r => `<div data-offer-ref="${r.productId}" data-handle="${r.productId}">${r.allowedVariantIds.map(id => `<i data-offer-allowed="${id}"></i>`).join('')}</div>`).join('')}</div>
       ${rules.map(r => `<div data-offer-product="${r.productId}" data-handle="${r.productId}" data-title="Product ${r.ruleId}">${r.allowedVariantIds.map((id,i) => `<span data-offer-variant="${id}" data-title="${i ? 'L' : 'S'}" data-price="${(i+1)*2000}" data-available="true"></span>`).join('')}</div>`).join('')}
-    </div></div>`;
+    </div><span data-qb-test-catalog data-shop="test" data-product-id="main" data-product-handle="main-handle" data-currency="USD" data-country-code="US" data-shop-currency="USD" data-locale="en" data-offer-native="1" hidden></span></div>`;
 }
 export function setupOffers({ campaign = offerCampaign(), response, markup = offerMarkup(campaign), fetcher, mobile = false, timers = {} } = {}) {
   const { document, window } = parseHTML(markup);
@@ -35,10 +35,10 @@ export function setupOffers({ campaign = offerCampaign(), response, markup = off
   const generated = `  // BEGIN GENERATED OFFERS\n  const OfferCore = (() => { const exports = {};\n${readFileSync(new URL('../../../shared/offer-core.cjs', import.meta.url),'utf8')}\nreturn exports; })();\n${readFileSync(new URL('../../../scripts/theme-offer-runtime.js', import.meta.url),'utf8')}\n  // END GENERATED OFFERS`;
   const source = readFileSync(new URL('../../../theme-app-extension/public/app-block.js', import.meta.url),'utf8')
     .replace(/  \/\/ BEGIN GENERATED OFFERS[\s\S]*?  \/\/ END GENERATED OFFERS/, () => generated)
-    .replace('  scope.QuantityBreaksTheme = {','  scope.__offerFixtureState = offerBlockState;\n  scope.QuantityBreaksTheme = {');
+    .replace('  scope.QuantityBreaksTestTheme = {','  scope.__offerFixtureState = offerBlockState;\n  scope.QuantityBreaksTestTheme = {');
   vm.runInNewContext(source, { globalThis:host, URL, Intl, console, structuredClone, setTimeout, clearTimeout, ...timers });
-  const block=document.querySelector('.quantity-breaks-app-block');
-  return { theme: host.QuantityBreaksTheme, block, document, window, calls, media,
+  const block=document.querySelector('[data-qb-test-block]');
+  return { theme: host.QuantityBreaksTestTheme, block, document, window, calls, media,
     setNativeAvailability(productId,variantId,available) { host.__offerFixtureState.get(block).native.products.get(productId).variants.find(v=>v.id===variantId).available=available; },
     resize() { media.matches = !media.matches; changes.forEach(fn => fn()); } };
 }

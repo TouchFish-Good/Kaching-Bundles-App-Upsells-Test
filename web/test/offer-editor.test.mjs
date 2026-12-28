@@ -645,23 +645,25 @@ test("translation page edits both localized titles, preserves locale drafts, and
       "/src/prototype/Translations.tsx",
     );
     const saves = [];
+    const saved = new Map();
     const fetcher = async (url, options = {}) => {
       if (String(url).includes("store-languages"))
         return json({ languages: ["en", "fr"], defaultLanguage: "en" });
       if (String(url).includes("/translations/")) {
+        const translations = saved.get(url) ?? {
+          "widget.gifts.title": String(url).endsWith("/fr")
+            ? "Cadeaux"
+            : "🎁 Free gifts with your order",
+          "widget.bundles.title": "Frequently Bought Together",
+        };
         if (options.method === "PUT") {
-          const body = JSON.parse(options.body);
-          saves.push([String(url), body]);
-          return json({ translations: body });
+          const { changes, expected } = JSON.parse(options.body);
+          for (const key of Object.keys(changes)) assert.equal(expected[key], translations[key]);
+          saves.push([String(url), changes]);
+          Object.assign(translations, changes);
+          saved.set(url, translations);
         }
-        return json({
-          translations: {
-            "widget.gifts.title": String(url).endsWith("/fr")
-              ? "Cadeaux"
-              : "🎁 Free gifts with your order",
-            "widget.bundles.title": "Frequently Bought Together",
-          },
-        });
+        return json({ translations });
       }
       return json({
         products: pickerProducts(),

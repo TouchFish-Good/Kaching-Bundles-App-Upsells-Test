@@ -67,3 +67,41 @@ test('a transient startup read retries once and renders the campaign workspace',
     await vite.close();
   }
 });
+
+test('switching stores immediately unmounts private feedback while the next identity is loading', async () => {
+  const vite = await createServer({server: {middlewareMode: true}, appType:'custom'});
+  const dom = new JSDOM('<div id="root"></div>', {url:'http://localhost/quantity-breaks/feedback?handle=alpha'});
+  const globals = {window:dom.window,document:dom.window.document,HTMLElement:dom.window.HTMLElement,PopStateEvent:dom.window.PopStateEvent,IS_REACT_ACT_ENVIRONMENT:true,
+    fetch:async input => {
+      const path = String(input).split('?')[0];
+      if (path.endsWith('/subscription')) return Response.json({access:true,planPageRequired:false});
+      if (path.endsWith('/shop')) return window.location.search.includes('beta') ? new Promise(()=>{}) : Response.json({shop:{storeId:'42'}});
+      if (path.endsWith('/feedback')) return Response.json({data:{items:[],counts:{},page:1,totalPages:1}});
+      return Response.json({});
+    }};
+  const old = Object.fromEntries(Object.keys(globals).map(k=>[k,globalThis[k]]));
+  Object.assign(globalThis,globals);
+  const root = createRoot(document.getElementById('root'));
+  try {
+    const {default: Page}=await vite.ssrLoadModule('/src/pages/quantity-breaks.tsx');
+    const i18n=createInstance();
+    await i18n.init({lng:'en',resources:{en:{translation:{}}}});
+    await act(async()=>root.render(React.createElement(I18nextProvider,{i18n},React.createElement(Page))));
+    const add = [...document.querySelectorAll('button')].find(b=>b.textContent.includes('feedbackAddSuggestion'));
+    assert.ok(add);
+    await act(async()=>add.click());
+    const field=document.getElementById('feedback-title');
+    assert.ok(field);
+    await act(async()=>{
+      window.history.pushState({},'', '/quantity-breaks/feedback?handle=beta');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    assert.equal(field.isConnected,false);
+    assert.equal(document.querySelector('#feedback-title'),null);
+  } finally {
+    await act(async()=>root.unmount());
+    Object.assign(globalThis,old);
+    dom.window.close();
+    await vite.close();
+  }
+});

@@ -26,6 +26,8 @@ export function useAuthenticatedFetch(): typeof fetch {
       return shared.getSessionToken(app);
     },
     getSessionScope,
+    workspaceScope: app ? bridgeScope : undefined,
+    shopHandle: app?.config.host?.toLowerCase().match(/^([a-z0-9-]+)\.myshopline\.com$/)?.[1],
     redirectToAuth: (url) => startEmbeddedOAuthFromUrl(app, url, window.location.origin),
     onSubscriptionRequired: () => {
       if (typeof window === 'undefined' || window.location.pathname === '/quantity-breaks/plan') return;

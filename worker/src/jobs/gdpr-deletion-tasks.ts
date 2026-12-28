@@ -2,53 +2,73 @@ import { D1GdprDeletionTasks } from '../db/gdpr-deletion-tasks';
 import type { Env } from '../env';
 import { deleteDeveloperAdminAudit } from '../internal/admin-cleanup-client';
 
+// A delayed redaction may outlive the original installation. Validate both
+// directions before external cleanup, and again in the D1 transaction.
+const conflictingIdentity = `EXISTS (
+  SELECT 1 FROM admin_stores WHERE (handle = ? AND store_id <> ?) OR (store_id = ? AND handle <> ?)
+  UNION ALL
+  SELECT 1 FROM shopline_sessions WHERE (handle = ? AND store_id <> ?) OR (store_id = ? AND handle <> ?)
+)`;
+
+function identityValues(handle: string, storeId: string) {
+  return [handle, storeId, storeId, handle, handle, storeId, storeId, handle];
+}
+
 function merchantScopedDeleteStatements(database: D1Database, storeId: string, handle: string, webhookId: string, appKey: string): D1PreparedStatement[] {
+  // If the identity changed while waiting on the admin service, the whole
+  // batch must be a no-op, including comments, votes and audit records.
+  const guardedDelete = (table: string, condition: string, ...values: string[]) =>
+    database.prepare(`DELETE FROM ${table} WHERE (${condition}) AND EXISTS (
+      SELECT 1 FROM gdpr_deletion_tasks WHERE webhook_id = ? AND state = 'running' AND shop_domain IS NULL
+    )`).bind(...values, webhookId);
   return [
-    database.prepare(`DELETE FROM feedback_comment_attachments WHERE comment_id IN (
+    database.prepare(`UPDATE gdpr_deletion_tasks SET shop_domain = NULL
+      WHERE webhook_id = ? AND store_id = ? AND state = 'running' AND NOT ${conflictingIdentity}`)
+      .bind(webhookId, storeId, ...identityValues(handle, storeId)),
+    guardedDelete('feedback_comment_attachments', `comment_id IN (
       SELECT id FROM feedback_comments WHERE author_store_id = ? OR request_id IN (
         SELECT id FROM feedback_requests WHERE submitter_store_id = ?
       )
-    )`).bind(storeId, storeId),
-    database.prepare(`DELETE FROM feedback_comments WHERE author_store_id = ? OR request_id IN (
+    )`, storeId, storeId),
+    guardedDelete('feedback_comments', `author_store_id = ? OR request_id IN (
       SELECT id FROM feedback_requests WHERE submitter_store_id = ?
-    )`).bind(storeId, storeId),
-    database.prepare(`DELETE FROM feedback_votes WHERE store_id = ? OR request_id IN (
+    )`, storeId, storeId),
+    guardedDelete('feedback_votes', `store_id = ? OR request_id IN (
       SELECT id FROM feedback_requests WHERE submitter_store_id = ?
-    )`).bind(storeId, storeId),
-    database.prepare(`DELETE FROM feedback_submission_keys WHERE store_id = ? OR request_id IN (
+    )`, storeId, storeId),
+    guardedDelete('feedback_submission_keys', `store_id = ? OR request_id IN (
       SELECT id FROM feedback_requests WHERE submitter_store_id = ?
-    )`).bind(storeId, storeId),
-    database.prepare(`DELETE FROM feedback_status_history WHERE request_id IN (
+    )`, storeId, storeId),
+    guardedDelete('feedback_status_history', `request_id IN (
       SELECT id FROM feedback_requests WHERE submitter_store_id = ?
-    )`).bind(storeId),
-    database.prepare(`DELETE FROM feedback_replies WHERE request_id IN (
+    )`, storeId),
+    guardedDelete('feedback_replies', `request_id IN (
       SELECT id FROM feedback_requests WHERE submitter_store_id = ?
-    )`).bind(storeId),
-    database.prepare(`DELETE FROM feedback_admin_audit_logs WHERE request_id IN (
+    )`, storeId),
+    guardedDelete('feedback_admin_audit_logs', `request_id IN (
       SELECT id FROM feedback_requests WHERE submitter_store_id = ?
-    )`).bind(storeId),
-    database.prepare('DELETE FROM feedback_requests WHERE submitter_store_id = ?').bind(storeId),
-    database.prepare('DELETE FROM application_request_events WHERE store_id = ? OR shop_handle = ?').bind(storeId, handle),
-    database.prepare('DELETE FROM admin_error_events WHERE store_id = ?').bind(storeId),
-    database.prepare('DELETE FROM campaign_diagnostic_events WHERE store_id = ? OR shop_handle = ?').bind(storeId, handle),
-    database.prepare('DELETE FROM webhook_events WHERE shop_handle = ?').bind(handle),
-    database.prepare('DELETE FROM quantity_breaks_campaign_operations WHERE shop_handle = ?').bind(handle),
-    database.prepare('DELETE FROM quantity_breaks_campaign_operation_batches WHERE shop_handle = ?').bind(handle),
-    database.prepare('DELETE FROM quantity_breaks_staged_updates WHERE shop_handle = ?').bind(handle),
-    database.prepare('DELETE FROM quantity_breaks_publications WHERE shop_handle = ?').bind(handle),
-    database.prepare('DELETE FROM quantity_breaks_campaigns WHERE shop_handle = ?').bind(handle),
-    database.prepare('DELETE FROM quantity_breaks_collection_conflicts WHERE shop_handle = ?').bind(handle),
-    database.prepare('DELETE FROM quantity_breaks_shop_locks WHERE shop_handle IN (?, ?)').bind(handle, `subscription:${appKey}:${handle}`),
-    database.prepare('DELETE FROM quantity_breaks_translations WHERE shop_handle = ?').bind(handle),
-    database.prepare('DELETE FROM quantity_breaks_entitlements WHERE shop_handle = ?').bind(handle),
-    database.prepare('DELETE FROM quantity_breaks_subscription_snapshots WHERE shop_handle = ?').bind(handle),
-    database.prepare('DELETE FROM quantity_breaks_trial_ledger WHERE shop_handle = ?').bind(handle),
-    database.prepare('DELETE FROM quantity_breaks_subscription_operations WHERE shop_handle = ?').bind(handle),
-    database.prepare('DELETE FROM quantity_breaks_subscription_orders WHERE shop_handle = ?').bind(handle),
-    database.prepare('DELETE FROM admin_installations WHERE store_id = ?').bind(storeId),
-    database.prepare('DELETE FROM shopline_sessions WHERE handle = ?').bind(handle),
-    database.prepare('DELETE FROM admin_stores WHERE store_id = ?').bind(storeId),
-    database.prepare('UPDATE gdpr_deletion_tasks SET shop_domain = NULL WHERE webhook_id = ?').bind(webhookId),
+    )`, storeId),
+    guardedDelete('feedback_requests', 'submitter_store_id = ?', storeId),
+    guardedDelete('application_request_events', '(store_id = ? OR shop_handle = ?)', storeId, handle),
+    guardedDelete('admin_error_events', 'store_id = ?', storeId),
+    guardedDelete('campaign_diagnostic_events', '(store_id = ? OR shop_handle = ?)', storeId, handle),
+    guardedDelete('webhook_events', 'shop_handle = ?', handle),
+    guardedDelete('quantity_breaks_campaign_operations', 'shop_handle = ?', handle),
+    guardedDelete('quantity_breaks_campaign_operation_batches', 'shop_handle = ?', handle),
+    guardedDelete('quantity_breaks_staged_updates', 'shop_handle = ?', handle),
+    guardedDelete('quantity_breaks_publications', 'shop_handle = ?', handle),
+    guardedDelete('quantity_breaks_campaigns', 'shop_handle = ?', handle),
+    guardedDelete('quantity_breaks_collection_conflicts', 'shop_handle = ?', handle),
+    guardedDelete('quantity_breaks_shop_locks', 'shop_handle IN (?, ?)', handle, `subscription:${appKey}:${handle}`),
+    guardedDelete('quantity_breaks_translations', 'shop_handle = ?', handle),
+    guardedDelete('quantity_breaks_entitlements', 'shop_handle = ?', handle),
+    guardedDelete('quantity_breaks_subscription_snapshots', 'shop_handle = ?', handle),
+    guardedDelete('quantity_breaks_trial_ledger', 'shop_handle = ?', handle),
+    guardedDelete('quantity_breaks_subscription_operations', 'shop_handle = ?', handle),
+    guardedDelete('quantity_breaks_subscription_orders', 'shop_handle = ?', handle),
+    guardedDelete('admin_installations', 'store_id = ?', storeId),
+    guardedDelete('shopline_sessions', 'handle = ?', handle),
+    guardedDelete('admin_stores', 'store_id = ?', storeId),
   ];
 }
 
@@ -62,14 +82,18 @@ export async function processGdprDeletionTasks(env: Env, now = env.now?.() ?? Da
         const row = await env.DB.prepare('SELECT handle FROM admin_stores WHERE store_id = ?').bind(task.storeId).first<{ handle: string }>();
         const handle = row?.handle ?? task.shopDomain?.replace(/\.myshopline\.com$/i, '') ?? '';
         if (handle) {
+          const conflict = await env.DB.prepare(`SELECT 1 WHERE ${conflictingIdentity}`)
+            .bind(...identityValues(handle, task.storeId)).first();
+          if (conflict) throw new Error('GDPR_IDENTITY_CONFLICT');
           await deleteDeveloperAdminAudit(env, { storeId: task.storeId, shopHandle: handle });
-          await env.DB.batch(merchantScopedDeleteStatements(env.DB, task.storeId, handle, task.webhookId, env.SHOPLINE_APP_KEY));
+          const [claim] = await env.DB.batch(merchantScopedDeleteStatements(env.DB, task.storeId, handle, task.webhookId, env.SHOPLINE_APP_KEY));
+          if (!claim.meta.changes) throw new Error('GDPR_IDENTITY_CONFLICT');
         }
       }
       await tasks.complete(task.webhookId, now);
     } catch (error) {
       failed += 1;
-      await tasks.retry(task.webhookId, error instanceof Error && error.message === 'ADMIN_AUDIT_CLEANUP_FAILED' ? error.message : 'GDPR_DELETE_FAILED', now + 5_000);
+      await tasks.retry(task.webhookId, error instanceof Error && ['ADMIN_AUDIT_CLEANUP_FAILED', 'GDPR_IDENTITY_CONFLICT'].includes(error.message) ? error.message : 'GDPR_DELETE_FAILED', now + 5_000);
     }
   }
   await tasks.purgeExpired(now);

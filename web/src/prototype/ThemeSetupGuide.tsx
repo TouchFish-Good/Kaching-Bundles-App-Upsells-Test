@@ -7,16 +7,17 @@ const DISMISSED_KEY = 'quantity-breaks:theme-setup-guide-dismissed';
 const GUIDE_STEP_ONE_IMAGE = 'https://img-va.myshopline.com/image/store/1726037928557/Multi-item-Discounts-Theme-Editor-Guide.png?w=1672&h=941';
 const GUIDE_STEP_TWO_IMAGE = 'https://img-va.myshopline.com/image/store/1726037928557/Multi-item-Discounts-Theme-Editor-Guide-(1).png?w=1672&h=941';
 
-function wasDismissed(): boolean {
-  try { return typeof window !== 'undefined' && window.localStorage.getItem(DISMISSED_KEY) === 'true'; }
+function wasDismissed(key: string): boolean {
+  try { return typeof window !== 'undefined' && window.localStorage.getItem(key) === 'true'; }
   catch { return false; }
 }
 
-export function ThemeSetupGuide({ language, onOpenGuide }: { language?: string; onOpenGuide?: () => void }) {
+export function ThemeSetupGuide({ storeId, language, onOpenGuide }: { storeId?: string; language?: string; onOpenGuide?: () => void }) {
   const copy = themeSetupGuideText(language);
-  const [dismissed, setDismissed] = useState(wasDismissed);
+  const key = `${DISMISSED_KEY}:${storeId}`;
+  const [dismissed, setDismissed] = useState(() => Boolean(storeId && wasDismissed(key)));
   const dismiss = () => {
-    try { window.localStorage.setItem(DISMISSED_KEY, 'true'); } catch { /* Storage can be unavailable in private browsing. */ }
+    try { if (storeId) window.localStorage.setItem(key, 'true'); } catch { /* Storage can be unavailable in private browsing. */ }
     setDismissed(true);
   };
 

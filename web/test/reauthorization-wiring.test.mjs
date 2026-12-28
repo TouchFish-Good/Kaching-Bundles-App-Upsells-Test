@@ -22,7 +22,7 @@ test('market and translation components use injected fetcher for reads and write
   assert.match(editor, /fetcher\("\/api\/quantity-breaks\/markets"/);
   assert.match(translations, /fetcher\("\/api\/quantity-breaks\/store-languages"/);
   assert.match(translations, /readTranslations\(locale, fetcher\)/);
-  assert.match(translations, /writeTranslations\(locale, Object\.fromEntries\(storefrontCopy\.map/);
+  assert.match(translations, /writeTranslations\(locale, translationPatch\(draftState\), fetcher\)/);
   assert.doesNotMatch(editor, /\bfetch\("\/api\/quantity-breaks\//);
   assert.doesNotMatch(translations, /\bfetch\("\/api\/quantity-breaks\//);
 });

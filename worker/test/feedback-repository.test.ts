@@ -249,3 +249,33 @@ describe('D1 feedback repository', () => {
     })] });
   });
 });
+
+describe('feedback concurrent writers', () => {
+  const input = {storeId:'601',handle:'testing',title:'Title',content:'Body',idempotencyKey:'retry'};
+  beforeEach(async () => { await applyMigrations(database); });
+  it('returns one suggestion for simultaneous retries, then permits reuse after expiry', async () => {
+    const repo = new D1FeedbackRepository(database, now);
+    const settled = await Promise.allSettled(Array.from({ length: 4 }, () => repo.createSuggestion(input)));
+    const results = settled.map(result => { if (result.status === "rejected") throw result.reason; return result.value; });
+    expect(new Set(results.map(row => row.id)).size).toBe(1);
+    expect((await repo.listForViewer('601',{mine:true})).total).toBe(1);
+    const later = new D1FeedbackRepository(database, () => now()+86_400_001);
+    expect((await later.createSuggestion(input)).id).not.toBe(results[0].id);
+  });
+  it('serializes simultaneous toggles and keeps votes isolated', async () => {
+    const repo = new D1FeedbackRepository(database, now);
+    const {id} = await repo.createSuggestion(input);
+    await repo.updateStatus({requestId:id,status:'approved'});
+    const votes = await Promise.allSettled(['601','601','602'].map(store => repo.toggleVote(id,store)));
+    expect(votes.every(result => result.status === 'fulfilled')).toBe(true);
+    expect(await repo.readDetailForViewer(id,'601')).toMatchObject({voteCount:1,voted:false});
+    expect(await repo.readDetailForViewer(id,'602')).toMatchObject({voteCount:1,voted:true});
+  });
+  it('never republishes a withdrawn suggestion during review', async () => {
+    const repo = new D1FeedbackRepository(database, now);
+    const {id} = await repo.createSuggestion(input);
+    const [,withdrawn] = await Promise.all([repo.updateStatus({requestId:id,status:'approved'}),repo.withdrawSuggestion(id,'601')]);
+    if (withdrawn) expect(await repo.readDetailForViewer(id,'602')).toBeNull();
+    else expect(await repo.readDetailForViewer(id,'602')).toMatchObject({status:'approved'});
+  });
+});

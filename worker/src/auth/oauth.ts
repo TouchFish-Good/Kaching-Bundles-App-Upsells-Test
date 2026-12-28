@@ -147,8 +147,7 @@ export async function finishOAuth(request: Request, env: Env): Promise<Response>
   try {
     const store = new D1SessionStore(env.DB, env.TOKEN_ENCRYPTION_KEY);
     const installedAt = new Date(currentTime(env)).toISOString();
-    await store.upsert({ handle, storeId, accessToken: token.accessToken, refreshToken: token.refreshToken, scope: token.scope, expiresAt: token.expiresAt, installed: true });
-    await store.recordInstallation({ storeId, handle, scope: token.scope, at: installedAt });
+    await store.install({ handle, storeId, accessToken: token.accessToken, refreshToken: token.refreshToken, scope: token.scope, expiresAt: token.expiresAt, installed: true }, installedAt);
   } catch {
     return authorizationFailure(env, 'OAUTH_INSTALLATION_PERSIST_FAILED');
   }
