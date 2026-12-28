@@ -14,7 +14,7 @@ import { themeSetupGuideText } from "../prototype/theme-setup-guide-messages";
 import { campaignText } from "../prototype/campaign-editor-messages";
 import { Translations, TranslationsLoading } from "../prototype/Translations";
 import { Button, StatusPill, ToastRegion } from "../prototype/ui";
-import { readWorkspaceLocation, workspaceHref } from "../prototype/navigation";
+import { embeddedHref, readWorkspaceLocation, workspaceHref } from "../prototype/navigation";
 import { findPrototypeCoverageConflicts } from "../prototype/coverage";
 import { readShopIdentity, type ShopIdentity } from "../prototype/shop-identity-api";
 import { DEFAULT_ADMIN_LOCALE, resolveAdminLocale, setAdminLocale } from "../prototype/admin-locale";
@@ -403,7 +403,7 @@ function StoreWorkspace({ app, fetcher }: { app: ReturnType<typeof useAppBridge>
   }, []);
   const navigate = (next: WorkspacePage, campaignId?: string) => {
     const href = workspaceHref(next, campaignId);
-    if (typeof window !== "undefined" && window.location.pathname !== href) window.history.pushState(null, "", href);
+    if (typeof window !== "undefined" && window.location.pathname !== href) window.history.pushState(null, "", embeddedHref(href, window.location.search));
     setLocation(readWorkspaceLocation(href));
   };
   useEffect(() => {

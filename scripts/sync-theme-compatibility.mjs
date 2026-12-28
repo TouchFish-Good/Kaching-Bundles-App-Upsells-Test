@@ -56,7 +56,11 @@ if (typeof name !== 'string' || !name.trim() || name.startsWith('t:')) throw new
 const generatedSchema = { ...schema, name, settings: schema.settings ?? [], locales };
 // Use a callback so merchant copy containing $& or $1 is never interpreted as
 // a String.replace substitution. Preserve placeholder strings verbatim.
-const generatedTemplate = template.replace(schemaPattern, () => `{{#schema}}\n${JSON.stringify(generatedSchema, null, 2)}\n{{/schema}}`);
+// Both OS2.1 blocks share 100 KiB. Keep one compact line per locale.
+const schemaJson = JSON.stringify(generatedSchema, null, 2);
+const compactSchema = schemaJson.replace(JSON.stringify(locales, null, 2).replaceAll('\n', '\n  '), () =>
+  '{\n' + Object.entries(locales).map(([key, copy]) => '    ' + JSON.stringify(key) + ': ' + JSON.stringify(copy)).join(',\n') + '\n  }');
+const generatedTemplate = template.replace(schemaPattern, () => `{{#schema}}\n${compactSchema}\n{{/schema}}`);
 if (embed && (embedKeys.length || editorKeys.length)) {
   const embedSchema = JSON.parse(schemaPattern.exec(embed)[1]);
   const embedLocales = {};

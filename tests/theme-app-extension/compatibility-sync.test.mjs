@@ -34,6 +34,7 @@ test('generates OS2.1 inline locales from edited storefront copy and leaves OS3 
   const template = readFileSync(file('compatibility/blocks/app-block.html'), 'utf8');
   const schema = JSON.parse(/{{#schema}}([\s\S]*?){{\/schema}}/.exec(template)[1]);
   assert.deepEqual(schema.locales.en, copy);
+  assert.ok(template.includes(JSON.stringify(copy)), 'inline locales should not spend the block budget on indentation');
   assert.equal(schema.locales['zh-hans-cn'].app_block.widget.add, '添加 {quantity} 件');
   assert.equal(schema.name, 'Multi-item Discounts');
   assert.equal(schema.locales.en.app_block.widget.add, 'Add {quantity}');

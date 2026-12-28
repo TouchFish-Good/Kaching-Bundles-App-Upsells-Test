@@ -52,3 +52,13 @@ test("dashboard places application language before the create action", async () 
     assert.doesNotMatch(shell, /<aside\b|sidebarScrim|mobileBar/);
   } finally { await vite.close(); }
 });
+
+test('navigation preserves only embedded store and language parameters on reload', async () => {
+  const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
+  try {
+    const { embeddedHref } = await vite.ssrLoadModule('/src/prototype/navigation.ts');
+    assert.equal(embeddedHref('/quantity-breaks/new', '?handle=a&appkey=mock&lang=ja&code=temporary&sign=xyz'),
+      '/quantity-breaks/new?handle=a&appkey=mock&lang=ja');
+    assert.equal(embeddedHref('/quantity-breaks', '?host=a.myshopline.com'), '/quantity-breaks?host=a.myshopline.com');
+  } finally { await vite.close(); }
+});

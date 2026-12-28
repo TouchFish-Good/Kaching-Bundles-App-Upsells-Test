@@ -26,10 +26,14 @@
   function validateSelections(selections, variants) {
     if (!Array.isArray(selections) || selections.length === 0) return { reason: 'empty' };
     const catalog = new Map(variants.map((variant) => [String(variant.id), variant]));
+    const counts = new Map();
     for (const id of selections) {
       const variant = catalog.get(String(id));
       if (!variant) return { reason: 'invalid_variant' };
       if (!isSellableVariant(variant)) return { reason: 'unavailable', id: String(id) };
+      const count = (counts.get(variant) || 0) + 1;
+      if (count > variant.suggestedUnits) return { reason: 'unavailable', id: String(id), insufficient: true };
+      counts.set(variant, count);
     }
     return { reason: null };
   }
@@ -1459,7 +1463,7 @@ return exports; })();
       if (key === 'widget.tier_items' && template === '{quantity} items' && variables.quantity === 1) return '1 item';
       return template.replace(/\{([a-z_]+)\}/g, (match, name) => Object.prototype.hasOwnProperty.call(variables, name) ? String(variables[name]) : match);
     };
-    const selections = [], partials = [];
+    let selections, partials;
     // Carry only deliberate choices through a refresh, never old automatic defaults.
     const buyerSlots = saved.buyerSlots;
     let adding = false;
@@ -1476,42 +1480,50 @@ return exports; })();
       const config = activeConfig().variants;
       manual = config?.defaultSelection === 'none' &&
         (multiple || ((manual || config?.showSelectors !== false) && catalog.optionNames.length > 0));
+      ({ selections, partials } = allocateTier(selectedTier.quantity));
+      needsSelectors = manual || partials.some(Boolean) ||
+        validateSelections(selections, catalog.variants).reason === 'unavailable';
+    }
+    // Each quote must use the same allocation as selecting that tier.
+    function allocateTier(quantity) {
+      const config = activeConfig().variants;
       const mixed = config?.allowMixedVariants !== false;
       const candidates = catalog.variants.filter(isSellableVariant);
       const shared = buyerSlots.get(0) ?? buyerSlots.values().next().value;
       const used = new Map();
       const reserve = id => used.set(id, (used.get(id) || 0) + 1);
       const remaining = v => (used.get(v.id) || 0) < v.suggestedUnits;
-      const visibleCount = Math.min(selectedTier.quantity, maxQuantity);
-      needsSelectors = manual;
+      const visibleCount = quantity <= capacity ? quantity : 0;
+      const selections = [], partials = [];
       // Explicit choices anywhere in this tier take priority over automatic slots.
       // Remember larger tiers without reserving their hidden units.
-      for (let i = 0; i < maxQuantity; i++) {
+      for (let i = 0; i < visibleCount; i++) {
         const choice = mixed ? buyerSlots.get(i) : shared;
         selections[i] = choice?.id ?? null;
         partials[i] = choice?.partial ?? null;
-        if (i < visibleCount && selections[i]) reserve(selections[i]);
+        if (selections[i]) reserve(selections[i]);
       }
-      if (manual) return;
+      if (manual) return { selections, partials };
       // Complete only compatible partial choices. Keep the original input in
       // buyerSlots so returning to manual mode never confirms unchosen options.
-      for (let i = 0; i < maxQuantity; i++) {
+      for (let i = 0; i < visibleCount; i++) {
         if (!partials[i]) continue;
         const compatible = candidates.filter(v => matches(v, partials[i]));
         const match = compatible.find(remaining) || compatible[0];
         if (match) {
           selections[i] = match.id;
           partials[i] = null;
-          if (i < visibleCount) reserve(match.id);
-        } else if (i < visibleCount) needsSelectors = true;
+          reserve(match.id);
+        }
       }
       let cursor = 0;
-      for (let i = 0; i < maxQuantity; i++) {
+      for (let i = 0; i < visibleCount; i++) {
         if (selections[i] || partials[i]) continue;
         while (mixed && cursor < candidates.length && !remaining(candidates[cursor])) cursor++;
         selections[i] = (candidates[cursor] || firstAvailable).id;
         reserve(selections[i]);
       }
+      return { selections, partials };
     }
     applyDefaults();
     const canChoose = () => catalog.optionNames.length > 0 &&
@@ -1714,7 +1726,7 @@ return exports; })();
         const header = element(doc, 'button', 'qb-tier-header');
         header.type = 'button';
         header.setAttribute('aria-pressed', String(tier.tierId === selectedTier.tierId));
-        const tierSelections = visibleSelections(selections, tier.quantity);
+        const tierSelections = tier === selectedTier ? visible : allocateTier(tier.quantity).selections;
         const tierMarketOverride = campaign.marketId ? tier.marketOverrides?.[campaign.marketId] : undefined;
         const tierPreview = tier.quantity>capacity || validateSelections(tierSelections, catalog.variants).reason ? null : discountTotal(tier, tierSelections, catalog.variants, currency, shopCurrency, tierMarketOverride);
         const tierPricing = tierPreview?.total == null ? null : calculateSummary(tier, tierSelections, catalog.variants, tierMarketOverride, currency);
@@ -1861,7 +1873,8 @@ return exports; })();
         if(input.dataset.offerSlot===giftFocus.slot && input.closest('[data-offer-rule]')?.dataset.offerRule===giftFocus.rule){input.focus({preventScroll:true});break;}
       }
       const result=saved.cartResult;
-      status.textContent = tooLarge && !transaction ? copy('widget.offer_unavailable', 'Unavailable') : incomplete && !transaction ? '' : result?.status === 'added' ? copy('widget.cart_success', '{quantity} items were added as {lines} cart lines.', {quantity:result.quantity,lines:result.lines}) : transaction?.status==='uncertain' || result?.status==='uncertain'
+      status.textContent = validity.insufficient && !transaction ? copy('widget.no_stock', 'Not enough available variants for this quantity.')
+        : tooLarge && !transaction ? copy('widget.offer_unavailable', 'Unavailable') : incomplete && !transaction ? '' : result?.status === 'added' ? copy('widget.cart_success', '{quantity} items were added as {lines} cart lines.', {quantity:result.quantity,lines:result.lines}) : transaction?.status==='uncertain' || result?.status==='uncertain'
         ? copy('widget.cart_uncertain', 'We could not confirm your cart. Check it before trying again.') : result?.status==='invalid'
           ? copy('widget.no_stock', 'Not enough available variants for this quantity.') : result?.status==='unavailable' ? copy('widget.offer_unavailable','Unavailable') : result?.status==='failed' ? copy('widget.cart_failure', 'Bundle could not be added. Your selections have been kept so you can retry.') : '';
     }

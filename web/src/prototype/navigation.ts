@@ -53,3 +53,14 @@ export function workspaceHref(page: WorkspacePage, campaignId?: string): string 
   if (page === "plan") return "/quantity-breaks/plan";
   return "/quantity-breaks";
 }
+
+// Retain the embedded store on reload without forwarding OAuth or signature parameters.
+export function embeddedHref(path: string, search: string): string {
+  const source = new URLSearchParams(search);
+  const query = new URLSearchParams();
+  for (const key of ['handle', 'host', 'appkey', 'lang']) {
+    const value = source.get(key);
+    if (value) query.set(key, value);
+  }
+  return query.toString() ? path + '?' + query.toString() : path;
+}

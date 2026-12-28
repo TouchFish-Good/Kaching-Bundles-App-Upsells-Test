@@ -907,3 +907,47 @@ test('partial choices can be completed after switching to hidden automatic selec
   assert.equal(block.querySelector('select[data-option-name="Color"]').value,'White');
   assert.equal(block.querySelector('.qb-add').disabled,true);
 });
+
+test('tier quotes reserve only manual choices inside each tier', async () => {
+  const {theme,block,window}=setup(async()=>Response.json({campaign}));
+  Object.assign(block.querySelector('[data-variant-id="black-s"]').dataset,
+    {inventoryTracker:'true',inventoryPolicy:'deny',inventoryQuantity:'1'});
+  await theme.mountBlock(block);
+  const field=block.querySelector('select[data-slot-index="1"][data-option-name="Color"]');
+  field.querySelector('option[value="Black"]').selected=true;
+  field.dispatchEvent(new window.Event('change'));
+  const prices=()=>Array.from(block.querySelectorAll('.qb-tier-price'),el=>el.textContent);
+  const before=prices();
+  block.querySelector('.qb-tier-header').click();
+  assert.deepEqual(prices(),before);
+  assert.equal(before[0],'$100.00');
+});
+
+test('hidden mobile controls reopen for an explicit sold-out choice', async () => {
+  let resize;
+  const media={matches:false,addEventListener(_,fn){resize=fn;}};
+  const widget={variants:{showSelectors:true},mobile:{variants:{showSelectors:false}}};
+  const {theme,block,window}=setup(async()=>Response.json({campaign:{...campaign,widget}}),media);
+  await theme.mountBlock(block);
+  const field=block.querySelector('select[data-option-name="Size"]');
+  field.querySelector('option[value="M"]').selected=true;
+  field.dispatchEvent(new window.Event('change'));
+  media.matches=true; resize();
+  assert.ok(block.querySelector('.qb-add').disabled);
+  const change=block.querySelector('select[data-option-name="Size"]');
+  assert.ok(change);
+  change.querySelector('option[value="S"]').selected=true;
+  change.dispatchEvent(new window.Event('change'));
+  assert.equal(block.querySelector('.qb-add').disabled,false);
+});
+
+test('tracked deny stock caps repeated units and releases on a smaller tier', async () => {
+  const {theme,block}=setup(async()=>Response.json({campaign}));
+  for(const node of block.querySelectorAll('[data-variant-id]'))
+    Object.assign(node.dataset,{inventoryTracker:'true',inventoryPolicy:'deny',inventoryQuantity:'1'});
+  await theme.mountBlock(block);
+  assert.ok(block.querySelector('.qb-add').disabled);
+  assert.match(block.querySelector('.qb-status').textContent,/Not enough/);
+  block.querySelector('.qb-tier-header').click();
+  assert.equal(block.querySelector('.qb-add').disabled,false);
+});
