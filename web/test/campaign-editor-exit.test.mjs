@@ -19,18 +19,22 @@ test('creation offers Create and keeps unsaved edits on Cancel, while Exit leave
     const { CampaignEditor } = await vite.ssrLoadModule('/src/prototype/CampaignEditor.tsx');
     const i18n = createInstance();
     await i18n.init({ lng: 'zh-Hans', resources: { 'zh-Hans': { translation: { saveDraft: '保存草稿' } } } });
+    const backGuard = { current: null };
     let exited = 0;
     let saved = 0;
     root = createRoot(document.getElementById('root'));
     await act(async () => root.render(React.createElement(I18nextProvider, { i18n }, React.createElement(CampaignEditor, {
-      campaign: null, campaigns: [], onCancel: () => exited++, onSave: async () => saved++, notify: () => {},
+      campaign: null, campaigns: [], backGuard, previewSessionKey: '42', onCancel: () => exited++, onSave: async () => saved++, notify: () => {},
       fetcher: async () => ({ ok: true, json: async () => ({ shopCurrencyCode: 'USD', markets: [], products: [], translations: {} }) }),
     }))));
     await act(() => Simulate.change(document.getElementById('campaign-name'), { target: { value: '尚未保存的活动' } }));
     const button = (text, scope = document) => [...scope.querySelectorAll('button')].find(node => node.textContent === text);
     assert.ok(button('创建'));
     assert.ok(button('保存草稿'));
-    await act(() => button('退出编辑').click());
+    assert.ok(window.sessionStorage.length);
+    window.history.pushState(null,'','/quantity-breaks');
+    await act(() => { assert.equal(backGuard.current(), true); });
+    assert.equal(window.location.pathname,'/quantity-breaks/new');
     let dialog = document.querySelector('[role="dialog"]');
     assert.equal(dialog.querySelector('h2').textContent, '退出编辑？');
     assert.deepEqual([...dialog.querySelectorAll('button')].map(node => node.textContent), ['取消', '退出']);
@@ -41,6 +45,7 @@ test('creation offers Create and keeps unsaved edits on Cancel, while Exit leave
     await act(() => button('退出编辑').click());
     dialog = document.querySelector('[role="dialog"]');
     await act(() => button('退出', dialog).click());
+    assert.equal(window.sessionStorage.length, 0);
     assert.equal(exited, 1);
     assert.equal(saved, 0);
   } finally {
@@ -49,4 +54,20 @@ test('creation offers Create and keeps unsaved edits on Cancel, while Exit leave
     dom.window.close();
     await vite.close();
   }
+});
+
+test('recover unsaved campaigns only for the original store and revision',async()=>{
+  const vite=await createServer({server:{middlewareMode:true,hmr:false},appType:'custom'});
+  try{
+    const {campaignRecovery}=await vite.ssrLoadModule('/src/prototype/campaign-recovery.ts');
+    const storage=new JSDOM('',{url:'http://localhost'}).window.sessionStorage;
+    const draft={name:'Only A',tiers:[],widget:{variants:{}},timeZone:'Asia/Shanghai',selectedProductIds:[],selectedCollectionIds:[],gifts:{items:[]},bundles:{items:[]}};
+    const get=(shop='a',revision=1)=>campaignRecovery(storage,shop,'id',revision);
+    get().write(draft,'initial');
+    assert.equal(get().read().values.name,draft.name);
+    assert.ok(!get('b').read());
+    assert.ok(!get('a',2).read());
+    get().clear();
+    assert.ok(!get().read());
+  }finally{await vite.close();}
 });

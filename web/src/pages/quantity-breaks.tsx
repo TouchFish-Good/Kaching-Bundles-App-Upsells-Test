@@ -1,3 +1,4 @@
+import { advanceSchedule, nextBoundary, scheduleAt } from '../prototype/schedule-boundary';
 import { collectionScopeText, type CampaignSaveContext } from '../prototype/collection-scope-feedback';
 import { campaignSaveErrorMessage } from '../prototype/offer-money-conflict-details';
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -6,6 +7,7 @@ import { Search, RefreshCw } from "lucide-react";
 import { waitForCampaignOperationBatch, deleteCampaigns, readCampaign, readCampaignByPlatformDiscount, readCampaigns, saveCampaign as persistCampaign, deleteCampaign as removeCampaign, changeCampaignStatus, changeCampaignStatuses, readCampaignProductTitles } from "../prototype/campaign-api";
 import { campaignProductsLabel, endedCampaignsLabel, formatCampaignDateTime, formatTierSummary, formatTierRows, toAdminCampaign, toCampaignDraft, type ServerCampaign } from "../prototype/campaign-adapter";
 import type { Campaign, CampaignStatus, Tier, Toast, WorkspacePage } from "../prototype/model";
+import { campaignRecovery } from '../prototype/campaign-recovery';
 import { CampaignEditor } from "../prototype/CampaignEditor";
 import { ThemeSetupGuide, ThemeSetupGuideDialog } from "../prototype/ThemeSetupGuide";
 import { themeSetupGuideText } from "../prototype/theme-setup-guide-messages";
@@ -91,18 +93,20 @@ function StoreWorkspace({ app, fetcher }: { app: ReturnType<typeof useAppBridge>
   const [toast, setToast] = useState<Toast>(null);
   const [shop, setShop] = useState<ShopIdentity | null>(null);
   useEffect(() => () => { deletionRead.current?.abort(); }, [shop?.storeId]);
-  const [shopTimeZone, setShopTimeZone] = useState<{ storeId: string; value: string | null } | null>(null);
+  const [shopTimeZone, setShopTimeZone] = useState<{ storeId: string; value: string | null; attemptedAt: typeof location } | null>(null);
   const [shopStatus, setShopStatus] = useState<"loading" | "ready" | "error">("loading");
   const [subscriptionStatus, setSubscriptionStatus] = useState<'loading' | 'ready' | 'denied' | 'error'>('loading');
   const [subscription, setSubscription] = useState<SubscriptionResponse | null>(null);
   const hasResolvedSubscription = useRef(false);
   const creating = page === 'editor' && !location.campaignId;
   const needsZone = Boolean(subscription?.access && (creating || subscription.entitlement?.validUntil));
+  const zoneReady = shopTimeZone?.storeId === shop?.storeId &&
+    Boolean(shopTimeZone?.value || !creating || shopTimeZone?.attemptedAt === location);
   useEffect(() => {
-    if (!shop?.storeId || !needsZone || shopTimeZone?.storeId === shop.storeId) return;
+    if (!shop?.storeId || !needsZone || zoneReady) return;
     const controller = new AbortController();
     const finish = (value: string | null) => {
-      if (!controller.signal.aborted) setShopTimeZone({storeId: shop.storeId, value});
+      if (!controller.signal.aborted) setShopTimeZone({storeId: shop.storeId, value, attemptedAt: location});
     };
     // Resolve once before a new draft mounts. A failed lookup falls back to the
     // labelled browser zone. Never reinterpret a date the merchant has typed.
@@ -114,7 +118,7 @@ function StoreWorkspace({ app, fetcher }: { app: ReturnType<typeof useAppBridge>
         finish(typeof body.timeZone === 'string' ? body.timeZone : null);
       }).catch(() => finish(null)).finally(() => clearTimeout(timeout));
     return () => { controller.abort(); clearTimeout(timeout); };
-  }, [fetcher, shop?.storeId, needsZone, shopTimeZone?.storeId]);
+  }, [fetcher, shop?.storeId, needsZone, zoneReady, location]);
   const showPlan = useCallback(() => {
     setSubscriptionStatus('denied');
     setSubscription(null);
@@ -154,18 +158,43 @@ function StoreWorkspace({ app, fetcher }: { app: ReturnType<typeof useAppBridge>
     });
     return () => { active = false; };
   }, [fetcher, page, isPlanPage, needsCampaigns, startupRefresh, showPlan]);
+  const validUntil = subscription?.entitlement?.validUntil;
+  const graceUntil = subscription?.entitlement?.graceUntil;
   useEffect(() => {
-    if (!shop?.storeId || subscriptionStatus !== 'ready' || (page !== 'dashboard' && page !== 'campaigns')) return undefined;
-    let active = true;
-    const timer = setTimeout(() => {
-      void readSubscription(fetcher).then((fresh) => {
-        if (!active) return;
-        if (!fresh.access || fresh.planPageRequired) showPlan();
-        else setSubscription(fresh);
-      }).catch(() => { /* Keep the confirmed cached subscription on a transient refresh failure. */ });
-    }, 3_000);
-    return () => { active = false; clearTimeout(timer); };
-  }, [fetcher, page, shop?.storeId, subscriptionStatus, startupRefresh, showPlan]);
+    if (!shop?.storeId || subscriptionStatus !== 'ready' || (page !== 'dashboard' && page !== 'campaigns')) return;
+    const controller = new AbortController();
+    let cancel: () => void;
+    let retries = 0;
+    const now = Date.now();
+    const boundary = validUntil && validUntil > now ? validUntil : graceUntil && graceUntil > now ? graceUntil : Infinity;
+    const check = async () => {
+      try {
+        const fresh = await readSubscription(fetcher, controller.signal);
+        if (controller.signal.aborted) return;
+        if (!fresh.access || fresh.planPageRequired) { showPlan(); return; }
+        setSubscription(fresh);
+        // A changed period will reschedule this effect. Don't expire a store
+        // locally when SHOPLINE confirms a renewal or a grace period.
+        if (fresh.entitlement?.validUntil !== validUntil || fresh.entitlement?.graceUntil !== graceUntil) return;
+        retries = 0;
+        const next = [validUntil, graceUntil].find(at => at && at > Date.now());
+        if (next) cancel = scheduleAt(next, check);
+      } catch {
+        if (controller.signal.aborted) return;
+        if (retries >= 3) {
+          if (Number.isFinite(boundary) && boundary > Date.now()) {
+            retries = 0;
+            cancel = scheduleAt(boundary, check);
+          }
+          return;
+        }
+        const retry = Date.now() + 3000 * 2 ** retries++;
+        cancel = scheduleAt(boundary > Date.now() ? Math.min(boundary, retry) : retry, check);
+      }
+    };
+    cancel = scheduleAt(Math.min(now + 3000, boundary), check);
+    return () => { controller.abort(); cancel(); };
+  }, [fetcher, page, shop?.storeId, subscriptionStatus, startupRefresh, showPlan, validUntil, graceUntil]);
   useEffect(() => {
     if (isPlanPage || !needsCampaigns) return;
     let active = true;
@@ -326,24 +355,13 @@ function StoreWorkspace({ app, fetcher }: { app: ReturnType<typeof useAppBridge>
   useEffect(() => {
     if (!shop?.storeId || subscriptionStatus !== 'ready' || (page !== 'dashboard' && page !== 'campaigns')) return;
     const now = Date.now();
-    let next = Infinity;
-    for (const item of serverCampaigns) {
-      if (!['active', 'scheduled'].includes(item.status) && item.platformStatus !== 'active') continue;
-      for (const date of [item.startsAt, item.neverExpires ? undefined : item.endsAt]) {
-        const boundary = date ? Date.parse(date) : NaN;
-        if (boundary > now) next = Math.min(next, boundary);
-      }
-    }
-    if (!Number.isFinite(next)) return;
-    let timer: ReturnType<typeof setTimeout>;
-    const refreshAtBoundary = () => {
-      const remaining = next - Date.now();
-      if (remaining > 0) timer = setTimeout(refreshAtBoundary, Math.min(remaining, 2147483647));
-      else setCampaignRefresh(value => value + 1);
-    };
-    refreshAtBoundary();
-    return () => clearTimeout(timer);
-  }, [page, shop?.storeId, subscriptionStatus, serverCampaigns]);
+    const next = campaigns.reduce((at, item) => Math.min(at, nextBoundary(item, now)), Infinity);
+    return scheduleAt(next, () => {
+      const time = Date.now();
+      setCampaigns(items => items.map(item => advanceSchedule(item, time)));
+      setCampaignRefresh(value => value + 1);
+    });
+  }, [page, shop?.storeId, subscriptionStatus, campaigns]);
   // Only list/detail views display single-product titles. Never replace a newer
   // campaign snapshot with an older list response just to fill in a name.
   useEffect(() => {
@@ -368,8 +386,13 @@ function StoreWorkspace({ app, fetcher }: { app: ReturnType<typeof useAppBridge>
     if (isEmbeddedAdmin()) showAdminMessage(app, message, tone);
     else setToast({ message, tone });
   };
+  const editorBackGuard = useRef<(() => boolean) | null>(null);
   useEffect(() => {
-    const onPopState = () => setLocation(readWorkspaceLocation(window.location.pathname));
+    const onPopState = () => {
+      const next = readWorkspaceLocation(window.location.pathname);
+      if ((next.page === 'dashboard' || next.page === 'campaigns') && editorBackGuard.current?.()) return;
+      setLocation(next);
+    };
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
   }, []);
@@ -443,6 +466,7 @@ function StoreWorkspace({ app, fetcher }: { app: ReturnType<typeof useAppBridge>
         previous?.id === saved.id && previous.revision === draft.revision ? { ...previous, revision: saved.revision } : previous);
       const published = publishDraftAfterSave ? await changeCampaignStatus(saved.id, 'active', saved.revision, fetcher) : saved;
       if (verifiedStoreId.current !== storeId) return;
+      campaignRecovery(browserStorage('sessionStorage'), storeId, intent === 'update' ? draft.id : undefined).clear();
       const pending = published.platformOperationState === 'pausing'
         || (published.platformOperationState === 'needs_reconciliation' && published.platformStatus === 'unverified');
       if (action) {
@@ -580,7 +604,7 @@ function StoreWorkspace({ app, fetcher }: { app: ReturnType<typeof useAppBridge>
   };
   const pageLoading = !hasPageLoadError && (subscriptionStatus === 'loading' || shopStatus === 'loading'
     || Boolean(editorReadId)
-    || (creating && needsZone && shopTimeZone?.storeId !== shop?.storeId)
+    || (creating && needsZone && !zoneReady)
     || needsCampaigns && !editorHasSnapshot && campaignStatus === 'loading'
     || page === 'discount-detail' && deepLinkStatus === 'loading');
   if (page === 'plan') return <QuantityBreaksPlan />;
@@ -616,7 +640,7 @@ function StoreWorkspace({ app, fetcher }: { app: ReturnType<typeof useAppBridge>
       {!isHome && hasPageLoadError && <div role="alert"><p>{startupLoadError(i18n.language)}</p><Button onClick={retryStartupRegion}>{t('retry')}</Button></div>}
       {!hasPageLoadError && identityReady && <>
         {page === 'editor' && !pageLoading && (editorHasSnapshot || campaignStatus === 'ready') && (!location.campaignId || editing
-          ? <CampaignEditor shopTimeZone={shopTimeZone?.storeId === shop?.storeId ? shopTimeZone?.value ?? undefined : undefined} previewSessionKey={shop?.storeId} key={`${shop?.storeId ?? "unverified"}:${location.campaignId ?? "new"}`} campaign={editing} campaigns={campaigns} onCancel={() => navigate("dashboard")} onSave={saveCampaign} notify={notify} fetcher={fetcher} languageControl={languageControl} />
+          ? <CampaignEditor backGuard={editorBackGuard} shopTimeZone={shopTimeZone?.storeId === shop?.storeId ? shopTimeZone?.value ?? undefined : undefined} previewSessionKey={shop?.storeId} key={`${shop?.storeId ?? "unverified"}:${location.campaignId ?? "new"}`} campaign={editing} campaigns={campaigns} onCancel={() => navigate("dashboard")} onSave={saveCampaign} notify={notify} fetcher={fetcher} languageControl={languageControl} />
           : <div role="alert"><h1>{wt('campaignNotFound')}</h1><Button onClick={() => navigate("dashboard")}>{wt('backToCampaigns')}</Button></div>)}
         {campaignStatus === 'ready' && page === 'detail' && (detailCampaign
           ? <CampaignDetail currency={shopCurrency} campaign={detailCampaign} onEdit={() => openEditor(detailCampaign)} onBack={() => navigate('dashboard')} />

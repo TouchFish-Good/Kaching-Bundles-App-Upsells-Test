@@ -1,3 +1,5 @@
+import { getAppBridgeContext } from './embedded-context';
+import { advanceSchedule, nextBoundary, scheduleAt } from './schedule-boundary';
 import { discountSourceId, focusDiscountSource, type DiscountSourceFocus } from './discount-source-navigation';
 import type { CombinationSource } from './combination-policy';
 import { OfferModuleSorter } from './OfferModuleSorter';
@@ -19,6 +21,8 @@ import { CampaignStyleEditor } from './CampaignStyleEditor';
 import { isHexColor } from './color-picker';
 import { defaultCampaignWidgetConfig, normalizeCampaignWidgetConfig, type CampaignWidgetStyleConfig } from './widget-config';
 import { campaignText, type CampaignEditorMessageKey } from './campaign-editor-messages';
+import { browserStorage } from './browser-storage';
+import { campaignRecovery } from './campaign-recovery';
 import { editorActionFor, editorActionMessage, type EditorAction } from './editor-status';
 import { workspaceText } from './admin-workspace-messages';
 import { Button, StatusPill, Toggle } from "./ui";
@@ -59,6 +63,7 @@ import offerStyles from './offers.module.css';
 type Props = {
   fetcher: typeof fetch;
   previewSessionKey?: string;
+  backGuard?: React.MutableRefObject<(() => boolean) | null>;
   shopTimeZone?: string;
   campaign: Campaign | null;
   campaigns: Campaign[];
@@ -123,7 +128,7 @@ function SortableTierRow({ tier, children, onKeyboardMove, label, hint }: { tier
   </div>;
 }
 
-export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, fetcher, languageControl, previewSessionKey, shopTimeZone }: Props) {
+export function CampaignEditor({ campaign, campaigns, onCancel: leave, onSave, notify, fetcher, languageControl, previewSessionKey, shopTimeZone, backGuard }: Props) {
   const { t, i18n } = useTranslation();
   const app = useAppBridge();
   const ct = (key: CampaignEditorMessageKey, params: Record<string, string | number> = {}) => campaignText(i18n.language ?? 'en', key, params);
@@ -131,6 +136,11 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
   const saveBarFinishText = campaign ? saveBarCopy.save : saveBarCopy.create;
   const productCopy = productPickerLabels(i18n.language ?? 'en');
   const tierDragText = (key: 'reorderTier' | 'reorderTierHint' | 'tierMoved', tier: EditorTier, position?: number) => ct(key).replace('{tier}', tier.label || `${ct('quantity')} ${tier.quantity}`).replace('{position}', String(position ?? ''));
+  const recovery = useMemo(() => campaignRecovery(browserStorage('sessionStorage'), previewSessionKey, campaign?.id, campaign?.revision),
+    [previewSessionKey, campaign?.id, campaign?.revision]);
+  const [snapshot] = useState(() => recovery.read());
+  const restored = snapshot?.values;
+  const onCancel = useCallback(() => { recovery.clear(); leave(); }, [recovery, leave]);
   const settingsRef = useRef<HTMLDetailsElement>(null);
   const scopeRef = useRef<HTMLDetailsElement>(null);
   const newCampaignId = useRef(campaign?.id ?? `local-${crypto.randomUUID()}`);
@@ -144,30 +154,39 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
   const onMoneyProducts = useCallback((products: Product[]) => {
     setMoneyProductTitles(current => products.some(p => current[p.id] !== p.title) ? { ...current, ...Object.fromEntries(products.map(p => [p.id, p.title])) } : current);
   }, []);
-  const [name, setName] = useState(campaign?.name ?? "");
-  const [discountName, setDiscountName] = useState(campaign?.discountName ?? campaign?.name ?? "");
+  const [name, setName] = useState(restored?.name ?? campaign?.name ?? "");
+  const [discountName, setDiscountName] = useState(restored?.discountName ?? campaign?.discountName ?? campaign?.name ?? "");
   const [saving, setSaving] = useState(false);
   const saveLock = useRef(false);
   const [confirmAction, setConfirmAction] = useState<EditorAction>();
   const [pendingAction, setPendingAction] = useState<EditorAction>();
-  const action = editorActionFor(campaign);
+  const [scheduleNow, setScheduleNow] = useState(Date.now);
+  const persisted = campaign && advanceSchedule(campaign, scheduleNow);
+  const action = editorActionFor(persisted);
+  useEffect(() => {
+    if (!campaign) return;
+    return scheduleAt(nextBoundary(campaign, scheduleNow), () => {
+      setConfirmAction(undefined);
+      setScheduleNow(Date.now());
+    });
+  }, [campaign, scheduleNow]);
   const actionLabel = workspaceText(i18n.language, action === 'disable' ? 'pause' : 'enable');
   const actionTitle = actionLabel + ' · ' + (name.trim() || campaign?.name || '');
-  const [scope, setScope] = useState<PrototypeScope>(campaign?.scope?.kind === 'collections' ? 'Product collections' : 'Specific products');
-  const [selectedProductIds, setSelectedProductIds] = useState<string[]>(campaign?.scope?.productIds ?? []);
-  const [selectedCollectionIds, setSelectedCollectionIds] = useState<string[]>(campaign?.scope?.collectionIds ?? []);
+  const [scope, setScope] = useState<PrototypeScope>(restored?.scope ?? (campaign?.scope?.kind === 'collections' ? 'Product collections' : 'Specific products'));
+  const [selectedProductIds, setSelectedProductIds] = useState<string[]>(restored?.selectedProductIds ?? campaign?.scope?.productIds ?? []);
+  const [selectedCollectionIds, setSelectedCollectionIds] = useState<string[]>(restored?.selectedCollectionIds ?? campaign?.scope?.collectionIds ?? []);
   const { key: previewScopeKey, product: previewProduct, products: previewProducts, chooseProduct: setPreviewProduct, state: previewProductState, emptyReason: previewEmptyReason, retry: retryPreviewProduct } = useCampaignPreviewProduct({ fetcher, scope, productIds: selectedProductIds, collectionIds: selectedCollectionIds });
-  const [tiers, setTiers] = useState<EditorTier[]>(() => (campaign?.tiers ?? defaultTiers).map((tier) => ({ ...tier, tierId: tier.tierId ?? crypto.randomUUID() })));
-  const [amountDrafts, setAmountDrafts] = useState<Record<string, string>>({});
-  const [amountErrors, setAmountErrors] = useState<Record<string, string>>({});
-  const [marketAmountDrafts, setMarketAmountDrafts] = useState<Record<string, string>>({});
-  const [marketAmountErrors, setMarketAmountErrors] = useState<Record<string, string>>({});
+  const [tiers, setTiers] = useState<EditorTier[]>(() => restored?.tiers ?? (campaign?.tiers ?? defaultTiers).map((tier) => ({ ...tier, tierId: tier.tierId ?? crypto.randomUUID() })));
+  const [amountDrafts, setAmountDrafts] = useState<Record<string, string>>(restored?.amountDrafts ?? {});
+  const [amountErrors, setAmountErrors] = useState<Record<string, string>>(restored?.amountErrors ?? {});
+  const [marketAmountDrafts, setMarketAmountDrafts] = useState<Record<string, string>>(restored?.marketAmountDrafts ?? {});
+  const [marketAmountErrors, setMarketAmountErrors] = useState<Record<string, string>>(restored?.marketAmountErrors ?? {});
   const [markets, setMarkets] = useState<{ state: "loading" | "ready" | "error"; data?: MarketsResponse; error?: string }>({ state: "loading" });
   const [marketRefresh, setMarketRefresh] = useState(0);
   const shopCurrencyCode = markets.data?.shopCurrencyCode ?? "USD";
-  const [combineOrder, setCombineOrder] = useState(campaign?.combineOrder ?? false);
-  const [combineProduct, setCombineProduct] = useState(campaign?.combineProduct ?? false);
-  const [combineShipping, setCombineShipping] = useState(campaign?.combineShipping ?? false);
+  const [combineOrder, setCombineOrder] = useState(restored?.combineOrder ?? campaign?.combineOrder ?? false);
+  const [combineProduct, setCombineProduct] = useState(restored?.combineProduct ?? campaign?.combineProduct ?? false);
+  const [combineShipping, setCombineShipping] = useState(restored?.combineShipping ?? campaign?.combineShipping ?? false);
   const [checkState, setCheckState] = useState<"idle" | "checking" | "clear" | "conflict" | "unverified" | "empty">("idle");
   const [coverageConflicts, setCoverageConflicts] = useState<CampaignCoverage['conflicts']>([]);
   const [priorityNotices, setPriorityNotices] = useState<CollectionPriorityNotice[]>([]);
@@ -187,12 +206,12 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
   const [scheduleTouched, setScheduleTouched] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   // Pin the zone once editing begins. A late shop lookup must not reinterpret typed values.
-  const [timeZone] = useState(() => scheduleTimeZone(campaign ? campaign.timeZone : shopTimeZone));
-  const [startsAt, setStartsAt] = useState(() => toDateTimeInput(campaign?.startsAt, timeZone));
-  const [endsAt, setEndsAt] = useState(() => toDateTimeInput(campaign?.endsAt, timeZone));
-  const [neverExpires, setNeverExpires] = useState(campaign?.neverExpires ?? !campaign?.endsAt);
-  const [gifts, setGifts] = useState(() => campaign?.gifts ?? defaultOfferModule('gifts'));
-  const [bundles, setBundles] = useState(() => campaign?.bundles ?? defaultOfferModule('bundles'));
+  const [timeZone] = useState(() => restored?.timeZone ?? (scheduleTimeZone(campaign ? campaign.timeZone : shopTimeZone)));
+  const [startsAt, setStartsAt] = useState(() => restored?.startsAt ?? toDateTimeInput(campaign?.startsAt, timeZone));
+  const [endsAt, setEndsAt] = useState(() => restored?.endsAt ?? toDateTimeInput(campaign?.endsAt, timeZone));
+  const [neverExpires, setNeverExpires] = useState(restored?.neverExpires ?? campaign?.neverExpires ?? !campaign?.endsAt);
+  const [gifts, setGifts] = useState(() => restored?.gifts ?? campaign?.gifts ?? defaultOfferModule('gifts'));
+  const [bundles, setBundles] = useState(() => restored?.bundles ?? campaign?.bundles ?? defaultOfferModule('bundles'));
   const previousOfferTiers = useRef<Tier[]>(tiers);
   useEffect(() => {
     const previous = previousOfferTiers.current;
@@ -212,7 +231,7 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
     focusMarketMoney('tier', postApplyTierFocus.id, postApplyTierFocus.marketId, postApplyTierFocus.field);
     setPostApplyTierFocus(undefined);
   }, [postApplyTierFocus, tiers]);
-  const [widget, setWidget] = useState(() => campaign?.widget ? normalizeCampaignWidgetConfig(campaign.widget) : defaultCampaignWidgetConfig());
+  const [widget, setWidget] = useState(() => restored?.widget ?? (campaign?.widget ? normalizeCampaignWidgetConfig(campaign.widget) : defaultCampaignWidgetConfig()));
   const [activeStyleDevice, setActiveStyleDevice] = useState<'desktop' | 'mobile'>('desktop');
   const [previewMarketId, setPreviewMarketId] = useState('');
   const [previewCountryChoice, setPreviewCountryChoice] = useState<{ marketId: string; code: string }>();
@@ -229,7 +248,7 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
   const [exitConfirmationOpen, setExitConfirmationOpen] = useState(false);
   const deleteTriggerRef = useRef<HTMLElement | null>(null);
   const dragSensor = useSensor(PointerSensor, { activationConstraint: { distance: 5 } });
-  const initialSnapshotRef = useRef<string | null>(null);
+  const initialSnapshotRef = useRef<string | null>(snapshot?.initial ?? null);
   const saveBarRef = useRef<ReturnType<typeof SaveBar.create> | null>(null);
 
   useEffect(() => {
@@ -374,11 +393,18 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
   const coverageContext = useMemo(() => coverageContextKey(previewSessionKey, campaign?.id, campaigns), [previewSessionKey, campaign?.id, campaigns]);
   const coverageKey = coverageRequestKey(coverageContext, coverageCandidate);
 
-  const editorSnapshot = JSON.stringify({ name, discountName, scope, selectedProductIds, selectedCollectionIds, tiers, startsAt, endsAt, neverExpires, combineOrder, combineProduct, combineShipping, widget, gifts, bundles, giftDraftError, bundleDraftError });
+  const fields = { name, discountName, scope, selectedProductIds, selectedCollectionIds, tiers,
+    startsAt, endsAt, neverExpires, timeZone, combineOrder, combineProduct, combineShipping,
+    widget, gifts, bundles, amountDrafts, amountErrors, marketAmountDrafts, marketAmountErrors };
+  const editorSnapshot = JSON.stringify({ ...fields, giftDraftError, bundleDraftError });
   if (initialSnapshotRef.current === null) initialSnapshotRef.current = editorSnapshot;
   const dirty = initialSnapshotRef.current !== editorSnapshot;
+  useEffect(() => {
+    if (dirty) recovery.write(fields, initialSnapshotRef.current!);
+    else recovery.clear();
+  }, [recovery, dirty, editorSnapshot]);
   const confirmationText = campaign && confirmAction
-    ? editorActionMessage(i18n.language, confirmAction, (campaign.listStatus ?? campaign.status) === 'Scheduled', dirty) : '';
+    ? editorActionMessage(i18n.language, confirmAction, (persisted?.listStatus ?? persisted?.status) === 'Scheduled', dirty) : '';
   const formatSummaryDateTime = (value: string) => formatCampaignDateTime(value, i18n.language, timeZone);
   const combinationLabels = enabledCombinationTypes.map((type) => type === 'product' ? ct('otherProductDiscounts') : type === 'order' ? ct('orderDiscounts') : ct('shippingDiscounts'));
   const previewConfig: WidgetPreviewConfig = {
@@ -545,7 +571,7 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
   const priorityTable = (rows: CollectionPriorityNotice[]) => <div className={styles.coverageConflictTable}><table><thead><tr><th scope="col">{ct('conflictActivityName')}</th><th scope="col">{ct('conflictDiscountName')}</th><th scope="col">{ct('conflictProductName')}</th></tr></thead><tbody>{rows.map((notice) => <tr key={`${notice.productTitle}:${notice.campaignName}`}><td>{notice.campaignName}</td><td>{notice.discountName}</td><td>{notice.productTitle}</td></tr>)}</tbody></table></div>;
   const save = async (intent: 'draft' | 'publish' | 'update' = campaign ? 'update' : 'publish', editorAction?: EditorAction) => {
     if (saving || saveLock.current || (confirmAction && !editorAction)) return;
-    if (editorAction && (!campaign || editorAction !== action || !campaign.revision)) return;
+    if (editorAction && (!campaign || editorAction !== editorActionFor(advanceSchedule(campaign, Date.now())) || !campaign.revision)) return;
     setSubmitted(true);
     // Explicit status actions replace schedule fields. Ordinary saves still validate them.
     const error = editorAction ? configError : validationError;
@@ -634,6 +660,28 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
     }
     setExitConfirmationOpen(true);
   }, [app, dirty, onCancel, saveBarCopy.leaveBody, saveBarCopy.leave, saveBarCopy.cancel, saving]);
+  useEffect(() => {
+    if (!dirty) return;
+    const url = window.location.href;
+    const beforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    // Guard browser Back to the list. A subscription redirect or a shop
+    // switch must still be allowed to leave, keeping the scoped snapshot.
+    if (backGuard) backGuard.current = () => {
+      const target = getAppBridgeContext(window.location.search, app?.config.appKey, app?.config.host);
+      if (app && (target.host !== app.config.host || target.appKey !== app.config.appKey)) return false;
+      window.history.pushState(null, '', url);
+      if (!confirmAction && !saveLock.current) requestExit();
+      return true;
+    };
+    window.addEventListener('beforeunload', beforeUnload);
+    return () => {
+      window.removeEventListener('beforeunload', beforeUnload);
+      if (backGuard) backGuard.current = null;
+    };
+  }, [app, dirty, requestExit, confirmAction, backGuard]);
   const confirmExit = () => { setExitConfirmationOpen(false); onCancel(); };
   const exitFromSaveBar = useCallback(() => { if (!saveLock.current && !confirmAction) onCancel(); }, [onCancel, confirmAction]);
   const confirmStatus = () => {

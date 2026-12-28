@@ -367,7 +367,10 @@ test('an existing campaign without selected IDs does not send an empty automatic
 for (const [status, action] of [['Active','disable'], ['Scheduled','disable'], ['Ended','enable'], ['Draft','enable']]) {
   test('editor confirms and saves edits with one status action for ' + status, async () => {
     const saves = [];
-    const campaign = { ...savedCampaign('products'), status, revision: 7, neverExpires: false, endsAt: '2026-12-05T10:00:00Z' };
+    const now = Date.now();
+    const campaign = { ...savedCampaign('products'), status, revision: 7, neverExpires: false,
+      startsAt: new Date(now + (status === 'Scheduled' ? 60_000 : -120_000)).toISOString(),
+      endsAt: new Date(now + (status === 'Ended' ? -60_000 : 120_000)).toISOString() };
     await editor(async ({ click, button, dialog, requests }) => {
       const trigger = document.querySelector('[data-editor-action]');
       assert.equal(trigger?.dataset.editorAction, action);
@@ -417,4 +420,22 @@ test('an expired campaign cannot be enabled when its new open-ended schedule ove
     assert.equal(trigger.disabled, false);
     assert.equal(saves, 0);
   }, { campaign, coverage: async ({ candidate }) => response(candidate.neverExpires ? { state: 'conflict', conflicts: [] } : clear), onSave: async () => { saves++; } });
+});
+
+
+test('a persisted end boundary closes stale confirmation and keeps dirty edits', async () => {
+  const campaign = { ...savedCampaign('products'), revision: 8, neverExpires: false };
+  await editor(async ({ rerender, click, dialog }) => {
+    const name = document.querySelector('#campaign-name');
+    await act(() => Simulate.change(name, { target: { value: 'Pending edit' } }));
+    const action = () => document.querySelector('[data-editor-action]');
+    await rerender({campaign: {...campaign, endsAt: new Date(Date.now()+800).toISOString()}});
+    assert.equal(action().dataset.editorAction, 'disable');
+    await click(action());
+    assert.ok(dialog());
+    await act(async () => new Promise(resolve => setTimeout(resolve, 950)));
+    assert.equal(dialog(), null);
+    assert.equal(action().dataset.editorAction, 'enable');
+    assert.equal(name.value, 'Pending edit');
+  }, {campaign});
 });

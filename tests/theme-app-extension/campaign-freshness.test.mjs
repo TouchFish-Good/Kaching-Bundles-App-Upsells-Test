@@ -93,3 +93,52 @@ test('bundle receipt follows the shopper language without merchant overrides',as
   changeOfferSelection(h,'c');
   assert.match(h.block.querySelector('.qb-offer-receipt[data-offer-role=bundle]').textContent,/セット商品/);
 });
+
+const tick = () => new Promise(resolve => setImmediate(resolve));
+test('cart lock covers tiers and offers, changing tiers after success clears feedback',async()=>{
+  const campaign=offerCampaign();
+  let release;
+  const gate=new Promise(r=>{release=r});
+  const h=setupOffers({campaign,fetcher:async(url,init)=>{
+    if(url.includes('ajax-cart')){await gate;return Response.json({items:[]});}
+    if(url==='/cart/add')return Response.json(JSON.parse(init.body));
+    return Response.json({version:2,clientFeatures:'gift-bundles-v1',campaign});
+  }});
+  await h.theme.mountBlock(h.block);
+  h.block.querySelector('.qb-add').click();
+  const locked=['.qb-tiers','.qb-offers'].every(sel=>h.block.querySelector(sel).hasAttribute('inert'));
+  release();await tick();
+  assert.ok(locked);
+  assert.match(h.block.querySelector('.qb-status').textContent,/added/);
+  h.block.querySelector('.qb-tier-header').click();
+  assert.equal(h.block.querySelector('.qb-status').textContent,'');
+});
+
+test('return after missing campaign or temporary failure rechecks and recovers',async()=>{
+  const campaign=offerCampaign();
+  let status=404;
+  const h=setupOffers({campaign,fetcher:async()=>status===200?Response.json({campaign}):new Response(null,{status})});
+  await h.theme.mountBlock(h.block);
+  for (status of [200,503,200,404,200]){
+    h.document.dispatchEvent(new h.window.Event('visibilitychange'));await tick();
+    assert.equal(Boolean(h.block.querySelector('.qb-add')),status!==404);
+    if(status===200)assert.equal(h.block.querySelector('.qb-status').textContent,'');
+  }
+});
+
+test('copy changes and reordered properties preserve selected accessories and submit once',async()=>{
+  const campaign=offerCampaign();let posted=[];
+  const h=setupOffers({campaign,fetcher:async(url,init)=>{
+    if(url.includes('ajax-cart'))return Response.json({items:[]});
+    if(url==='/cart/add'){posted.push(JSON.parse(init.body));return Response.json(posted[0]);}
+    return Response.json({version:2,clientFeatures:'gift-bundles-v1',campaign});
+  }});
+  await h.theme.mountBlock(h.block);
+  changeOfferSelection(h,'c');
+  campaign.copy={'widget.title':'New title'};
+  delete campaign.id;campaign.id='offers';
+  h.block.querySelector('.qb-add').click();await tick();
+  assert.equal(posted.length,1);
+  assert.ok(posted[0].items.some(item=>item.id==='v-c'));
+  assert.equal(h.block.querySelector('.qb-heading').textContent,'New title');
+});

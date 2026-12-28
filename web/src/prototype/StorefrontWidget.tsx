@@ -140,7 +140,10 @@ export function StorefrontWidget({ device, accent, locale, config, notify, tiers
   const manuallySelectSlots = manualRequested && (multiple || showSelectors);
   const previousManualSelection = useRef(manuallySelectSlots);
   const slotsProductId = useRef(campaignProduct?.id);
-  const [quantity, setQuantity] = useState(() => activeTiers.find((option) => option.recommended)?.quantity ?? activeTiers[0]?.quantity ?? 1);
+  const recommended = activeTiers.find(option => option.recommended);
+  const defaultKey = recommended && JSON.stringify([recommended.tierId, recommended.quantity]);
+  const previousDefault = useRef(defaultKey);
+  const [quantity, setQuantity] = useState(() => recommended?.quantity ?? activeTiers[0]?.quantity ?? 1);
   const [slots, setSlots] = useState<(SlotSelection | null)[]>(() => manuallySelectSlots ? Array(slotCount(quantity)).fill(null) : normalizeSlots(previewFallback || autoSelectPreview ? [] : firstSlots, quantity, catalog, previewFallback));
   const [adding, setAdding] = useState(false);
   const [cartFailure, setCartFailure] = useState(false);
@@ -237,7 +240,9 @@ export function StorefrontWidget({ device, accent, locale, config, notify, tiers
     : copy('widget.add_to_cart', { quantity: combinedQuantity, price: moneyFor(combinedTotal) });
 
   useEffect(() => {
-    const next = activeTiers.some((option) => option.quantity === quantity) ? quantity : (activeTiers.find((option) => option.recommended)?.quantity ?? activeTiers[0]?.quantity ?? 1);
+    const keepChoice = previousDefault.current === defaultKey && activeTiers.some(option => option.quantity === quantity);
+    previousDefault.current = defaultKey;
+    const next = keepChoice ? quantity : (recommended?.quantity ?? activeTiers[0]?.quantity ?? 1);
     setQuantity(next);
     const resetPreviewSelection = (manuallySelectSlots && !previousManualSelection.current)
       || (slotsProductId.current !== campaignProduct?.id && (manuallySelectSlots || previewFallback || autoSelectPreview));

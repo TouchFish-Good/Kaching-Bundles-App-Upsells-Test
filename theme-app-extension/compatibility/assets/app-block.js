@@ -1307,6 +1307,26 @@ return exports; })();
 
   // END GENERATED OFFERS
 
+  // Object property order is not part of the public campaign contract.
+  function stableData(value) {
+    return JSON.stringify(value, (_, item) => item && typeof item === 'object' && !Array.isArray(item)
+      ? Object.fromEntries(Object.keys(item).sort().map(key => [key,item[key]])) : item);
+  }
+  function purchaseRules(envelope) {
+    const {campaign, ...protocol} = envelope;
+    const {copy, widgetTitle, offerTitles, widget, revision, tiers, gifts, bundles, offerModuleOrder, ...identity} = campaign;
+    const moduleRules = module => {
+      if (!module) return module;
+      const {style, display, items, ...rules} = module;
+      if (!Array.isArray(items)) return {...rules, items};
+      return {...rules, items:items.map(({label,labelPosition,showImage,...item}) => item)};
+    };
+    const selection = config => config && [config.defaultSelection, config.allowMixedVariants, config.showSelectors];
+    return stableData({protocol,identity,tiers:tiers.map(({label,subtitle,tag,...tier})=>tier),
+      desktop:selection(widget?.variants),mobile:selection(widget?.mobile?.variants),
+      gifts:moduleRules(gifts),bundles:moduleRules(bundles)});
+  }
+
   async function mountBlock(block, fetcher = scope.fetch, lifecycle = {}, refreshed) {
     if (!block.matches(blockSelector)) return;
     const hideBlock = () => { if (lifecycle.disposed) return; block.replaceChildren(); block.setAttribute('hidden', ''); };
@@ -1346,6 +1366,30 @@ return exports; })();
     const catalog = saved.catalog;
     if (!catalog.variants.length) return;
     const locale = normalizeLocale(block.dataset.locale);
+    const doc = block.ownerDocument;
+    // Even a page opened before a campaign starts needs a way to recover on return.
+    // Keep the native catalog, but dispose the old UI and never poll a hidden page.
+    const waitForCampaign = () => {
+      if (!current()) return;
+      lifecycle.cleanup?.();
+      hideBlock();
+      const resume = event => {
+        if (!current() || !block.isConnected || saved.transaction || doc.visibilityState === 'hidden'
+          || (event?.type === 'pageshow' && !event.persisted)) return;
+        lifecycle.cleanup?.();
+        void mountBlock(block,fetcher,lifecycle);
+      };
+      const listen = () => {
+        doc.addEventListener?.('visibilitychange',resume);
+        scope.addEventListener?.('pageshow',resume);
+      };
+      lifecycle.cleanup = saved.cleanup = () => {
+        doc.removeEventListener?.('visibilitychange',resume);
+        scope.removeEventListener?.('pageshow',resume);
+      };
+      lifecycle.resume = () => { listen(); resume(); };
+      listen();
+    };
     let campaign, envelope, readCampaign;
     try {
       const url = new URL('/public/quantity-breaks/campaign', origin);
@@ -1391,11 +1435,10 @@ return exports; })();
       envelope = refreshed || await readCampaign();
       if (!current()) return;
       campaign = envelope?.campaign;
-      if (!campaign || !Array.isArray(campaign.tiers) || !campaign.tiers.length) { hideBlock(); return; }
-    } catch (_) { if (current()) hideBlock(); return; }
+      if (!campaign || !Array.isArray(campaign.tiers) || !campaign.tiers.length) { waitForCampaign(); return; }
+    } catch (_) { waitForCampaign(); return; }
     if (lifecycle.disposed) return;
     saved.cleanup?.();
-    const doc = block.ownerDocument;
     const firstAvailable = catalog.variants.find(isSellableVariant) || catalog.variants[0];
     const currency = block.dataset.currency || block.dataset.shopCurrency || 'USD';
     const shopCurrency = block.dataset.shopCurrency || currency;
@@ -1481,7 +1524,13 @@ return exports; })();
     checkoutNote.hidden = true;
     summary.append(checkoutNote);
     if (heading) block.append(heading);
-    const offers=createOffers(block,campaign,envelope,saved.native,saved,doc,copy,currency,shopCurrency,locale,mediaQuery,tier=>{selectedTier=tier;render();},()=>render());
+    const selectionChanged = () => { saved.cartResult=null; render(); };
+    const chooseTier = tier => {
+      if (adding || saved.transaction) return;
+      selectedTier=tier;
+      selectionChanged();
+    };
+    const offers=createOffers(block,campaign,envelope,saved.native,saved,doc,copy,currency,shopCurrency,locale,mediaQuery,chooseTier,selectionChanged);
     let tierOffers=[];
     block.append(choices, ...(offers.hasModules?[offers.container]:[]), summary, button, status);
 
@@ -1498,6 +1547,7 @@ return exports; })();
         earlier.every(option => !selected[option] || variant.options[option] === selected[option]));
     }
     function chooseVariant(index, name, value) {
+      if (adding || saved.transaction) return;
       const current = optionsAt(index);
       let wanted = { ...current, [name]: value };
       let selected = resolveVariant(catalog.variants, wanted);
@@ -1505,7 +1555,12 @@ return exports; })();
         const earlier = catalog.optionNames.slice(0, catalog.optionNames.indexOf(name));
         const candidates = catalog.variants.filter(variant => variant.options[name] === value &&
           earlier.every(option => !current[option] || variant.options[option] === current[option]));
-        if (!manual) selected = candidates.find(isSellableVariant);
+        if (!manual) {
+          // Preserve exact matches (including sold-out SKUs). For a missing
+          // combination, match the preview by retaining the clicked value.
+          const matching = catalog.variants.filter(v => v.options[name] === value);
+          selected = matching.find(isSellableVariant) || matching[0];
+        }
         else if (!candidates.some(v => matches(v, wanted))) {
           wanted = Object.fromEntries(earlier.filter(key => current[key]).map(key => [key, current[key]]));
           wanted[name] = value;
@@ -1639,7 +1694,7 @@ return exports; })();
           header.append(tierPrice);
         }
         if (tierTag) header.append(element(doc, 'span', 'qb-badge', tierTag));
-        header.addEventListener('click', () => { selectedTier = tier; status.textContent = ''; render(); });
+        header.addEventListener('click', () => chooseTier(tier));
         card.append(header);
         if (!tooLarge && tier.tierId === selectedTier.tierId && canChoose()) {
           const slots = element(doc, 'div', 'qb-slots');
@@ -1669,7 +1724,7 @@ return exports; })();
           card.append(slots);
         }
         if(campaign.gifts?.enabled && campaign.gifts.style?.[mediaQuery.matches?'mobile':'desktop']?.layout?.cardLayout==='tiered') {
-          const giftView=createOffers(block,campaign,envelope,saved.native,saved,doc,copy,currency,shopCurrency,locale,mediaQuery,next=>{selectedTier=next;render();},()=>render(),true);
+          const giftView=createOffers(block,campaign,envelope,saved.native,saved,doc,copy,currency,shopCurrency,locale,mediaQuery,chooseTier,selectionChanged,true);
           giftView.render(tier.quantity,quantity);tierOffers.push(giftView);
           if(giftView.container.querySelector('[data-tier-gifts]'))card.append(giftView.container);
         }
@@ -1750,6 +1805,10 @@ return exports; })();
       else if (!showTotals) buttonLabel.textContent = copy('widget.add_to_cart_quantity', 'Add {quantity} to cart', { quantity: cartQuantity });
       else buttonLabel.textContent = copy('widget.add_to_cart', 'Add {quantity} to cart · {price}', { quantity: cartQuantity, price: total.textContent });
       const busy=adding || transaction?.status==='pending' || transaction?.checking===true;
+      for (const controls of [choices,offers.container]) {
+        if (busy || transaction) controls.setAttribute('inert','');
+        else controls.removeAttribute('inert');
+      }
       buttonLabel.hidden = busy;
       rotator.hidden = !busy;
       button.setAttribute('aria-label', buttonLabel.textContent);
@@ -1766,15 +1825,17 @@ return exports; })();
     saved.render=render;
     // Keep an immutable comparison even if the theme shares its initial request
     // between blocks. Legacy responses without a revision still include tiers.
-    const snapshot = JSON.stringify(envelope);
+    const snapshot = stableData(envelope);
+    const rules = purchaseRules(envelope);
+    const presentation = stableData({...campaign,revision:undefined});
+    let nextPresentation;
     const expires = Date.parse(campaign.endsAt);
     let expiryTimer, verifying;
     const expired = () => Number.isFinite(expires) && Date.now() >= expires;
     const retire = () => {
-      lifecycle.cleanup?.();
-      lifecycle.resume = undefined;
-      saved.generation++;
-      hideBlock();
+      waitForCampaign();
+      // Old listeners and late transaction renders must not revive expired UI.
+      saved.render = saved.scheduleExpiry = undefined;
     };
     const verify = (transaction = null) => {
       if (verifying) return verifying;
@@ -1786,7 +1847,18 @@ return exports; })();
             retire();
             return false;
           }
-          if (JSON.stringify(latest) === snapshot) return true;
+          if (saved.cartResult?.status==='unavailable') {
+            saved.cartResult=null;
+            render();
+          }
+          if (stableData(latest) === snapshot) return true;
+          // A bare revision change remains conservative. Cosmetic edits do not
+          // change cart identity, markets, eligibility, quantities or prices.
+          if (purchaseRules(latest) === rules && stableData({...latest.campaign,revision:undefined}) !== presentation) {
+            if (transaction) nextPresentation=latest;
+            else await mountBlock(block, fetcher, lifecycle, latest);
+            return true;
+          }
           // Changed rules require a new buyer click. Reuse the fresh response
           // and native catalog but never carry accessory choices to a new rule.
           saved.choices = new Map();
@@ -1900,7 +1972,9 @@ return exports; })();
         return;
       }
       saved.cartResult={status:result.status,quantity:items.reduce((n,item)=>n+item.quantity,0),lines:items.length};
-      saved.render?.();
+      if (!saved.transaction && nextPresentation && current()) {
+        await mountBlock(block,fetcher,lifecycle,nextPresentation);
+      } else saved.render?.();
       if (!saved.transaction) saved.scheduleExpiry?.();
       if(result.status==='added')await notifyThemeCartUpdated(items,{
         productId:transaction?.productId || productId,productHandle:transaction?.productHandle || block.dataset.productHandle || '',themeVersion:transaction?.themeVersion || block.dataset.themeVersion,

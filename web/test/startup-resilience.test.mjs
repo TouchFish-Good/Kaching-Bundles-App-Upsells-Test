@@ -730,3 +730,52 @@ test('dashboard coalesces start and end at a single schedule boundary',async()=>
     assert.match(row('b'),/Active/i);
   });
 });
+
+test('entering creation retries a failed timezone read from the dashboard',async()=>{
+  let zones=0, offline=true;
+  await workspace('/quantity-breaks',url=>{
+    if(url.endsWith('/subscription'))return Response.json({...subscription,entitlement:{...subscription.entitlement,validUntil:Date.now()+900000}});
+    if(url.endsWith('/shop-timezone')){
+      zones++;
+      return offline ? new Response('',{status:503}) : Response.json({timeZone:'Asia/Shanghai'});
+    }
+  },async({window,document,flush})=>{
+    assert.ok(zones > 0);
+    offline=false;
+    const before=zones;
+    await act(()=>{window.history.pushState(null,'','/quantity-breaks/new');window.dispatchEvent(new window.PopStateEvent('popstate'));});
+    await flush();
+    assert.equal(zones,before+1);
+    assert.match(document.querySelector('#schedule-starts-at').closest('label').textContent,/Asia\/Shanghai/);
+  });
+});
+
+test('dashboard rechecks when the subscription ends before the delayed refresh',async()=>{
+  let end;
+  await workspace('/quantity-breaks',url=>{
+    if(!url.endsWith('/subscription'))return;
+    end??=Date.now()+600;
+    return Response.json({...subscription,entitlement:{...subscription.entitlement,validUntil:end},access:Date.now()<end,planPageRequired:Date.now()>=end});
+  },async({window,flush})=>{
+    await flush(1200);
+    assert.equal(window.location.pathname,'/quantity-breaks/plan');
+  });
+});
+
+
+test('a seamless renewal keeps the dashboard open and schedules the next check', async () => {
+  let first, checks = 0;
+  await workspace('/quantity-breaks', url => {
+    if (!url.endsWith('/subscription')) return;
+    first ??= Date.now() + 700;
+    checks++;
+    const validUntil = Date.now() < first ? first : first + 1000;
+    return Response.json({...subscription, entitlement: {...subscription.entitlement, validUntil}});
+  }, async ({window, flush}) => {
+    await flush(1100);
+    assert.equal(window.location.pathname, '/quantity-breaks');
+    await flush(1100);
+    assert.ok(checks >= 3);
+    assert.equal(window.location.pathname, '/quantity-breaks');
+  });
+});
