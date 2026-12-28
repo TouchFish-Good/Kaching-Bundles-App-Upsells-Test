@@ -17,6 +17,25 @@ async function confirmOfferDeletion(document) {
   await act(async () => [...document.querySelectorAll('[role="dialog"] button')].find((b) => b.textContent === 'Delete').click());
 }
 
+test('a running campaign only shows a disable notice and cannot submit a delete', async () => {
+  const writes = [];
+  await workspace('/quantity-breaks', (url) => {
+    if (url.endsWith('/campaigns/batch-delete')) writes.push(url);
+    if (url.split('?')[0].endsWith('/campaigns')) return Response.json({ campaigns: [
+      { ...deletableOffer, status: 'scheduled', startsAt: '2020-01-01T00:00:00Z', platformStatus: 'active', platformDiscountId: 'live' },
+    ] });
+    return null;
+  }, async ({ document }) => {
+    await act(async () => document.querySelector('input[aria-label="Select all campaigns on this page"]').click());
+    await act(async () => [...document.querySelectorAll('[role="toolbar"] button')].find(b => b.textContent === 'Delete').click());
+    const dialog = document.querySelector('[role="dialog"]');
+    assert.match(dialog.textContent, /disable/i);
+    assert.deepEqual([...dialog.querySelectorAll('button')].map(b => b.textContent), ['Cancel']);
+    await act(async () => dialog.querySelector('button').click());
+    assert.equal(writes.length, 0);
+  });
+});
+
 test('queued deletion waits for confirmation, removes the row and cannot reopen stale editor cache', async () => {
   let resolveBatch;
   const pending = new Promise((resolve) => { resolveBatch = resolve; });

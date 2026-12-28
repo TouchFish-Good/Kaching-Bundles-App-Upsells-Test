@@ -77,6 +77,19 @@ describe('developer-platform campaign operations', () => {
     await repository.finishPublication('merchant-alpha', campaign.id, 1, 'publish', 'discount-1', publication.owner);
   });
 
+  it('keeps scheduled rows out of expired results and includes them in active after start', async () => {
+    const start = new Date(now + 1000).toISOString();
+    await testEnv.DB.prepare(`UPDATE quantity_breaks_campaigns SET campaign_json =
+      json_set(campaign_json, '$.status', 'scheduled', '$.startsAt', ?)
+      WHERE shop_handle = 'merchant-alpha'`).bind(start).run();
+    const list = (status: string, at = now) => new D1CampaignRepository(testEnv.DB, () => at)
+      .listForAdmin({ status, query: '', limit: 10, offset: 0 });
+    expect((await list('expired')).total).toBe(0);
+    expect((await list('scheduled')).total).toBe(1);
+    expect((await list('active', now + 1000)).items[0].campaign.status).toBe('active');
+    expect((await list('scheduled', now + 1000)).total).toBe(0);
+  });
+
   it('returns campaign summaries for an installed store without access tokens', async () => {
     const path = '/internal/admin-read/v1/stores/42/campaigns';
     const response = await worker.fetch(await signedRequest('GET', path), testEnv, createExecutionContext());

@@ -120,7 +120,7 @@ test('campaign editor keeps the start time empty by default and requires it befo
     const html = renderToStaticMarkup(React.createElement(CampaignEditor, { campaign: null, campaigns: [], onCancel: () => {}, onSave: async () => {}, notify: () => {} }));
     assert.match(html, /id="schedule-starts-at"[^>]*required=""[^>]*value=""/);
     const source = await readFile(new URL('../src/prototype/CampaignEditor.tsx', import.meta.url), 'utf8');
-    assert.match(source, /!startsAt \? ct\('startRequired'\)/);
+    assert.match(source, /!summaryStartsAt \? ct\('startRequired'\)/);
   } finally { await vite.close(); }
 });
 
@@ -145,7 +145,7 @@ test('rule summary lists enabled discount combinations one per row and includes 
     const campaign = {
       id: 'c1', name: 'Scheduled offer', discountName: 'Cart checkout offer', products: 'All eligible products', scope: { kind: 'all', excludedProductIds: [] },
       tiers: [{ tierId: 'single', quantity: 1, label: 'Single', discountPercent: 10 }], status: 'Scheduled', schedule: '', updated: '',
-      startsAt: '2026-11-04T10:00:13.000Z', endsAt: '2026-11-05T10:00:57.000Z',
+      timeZone: 'Asia/Shanghai', startsAt: '2026-11-04T10:00:13.000Z', endsAt: '2026-11-05T10:00:57.000Z',
       combineProduct: true, combineOrder: true, combineShipping: true,
     };
     const html = renderToStaticMarkup(React.createElement(CampaignEditor, { campaign, campaigns: [], onCancel: () => {}, onSave: async () => {}, notify: () => {} }));
@@ -163,6 +163,8 @@ test('rule summary lists enabled discount combinations one per row and includes 
     assert.match(html, /<dt>Starts at<\/dt><dd><time dateTime="2026-11-04T10:00:13\.000Z">[^<]+:13</);
     assert.match(html, /<dt>Ends at<\/dt><dd><time dateTime="2026-11-05T10:00:57\.000Z">[^<]+:57</);
 
+    assert.match(html, /id="schedule-starts-at"[^>]*value="2026-11-04T18:00:13"/);
+    assert.match(html, /Asia\/Shanghai/);
     for (const id of ['schedule-starts-at', 'schedule-ends-at']) {
       const input = html.match(new RegExp('<input[^>]*id="' + id + '"[^>]*>'))?.[0] ?? '';
       assert.match(input, /step="1"/);

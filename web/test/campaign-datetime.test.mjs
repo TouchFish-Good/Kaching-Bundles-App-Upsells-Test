@@ -21,3 +21,20 @@ test('server ISO schedule displays locally and unchanged input round trips exact
     assert.equal(fromDateTimeInput('', original), undefined);
   } finally { await vite.close(); }
 });
+
+test('schedule edits use the campaign zone, reject missing DST hours and preserve the repeated hour', async () => {
+  const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
+  try {
+    const { toDateTimeInput, fromDateTimeInput, validScheduleRange } = await vite.ssrLoadModule('/src/prototype/campaign-datetime.ts');
+    const zone = 'America/Los_Angeles';
+    const original = '2026-10-21T04:33:12.345Z';
+    assert.equal(toDateTimeInput(original, zone), '2026-10-20T21:33:12');
+    assert.equal(fromDateTimeInput('2026-10-20T21:33:12', original, zone), original);
+    assert.equal(fromDateTimeInput('2026-10-20T21:33:13', original, zone), '2026-10-21T04:33:13.000Z');
+    assert.equal(fromDateTimeInput('2026-03-08T02:30', undefined, zone), undefined);
+    assert.equal(fromDateTimeInput('2026-11-01T01:15', '2026-11-01T09:15:00Z', zone), '2026-11-01T09:15:00Z');
+    assert.equal(fromDateTimeInput('2026-10-21T00:00', undefined, 'Asia/Kathmandu'), '2026-10-20T18:15:00.000Z');
+    assert.equal(validScheduleRange(original, original), false);
+    assert.equal(validScheduleRange(original, '2026-10-21T04:33:12.346Z'), true);
+  } finally { await vite.close(); }
+});

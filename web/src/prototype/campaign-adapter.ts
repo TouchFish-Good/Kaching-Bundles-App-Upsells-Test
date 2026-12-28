@@ -144,7 +144,7 @@ export function toCampaignDraft(admin: Campaign, original?: ServerCampaign): Omi
       const discountValue = discountType === 'none' ? undefined : discountType === 'percentage' ? Math.round((tier.discountValue ?? tier.discountPercent) * 100) : tier.discountValue;
       return { tierId: tier.tierId ?? crypto.randomUUID(), displayOrder: index, quantity: tier.quantity, discountType, discountValue, marketOverrides: tier.marketOverrides, recommended: tier.recommended, label: tier.label, subtitle: tier.subtitle, tag: tier.tag };
     }),
-    startsAt: admin.startsAt, endsAt: admin.neverExpires ? undefined : admin.endsAt, neverExpires: admin.neverExpires ?? !admin.endsAt, timeZone: original?.timeZone,
+    startsAt: admin.startsAt, endsAt: admin.neverExpires ? undefined : admin.endsAt, neverExpires: admin.neverExpires ?? !admin.endsAt, timeZone: original?.timeZone ?? admin.timeZone,
     combinesWith: {
       orderDiscounts: admin.combineOrder ?? original?.combinesWith.orderDiscounts ?? false,
       productDiscounts: admin.combineProduct ?? original?.combinesWith.productDiscounts ?? false,

@@ -1,5 +1,6 @@
+import { hasEnabledOffers } from '../services/offer-config';
 import { normalizeOfferModules } from '../../../shared/offer-core.mjs';
-import { campaignForActivation, campaignWithConfirmedEnd, campaignsConflict, validateCampaign, type Campaign, type CampaignDraft, type CampaignScope, type CampaignStatus } from '../domain/campaign';
+import { isCampaignLive, campaignForActivation, campaignWithConfirmedEnd, campaignsConflict, validateCampaign, type Campaign, type CampaignDraft, type CampaignScope, type CampaignStatus } from '../domain/campaign';
 import { adminSortOrder } from '../domain/admin-list-sorting';
 
 export class CampaignValidationError extends Error {}
@@ -27,7 +28,7 @@ const nowIso = (clock: Clock) => new Date(clock()).toISOString();
 
 export class D1CampaignRepository {
   constructor(private readonly database: D1Database, private readonly clock: Clock = Date.now,
-    private readonly syncOfferIndex?: (repository: D1CampaignRepository, handle: string, previous: CampaignDraft[], candidate: CampaignDraft, owner: string) => Promise<void>) {}
+    private readonly syncOfferIndex?: (repository: D1CampaignRepository, handle: string, previous: CampaignDraft[], candidate: CampaignDraft | null, owner: string) => Promise<void>) {}
 
   async assertShopLease(handle: string, owner: string): Promise<void> {
     const lock = await this.database.prepare('SELECT owner, expires_at FROM quantity_breaks_shop_locks WHERE shop_handle = ?').bind(handle).first<{ owner: string; expires_at: number }>();
@@ -66,36 +67,44 @@ export class D1CampaignRepository {
       clauses.push("instr(lower(s.store_id || ' ' || s.handle || ' ' || json_extract(c.campaign_json, '$.name')), ?) > 0");
       values.push(filters.query);
     }
+    // Apply the same time window before counting, sorting and paginating.
+    const storedStatus = "json_extract(c.campaign_json, '$.status')";
+    const at = "julianday(?)";
+    const campaignStatus = `CASE WHEN ${storedStatus} IN ('scheduled', 'active') THEN
+      CASE WHEN julianday(json_extract(c.campaign_json, '$.endsAt')) <= ${at} THEN 'ended'
+           WHEN julianday(json_extract(c.campaign_json, '$.startsAt')) > ${at} THEN 'scheduled'
+           ELSE 'active' END ELSE ${storedStatus} END`;
+    const now = nowIso(this.clock);
     if (filters.status === 'expired') {
-      clauses.push("json_extract(c.campaign_json, '$.status') NOT IN ('draft', 'active')");
+      clauses.push(`${campaignStatus} IN ('paused', 'ended')`);
+      values.push(now, now);
     } else if (filters.status) {
-      clauses.push("json_extract(c.campaign_json, '$.status') = ?");
-      values.push(filters.status);
+      clauses.push(`${campaignStatus} = ?`);
+      values.push(now, now, filters.status);
     }
     const from = `FROM quantity_breaks_campaigns c JOIN admin_stores s ON s.handle = c.shop_handle WHERE ${clauses.join(' AND ')}`;
-    const campaignStatus = "json_extract(c.campaign_json, '$.status')";
-    const platformState = `CASE WHEN p.state IS NULL OR ${campaignStatus} IN ('draft', 'ended') OR (coalesce(p.discount_id, '') = '' AND p.state != 'removed') THEN NULL WHEN p.state IN ('active', 'paused', 'removed') THEN p.state END`;
+    const platformState = `CASE WHEN p.state IS NULL OR ${storedStatus} IN ('draft', 'ended') OR (coalesce(p.discount_id, '') = '' AND p.state != 'removed') THEN NULL WHEN p.state IN ('active', 'paused', 'removed') THEN p.state END`;
     const scopeKind = "json_extract(c.campaign_json, '$.scope.kind')";
     const order = filters.sortBy ? adminSortOrder({ sortBy: filters.sortBy, sortDirection: filters.sortDirection ?? 'asc' }, {
       name: ["lower(json_extract(c.campaign_json, '$.name'))"], shopHandle: ['lower(s.handle)'],
-      status: [`CASE WHEN p.state IN ('publishing', 'activating', 'needs_reconciliation') THEN 3 WHEN ${campaignStatus} = 'draft' THEN 0 WHEN ${campaignStatus} = 'active' THEN 1 ELSE 2 END`],
+      status: [`CASE WHEN p.state IN ('publishing', 'activating', 'needs_reconciliation') THEN 3 WHEN effective_status = 'draft' THEN 0 WHEN effective_status = 'active' THEN 1 ELSE 2 END`],
       platformDiscountState: [platformState], scope: [scopeKind, `CASE ${scopeKind} WHEN 'products' THEN json_array_length(c.campaign_json, '$.scope.productIds') WHEN 'collections' THEN json_array_length(c.campaign_json, '$.scope.collectionIds') ELSE 0 END`],
       tierCount: ["json_array_length(c.campaign_json, '$.tiers')"], revision: ['c.revision'], updatedAt: ['julianday(c.updated_at)'],
     }, 's.handle COLLATE NOCASE, s.store_id, c.updated_at DESC, c.id') : 's.handle COLLATE NOCASE, s.store_id, c.updated_at DESC, c.id';
-    type AdminRow = Row & PublicationRow & { store_id: string; shop_handle: string; publication_state: PublicationState | null };
+    type AdminRow = Row & PublicationRow & { effective_status: CampaignStatus; store_id: string; shop_handle: string; publication_state: PublicationState | null };
     const [count, page] = await this.database.batch([
       this.database.prepare(`SELECT count(*) AS total ${from}`).bind(...values),
-      this.database.prepare(`SELECT c.campaign_json, c.revision, c.updated_at, s.store_id, c.shop_handle,
+      this.database.prepare(`SELECT c.campaign_json, c.revision, c.updated_at, s.store_id, c.shop_handle, ${campaignStatus} AS effective_status,
         p.state AS publication_state, p.discount_id, p.platform_node_id, p.owner, p.resume_status, p.last_verified_at, p.state_reason
         FROM quantity_breaks_campaigns c JOIN admin_stores s ON s.handle = c.shop_handle
         LEFT JOIN quantity_breaks_publications p ON p.shop_handle = c.shop_handle AND p.campaign_id = c.id
         WHERE ${clauses.join(' AND ')} ORDER BY ${order} LIMIT ? OFFSET ?`)
-        .bind(...values, filters.limit, filters.offset),
+        .bind(now, now, ...values, filters.limit, filters.offset),
     ]);
     return {
       total: Number((count.results[0] as { total: number }).total),
       items: (page.results as AdminRow[]).map((row) => ({
-        campaign: this.decode(row),
+        campaign: { ...this.decode(row), status: row.effective_status },
         publication: this.publication(row.publication_state ? { ...row, state: row.publication_state } : null),
         storeId: row.store_id,
         shopHandle: row.shop_handle,
@@ -111,8 +120,7 @@ export class D1CampaignRepository {
       .bind(shopHandle).all<Row & { discount_id: string | null }>();
     return result.results.flatMap(row => {
       const campaign = this.decode(row);
-      if (campaign.status !== 'active' || (campaign.startsAt && Date.parse(campaign.startsAt) > now)
-        || (campaign.endsAt && Date.parse(campaign.endsAt) <= now)) return [];
+      if (!isCampaignLive(campaign, now)) return [];
       return [{ campaign, discountId: row.discount_id }];
     });
   }
@@ -243,6 +251,7 @@ export class D1CampaignRepository {
     const byCampaign = new Map(projections.map((projection) => [projection.campaign.id, projection]));
     const now = nowIso(this.clock);
     const statements: D1PreparedStatement[] = [];
+    const repairs: string[] = [];
     const changes: Array<{ index: number; id: string; before: number; after: number }> = [];
     for (const state of states) {
       const projection = byCampaign.get(state.campaignId);
@@ -260,10 +269,19 @@ export class D1CampaignRepository {
       const nextPublication: PublicationState = pausePending ? 'pausing' : state.state === 'missing' ? 'missing' : state.state;
       const nextDiscountId = state.state === 'missing' ? null : publication.discountId;
       const nextNodeId = state.state === 'missing' ? null : state.nodeId;
-      const nextReason = publication.stateReason === 'parallel_replacement_old' ? publication.stateReason : null;
+      let nextReason = publication.stateReason === 'parallel_replacement_old' ? publication.stateReason : null;
       const confirmed = state.state === 'paused' ? campaignWithConfirmedEnd(campaign, now, state.endsAt) : campaign;
       const changedCampaign = campaign.status !== nextStatus || (campaign.pauseReason ?? null) !== null || campaign.endsAt !== confirmed.endsAt || campaign.neverExpires !== confirmed.neverExpires;
       const next: Campaign = { ...confirmed, status: nextStatus, pauseReason: undefined, revision: campaign.revision + Number(changedCampaign), updatedAt: now };
+      if (this.syncOfferIndex && nextPublication === 'active' && (publication.stateReason === 'offer_index_pending'
+        || (publication.state === 'needs_reconciliation' && !nextReason && publication.stateReason !== 'creation_confirmation_pending'))) {
+        const attempted = (await this.getStagedUpdate(shopHandle, campaign.id))?.candidate;
+        if (hasEnabledOffers(next) || (attempted && hasEnabledOffers(attempted))) {
+          // Persist the retry marker in the same compare-and-swap as the platform observation.
+          nextReason = 'offer_index_pending';
+          repairs.push(campaign.id);
+        }
+      }
       changes.push({ index: statements.length, id: campaign.id, before: campaign.revision, after: next.revision });
       statements.push(...this.transitionStatements(shopHandle, projection, next, {
         state: nextPublication, discountId: nextDiscountId, nodeId: nextNodeId,
@@ -279,7 +297,33 @@ export class D1CampaignRepository {
         }
       }
     }
+    const pending = repairs.filter(id => !skipped.has(id));
+    if (pending.length && !await this.rebuildPublishedIndex(shopHandle)) {
+      for (const id of pending) skipped.add(id);
+    }
     return skipped;
+  }
+
+  private async rebuildPublishedIndex(shopHandle: string): Promise<boolean> {
+    if (!this.syncOfferIndex) return false;
+    let owner: string | undefined;
+    try {
+      owner = await this.acquireShopLock(shopHandle);
+      // Read the entire shop again under the lease. Never replay an old candidate
+      // over a concurrent edit or send one catalog request per recovered campaign.
+      await this.syncOfferIndex(this, shopHandle, [], null, owner);
+      await this.assertShopLease(shopHandle, owner);
+      await this.database.prepare(`UPDATE quantity_breaks_publications SET state_reason = NULL
+        WHERE shop_handle = ? AND state = 'active' AND state_reason = 'offer_index_pending'
+        AND EXISTS (SELECT 1 FROM quantity_breaks_shop_locks WHERE shop_handle = ? AND owner = ? AND expires_at > ?)`)
+        .bind(shopHandle, shopHandle, owner, this.clock()).run();
+      return true;
+    } catch {
+      // The next reconciliation will see the marker, including after a busy lease.
+      return false;
+    } finally {
+      if (owner) await this.releaseShopLock(shopHandle, owner);
+    }
   }
 
   async reconcilePlatformState(shopHandle: string, id: string, state: 'active' | 'paused' | 'missing', nodeId: string | null, endsAt?: string): Promise<Campaign | null> {
@@ -613,11 +657,13 @@ export class D1CampaignRepository {
     const keepNew = Boolean(result.created) || result.uncertain;
     const keepOld = !result.deleted || !keepNew;
     const statements: D1PreparedStatement[] = [];
-    const old: Campaign = { ...current, revision: expectedRevision + 1, updatedAt: now };
+    // A definitive rejection leaves the saved configuration untouched. A subsequent
+    // retry must still compare against that revision, including after a successful DELETE.
+    const old: Campaign = keepNew ? { ...current, revision: expectedRevision + 1, updatedAt: now } : current;
     if (keepOld) {
       statements.push(
         this.database.prepare('UPDATE quantity_breaks_campaigns SET campaign_json = ?, revision = ?, updated_at = ? WHERE shop_handle = ? AND id = ? AND revision = ?')
-          .bind(JSON.stringify(old), old.revision, now, shopHandle, id, expectedRevision),
+          .bind(JSON.stringify(old), old.revision, old.updatedAt, shopHandle, id, expectedRevision),
         this.database.prepare(`UPDATE quantity_breaks_publications SET state = ?, discount_id = ?, platform_node_id = ?, owner = NULL,
           state_reason = ?, last_verified_at = ?, updated_at = ? WHERE shop_handle = ? AND campaign_id = ? AND owner = ?`)
           .bind(result.deleted ? 'removed' : 'paused', result.deleted ? null : publication.discountId,
@@ -665,12 +711,14 @@ export class D1CampaignRepository {
     });
   }
 
-  async beginPlatformDeletion(shopHandle: string, id: string, expectedRevision: number): Promise<PublicationLease> {
+  async beginPlatformDeletion(shopHandle: string, id: string, expectedRevision: number, retryPausedDelete = false): Promise<PublicationLease> {
     const owner = await this.acquireShopLock(shopHandle);
     try {
       const campaign = await this.get(shopHandle, id);
       const publication = await this.getPublication(shopHandle, id);
-      if (!campaign || campaign.revision !== expectedRevision || !['active', 'scheduled', 'paused'].includes(campaign.status) || !publication.discountId || !['active', 'paused'].includes(publication.state)) {
+      const retry = retryPausedDelete && campaign?.status === 'paused' && publication.state === 'needs_reconciliation' && !publication.owner;
+      if (!campaign || campaign.revision !== expectedRevision || !['active', 'scheduled', 'paused'].includes(campaign.status)
+        || !publication.discountId || (!retry && !['active', 'paused'].includes(publication.state))) {
         throw new CampaignConflictError('Campaign platform deletion is not available.');
       }
       await this.database.prepare(`UPDATE quantity_breaks_publications SET state = 'deleting', owner = ?, updated_at = ? WHERE shop_handle = ? AND campaign_id = ? AND state = ? AND discount_id IS NOT NULL`)
@@ -684,7 +732,23 @@ export class D1CampaignRepository {
     }
   }
 
+  private async restoreOfferIndex(shopHandle: string, saved: Campaign, owner: string, attempted?: CampaignDraft): Promise<boolean> {
+    if (!this.syncOfferIndex || (!hasEnabledOffers(saved) && !(attempted && hasEnabledOffers(attempted)))) return true;
+    try {
+      await this.assertShopLease(shopHandle, owner);
+      await this.syncOfferIndex(this, shopHandle, [attempted ?? saved], saved, owner);
+      return true;
+    } catch {
+      // Keep the operation unverified until a later platform read and index readback succeed.
+      return false;
+    }
+  }
+
   async markPublicationFailure(shopHandle: string, id: string, uncertain: boolean, action: 'publish' | 'pause', owner: string, pendingDiscountId?: string): Promise<void> {
+    if (!uncertain && this.syncOfferIndex) {
+      const saved = await this.get(shopHandle, id);
+      if (saved) uncertain = !await this.restoreOfferIndex(shopHandle, saved, owner);
+    }
     const state: PublicationState = uncertain ? 'needs_reconciliation' : action === 'publish' ? 'idle' : 'active';
     await this.database.batch([
       this.database.prepare('UPDATE quantity_breaks_publications SET state = ?, discount_id = COALESCE(?, discount_id), state_reason = CASE WHEN ? IS NOT NULL THEN ? ELSE state_reason END, owner = NULL, updated_at = ? WHERE shop_handle = ? AND campaign_id = ? AND owner = ?').bind(state, pendingDiscountId ?? null, pendingDiscountId ?? null, 'creation_confirmation_pending', nowIso(this.clock), shopHandle, id, owner),
@@ -784,6 +848,11 @@ export class D1CampaignRepository {
   }
 
   async markUpdateFailure(shopHandle: string, id: string, uncertain: boolean, owner: string): Promise<void> {
+    if (!uncertain && this.syncOfferIndex) {
+      const saved = await this.get(shopHandle, id);
+      const staged = await this.getStagedUpdate(shopHandle, id);
+      if (saved) uncertain = !await this.restoreOfferIndex(shopHandle, saved, owner, staged?.candidate);
+    }
     await this.database.batch([
       this.database.prepare(`UPDATE quantity_breaks_publications SET state = ?, owner = NULL, updated_at = ?
         WHERE shop_handle = ? AND campaign_id = ? AND owner = ?`).bind(uncertain ? 'needs_reconciliation' : 'active', nowIso(this.clock), shopHandle, id, owner),
@@ -838,13 +907,13 @@ export class D1CampaignRepository {
   async updateCollectionSnapshot(shopHandle: string, id: string, expectedRevision: number, members: string[]): Promise<void> {
     const campaign = await this.get(shopHandle, id);
     const publication = await this.getPublication(shopHandle, id);
-    if (!campaign || campaign.revision !== expectedRevision || campaign.status !== 'active' || campaign.scope.kind !== 'collections' || publication.state !== 'active') throw new CampaignConflictError('Published collection campaign changed during membership refresh.');
+    if (!campaign || campaign.revision !== expectedRevision || !isCampaignLive(campaign, this.clock()) || campaign.scope.kind !== 'collections' || publication.state !== 'active') throw new CampaignConflictError('Published collection campaign changed during membership refresh.');
     const normalized = JSON.stringify([...new Set(members)].sort());
     const previous = JSON.stringify([...new Set(campaign.scope.resolvedProductIds ?? [])].sort());
     if (normalized === previous) return;
     const result = await this.database.prepare(`UPDATE quantity_breaks_campaigns
       SET campaign_json = json_set(campaign_json, '$.scope.resolvedProductIds', json(?))
-      WHERE shop_handle = ? AND id = ? AND revision = ? AND json_extract(campaign_json, '$.status') = 'active'
+      WHERE shop_handle = ? AND id = ? AND revision = ? AND json_extract(campaign_json, '$.status') IN ('active', 'scheduled')
       AND EXISTS (SELECT 1 FROM quantity_breaks_publications WHERE shop_handle = ? AND campaign_id = ? AND state = 'active')`)
       .bind(normalized, shopHandle, id, expectedRevision, shopHandle, id).run();
     if ((result.meta.changes ?? 0) !== 1) throw new CampaignConflictError('Published collection campaign changed during membership refresh.');

@@ -1,4 +1,4 @@
-import { campaignsConflict, type Campaign } from '../domain/campaign';
+import { isCampaignLive, campaignsConflict, type Campaign } from '../domain/campaign';
 import { withFreshAccessToken } from '../auth/session';
 import { D1CampaignRepository } from '../db/campaigns';
 import type { Env } from '../env';
@@ -12,7 +12,7 @@ export async function refreshCollectionConflicts(env: Env, now = new Date(env.no
   let failed = 0;
   for (const handle of shops) {
     const allCampaigns = await repository.list(handle);
-    const campaigns = allCampaigns.filter((campaign) => campaign.status === 'active' && campaign.scope.kind === 'collections');
+    const campaigns = allCampaigns.filter((campaign) => isCampaignLive(campaign, now.getTime()) && campaign.scope.kind === 'collections');
     const active: Campaign[] = [];
     for (const campaign of campaigns) {
       if ((await repository.getPublication(handle, campaign.id)).state === 'active') active.push(campaign);

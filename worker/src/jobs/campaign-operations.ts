@@ -6,7 +6,7 @@ import type { CampaignDraft } from '../domain/campaign';
 import type { Env } from '../env';
 import { D1SessionStore } from '../db/sessions';
 import { fetchShopCurrency } from '../services/collection-publication';
-import { createAutomaticDiscount, deleteAutomaticDiscount, DiscountRejectedError, DiscountUncertainError } from '../services/discounts';
+import { createAutomaticDiscount, deleteAutomaticDiscount, deletePausedDiscount, DiscountRejectedError, DiscountUncertainError } from '../services/discounts';
 import { refreshScopeHandleSnapshots } from '../services/scope-handle-snapshots';
 
 const MAX_OPERATIONS = 35;
@@ -44,14 +44,18 @@ async function deleteOperation(operation: CampaignOperation, env: Env, session: 
   if (!current) return 'succeeded';
   if (current.revision !== operation.expectedRevision) throw new CampaignConflictError('Campaign revision has changed.');
   const publication = await campaigns.getPublication(operation.handle, operation.campaignId);
-  const now = env.now?.() ?? Date.now();
-  const currentlyEffective = current.status === 'active' && (!current.startsAt || Date.parse(current.startsAt) <= now);
-  if (currentlyEffective && publication.discountId) return 'requires_pause';
+  // A failed DELETE can leave an already disabled campaign unverified. Only a
+  // retry of that queued operation may take the lease, then read SHOPLINE again.
+  const retryPausedDelete = operation.attempts > 1 && publication.state === 'needs_reconciliation' && !publication.owner;
+  if (publication.discountId && (current.status !== 'paused' || (publication.state !== 'paused' && !retryPausedDelete))) return 'requires_pause';
   let revision = current.revision;
   if (publication.discountId) {
-    const lease = await campaigns.beginPlatformDeletion(operation.handle, operation.campaignId, revision);
+    const lease = await campaigns.beginPlatformDeletion(operation.handle, operation.campaignId, revision, retryPausedDelete);
     try {
-      await deleteAutomaticDiscount(session, publication.discountId, env, publication.nodeId, assertCurrent);
+      if (!await deletePausedDiscount(session, publication.discountId, env, publication.nodeId, assertCurrent)) {
+        await campaigns.markPlatformDeletionFailure(operation.handle, operation.campaignId, true, lease.owner);
+        return 'requires_pause';
+      }
       await assertCurrent();
       const paused = await campaigns.finishPlatformDeletion(operation.handle, operation.campaignId, revision, lease.owner);
       revision = paused.revision;

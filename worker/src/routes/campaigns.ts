@@ -7,7 +7,7 @@ import { D1CampaignDiagnostics } from '../db/campaign-diagnostics';
 import { D1CampaignOperationRepository } from '../db/campaign-operations';
 import { requireShoplineSession, type AuthContext } from '../auth/session';
 import type { Env } from '../env';
-import { PAUSE_DELAY_MS, createAutomaticDiscount, deleteAutomaticDiscount, OfferMoneyConflictError, DiscountCreationPendingError, DiscountRejectedError, DiscountUncertainError, listAutomaticDiscountStates, pauseAutomaticDiscount, readAutomaticDiscountState, updateAutomaticDiscount, updateAutomaticDiscountSchedule, type AutomaticDiscountState } from '../services/discounts';
+import { PAUSE_DELAY_MS, createAutomaticDiscount, deleteAutomaticDiscount, deletePausedDiscount, OfferMoneyConflictError, DiscountCreationPendingError, DiscountRejectedError, DiscountUncertainError, listAutomaticDiscountStates, pauseAutomaticDiscount, readAutomaticDiscountState, updateAutomaticDiscount, updateAutomaticDiscountSchedule, type AutomaticDiscountState } from '../services/discounts';
 import { assertPublishedCollectionScopeUnchanged, fetchCollectionTitles, fetchShopCurrency, fetchStoreId, resolveCollectionMembers, writeCollectionVariables } from '../services/collection-publication';
 import { getCampaignProducts } from '../services/shopline-admin';
 import { refreshScopeHandleSnapshots } from '../services/scope-handle-snapshots';
@@ -703,13 +703,15 @@ export function registerCampaignRoutes(app: App): void {
       let actionRevision = reconciledRevision(before.id, before.revision, revisionChanges);
       if (reconciled.revision !== actionRevision) throw new CampaignConflictError('Campaign revision has changed. Refresh and retry.');
       const publication = await repository.getPublication(session.handle, before.id);
-      const startsAt = reconciled.startsAt ? Date.parse(reconciled.startsAt) : Number.NEGATIVE_INFINITY;
-      const isCurrentlyEffective = platformStatus === 'active' && (!Number.isFinite(startsAt) || startsAt <= (c.env.now?.() ?? Date.now()));
-      if (isCurrentlyEffective) throw new CampaignConflictError('Current campaign is active. Pause it before deleting.');
+      if (publication.discountId && (platformStatus !== 'paused' || publication.state !== 'paused')) {
+        throw new CampaignConflictError('Current campaign is active. Pause it before deleting.');
+      }
       if (publication.discountId) {
         const lease = await repository.beginPlatformDeletion(session.handle, before.id, actionRevision);
         try {
-          await deleteAutomaticDiscount(session, publication.discountId, c.env, publication.nodeId);
+          if (!await deletePausedDiscount(session, publication.discountId, c.env, publication.nodeId)) {
+            throw new CampaignConflictError('Current campaign is active. Pause it before deleting.');
+          }
           const cleared = await repository.finishPlatformDeletion(session.handle, before.id, actionRevision, lease.owner);
           reconciled = cleared;
           actionRevision = cleared.revision;
@@ -833,7 +835,6 @@ export function registerCampaignRoutes(app: App): void {
       const statuses = await reconcileCampaignList(repository, session, c.env, await repository.listProjections(session.handle), revisionChanges);
       const results: Array<{ id: string; outcome: 'queued' | 'requires_pause' | 'unverified' | 'failed'; message?: string }> = [];
       const eligible: Array<{ campaignId: string; expectedRevision: number }> = [];
-      const now = c.env.now?.() ?? Date.now();
       for (const item of parsed) {
         const campaign = await repository.get(session.handle, item.id);
         if (!campaign) { results.push({ id: item.id, outcome: 'failed', message: 'Campaign not found.' }); continue; }
@@ -842,8 +843,7 @@ export function registerCampaignRoutes(app: App): void {
         const platformStatus = statuses.get(item.id) ?? null;
         if (platformStatus === 'unverified') { results.push({ id: item.id, outcome: 'unverified', message: 'SHOPLINE status is temporarily unavailable.' }); continue; }
         const publication = await repository.getPublication(session.handle, item.id);
-        const currentlyEffective = platformStatus === 'active' && campaign.status === 'active' && (!campaign.startsAt || Date.parse(campaign.startsAt) <= now);
-        if (currentlyEffective && publication.discountId) { results.push({ id: item.id, outcome: 'requires_pause', message: 'Current campaign is active. Pause it before deleting.' }); continue; }
+        if (publication.discountId && (platformStatus !== 'paused' || publication.state !== 'paused')) { results.push({ id: item.id, outcome: 'requires_pause', message: 'Current campaign is active. Pause it before deleting.' }); continue; }
         eligible.push({ campaignId: item.id, expectedRevision: actionRevision });
       }
       if (!eligible.length) return c.json({ results }, 200);

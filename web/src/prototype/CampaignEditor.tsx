@@ -36,7 +36,7 @@ import { CampaignProductPicker, productPickerLabels, type Product } from './Camp
 import { CampaignCollectionPicker } from './CampaignCollectionPicker';
 import { SelectionDialog } from './SelectionDialog';
 import { formatCampaignDateTime } from './campaign-adapter';
-import { toDateTimeInput, fromDateTimeInput } from "./campaign-datetime";
+import { toDateTimeInput, fromDateTimeInput, scheduleTimeZone, validScheduleRange } from "./campaign-datetime";
 import { DateTimeInput } from './DateTimeInput';
 import { getEnabledCombinationTypes, getSpecifiedMarketCombinationRows } from './combination-policy';
 import { readTranslations } from './translations-api';
@@ -59,6 +59,7 @@ import offerStyles from './offers.module.css';
 type Props = {
   fetcher: typeof fetch;
   previewSessionKey?: string;
+  shopTimeZone?: string;
   campaign: Campaign | null;
   campaigns: Campaign[];
   onCancel: () => void;
@@ -122,7 +123,7 @@ function SortableTierRow({ tier, children, onKeyboardMove, label, hint }: { tier
   </div>;
 }
 
-export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, fetcher, languageControl, previewSessionKey }: Props) {
+export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, fetcher, languageControl, previewSessionKey, shopTimeZone }: Props) {
   const { t, i18n } = useTranslation();
   const app = useAppBridge();
   const ct = (key: CampaignEditorMessageKey, params: Record<string, string | number> = {}) => campaignText(i18n.language ?? 'en', key, params);
@@ -184,8 +185,10 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
     setPriorityNotices([]);
   };
   const [submitted, setSubmitted] = useState(false);
-  const [startsAt, setStartsAt] = useState(toDateTimeInput(campaign?.startsAt));
-  const [endsAt, setEndsAt] = useState(toDateTimeInput(campaign?.endsAt));
+  // Pin the zone once editing begins. A late shop lookup must not reinterpret typed values.
+  const [timeZone] = useState(() => scheduleTimeZone(campaign ? campaign.timeZone : shopTimeZone));
+  const [startsAt, setStartsAt] = useState(() => toDateTimeInput(campaign?.startsAt, timeZone));
+  const [endsAt, setEndsAt] = useState(() => toDateTimeInput(campaign?.endsAt, timeZone));
   const [neverExpires, setNeverExpires] = useState(campaign?.neverExpires ?? !campaign?.endsAt);
   const [gifts, setGifts] = useState(() => campaign?.gifts ?? defaultOfferModule('gifts'));
   const [bundles, setBundles] = useState(() => campaign?.bundles ?? defaultOfferModule('bundles'));
@@ -338,15 +341,15 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
     : invalidDesktopColorKey || invalidMobileColorKey ? ct('styleHexAlphaError')
     : offerValidation ? offerValidation
     : "";
-  const validationError = configError || (!startsAt ? ct('startRequired')
-    : !neverExpires && !endsAt ? ct('endRequired')
-    : startsAt && endsAt && new Date(startsAt) > new Date(endsAt) ? ct('endAfterStart')
+  const summaryStartsAt = useMemo(() => fromDateTimeInput(startsAt, campaign?.startsAt, timeZone), [startsAt, campaign?.startsAt, timeZone]);
+  const summaryEndsAt = useMemo(() => neverExpires ? undefined : fromDateTimeInput(endsAt, campaign?.endsAt, timeZone), [endsAt, campaign?.endsAt, timeZone, neverExpires]);
+  const validationError = configError || (!summaryStartsAt ? ct('startRequired')
+    : !neverExpires && !summaryEndsAt ? ct('endRequired')
+    : summaryEndsAt && !validScheduleRange(summaryStartsAt, summaryEndsAt) ? ct('endAfterStart')
     : "");
-  const errorTarget = !name.trim() ? "campaign-name" : !discountName.trim() ? "campaign-discount-name" : scope === 'Specific products' && !selectedProductIds.length ? 'campaign-product-search' : scope === 'Product collections' && !selectedCollectionIds.length ? 'campaign-collection-search' : invalidTierIndex >= 0 ? `tier-quantity-${invalidTierIndex}` : invalidAmountIndex >= 0 ? `tier-amount-${invalidAmountIndex}` : invalidMarketIndex >= 0 ? `tier-discount-${invalidMarketIndex}` : invalidPriceIndex >= 0 ? `tier-discount-${invalidPriceIndex}` : invalidActiveColorKey ? `widget-color-${activeStyleDevice}-${invalidActiveColorKey}` : invalidDesktopColorKey ? `widget-color-desktop-${invalidDesktopColorKey}` : invalidMobileColorKey ? `widget-color-mobile-${invalidMobileColorKey}` : offerValidation ? `offer-${invalidOfferKind}-panel` : !startsAt ? "schedule-starts-at" : "schedule-ends-at";
+  const errorTarget = !name.trim() ? "campaign-name" : !discountName.trim() ? "campaign-discount-name" : scope === 'Specific products' && !selectedProductIds.length ? 'campaign-product-search' : scope === 'Product collections' && !selectedCollectionIds.length ? 'campaign-collection-search' : invalidTierIndex >= 0 ? `tier-quantity-${invalidTierIndex}` : invalidAmountIndex >= 0 ? `tier-amount-${invalidAmountIndex}` : invalidMarketIndex >= 0 ? `tier-discount-${invalidMarketIndex}` : invalidPriceIndex >= 0 ? `tier-discount-${invalidPriceIndex}` : invalidActiveColorKey ? `widget-color-${activeStyleDevice}-${invalidActiveColorKey}` : invalidDesktopColorKey ? `widget-color-desktop-${invalidDesktopColorKey}` : invalidMobileColorKey ? `widget-color-mobile-${invalidMobileColorKey}` : offerValidation ? `offer-${invalidOfferKind}-panel` : !summaryStartsAt ? "schedule-starts-at" : "schedule-ends-at";
   const enabledCombinationTypes = getEnabledCombinationTypes({ combineOrder, combineProduct, combineShipping });
   const specifiedMarketRows = getSpecifiedMarketCombinationRows(tiers, Object.fromEntries((markets.data?.markets ?? []).map((market) => [market.id, market.name])), bundles, markets.state === 'ready' ? markets.data?.markets.filter(market => market.enabled).map(market => market.id) : undefined);
-  const summaryStartsAt = fromDateTimeInput(startsAt, campaign?.startsAt);
-  const summaryEndsAt = neverExpires ? undefined : fromDateTimeInput(endsAt, campaign?.endsAt);
   const coverageCandidate: CampaignCoverageCandidate = {
     id: campaign?.id,
     scope: scope === 'Product collections'
@@ -362,7 +365,7 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
   const dirty = initialSnapshotRef.current !== editorSnapshot;
   const confirmationText = campaign && confirmAction
     ? editorActionMessage(i18n.language, confirmAction, (campaign.listStatus ?? campaign.status) === 'Scheduled', dirty) : '';
-  const formatSummaryDateTime = (value: string) => formatCampaignDateTime(value, i18n.language, campaign?.timeZone);
+  const formatSummaryDateTime = (value: string) => formatCampaignDateTime(value, i18n.language, timeZone);
   const combinationLabels = enabledCombinationTypes.map((type) => type === 'product' ? ct('otherProductDiscounts') : type === 'order' ? ct('orderDiscounts') : ct('shippingDiscounts'));
   const previewConfig: WidgetPreviewConfig = {
     allowMixed: true,
@@ -586,6 +589,7 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
         updated: "Just now",
         revision: campaign?.revision,
         ...schedule,
+        timeZone,
         combineOrder,
         combineProduct,
         combineShipping,
@@ -674,7 +678,7 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
         <label className={styles.field}>{ct('internalName')}<input id="campaign-name" value={name} onChange={(event) => setName(event.target.value)} aria-invalid={submitted && Boolean(validationError)} placeholder="Renewal Serum multi-buy" /></label>
         <label className={styles.field}>{ct('discountName')}<input id="campaign-discount-name" value={discountName} onChange={(event) => setDiscountName(event.target.value)} aria-invalid={submitted && Boolean(validationError)} placeholder="Buy more, save more" /></label>
         </div>
-        <div className={styles.scheduleFields}><label className={styles.field}>{ct('startsAt')}<DateTimeInput id="schedule-starts-at" required value={startsAt} onChange={(event) => setStartsAt(event.target.value)} /></label><label className={styles.field}>{ct('endsAt')}<DateTimeInput id="schedule-ends-at" required={!neverExpires} disabled={neverExpires} value={endsAt} onChange={(event) => setEndsAt(event.target.value)} /></label><label><input id="schedule-never-expires" type="checkbox" checked={neverExpires} onChange={(event) => { setNeverExpires(event.target.checked); if (event.target.checked) setEndsAt(""); }} />{ct('neverExpires')}</label></div>
+        <div className={styles.scheduleFields}><label className={styles.field}>{ct('startsAt')} <small>({timeZone})</small><DateTimeInput id="schedule-starts-at" required value={startsAt} onChange={(event) => setStartsAt(event.target.value)} /></label><label className={styles.field}>{ct('endsAt')}<DateTimeInput id="schedule-ends-at" required={!neverExpires} disabled={neverExpires} value={endsAt} onChange={(event) => setEndsAt(event.target.value)} /></label><label><input id="schedule-never-expires" type="checkbox" checked={neverExpires} onChange={(event) => { setNeverExpires(event.target.checked); if (event.target.checked) setEndsAt(""); }} />{ct('neverExpires')}</label></div>
         <h3 id="store-discount-combination-title" className={styles.combinationTitle}>{ct('storeDiscountCombinationTitle')}</h3>
         <MarketCombinationNotice locale={i18n.language ?? 'en'} rows={specifiedMarketRows} types={enabledCombinationTypes} onLocateSource={locateCombinationSource} />
         <div role="group" aria-labelledby="store-discount-combination-title" className={styles.combinationControls}><label><span>{ct('otherProductDiscounts')}</span><Toggle checked={combineProduct} onChange={() => setCombineProduct(!combineProduct)} label={ct('otherProductDiscounts')} /></label><label><span>{ct('orderDiscounts')}</span><Toggle checked={combineOrder} onChange={() => setCombineOrder(!combineOrder)} label={ct('orderDiscounts')} /></label><label><span>{ct('shippingDiscounts')}</span><Toggle checked={combineShipping} onChange={() => setCombineShipping(!combineShipping)} label={ct('shippingDiscounts')} /></label></div>

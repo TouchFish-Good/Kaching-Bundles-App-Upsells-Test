@@ -3,7 +3,7 @@ import type { Hono } from 'hono';
 import { D1SessionStore } from '../db/sessions';
 import { resolveStorefrontCollections } from '../services/storefront-collections';
 import { bodyLimit } from 'hono/body-limit';
-import type { Campaign, CampaignScope } from '../domain/campaign';
+import { isCampaignLive, type Campaign, type CampaignScope } from '../domain/campaign';
 import { D1CampaignRepository } from '../db/campaigns';
 import { D1TranslationRepository } from '../db/translations';
 import type { Env } from '../env';
@@ -167,7 +167,7 @@ export function registerStorefrontRoutes(app: App): void {
       const latest = await repository.get(shop, selected.id);
       if (!latest || latest.revision !== selected.revision) return c.json({ error: 'Campaign revision changed.', code: 'STALE_REVISION' }, 409);
       const currentNow = v2 ? (c.env.now?.() ?? Date.now()) : Date.now();
-      if (latest.status !== 'active' || (latest.startsAt && Date.parse(latest.startsAt) > currentNow) || (latest.endsAt && Date.parse(latest.endsAt) <= currentNow) || (await repository.getPublication(shop, selected.id)).state !== 'active' || (await sessions.installationScope(shop))?.cacheKey !== installed.cacheKey || !hasSubscriptionAccess(await new D1SubscriptionRepository(c.env.DB).readEntitlement(c.env.SHOPLINE_APP_KEY, shop))) return c.json({ error: 'No published campaign for this product.' }, 404);
+      if (!isCampaignLive(latest, currentNow) || (await repository.getPublication(shop, selected.id)).state !== 'active' || (await sessions.installationScope(shop))?.cacheKey !== installed.cacheKey || !hasSubscriptionAccess(await new D1SubscriptionRepository(c.env.DB).readEntitlement(c.env.SHOPLINE_APP_KEY, shop))) return c.json({ error: 'No published campaign for this product.' }, 404);
       if (digest) {
         return c.json({ version: 2, clientFeatures: 'gift-bundles-v1', campaign: { ...publicCampaign(selected), shopHandle:shop, revision: selected.revision, ...(marketId ? { marketId } : {}), widgetTitle: copy['widget.title']?.trim() ?? '', copy,
           ...(selected.gifts?.enabled ? { gifts: publicOfferModule(selected.gifts) } : {}), ...(selected.bundles?.enabled ? { bundles: publicOfferModule(selected.bundles) } : {}),

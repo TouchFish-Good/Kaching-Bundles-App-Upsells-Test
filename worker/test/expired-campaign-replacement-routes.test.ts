@@ -322,6 +322,21 @@ describe('expired campaign replacement routes', () => {
     await expect(repository.get('replacement-shop', created.id)).resolves.toMatchObject({ name: 'Edited future offer', status: 'scheduled', startsAt: '2026-12-01T00:00:00.000Z', neverExpires: true });
   });
 
+  it('accepts the same editor revision after rejection without overwriting later edits', async () => {
+    const { campaign, repository } = await pausedCampaign('retry-edit', 'Original');
+    const submit = async () => campaignApp().fetch(new Request('https://example.test/api/quantity-breaks/campaigns/retry-edit', {
+      method: 'PUT', headers: { Authorization: `Bearer ${await jwt()}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ campaign: { ...campaign, name: 'My edit', status: 'paused' }, expectedRevision: 3, editorAction: 'enable' }),
+    }), testEnv, createExecutionContext());
+    vi.stubGlobal('fetch', replacementFetcher('retry-edit-expired', 'replacement', [], 'create'));
+    expect((await submit()).status).toBe(502);
+    vi.stubGlobal('fetch', replacementFetcher('no-old', 'replacement', []));
+    const retry = await submit();
+    expect(retry.status).toBe(200);
+    expect(await repository.get('replacement-shop', campaign.id)).toMatchObject({ name: 'My edit', revision: 4, status: 'draft' });
+    expect((await submit()).status).toBe(409);
+  });
+
   it.each(['create', 'delete+create'])('preserves the expired config when %s fails', async (failure) => {
     const { repository } = await pausedCampaign('failed-create', 'Original config');
     const requests: string[] = [];
@@ -329,7 +344,7 @@ describe('expired campaign replacement routes', () => {
     expect((await activate('failed-create')).status).not.toBe(200);
     const rows = await repository.list('replacement-shop');
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ id: 'failed-create', name: 'Original config', status: 'paused', neverExpires: false });
+    expect(rows[0]).toMatchObject({ id: 'failed-create', revision: 3, name: 'Original config', status: 'paused', neverExpires: false });
     await expect(repository.getPublication('replacement-shop', 'failed-create')).resolves.toMatchObject(failure === 'create' ? { state: 'removed', discountId: null } : { state: 'paused', discountId: 'failed-create-expired' });
     if (failure !== 'create') return;
     const retry: string[] = [];

@@ -510,7 +510,8 @@ export async function pauseAutomaticDiscount(
   env: Env,
   shopCurrencyCode = env.SHOPLINE_STORE_CURRENCY_CODE,
 ): Promise<PauseAutomaticDiscountResult> {
-  const endsAt = new Date((env.now?.() ?? Date.now()) + PAUSE_DELAY_MS).toISOString();
+  const deadline = (env.now?.() ?? Date.now()) + PAUSE_DELAY_MS;
+  const endsAt = new Date(campaign.endsAt ? Math.min(Date.parse(campaign.endsAt), deadline) : deadline).toISOString();
   await updateAutomaticDiscount(session, discountId, campaign, env, shopCurrencyCode, endsAt);
   const verified = await readAutomaticDiscountState(session, discountId, env);
   if (verified.discountId !== discountId) throw new DiscountUncertainError('SHOPLINE pause was not confirmed.', verified.metadata);
@@ -564,6 +565,15 @@ async function deleteKnownAutomaticDiscount(session: AuthContext, activityId: st
   const verified = await readAutomaticDiscountState(session, activityId, env, current.nodeId);
   if (verified.state !== 'missing') throw new DiscountUncertainError('SHOPLINE deletion was not confirmed.', verified.metadata);
   return deleted;
+}
+
+// Merchant deletion must not remove a discount reactivated since the list was read.
+// Administrative cleanup and expired replacement have their own lifecycle rules.
+export async function deletePausedDiscount(session: AuthContext, id: string, env: Env, nodeId: string | null, beforeDelete?: () => Promise<void>): Promise<boolean> {
+  const current = await readAutomaticDiscountState(session, id, env, nodeId);
+  if (current.state === 'active') return false;
+  await deleteKnownAutomaticDiscount(session, id, env, current, beforeDelete);
+  return true;
 }
 
 export async function deleteAutomaticDiscount(session: AuthContext, activityId: string, env: Env, knownNodeId?: string | null, beforeDelete?: () => Promise<void>): Promise<ShoplineRequestMetadata> {

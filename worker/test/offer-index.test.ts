@@ -158,3 +158,87 @@ it('fixed-egress aggregate publication uses transport even when its session came
  const lease=await repo.beginPublication('demo',c.id,1,'publish');expect(stored.value.entries).toHaveLength(1);
  expect(calls.length).toBeGreaterThan(1);await repo.finishPublication('demo',c.id,1,'publish','discount',lease.owner);
 });
+it.each(['pause','update'])('restores the published offer index after rejected %s',async action=>{
+ const f=upstream();vi.stubGlobal('fetch',f);
+ const repo=campaignRepository(bindings), c=offerDraft();c.status='draft';await repo.save('demo',c,0);
+ const lease=await repo.beginPublication('demo',c.id,1,'publish');await repo.finishPublication('demo',c.id,1,'publish','d',lease.owner);
+ const before=structuredClone(stored.value);
+ if(action==='pause'){
+  const l=await repo.beginPublication('demo',c.id,2,'pause');
+  await repo.markPublicationFailure('demo',c.id,false,'pause',l.owner);
+ }else{
+  c.gifts!.enabled=false;
+  const l=await repo.beginUpdate('demo',c,2,'d');
+  await repo.markUpdateFailure('demo',c.id,false,l.owner);
+ }
+ expect(stored.value).toEqual(before);
+ expect((await repo.getPublication('demo',c.id)).state).toBe('active');
+});
+
+it.each(['uncertain', 'restore-failed'])('rebuilds after %s only once the platform confirms activity', async fault => {
+  const fetcher = upstream();
+  vi.stubGlobal('fetch', fetcher);
+  const repo = campaignRepository(bindings);
+  const c = offerDraft();
+  c.status = 'draft';
+  await repo.save('demo', c, 0);
+  const lease = await repo.beginPublication('demo', c.id, 1, 'publish');
+  await repo.finishPublication('demo', c.id, 1, 'publish', 'd', lease.owner);
+  const before = structuredClone(stored.value);
+  const pause = await repo.beginPublication('demo', c.id, 2, 'pause');
+  if (fault === 'restore-failed') vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 503 })));
+  await repo.markPublicationFailure('demo', c.id, fault === 'uncertain', 'pause', pause.owner);
+  expect((await repo.getPublication('demo', c.id)).state).toBe('needs_reconciliation');
+  expect(stored.value.entries).toHaveLength(0);
+  vi.stubGlobal('fetch', fetcher);
+  await repo.reconcilePlatformState('demo', c.id, 'active', null);
+  expect(stored.value).toEqual(before);
+  expect(await repo.hasLiveShopLock('demo')).toBe(false);
+});
+
+it('restores two verified campaigns in a single shop index rebuild', async () => {
+  const fetcher = upstream();
+  vi.stubGlobal('fetch', fetcher);
+  const repo = campaignRepository(bindings);
+  for (const id of ['first', 'second']) {
+    const draft = offerDraft();
+    draft.status = 'draft';
+    draft.id = id;
+    draft.scope.productIds = [id];
+    await repo.save('demo', draft, 0);
+    const publish = await repo.beginPublication('demo', id, 1, 'publish');
+    await repo.finishPublication('demo', id, 1, 'publish', id, publish.owner);
+  }
+  const before = structuredClone(stored.value);
+  for (const id of ['first', 'second']) {
+    const pause = await repo.beginPublication('demo', id, 2, 'pause');
+    await repo.markPublicationFailure('demo', id, true, 'pause', pause.owner);
+  }
+  fetcher.mockClear();
+  await repo.reconcilePlatformStates('demo', ['first', 'second'].map(campaignId => ({campaignId, state:'active', nodeId:null})));
+  expect(stored.value).toEqual(before);
+  expect(fetcher.mock.calls.filter(([url]) => String(url).includes('/products/products.json'))).toHaveLength(1);
+});
+
+it('retains a retry marker across a failed rebuild and a new Worker instance', async () => {
+  const fetcher = upstream();
+  vi.stubGlobal('fetch', fetcher);
+  const repo = campaignRepository(bindings);
+  const draft = offerDraft();
+  draft.status = 'draft';
+  await repo.save('demo', draft, 0);
+  const publish = await repo.beginPublication('demo', draft.id, 1, 'publish');
+  await repo.finishPublication('demo', draft.id, 1, 'publish', 'd', publish.owner);
+  const before = structuredClone(stored.value);
+  const pause = await repo.beginPublication('demo', draft.id, 2, 'pause');
+  await repo.markPublicationFailure('demo', draft.id, true, 'pause', pause.owner);
+  vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 503 })));
+  const observations = [{ campaignId: draft.id, state: 'active' as const, nodeId: null }];
+  expect(await repo.reconcilePlatformStates('demo', observations)).toContain(draft.id);
+  expect((await repo.getPublication('demo', draft.id)).stateReason).toBe('offer_index_pending');
+  vi.stubGlobal('fetch', fetcher);
+  const fresh = campaignRepository(bindings);
+  expect((await fresh.reconcilePlatformStates('demo', observations)).size).toBe(0);
+  expect((await fresh.getPublication('demo', draft.id)).stateReason).toBeUndefined();
+  expect(stored.value).toEqual(before);
+});

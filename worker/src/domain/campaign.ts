@@ -240,6 +240,14 @@ const nonEmptyIds = (value: unknown): value is string[] => Array.isArray(value) 
 const unique = (values: string[]) => new Set(values).size === values.length;
 const live = (status: string) => status === 'active' || status === 'scheduled';
 
+// A scheduled publication becomes effective without an admin visit or a revision change.
+export function isCampaignLive(campaign: CampaignDraft, now: number): boolean {
+  return live(campaign.status)
+    && (!campaign.startsAt || Date.parse(campaign.startsAt) <= now)
+    && (!campaign.endsAt || Date.parse(campaign.endsAt) > now);
+}
+
+
 function hasExactHandleSnapshot(value: unknown, ids: string[] | undefined): boolean {
   if (!value || typeof value !== 'object' || Array.isArray(value) || !ids?.length) return false;
   const entries = Object.entries(value as Record<string, unknown>);

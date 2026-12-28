@@ -1637,6 +1637,61 @@ describe('Worker route contracts', () => {
     await expect(repository.getPublication('route-shop', scheduled.id)).resolves.toMatchObject({ state: 'pausing', discountId: 'scheduled-pause-1' });
   });
 
+
+  it('protects a due scheduled campaign even before any admin reads', async () => {
+    const start = Date.now() - 60_000;
+    const end = start + 120_000;
+    const repository = new D1CampaignRepository(testEnv.DB, () => start - 1);
+    const draft: CampaignDraft = {
+      id: 'scheduled-live', name: 'Due', status: 'draft', startsAt: new Date(start).toISOString(),
+      endsAt: new Date(end).toISOString(), neverExpires: false,
+      scope: { kind: 'products', productIds: ['one'], excludedProductIds: [] },
+      tiers: [{ tierId: 'a', displayOrder: 0, quantity: 1, discountType: 'none' }],
+      combinesWith: { productDiscounts: false, shippingDiscounts: false, orderDiscounts: false },
+    };
+    await repository.save('route-shop', draft, 0);
+    const lease = await repository.beginPublication('route-shop', draft.id, 1, 'publish');
+    await repository.finishPublication('route-shop', draft.id, 1, 'publish', 'discount1', lease.owner);
+    const fetcher = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) =>
+      init?.method === 'DELETE' ? Response.json({ success: false })
+        : Response.json({ discount_apps: [{ app_discount_id: 'discount1', status: 'active' }] }));
+    vi.stubGlobal('fetch', fetcher);
+    const context = createExecutionContext();
+    const bindings = { ...testEnv, now: () => start + 60_000 };
+    const widget = await worker.fetch(new Request('https://example.test/public/quantity-breaks/campaign?shop=route-shop&productId=one'), bindings, context);
+    const response = await worker.fetch(new Request('https://example.test/api/quantity-breaks/campaigns/batch-delete', {
+      method: 'POST', headers: { Authorization: `Bearer ${await jwt()}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ campaigns: [{ id: draft.id, expectedRevision: 2 }] }),
+    }), bindings, context);
+    await waitOnExecutionContext(context);
+    expect.soft(widget.status).toBe(200);
+    expect.soft(await response.json()).toMatchObject({ results: [{ outcome: 'requires_pause' }] });
+    expect.soft(fetcher.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(false);
+    expect(await repository.listPublished('route-shop', start - 1)).toHaveLength(0);
+    expect(await repository.listPublished('route-shop', start)).toHaveLength(1);
+    expect(await repository.listPublished('route-shop', end)).toHaveLength(0);
+  });
+
+  it('never extends a discount when stopping it near its deadline', async () => {
+    const { pauseAutomaticDiscount } = await import('../src/services/discounts');
+    const endsAt = new Date(testEnv.now!() + 3000).toISOString();
+    let sentEnd = '';
+    vi.stubGlobal('fetch', vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === 'PUT') {
+        sentEnd = JSON.parse(String(init.body)).ends_at;
+        return Response.json({ app_discount_id: 'd1' });
+      }
+      return Response.json({ discount_apps: [{ app_discount_id: 'd1', status: 'active' }] });
+    }));
+    await pauseAutomaticDiscount({ handle: 'demo', accessToken: 'fake', scope: '' }, 'd1', {
+      id: 'limited', name: 'Limited', startsAt: '2020-01-01T00:00:00Z', endsAt, status: 'active', neverExpires: false,
+      scope: { kind: 'products', productIds: ['one'], excludedProductIds: [] },
+      tiers: [{ tierId: 'a', displayOrder: 0, quantity: 1, discountType: 'none' }],
+      combinesWith: { orderDiscounts: false, productDiscounts: false, shippingDiscounts: false },
+    }, testEnv, 'USD');
+    expect(sentEnd).toBe(endsAt);
+  });
+
   it('queues eligible deletes while requiring an effective campaign to be paused first', async () => {
     const repository = new D1CampaignRepository(testEnv.DB);
     const active = {

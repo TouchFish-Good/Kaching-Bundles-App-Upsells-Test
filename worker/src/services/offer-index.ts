@@ -124,8 +124,9 @@ export async function writeOfferIndex(session: AuthContext, index: OfferIndex, a
 /** Injected only in publication-capable repositories. Existing D1 shop lease serializes aggregate read/build/write. */
 export function campaignRepository(env: Env, clock: () => number = Date.now): D1CampaignRepository {
   return new D1CampaignRepository(env.DB, clock, async (repository, handle, previous, candidate, owner) => {
-    if (!previous.some(hasEnabledOffers) && !hasEnabledOffers(candidate)) return;
-    if (hasEnabledOffers(candidate) && ['active', 'scheduled'].includes(candidate.status) && !supportedOfferFunction(handle, env)) throw new OfferIndexError('Verified gift/bundle Function capability is required for publication.');
+    // A null candidate rebuilds all confirmed publications after a failed operation.
+    if (candidate && !previous.some(hasEnabledOffers) && !hasEnabledOffers(candidate)) return;
+    if (candidate && hasEnabledOffers(candidate) && ['active', 'scheduled'].includes(candidate.status) && !supportedOfferFunction(handle, env)) throw new OfferIndexError('Verified gift/bundle Function capability is required for publication.');
     const storedSession = await new D1SessionStore(env.DB, env.TOKEN_ENCRYPTION_KEY).get(handle);
     const session = storedSession ? withShoplineTransport(storedSession, env) : null;
     if (!session?.installed) throw new OfferIndexError('Installed shop catalog is unavailable.');

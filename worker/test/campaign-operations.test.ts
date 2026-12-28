@@ -62,6 +62,58 @@ describe('merchant campaign operations', () => {
     expect((await repository.readOperation(second[0].id))?.state).toBe('running');
   });
 
+  it('blocks a queued deletion when a scheduled campaign reaches its start', async () => {
+    const campaigns = new D1CampaignRepository(database, () => 0);
+    const draft = {
+      id: 'expired-1', name: 'Expired', status: 'draft' as const, startsAt: '1970-01-01T00:00:01.000Z',
+      scope: { kind: 'products' as const, productIds: ['product-1'], excludedProductIds: [] },
+      tiers: [{ tierId: 'tier-1', displayOrder: 0, quantity: 1, discountType: 'none' as const }],
+      combinesWith: { orderDiscounts: false, productDiscounts: false, shippingDiscounts: false },
+    };
+    await campaigns.save('demo', draft, 0);
+    const publish = await campaigns.beginPublication('demo', draft.id, 1, 'publish');
+    await campaigns.finishPublication('demo', draft.id, 1, 'publish', 'expired-discount', publish.owner);
+    await new D1SessionStore(database, encryptionKey).upsert({
+      handle: 'demo', accessToken: 'access', refreshToken: 'refresh', scope: 'write_discounts', expiresAt: '2030-01-01T00:00:00.000Z', installed: true,
+    });
+    const repository = new D1CampaignOperationRepository(database, () => 1_000);
+    const batch = await repository.enqueueBatch({ handle: 'demo', type: 'delete', campaigns: [{ campaignId: draft.id, expectedRevision: 2 }] });
+    const fetcher = vi.fn();
+    vi.stubGlobal('fetch', fetcher);
+    await processCampaignOperations(testEnv, 1_000);
+    expect((await repository.readBatch('demo', batch.id))?.operations[0].state).toBe('requires_pause');
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it('rechecks SHOPLINE before deleting a discount reactivated after enqueue', async () => {
+    const campaigns = new D1CampaignRepository(database, () => 1_000);
+    const draft = {
+      id: 'expired-1', name: 'Expired', status: 'draft' as const, startsAt: '2026-11-01T00:00:00.000Z',
+      scope: { kind: 'products' as const, productIds: ['product-1'], excludedProductIds: [] },
+      tiers: [{ tierId: 'tier-1', displayOrder: 0, quantity: 1, discountType: 'none' as const }],
+      combinesWith: { orderDiscounts: false, productDiscounts: false, shippingDiscounts: false },
+    };
+    await campaigns.save('demo', draft, 0);
+    const publish = await campaigns.beginPublication('demo', draft.id, 1, 'publish');
+    await campaigns.finishPublication('demo', draft.id, 1, 'publish', 'expired-discount', publish.owner);
+    const pause = await campaigns.beginPublication('demo', draft.id, 2, 'pause');
+    await campaigns.finishPublication('demo', draft.id, 2, 'pause', 'expired-discount', pause.owner);
+    await new D1SessionStore(database, encryptionKey).upsert({
+      handle: 'demo', accessToken: 'access', refreshToken: 'refresh', scope: 'write_discounts', expiresAt: '2030-01-01T00:00:00.000Z', installed: true,
+    });
+    const repository = new D1CampaignOperationRepository(database, () => 1_000);
+    const batch = await repository.enqueueBatch({ handle: 'demo', type: 'delete', campaigns: [{ campaignId: draft.id, expectedRevision: 3 }] });
+    const methods: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      methods.push(init?.method ?? 'GET');
+      return Response.json({ discount_apps: [{ app_discount_id: 'expired-discount', status: 'active' }] });
+    }));
+    await processCampaignOperations(testEnv, 1_000);
+    expect((await repository.readBatch('demo', batch.id))?.operations[0].state).toBe('requires_pause');
+    expect(methods).toEqual(['GET']);
+    expect(await campaigns.hasLiveShopLock('demo')).toBe(false);
+  });
+
   it('retries a rate-limited platform deletion after SHOPLINE Retry-After', async () => {
     const campaigns = new D1CampaignRepository(database, () => 1_000);
     const draft = {
@@ -88,6 +140,19 @@ describe('merchant campaign operations', () => {
     await expect(processCampaignOperations(testEnv, 1_000)).resolves.toEqual({ processed: 1, failed: 1 });
     const operation = (await repository.readBatch('demo', batch.id))?.operations[0];
     expect(operation).toMatchObject({ state: 'retrying', nextAttemptAt: 18_000 });
+    const methods: string[] = [];
+    let deleted = false;
+    vi.stubGlobal('fetch', vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      methods.push(init?.method ?? 'GET');
+      if (init?.method === 'DELETE') {
+        deleted = true;
+        return Response.json({ success: true });
+      }
+      return Response.json({ discount_apps: deleted ? [] : [{ app_discount_id: 'expired-discount', status: 'expired' }] });
+    }));
+    await processCampaignOperations({ ...testEnv, now: () => 18_000 }, 18_000);
+    expect((await repository.readBatch('demo', batch.id))?.operations[0].state).toBe('succeeded');
+    expect(methods).toEqual(['GET', 'DELETE', 'GET']);
   });
 
   it('cleans an expired replacement ID without consulting the newly active campaign mapping', async () => {

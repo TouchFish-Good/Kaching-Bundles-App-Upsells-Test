@@ -57,6 +57,18 @@ describe('collection conflict refresh job', () => {
 
   afterEach(() => vi.unstubAllGlobals());
 
+  it('refreshes a scheduled collection at its start without a dashboard visit', async () => {
+    stubCollectionApi();
+    const start = testEnv.now!();
+    await testEnv.DB.prepare(`UPDATE quantity_breaks_campaigns SET campaign_json =
+      json_set(campaign_json, '$.status', 'scheduled', '$.startsAt', ?) WHERE shop_handle = 'job-shop'`)
+      .bind(new Date(start).toISOString()).run();
+    expect((await refreshCollectionConflicts(testEnv, new Date(start - 1))).scanned).toBe(0);
+    expect((await refreshCollectionConflicts(testEnv)).refreshed).toBe(1);
+    const updated = await new D1CampaignRepository(testEnv.DB).get('job-shop', collection.id);
+    expect(updated?.scope.resolvedProductIds).toEqual(['new-product']);
+  });
+
   it('refreshes active collection snapshots without creating another discount', async () => {
     const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
