@@ -746,7 +746,7 @@ export function CampaignEditor({ campaign, campaigns, onCancel, onSave, notify, 
     {coverageDetails && <SelectionDialog ariaLabel={ct('collectionPriorityNotice')} title={ct('collectionPriorityNotice')} closeLabel={t('cancel')} onClose={() => setCoverageDetails(null)} footer={<button type="button" data-dialog-autofocus onClick={() => setCoverageDetails(null)}>{t('cancel')}</button>}>{priorityTable(priorityNotices)}</SelectionDialog>}
     {campaign && confirmAction && <BridgeConfirmation title={actionTitle}
       content={confirmationText}
-      type={confirmAction === 'disable' ? 'warn' : 'confirm'} onCancel={() => setConfirmAction(undefined)} onConfirm={confirmStatus}
+      type="confirm" onCancel={() => setConfirmAction(undefined)} onConfirm={confirmStatus}
       fallback={<div className={styles.modalScrim}><div className={styles.modal} role="dialog" aria-modal="true" aria-label={actionTitle}>
         <h2>{actionTitle}</h2><p>{confirmationText}</p>
         <div><Button type="button" variant="secondary" onClick={() => setConfirmAction(undefined)}>{t('cancel')}</Button>
