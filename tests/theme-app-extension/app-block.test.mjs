@@ -218,3 +218,11 @@ test('pure multi add marks only app purchases with hidden badge identity',async(
  const property=sent.items[0].properties?.find(p=>p.name==='_quantity_breaks_badge');assert.ok(property);assert.equal(property.roleVisibility,'none');assert.deepEqual(JSON.parse(property.value),{version:1,campaignId:'offer-1',productId:'product-1'});
  assert.equal(theme.buildCartItems(['black-s'],variants)[0].properties,undefined);
 });
+
+test('rounds each main item discount before adding totals at each currency precision', () => {
+  for (const [currency, price] of [['JPY', 1005], ['USD', 10.05], ['KWD', 1.005]]) {
+    const result = theme.calculateSummary({ discountType: 'percentage', discountValue: 1000 },
+      ['a', 'a'], [{ id: 'a', price }], undefined, currency);
+    assert.equal(result.discounted, 1808, currency);
+  }
+});

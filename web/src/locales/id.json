@@ -125,6 +125,7 @@
   "feedbackComments": "Komentar",
   "feedbackCommentCount": "{{count}} komentar",
   "feedbackDiscussion": "Diskusi",
+  "feedbackReadOnly": "Saran ini hanya dapat dibaca. Saat ini Anda tidak dapat memberikan suara atau komentar.",
   "feedbackNoDiscussion": "Belum ada diskusi. Bagikan pendapat Anda.",
   "feedbackComment": "Komentar",
   "feedbackSubmitComment": "Kirim komentar",

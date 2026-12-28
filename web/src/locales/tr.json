@@ -125,6 +125,7 @@
   "feedbackComments": "Yorumlar",
   "feedbackCommentCount": "{{count}} yorum",
   "feedbackDiscussion": "Tartisma",
+  "feedbackReadOnly": "Bu öneri şu anda salt okunur. Oy veremez veya yorum yapamazsınız.",
   "feedbackNoDiscussion": "Henuz tartisma yok. Dusuncelerinizi paylasin.",
   "feedbackComment": "Yorum",
   "feedbackSubmitComment": "Yorum gonder",

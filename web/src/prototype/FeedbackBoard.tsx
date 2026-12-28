@@ -219,7 +219,7 @@ export function FeedbackBoard({ fetcher, notify, initialSuggestionDialogOpen = f
           <h3 className={styles.feedbackDetailLink}>{item.title}</h3>
           <p>{item.excerpt}</p>
         </div>
-        <footer className={styles.feedbackCardFooter}><span><MessageCircle size={14} aria-hidden="true" />{t('feedbackComments')} {item.commentCount}</span><button className={`${styles.feedbackVote} ${votePulseId === item.id ? styles.feedbackVotePulse : ''}`} type="button" aria-pressed={item.voted} disabled={votingIds.has(item.id)} onClick={(event) => { event.stopPropagation(); void toggleListVote(item.id); }}><ThumbsUp size={14} aria-hidden="true" />{item.voted ? `${t('feedbackVoted')} ${item.voteCount}` : `${t('feedbackVote')} ${item.voteCount}`}</button></footer>
+        <footer className={styles.feedbackCardFooter}><span><MessageCircle size={14} aria-hidden="true" />{t('feedbackComments')} {item.commentCount}</span><button className={`${styles.feedbackVote} ${votePulseId === item.id ? styles.feedbackVotePulse : ''}`} type="button" aria-pressed={item.voted} disabled={item.canInteract === false || votingIds.has(item.id)} onClick={(event) => { event.stopPropagation(); void toggleListVote(item.id); }}><ThumbsUp size={14} aria-hidden="true" />{item.voted ? `${t('feedbackVoted')} ${item.voteCount}` : `${t('feedbackVote')} ${item.voteCount}`}</button></footer>
         <time className={styles.feedbackCardTime} dateTime={item.createdAt}>{formatFeedbackTimestamp(item.createdAt)}</time>
       </article>)}{isLoadingMore && <FeedbackLoadMoreCards />}</div>}
       {loadState === 'ready' && !items.length && <div className={styles.feedbackEmpty}><strong>{t('feedbackEmptyTitle')}</strong><p>{t('feedbackEmptyBody')}</p></div>}

@@ -79,6 +79,7 @@ export type PublicFeedbackReply = {
 };
 
 export type PublicFeedbackSummary = {
+  canInteract: boolean;
   id: string;
   authorLabel: string;
   isMine: boolean;
@@ -174,6 +175,9 @@ function publicSummary(row: FeedbackRow, viewerStoreId: string): PublicFeedbackS
     id: row.id,
     authorLabel: row.is_anonymous === 1 ? '匿名用户' : (row.submitter_handle_snapshot || '商家'),
     isMine: row.submitter_store_id === viewerStoreId,
+    canInteract: row.status === 'pending'
+      ? row.submitter_store_id === viewerStoreId && row.visibility === 'hidden' && row.reviewed_at === null && !row.hidden_reason
+      : row.visibility === 'public',
     title: row.title,
     excerpt: excerpt(row.content),
     status: row.status,

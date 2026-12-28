@@ -1301,7 +1301,7 @@ test('preview cache expires prices and never shares them with a new authenticate
 
 test('preview refreshes unchanged selections at TTL and recalculates expired variants after a long 429',()=>harness(async({vite,render})=>{
  const {useOfferPreview}=await vite.ssrLoadModule('/src/prototype/offer-preview-client.ts');let state,offset=0;const requests=[],timers=[];
- const now=Date.now,timeout=globalThis.setTimeout;Date.now=()=>now()+offset;
+ const now=Date.now,timeout=globalThis.setTimeout;const started=now();Date.now=()=>started+offset;
  globalThis.setTimeout=(callback,delay,...args)=>delay>=1000?(timers.push({callback,delay}),{fake:true}):timeout(callback,delay,...args);
  function Probe(p){state=useOfferPreview(p.gifts,undefined,{locale:'en'},p.fetcher);return null;}
  const fetcher=async(_,opts)=>{const body=JSON.parse(opts.body);requests.push(body.selection);if(requests.length===3)return json({retryAfter:360},429,{'Retry-After':'360'});return json({version:2,...body,products});};

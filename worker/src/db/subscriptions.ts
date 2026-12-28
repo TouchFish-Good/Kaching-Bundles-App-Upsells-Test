@@ -207,26 +207,44 @@ export class D1SubscriptionRepository {
     return row ? decodeOrder(row) : null;
   }
 
+  private orderStatusStatement(outTradeNo: string, status: string, subscriptionId?: string | null,
+    event?: { appKey: string; handle: string }): D1PreparedStatement {
+    // Compare at write time so concurrent notifications cannot downgrade a paid order.
+    const rank = (column: 'status' | '?1') => `CASE lower(${column})
+      WHEN 'pending' THEN 0 WHEN 'created' THEN 1
+      WHEN 'paid' THEN 2 WHEN 'success' THEN 2 WHEN 'completed' THEN 2
+      WHEN 'failed' THEN 3 WHEN 'cancelled' THEN 3 WHEN 'expired' THEN 3 ELSE -1 END`;
+    return this.database.prepare(`UPDATE quantity_breaks_subscription_orders
+      SET status = CASE WHEN ${rank('?1')} BETWEEN 0 AND ${rank('status')} - 1 THEN status ELSE ?1 END,
+          subscription_id = COALESCE(?2, subscription_id), updated_at = ?3
+      WHERE out_trade_no = ?4 ${event ? 'AND app_key = ?5 AND shop_handle = ?6 AND changes() = 1' : ''}`)
+      .bind(status, subscriptionId ?? null, this.clock(), outTradeNo, ...(event ? [event.appKey, event.handle] : []));
+  }
+
   async updateOrderStatus(outTradeNo: string, status: string, subscriptionId?: string | null): Promise<SubscriptionOrder | null> {
-    const existing = await this.readOrder(outTradeNo);
-    if (!existing) return null;
-    const rank = (value: string) => ({
-      pending: 0,
-      created: 1,
-      paid: 2,
-      success: 2,
-      completed: 2,
-      failed: 3,
-      cancelled: 3,
-      expired: 3,
-    })[value.toLowerCase()] ?? -1;
-    const currentRank = rank(existing.status);
-    const nextRank = rank(status);
-    const nextStatus = currentRank >= 0 && nextRank >= 0 && nextRank < currentRank ? existing.status : status;
-    await this.database.prepare(`UPDATE quantity_breaks_subscription_orders
-      SET status = ?, subscription_id = COALESCE(?, subscription_id), updated_at = ? WHERE out_trade_no = ?`)
-      .bind(nextStatus, subscriptionId ?? null, this.clock(), outTradeNo).run();
+    await this.orderStatusStatement(outTradeNo, status, subscriptionId).run();
     return this.readOrder(outTradeNo);
+  }
+
+  async acceptSubscriptionEvent(input: {
+    webhookId: string; handle: string; topic: string; appKey: string; operationKey: string;
+    outTradeNo: string | null; status: string; subscriptionId: string | null;
+  }): Promise<boolean> {
+    const now = this.clock();
+    // D1 executes a batch in one transaction. changes() gates each action on
+    // the preceding insert so a duplicate cannot replay a payment or refill a purged queue.
+    const [event] = await this.database.batch([
+      this.database.prepare(`INSERT INTO webhook_events (webhook_id, shop_handle, topic, received_at)
+        VALUES (?, ?, ?, ?) ON CONFLICT(webhook_id) DO NOTHING`)
+        .bind(input.webhookId, input.handle, input.topic, new Date(now).toISOString()),
+      this.database.prepare(`INSERT INTO quantity_breaks_subscription_operations
+        (operation_key, app_key, shop_handle, entitlement_version, kind, state, attempts, next_attempt_at, last_error, campaign_id, created_at, updated_at)
+        SELECT ?, ?, ?, 0, 'reconcile', 'pending', 0, ?, NULL, NULL, ?, ? WHERE changes() = 1
+        ON CONFLICT(operation_key) DO NOTHING`)
+        .bind(input.operationKey, input.appKey, input.handle, now, now, now),
+      ...(input.outTradeNo ? [this.orderStatusStatement(input.outTradeNo, input.status, input.subscriptionId, input)] : []),
+    ]);
+    return event.meta.changes === 1;
   }
 
   async cancelInvalidationOperations(appKey: string, handle: string, reason = 'Superseded by active entitlement.'): Promise<void> {

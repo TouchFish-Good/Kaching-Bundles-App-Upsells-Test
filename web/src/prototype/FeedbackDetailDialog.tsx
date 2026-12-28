@@ -26,7 +26,8 @@ export function FeedbackDetailDialog({ detail, onClose, onVote, onCommentSubmit,
   const [votePulse, setVotePulse] = useState(false);
   const [comment, setComment] = useState('');
   const [isAnonymous, setIsAnonymous] = useState(false);
-  const canSubmitComment = comment.trim().length > 0 && !isSubmitting;
+  const canInteract = detail.canInteract ?? (detail.status !== 'pending' || detail.canWithdraw);
+  const canSubmitComment = canInteract && comment.trim().length > 0 && !isSubmitting;
   const discussion = [
     ...detail.comments.map((item) => ({ ...item, kind: 'comment' as const })),
     ...detail.replies.map((item) => ({ ...item, kind: 'official' as const })),
@@ -76,16 +77,16 @@ export function FeedbackDetailDialog({ detail, onClose, onVote, onCommentSubmit,
       <div className={styles.feedbackDialogScroll}>
         <p className={styles.feedbackFullContent}>{detail.content}</p>
         <div className={styles.feedbackDetailAuthor}><strong>{detail.authorLabel}</strong><time dateTime={detail.createdAt}>{formatFeedbackDate(detail.createdAt)}</time></div>
-        <div className={styles.feedbackDetailActions}><button type="button" className={`${styles.feedbackVote} ${votePulse ? styles.feedbackVotePulse : ''}`} aria-pressed={detail.voted} disabled={isVoting} onClick={() => void vote()}><ThumbsUp size={15} aria-hidden="true" />{detail.voted ? `${t('feedbackVoted')} ${detail.voteCount}` : `${t('feedbackVote')} ${detail.voteCount}`}</button></div>
+        <div className={styles.feedbackDetailActions}><button type="button" className={`${styles.feedbackVote} ${votePulse ? styles.feedbackVotePulse : ''}`} aria-pressed={detail.voted} disabled={!canInteract || isVoting} onClick={() => void vote()}><ThumbsUp size={15} aria-hidden="true" />{detail.voted ? `${t('feedbackVoted')} ${detail.voteCount}` : `${t('feedbackVote')} ${detail.voteCount}`}</button></div>
         <div className={styles.feedbackCommentDivider} aria-label={t('feedbackCommentCount', { count: detail.commentCount })}><span />{t('feedbackCommentCount', { count: detail.commentCount })}<span /></div>
         <section className={styles.feedbackDiscussion} aria-label={t('feedbackDiscussion')}>
           {discussion.map((item) => item.kind === 'official' ? <article className={styles.feedbackOfficialReply} key={item.id}><p>{item.content}</p><footer className={styles.feedbackDiscussionMeta}><strong><img className={styles.feedbackOfficialAvatar} src="https://img.myshopline.com/image/devcenter/8888/91404ae5d921457299c4416c4706b292.png" alt="" aria-hidden="true" />{t('campaignTitle')}</strong><time dateTime={item.createdAt}>{formatFeedbackDate(item.createdAt)}</time></footer></article> : <article key={item.id}><p>{item.content}</p><footer className={styles.feedbackDiscussionMeta}><strong>{item.authorLabel}</strong><time dateTime={item.createdAt}>{formatFeedbackDate(item.createdAt)}</time></footer></article>)}
-          {!discussion.length && <p className={styles.feedbackMuted}>{t('feedbackNoDiscussion')}</p>}
+          {!canInteract ? <p className={styles.feedbackMuted}>{t('feedbackReadOnly')}</p> : !discussion.length && <p className={styles.feedbackMuted}>{t('feedbackNoDiscussion')}</p>}
         </section>
         <form onSubmit={(event) => void submit(event)} className={styles.feedbackComposer}>
-          <label htmlFor="feedback-comment">{t('feedbackComment')}</label><textarea id="feedback-comment" name="content" value={comment} maxLength={400} rows={4} disabled={isSubmitting} onChange={(event) => setComment(event.currentTarget.value)} /><small className={styles.feedbackFieldCounter}>{Array.from(comment).length}/400</small>
+          <label htmlFor="feedback-comment">{t('feedbackComment')}</label><textarea id="feedback-comment" name="content" value={comment} maxLength={400} rows={4} disabled={!canInteract || isSubmitting} onChange={(event) => setComment(event.currentTarget.value)} /><small className={styles.feedbackFieldCounter}>{Array.from(comment).length}/400</small>
           {error && <p className={styles.feedbackFormError} role="alert">{error}</p>}
-          <footer><label className={styles.feedbackCheckbox}><input name="isAnonymous" checked={isAnonymous} type="checkbox" disabled={isSubmitting} onChange={(event) => setIsAnonymous(event.currentTarget.checked)} /> {t('feedbackAnonymous')}</label>{detail.canWithdraw && <Button type="button" variant="quiet" className={styles.feedbackWithdrawButton} disabled={isWithdrawing || isSubmitting} onClick={() => setConfirmWithdrawal(true)}><Trash2 size={15} aria-hidden="true" />{t('feedbackWithdrawSuggestion')}</Button>}<Button type="submit" disabled={!canSubmitComment}>{isSubmitting ? t('feedbackSubmitting') : t('feedbackSubmitComment')}</Button></footer>
+          <footer><label className={styles.feedbackCheckbox}><input name="isAnonymous" checked={isAnonymous} type="checkbox" disabled={!canInteract || isSubmitting} onChange={(event) => setIsAnonymous(event.currentTarget.checked)} /> {t('feedbackAnonymous')}</label>{detail.canWithdraw && <Button type="button" variant="quiet" className={styles.feedbackWithdrawButton} disabled={isWithdrawing || isSubmitting} onClick={() => setConfirmWithdrawal(true)}><Trash2 size={15} aria-hidden="true" />{t('feedbackWithdrawSuggestion')}</Button>}<Button type="submit" disabled={!canSubmitComment}>{isSubmitting ? t('feedbackSubmitting') : t('feedbackSubmitComment')}</Button></footer>
         </form>
       </div>
     </section>

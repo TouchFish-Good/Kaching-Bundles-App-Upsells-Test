@@ -5,26 +5,31 @@ import { deleteDeveloperAdminAudit } from '../internal/admin-cleanup-client';
 // A delayed redaction may outlive the original installation. Validate both
 // directions before external cleanup, and again in the D1 transaction.
 const conflictingIdentity = `EXISTS (
-  SELECT 1 FROM admin_stores WHERE (handle = ? AND store_id <> ?) OR (store_id = ? AND handle <> ?)
+  SELECT 1 FROM admin_stores WHERE (handle = ? AND store_id <> ?) OR (store_id = ? AND (handle <> ? OR installed_at >= ?
+    OR (status = 'installed' AND EXISTS (
+      SELECT 1 FROM admin_installations old
+      WHERE old.store_id = admin_stores.store_id AND old.uninstalled_at IS NOT NULL
+    ))))
   UNION ALL
-  SELECT 1 FROM shopline_sessions WHERE (handle = ? AND store_id <> ?) OR (store_id = ? AND handle <> ?)
+  SELECT 1 FROM shopline_sessions WHERE (handle = ? AND (store_id IS NOT ? OR created_at >= ?)) OR (store_id = ? AND handle <> ?)
 )`;
 
-function identityValues(handle: string, storeId: string) {
-  return [handle, storeId, storeId, handle, handle, storeId, storeId, handle];
+function identityValues(handle: string, storeId: string, receivedAt: number) {
+  const cutoff = new Date(receivedAt).toISOString();
+  return [handle, storeId, storeId, handle, cutoff, handle, storeId, cutoff, storeId, handle];
 }
 
-function merchantScopedDeleteStatements(database: D1Database, storeId: string, handle: string, webhookId: string, appKey: string): D1PreparedStatement[] {
+function merchantScopedDeleteStatements(database: D1Database, storeId: string, handle: string, webhookId: string, appKey: string, attempt: number, receivedAt: number, now: number): D1PreparedStatement[] {
   // If the identity changed while waiting on the admin service, the whole
   // batch must be a no-op, including comments, votes and audit records.
   const guardedDelete = (table: string, condition: string, ...values: string[]) =>
     database.prepare(`DELETE FROM ${table} WHERE (${condition}) AND EXISTS (
-      SELECT 1 FROM gdpr_deletion_tasks WHERE webhook_id = ? AND state = 'running' AND shop_domain IS NULL
-    )`).bind(...values, webhookId);
+      SELECT 1 FROM gdpr_deletion_tasks WHERE webhook_id = ? AND state = 'running' AND attempts = ? AND shop_domain IS NULL
+    )`).bind(...values, webhookId, attempt);
   return [
     database.prepare(`UPDATE gdpr_deletion_tasks SET shop_domain = NULL
-      WHERE webhook_id = ? AND store_id = ? AND state = 'running' AND NOT ${conflictingIdentity}`)
-      .bind(webhookId, storeId, ...identityValues(handle, storeId)),
+      WHERE webhook_id = ? AND store_id = ? AND attempts = ? AND state = 'running' AND shop_domain IS NOT NULL AND NOT ${conflictingIdentity}`)
+      .bind(webhookId, storeId, attempt, ...identityValues(handle, storeId, receivedAt)),
     guardedDelete('feedback_comment_attachments', `comment_id IN (
       SELECT id FROM feedback_comments WHERE author_store_id = ? OR request_id IN (
         SELECT id FROM feedback_requests WHERE submitter_store_id = ?
@@ -69,6 +74,9 @@ function merchantScopedDeleteStatements(database: D1Database, storeId: string, h
     guardedDelete('admin_installations', 'store_id = ?', storeId),
     guardedDelete('shopline_sessions', 'handle = ?', handle),
     guardedDelete('admin_stores', 'store_id = ?', storeId),
+    database.prepare(`UPDATE gdpr_deletion_tasks SET state = 'completed', completed_at = ?, next_attempt_at = ?
+      WHERE webhook_id = ? AND state = 'running' AND attempts = ? AND shop_domain IS NULL`)
+      .bind(now, now, webhookId, attempt),
   ];
 }
 
@@ -78,22 +86,27 @@ export async function processGdprDeletionTasks(env: Env, now = env.now?.() ?? Da
   let failed = 0;
   for (const task of claimed) {
     try {
-      if (task.kind === 'merchant_redact') {
-        const row = await env.DB.prepare('SELECT handle FROM admin_stores WHERE store_id = ?').bind(task.storeId).first<{ handle: string }>();
-        const handle = row?.handle ?? task.shopDomain?.replace(/\.myshopline\.com$/i, '') ?? '';
-        if (handle) {
-          const conflict = await env.DB.prepare(`SELECT 1 WHERE ${conflictingIdentity}`)
-            .bind(...identityValues(handle, task.storeId)).first();
-          if (conflict) throw new Error('GDPR_IDENTITY_CONFLICT');
-          await deleteDeveloperAdminAudit(env, { storeId: task.storeId, shopHandle: handle });
-          const [claim] = await env.DB.batch(merchantScopedDeleteStatements(env.DB, task.storeId, handle, task.webhookId, env.SHOPLINE_APP_KEY));
-          if (!claim.meta.changes) throw new Error('GDPR_IDENTITY_CONFLICT');
-        }
+      if (task.deadlineAt - now <= 24 * 60 * 60_000) {
+        console.warn(JSON.stringify({ event: 'gdpr_cleanup_deadline', kind: task.kind, attempts: task.attempts }));
       }
-      await tasks.complete(task.webhookId, now);
+      if (task.kind === 'merchant_redact') {
+        // Use the verified event identity. Never substitute the shop's current handle.
+        const handle = task.handleSnapshot ?? task.shopDomain?.replace(/\.myshopline\.com$/i, '');
+        if (!handle) throw new Error('GDPR_IDENTITY_CONFLICT');
+        const valid = await env.DB.prepare(`SELECT 1 FROM gdpr_deletion_tasks
+          WHERE webhook_id = ? AND attempts = ? AND state = 'running' AND shop_domain IS NOT NULL AND NOT ${conflictingIdentity}`)
+          .bind(task.webhookId, task.attempts, ...identityValues(handle, task.storeId, task.receivedAt)).first();
+        if (!valid) throw new Error('GDPR_IDENTITY_CONFLICT');
+        await deleteDeveloperAdminAudit(env, { storeId: task.storeId, shopHandle: handle });
+        const [claim] = await env.DB.batch(merchantScopedDeleteStatements(env.DB, task.storeId, handle,
+          task.webhookId, env.SHOPLINE_APP_KEY, task.attempts, task.receivedAt, now));
+        if (!claim.meta.changes) throw new Error('GDPR_IDENTITY_CONFLICT');
+      } else {
+        await tasks.complete(task.webhookId, now, task.attempts);
+      }
     } catch (error) {
       failed += 1;
-      await tasks.retry(task.webhookId, error instanceof Error && ['ADMIN_AUDIT_CLEANUP_FAILED', 'GDPR_IDENTITY_CONFLICT'].includes(error.message) ? error.message : 'GDPR_DELETE_FAILED', now + 5_000);
+      await tasks.retry(task.webhookId, error instanceof Error && ['ADMIN_AUDIT_CLEANUP_FAILED', 'GDPR_IDENTITY_CONFLICT'].includes(error.message) ? error.message : 'GDPR_DELETE_FAILED', now + Math.min(3600000, 5000 * 2 ** Math.min(task.attempts - 1, 10)), task.attempts);
     }
   }
   await tasks.purgeExpired(now);

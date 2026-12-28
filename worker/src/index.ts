@@ -87,26 +87,16 @@ app.post('/api/webhooks', async (c) => {
       if (appKey !== c.env.SHOPLINE_APP_KEY) throw new Error('Invalid subscription webhook app key');
       const installed = await c.env.DB.prepare('SELECT handle FROM shopline_sessions WHERE handle = ? AND installed = 1').bind(webhook.handle).first<{ handle: string }>();
       if (!installed) throw new Error('Subscription webhook shop is not installed');
-      const event = await c.env.DB.prepare(`INSERT INTO webhook_events (webhook_id, shop_handle, topic, received_at)
-        VALUES (?, ?, ?, ?) ON CONFLICT(webhook_id) DO NOTHING`)
-        .bind(webhook.webhookId, webhook.handle, webhook.topic, new Date().toISOString()).run();
-      if ((event.meta.changes ?? 0) !== 1) return c.json({ ok: true, duplicate: true });
       const body = webhook.body as Record<string, unknown>;
       const outTradeNo = typeof body.out_trade_no === 'string' ? body.out_trade_no : typeof body.outTradeNo === 'string' ? body.outTradeNo : typeof body.order_no === 'string' ? body.order_no : null;
       const subscriptionId = typeof body.sub_id === 'string' ? body.sub_id : typeof body.subscription_id === 'string' ? body.subscription_id : null;
-      if (outTradeNo) {
-        const status = typeof body.status === 'string' ? body.status : webhook.topic.endsWith('/paid') ? 'paid' : webhook.topic.endsWith('/expiration') ? 'expired' : 'pending';
-        const repository = new D1SubscriptionRepository(c.env.DB);
-        const order = await repository.readOrder(outTradeNo);
-        if (order && order.appKey === c.env.SHOPLINE_APP_KEY && order.handle === webhook.handle) await repository.updateOrderStatus(outTradeNo, status, subscriptionId);
-      }
+      const status = typeof body.status === 'string' ? body.status : webhook.topic.endsWith('/paid') ? 'paid' : webhook.topic.endsWith('/expiration') ? 'expired' : 'pending';
       const operationKey = `subscription-reconcile:${c.env.SHOPLINE_APP_KEY}:${webhook.handle}:${webhook.webhookId}`;
-      await new D1SubscriptionRepository(c.env.DB).enqueueReconcileOnce({
-        operationKey,
-        appKey: c.env.SHOPLINE_APP_KEY,
-        handle: webhook.handle,
-        nextAttemptAt: Date.now(),
+      const accepted = await new D1SubscriptionRepository(c.env.DB).acceptSubscriptionEvent({
+        webhookId: webhook.webhookId, handle: webhook.handle, topic: webhook.topic, appKey,
+        operationKey, outTradeNo, status, subscriptionId,
       });
+      if (!accepted) return c.json({ ok: true, duplicate: true });
       c.executionCtx.waitUntil((async () => {
         await processSubscriptionOperations(c.env, undefined, {
           operationKey,

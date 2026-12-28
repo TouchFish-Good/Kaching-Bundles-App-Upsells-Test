@@ -125,6 +125,7 @@
   "feedbackComments": "Bình luận",
   "feedbackCommentCount": "{{count}} bình luận",
   "feedbackDiscussion": "Thảo luận",
+  "feedbackReadOnly": "Bạn hiện chỉ có thể xem đề xuất này, không thể bình chọn hoặc bình luận.",
   "feedbackNoDiscussion": "Chưa có thảo luận. Hãy chia sẻ suy nghĩ của bạn.",
   "feedbackComment": "Bình luận",
   "feedbackSubmitComment": "Gửi bình luận",

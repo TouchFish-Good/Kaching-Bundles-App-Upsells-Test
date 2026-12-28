@@ -58,6 +58,8 @@ describe('merchant campaign operations', () => {
     expect(first[0]).toMatchObject({ state: 'running', attempts: 1 });
     const second = await repository.claimDue(1_000 + OPERATION_LEASE_MS + 1, 1);
     expect(second[0]).toMatchObject({ state: 'running', attempts: 2 });
+    await repository.finish(first[0]);
+    expect((await repository.readOperation(second[0].id))?.state).toBe('running');
   });
 
   it('retries a rate-limited platform deletion after SHOPLINE Retry-After', async () => {
@@ -175,4 +177,45 @@ describe('merchant campaign operations', () => {
     expect(fetcher.mock.calls.some(([input]) => String(input).includes('/sales/discount_app'))).toBe(false);
     await expect(campaigns.getPublication('demo', campaign.id)).resolves.toMatchObject({ state: 'paused', discountId: 'old-discount' });
   });
+});
+
+it.each(['active', 'uninstalled', 'reinstalled'])('drains only the original installation queue (%s)', async state => {
+  await applyMigrations(database);
+  let time = 1000;
+  const store = new D1SessionStore(database, encryptionKey, () => new Date(time));
+  const session = { handle: 'batch', storeId: '123', installed: true, scope: 'write_discounts',
+    accessToken: 'fake', refreshToken: 'fake', expiresAt: '2030-01-01T00:00:00Z' };
+  await store.upsert(session);
+  const queue = new D1CampaignOperationRepository(database, () => time);
+  const repo = new D1CampaignRepository(database, () => time);
+  const campaigns = ['a', 'b', 'c'].map(campaignId => ({ campaignId, expectedRevision: 1 }));
+  for (const { campaignId: id } of campaigns) {
+    await repo.save('batch', { id, name: id, status: 'draft', startsAt: '2026-01-01T00:00:00Z',
+      scope: { kind: 'products', productIds: [id], excludedProductIds: [] },
+      tiers: [{ tierId: 't', displayOrder: 0, quantity: 1, discountType: 'none' }],
+      combinesWith: { orderDiscounts: false, productDiscounts: false, shippingDiscounts: false } }, 0);
+  }
+  await queue.enqueueBatch({ handle: 'batch', type: 'delete', campaigns });
+  time += 1000;
+  if (state !== 'active') await store.markUninstalled('batch');
+  if (state === 'reinstalled') await store.upsert(session);
+  await processCampaignOperations({ ...testEnv, now: () => time }, time);
+  expect(await repo.list('batch')).toHaveLength(state === 'active' ? 0 : 3);
+});
+
+it('keeps a second shop ahead of the first shop’s remaining backlog', async () => {
+  await applyMigrations(database);
+  let time = 1000;
+  const queue = new D1CampaignOperationRepository(database, () => time);
+  for (const [handle, count] of [['first', 35], ['second', 1]] as const) {
+    await queue.enqueueBatch({ handle, type: 'delete', campaigns: Array.from({ length: count }, (_, i) => ({
+      campaignId: handle + i, expectedRevision: 1,
+    })) });
+    time += 100;
+  }
+  const [first] = await queue.claimDue(time, 1);
+  expect(first.handle).toBe('first');
+  await queue.finish(first);
+  const [next] = await queue.claimDue(time, 1, [first.handle]);
+  expect(next.handle).not.toBe(first.handle);
 });

@@ -47,8 +47,8 @@ export function calculateTierPricing(variantPrices: number[], tier: Tier): TierP
     if (mode === "none") return sum + price;
     if (mode === "fixed_amount") return sum + Math.max(0, price - tier.discountValue!);
     if (mode === "fixed_price") return sum + Math.min(price, tier.discountValue!);
-    const numerator = BigInt(price) * BigInt(100 - (tier.discountValue ?? tier.discountPercent)) + 50n;
-    return sum + Number(numerator / 100n);
+    const numerator = BigInt(price) * BigInt(tier.discountValue ?? tier.discountPercent) + 50n;
+    return sum + (price - Number(numerator / 100n));
   }, 0);
   return { original, discounted, savings: original - discounted };
 }

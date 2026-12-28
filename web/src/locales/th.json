@@ -125,6 +125,7 @@
   "feedbackComments": "ความคิดเห็น",
   "feedbackCommentCount": "{{count}} ความคิดเห็น",
   "feedbackDiscussion": "การสนทนา",
+  "feedbackReadOnly": "ขณะนี้ดูข้อเสนอแนะนี้ได้อย่างเดียว ไม่สามารถโหวตหรือแสดงความคิดเห็นได้",
   "feedbackNoDiscussion": "ยังไม่มีการสนทนา แชร์ความคิดเห็นของคุณได้เลย",
   "feedbackComment": "ความคิดเห็น",
   "feedbackSubmitComment": "ส่งความคิดเห็น",

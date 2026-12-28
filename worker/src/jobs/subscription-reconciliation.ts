@@ -7,7 +7,7 @@ import { processSubscriptionOperations } from './subscription-operations';
 
 export async function reconcileSubscriptionsDaily(env: Env, now = env.now?.() ?? Date.now()): Promise<{ shops: number; failed: number }> {
   const repository = new D1SubscriptionRepository(env.DB);
-  const entitlements = await repository.listEntitlementsByStates(env.SHOPLINE_APP_KEY, ['active', 'grace', 'review_pending']);
+  const entitlements = await repository.listEntitlementsByStates(env.SHOPLINE_APP_KEY, ['trial', 'active', 'grace', 'review_pending']);
   const pendingShops = await repository.pendingOperationShops(env.SHOPLINE_APP_KEY);
   const handles = [...new Set([...entitlements.map((item) => item.handle), ...pendingShops])];
   let failed = 0;

@@ -125,6 +125,7 @@
   "feedbackComments": "评论",
   "feedbackCommentCount": "{{count}} 条评论",
   "feedbackDiscussion": "讨论",
+  "feedbackReadOnly": "此建议目前仅供查看，无法投票或评论。",
   "feedbackNoDiscussion": "还没有讨论，欢迎留下你的想法。",
   "feedbackComment": "评论",
   "feedbackSubmitComment": "提交评论",

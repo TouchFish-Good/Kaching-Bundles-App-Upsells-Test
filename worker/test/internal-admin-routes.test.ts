@@ -117,7 +117,7 @@ describe('developer-platform feedback reads', () => {
     const tasks = new D1GdprDeletionTasks(testEnv.DB, testEnv.now);
     await tasks.createVerified({ webhookId: 'completed-merchant-task', kind: 'merchant_redact', storeId: '42', shopDomain: 'alpha.myshopline.com', receivedAt: testEnv.now!() });
     await tasks.claimDue(testEnv.now!());
-    await tasks.complete('completed-merchant-task', testEnv.now!());
+    await tasks.complete('completed-merchant-task', testEnv.now!(), 1);
 
     const response = await worker.fetch(await signedRequest('/internal/admin-read/v1/gdpr-tasks?kind=merchant_redact&limit=25&offset=0'), testEnv, createExecutionContext());
 
@@ -132,7 +132,7 @@ describe('developer-platform feedback reads', () => {
     await tasks.createVerified({ webhookId: 'done-task', kind: 'merchant_redact', storeId: '42', shopDomain: 'alpha.myshopline.com', receivedAt: testEnv.now!() });
     await tasks.createVerified({ webhookId: 'failed-task', kind: 'merchant_redact', storeId: '42', shopDomain: 'alpha.myshopline.com', receivedAt: testEnv.now!() });
     await tasks.claimDue(testEnv.now!());
-    await tasks.complete('done-task', testEnv.now!());
+    await tasks.complete('done-task', testEnv.now!(), 1);
     await testEnv.DB.prepare("UPDATE gdpr_deletion_tasks SET state = 'failed' WHERE webhook_id = 'failed-task'").run();
 
     const done = await worker.fetch(await signedRequest('/internal/admin/v1/gdpr-tasks/done-task/retry', 'POST'), testEnv, createExecutionContext());

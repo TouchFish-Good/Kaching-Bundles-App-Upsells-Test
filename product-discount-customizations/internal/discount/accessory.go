@@ -344,23 +344,13 @@ func ownsProduct(nodes []ruleNode, owner int, l *module.CartLineInput) bool {
 	if id == "" {
 		return false
 	}
-	priority := -1
-	count := 0
-	index := -1
-	for i, e := range nodes {
-		if !appliesToProduct(e.rule.Scope, id, l.Merchandise.ProductVariant.Product.InCollections) {
-			continue
-		}
-		p := scopePriority(e.rule.Scope)
-		if p > priority {
-			priority = p
-			count = 1
-			index = i
-		} else if p == priority {
-			count++
+	var match productRuleMatch
+	for _, e := range nodes {
+		if appliesToProduct(e.rule.Scope, id, l.Merchandise.ProductVariant.Product.InCollections) {
+			match = match.include(e.rule)
 		}
 	}
-	return count == 1 && index == owner
+	return match.owns(nodes[owner].rule)
 }
 
 type offerAllocation struct {

@@ -62,7 +62,7 @@ func TestSpecifiedProductRuleOverridesCollectionRule(t *testing.T) {
 	}
 }
 
-func TestOverlappingCollectionRulesAreReturnedForPlatformPriority(t *testing.T) {
+func TestNewestCollectionWinsRegardlessOfInputOrder(t *testing.T) {
 	first := strings.Replace(testRule(`[{"tierId":"two","quantity":2,"discountType":"percentage","discountValue":1000}]`),
 		`"kind":"products","productIds":["p1"],"excludedProductIds":[]`,
 		`"kind":"collections","collectionIds":["c1"],"excludedProductIds":[]`, 1)
@@ -74,8 +74,19 @@ func TestOverlappingCollectionRulesAreReturnedForPlatformPriority(t *testing.T) 
 		{CollectionId: pointer("c1"), IsMember: pointer(true)},
 		{CollectionId: pointer("c2"), IsMember: pointer(true)},
 	}
-	if result := EvaluateDiscounts(testRequestWithRules([]string{first, second}, line)); len(result.Discounts) != 2 {
-		t.Fatalf("collection rules must reach SHOPLINE priority resolution, got %+v", result)
+	first = strings.Replace(first, `"campaignId":"offer-1"`, `"campaignId":"z-old","createdAtMs":1000`, 1)
+	second = strings.Replace(second, `"campaignId":"offer-1"`, `"campaignId":"a-new","createdAtMs":2000`, 1)
+	for _, tc := range []struct {
+		rules []string
+		want  string
+	}{
+		{[]string{first, second}, "rule-2"},
+		{[]string{second, first}, "rule-1"},
+	} {
+		result := EvaluateDiscounts(testRequestWithRules(tc.rules, line))
+		if len(result.Discounts) != 1 || *result.Discounts[0].PriceRuleId != tc.want {
+			t.Fatalf("newer collection should win: %+v", result)
+		}
 	}
 }
 
@@ -498,11 +509,12 @@ func TestCollectionPriorityKeepsUniqueLineOnlyInItsOwnRule(t *testing.T) {
 	unique := testLine("unique", "p2", "10.00", "9.00", 1)
 	unique.Merchandise.ProductVariant.Product.InCollections = []*module.CollectionMembership{{CollectionId: pointer("c1"), IsMember: pointer(true)}, {CollectionId: pointer("c2"), IsMember: pointer(false)}}
 	second := strings.Replace(rule, `"collectionIds":["c1"]`, `"collectionIds":["c2"]`, 1)
+	second = strings.Replace(second, "offer-1", "offer-2", 1)
 	result := EvaluateDiscounts(testRequestWithRules([]string{rule, second}, shared, unique))
 	if len(result.Discounts) != 2 {
 		t.Fatalf("expected both collection candidates, got %d", len(result.Discounts))
 	}
-	want := map[string]map[string]bool{"rule-1": {"shared": true, "unique": true}, "rule-2": {"shared": true}}
+	want := map[string]map[string]bool{"rule-1": {"unique": true}, "rule-2": {"shared": true}}
 	for _, candidate := range result.Discounts {
 		lines := want[*candidate.PriceRuleId]
 		for _, target := range candidate.Targets {

@@ -181,3 +181,26 @@ describe('SHOPLINE webhooks', () => {
     }
   });
 });
+
+it('allows a subscription delivery to retry after the queue write fails', async () => {
+  await applyMigrations(testEnv.DB);
+  await new D1SessionStore(testEnv.DB, testEnv.TOKEN_ENCRYPTION_KEY).upsert({
+    handle: 'recover', accessToken: 'fake', refreshToken: 'fake', scope: 'read_products', installed: true, expiresAt: '2030-01-01T00:00:00Z',
+  });
+  const orders = new D1SubscriptionRepository(testEnv.DB);
+  await orders.createOrderOnce({ outTradeNo:'recover-order', appKey:testEnv.SHOPLINE_APP_KEY, handle:'recover', spuKey:'ultra', skuId:'ultra-30', status:'pending' });
+  const body = JSON.stringify({ handle: 'recover', out_trade_no: 'recover-order', topic: 'appsubscription/paid', webhook_id: 'recover-event', appkey: testEnv.SHOPLINE_APP_KEY });
+  const send = async () => worker.fetch(new Request('https://example.test/api/webhooks', {
+    method: 'POST', body, headers: { 'X-Shopline-Hmac-Sha256': await hmacHex(testEnv.SHOPLINE_APP_SECRET, body) },
+  }), testEnv, createExecutionContext());
+  await testEnv.DB.prepare("CREATE TRIGGER fail_queue BEFORE INSERT ON quantity_breaks_subscription_operations BEGIN SELECT RAISE(ABORT, 'temporary'); END").run();
+  expect((await send()).ok).toBe(false);
+  await testEnv.DB.prepare('DROP TRIGGER fail_queue').run();
+  expect((await orders.readOrder('recover-order'))?.status).toBe('pending');
+  const stub = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 503 }));
+  try {
+    expect((await send()).ok).toBe(true);
+    expect((await orders.readOrder('recover-order'))?.status).toBe('paid');
+    expect(await testEnv.DB.prepare("SELECT kind FROM quantity_breaks_subscription_operations WHERE shop_handle='recover'").first()).toMatchObject({ kind: 'reconcile' });
+  } finally { stub.mockRestore(); }
+});

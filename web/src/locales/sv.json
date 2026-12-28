@@ -125,6 +125,7 @@
   "feedbackComments": "Kommentarer",
   "feedbackCommentCount": "{{count}} kommentarer",
   "feedbackDiscussion": "Diskussion",
+  "feedbackReadOnly": "Just nu kan du bara läsa det här förslaget. Det går inte att rösta eller kommentera.",
   "feedbackNoDiscussion": "Ingen diskussion an. Dela dina tankar.",
   "feedbackComment": "Kommentar",
   "feedbackSubmitComment": "Skicka kommentar",

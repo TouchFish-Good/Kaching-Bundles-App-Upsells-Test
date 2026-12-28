@@ -194,6 +194,8 @@ export type CampaignTier = {
   tag?: string;
 };
 export type CampaignDraft = {
+  /** Server assigned. Legacy records without a creation timestamp sort before dated campaigns. */
+  createdAtMs?: number;
   id: string;
   name: string;
   discountName?: string;

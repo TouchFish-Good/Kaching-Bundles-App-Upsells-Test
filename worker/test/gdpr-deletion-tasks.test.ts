@@ -56,7 +56,7 @@ describe('GDPR deletion task repository', () => {
 
     expect((await tasks.claimDue(now)).map((task) => task.webhookId)).toEqual([merchantTask.webhookId]);
     expect(await tasks.claimDue(now)).toEqual([]);
-    await tasks.retry(merchantTask.webhookId, 'ADMIN_AUDIT_CLEANUP_FAILED', now + 5_000);
+    await tasks.retry(merchantTask.webhookId, 'ADMIN_AUDIT_CLEANUP_FAILED', now + 5_000, 1);
 
     await expect(tasks.list({ kind: 'merchant_redact', limit: 25, offset: 0 })).resolves.toMatchObject({
       total: 1,
@@ -68,7 +68,7 @@ describe('GDPR deletion task repository', () => {
     const tasks = new D1GdprDeletionTasks(database, () => now);
     await tasks.createVerified(merchantTask);
     await tasks.claimDue(now);
-    await tasks.complete(merchantTask.webhookId, now);
+    await tasks.complete(merchantTask.webhookId, now, 1);
 
     await expect(tasks.get(merchantTask.webhookId)).resolves.toMatchObject({ state: 'completed', shopDomain: null, handleSnapshot: 'beta' });
     await tasks.purgeExpired(now + 30 * 24 * 60 * 60 * 1000 + 1);
@@ -79,7 +79,7 @@ describe('GDPR deletion task repository', () => {
     const tasks = new D1GdprDeletionTasks(database, () => now);
     await tasks.createVerified({ ...merchantTask, storeId: '42', webhookId: 'gdpr-merchant-delete', shopDomain: 'alpha.myshopline.com' });
     await database.batch([
-      database.prepare("INSERT INTO admin_stores(store_id, handle, scope, status, installed_at, updated_at) VALUES ('42', 'alpha', '', 'installed', 'x', 'x')"),
+      database.prepare("INSERT INTO admin_stores(store_id, handle, scope, status, installed_at, updated_at) VALUES ('42', 'alpha', '', 'uninstalled', '2026-10-01T00:00:00Z', '2026-10-02T00:00:00Z')"),
       database.prepare("INSERT INTO admin_stores(store_id, handle, scope, status, installed_at, updated_at) VALUES ('43', 'beta', '', 'installed', 'x', 'x')"),
       database.prepare("INSERT INTO quantity_breaks_shop_locks VALUES ('subscription:app-a:alpha', 'owner', 9999999999999)"),
       database.prepare("INSERT INTO quantity_breaks_shop_locks VALUES ('subscription:app-a:beta', 'owner', 9999999999999)"),
@@ -181,4 +181,52 @@ it.each(['before', 'during'])('preserves another store when the handle is reassi
   expect(called).toBe(phase === 'during');
   expect(result.failed).toBe(1);
   expect(await tasks.get(merchantTask.webhookId)).toMatchObject({state:'retrying'});
+});
+
+it('recovers an interrupted deletion and ignores a late completion from its old owner', async () => {
+  await applyMigrations(database);
+  const tasks = new D1GdprDeletionTasks(database, () => now);
+  await tasks.createVerified(merchantTask);
+  const [first] = await tasks.claimDue(now);
+  const [second] = await tasks.claimDue(now + 86400000);
+  expect(second?.attempts).toBe(2);
+  await tasks.complete(first.webhookId, now, first.attempts);
+  expect((await tasks.get(first.webhookId))?.state).toBe('running');
+});
+
+it.each(['before', 'during'])('protects a new installation of the same shop %s cleanup', async phase => {
+  await applyMigrations(database);
+  const tasks = new D1GdprDeletionTasks(database, () => now);
+  await tasks.createVerified(merchantTask);
+  const at = new Date(now + 1000).toISOString();
+  const install = () => database.batch([
+    database.prepare("INSERT INTO admin_stores VALUES ('43','beta','read_products','installed',?,?)").bind(at, at),
+    database.prepare("INSERT INTO quantity_breaks_translations VALUES ('beta','en','{}',?)").bind(at),
+  ]);
+  if (phase === 'before') await install();
+  const local = { ...(env as Env), ADMIN_INTERNAL_SECRET: 'test', DEVELOPER_ADMIN: {
+    fetch: async () => {
+      if (phase === 'during') await install();
+      return new Response(null, { status: 204 });
+    },
+  } as unknown as Fetcher };
+  await processGdprDeletionTasks(local, now + 300000);
+  expect(await database.prepare("SELECT locale FROM quantity_breaks_translations WHERE shop_handle='beta'").first()).toEqual({ locale: 'en' });
+  expect((await tasks.get(merchantTask.webhookId))?.state).not.toBe('completed');
+});
+
+it('holds delayed redaction received after the same merchant already reinstalled', async () => {
+  await applyMigrations(database);
+  const tasks = new D1GdprDeletionTasks(database, () => now);
+  const at = new Date(now - 1000).toISOString();
+  await database.batch([
+    database.prepare("INSERT INTO admin_stores VALUES ('43','beta','read_products','installed',?,?)").bind(at, at),
+    database.prepare("INSERT INTO admin_installations(store_id, installed_at, uninstalled_at) VALUES ('43','2026-09-01','2026-10-01')"),
+  ]);
+  await tasks.createVerified(merchantTask);
+  const local = { ...(env as Env), ADMIN_INTERNAL_SECRET: 'test', DEVELOPER_ADMIN: {
+    fetch: async () => new Response(null, { status: 204 }),
+  } as unknown as Fetcher };
+  await processGdprDeletionTasks(local, now);
+  expect(await database.prepare("SELECT status FROM admin_stores WHERE store_id='43'").first()).toEqual({status: 'installed'});
 });

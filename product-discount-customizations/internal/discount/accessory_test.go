@@ -612,3 +612,20 @@ func TestV2FixedAmountBundleKeepsItsOwnMarketReduction(t *testing.T) {
 		})
 	}
 }
+
+func TestNewestGiftCollectionOwnsMainLine(t *testing.T) {
+	r := v2Rule(testOfferModule("all_eligible", offerItem("g", "gift", 2, 1, "fixed_price", 0)), "")
+	r = strings.ReplaceAll(r, `"discountType":"none"`, `"discountType":"percentage","discountValue":1000`)
+	r = strings.Replace(r, `"kind":"products","productIds":["p1","p2"]`, `"kind":"collections","collectionIds":["one"]`, 1)
+	newer := strings.Replace(r, `"schemaVersion":2`, `"schemaVersion":2,"createdAtMs":2000`, 1)
+	older := strings.NewReplacer("offer-1", "offer-2", "one", "two", "2000", "1000").Replace(newer)
+	line := testLine("main", "p1", "10.05", "10.05", 2)
+	line.Merchandise.ProductVariant.Product.InCollections = []*module.CollectionMembership{
+		{CollectionId: pointer("one"), IsMember: pointer(true)},
+		{CollectionId: pointer("two"), IsMember: pointer(true)},
+	}
+	out := EvaluateDiscounts(testRequestWithRules([]string{older, newer}, line))
+	if len(out.Discounts) != 1 || *out.Discounts[0].PriceRuleId != "rule-2" || *out.Discounts[0].Targets[0].Value.FixedAmount.Amount != "2.02" {
+		t.Fatalf("expected newest collection and a 2.02 discount, got %+v", out)
+	}
+}

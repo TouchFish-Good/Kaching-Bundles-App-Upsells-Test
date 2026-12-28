@@ -294,9 +294,9 @@ it.each([
   ['campaign', 'reinstall'], ['cart-badges', 'reinstall'],
 ])('drops a pending %s response during %s', async (endpoint, event) => {
   await setup('pending', 0);
-  const original = D1CampaignRepository.prototype.list;
-  const list = vi.spyOn(D1CampaignRepository.prototype, 'list').mockImplementationOnce(async function (this: D1CampaignRepository, handle) {
-    const records = await original.call(this, handle);
+  const original = D1CampaignRepository.prototype.listPublished;
+  const list = vi.spyOn(D1CampaignRepository.prototype, 'listPublished').mockImplementationOnce(async function (this: D1CampaignRepository, handle, now) {
+    const records = await original.call(this, handle, now);
     if (event === 'reassign') {
       await bindings.DB.prepare('UPDATE shopline_sessions SET store_id = ? WHERE handle = ?').bind('202', handle).run();
     } else {

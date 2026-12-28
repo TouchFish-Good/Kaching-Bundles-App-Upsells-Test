@@ -281,7 +281,7 @@
     const mode = tier.discountType || 'none';
     const configuredValue = marketOverride?.mode === 'specified_amount' ? Number(marketOverride.amountMinor) : Number(tier.discountValue || 0);
     let lineDiscountedMinor;
-    if (mode === 'percentage') lineDiscountedMinor = prices.map((price) => Math.round(price * (10000 - configuredValue) / 10000));
+    if (mode === 'percentage') lineDiscountedMinor = prices.map((price) => price - Number((BigInt(price) * BigInt(configuredValue) + 5000n) / 10000n));
     else if (mode === 'fixed_amount') lineDiscountedMinor = prices.map((price) => Math.max(0, price - configuredValue));
     else if (mode === 'fixed_price') lineDiscountedMinor = prices.map((price) => Math.min(price, configuredValue));
     else if (mode === 'bundle_fixed_amount') lineDiscountedMinor = allocateBundleTotal(prices, Math.max(0, originalMinor - configuredValue));

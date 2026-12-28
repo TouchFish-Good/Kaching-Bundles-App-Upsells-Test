@@ -103,6 +103,20 @@ export class D1CampaignRepository {
     };
   }
 
+  async listPublished(shopHandle: string, now: number): Promise<Array<{campaign: Campaign; discountId: string | null}>> {
+    const result = await this.database.prepare(`SELECT c.campaign_json, c.revision, c.updated_at, p.discount_id
+      FROM quantity_breaks_campaigns c JOIN quantity_breaks_publications p
+        ON p.shop_handle = c.shop_handle AND p.campaign_id = c.id
+      WHERE c.shop_handle = ? AND p.state = 'active' ORDER BY c.updated_at DESC`)
+      .bind(shopHandle).all<Row & { discount_id: string | null }>();
+    return result.results.flatMap(row => {
+      const campaign = this.decode(row);
+      if (campaign.status !== 'active' || (campaign.startsAt && Date.parse(campaign.startsAt) > now)
+        || (campaign.endsAt && Date.parse(campaign.endsAt) <= now)) return [];
+      return [{ campaign, discountId: row.discount_id }];
+    });
+  }
+
   async listProjections(shopHandle: string): Promise<CampaignPublicationProjection[]> {
     const [campaigns, publications, conflicts] = await Promise.all([
       this.rows(shopHandle),
@@ -372,6 +386,7 @@ export class D1CampaignRepository {
 
       const revision = expectedRevision + 1;
       const updatedAt = nowIso(this.clock);
+      draft = { ...draft, createdAtMs: current ? current.createdAtMs : Date.parse(updatedAt) };
       const result = await this.database.prepare(`INSERT INTO quantity_breaks_campaigns
         (shop_handle, id, campaign_json, revision, updated_at) VALUES (?, ?, ?, ?, ?)
         ON CONFLICT(shop_handle, id) DO UPDATE SET campaign_json = excluded.campaign_json,
@@ -522,6 +537,7 @@ export class D1CampaignRepository {
       const startsAt = candidate.startsAt ? Date.parse(candidate.startsAt) : Number.NaN;
       const replacement: CampaignDraft = {
         ...normalizeOfferModules(candidate),
+        createdAtMs: this.clock(),
         id: `local-${crypto.randomUUID()}`,
         status: Number.isFinite(startsAt) && startsAt > replacementNow ? 'scheduled' : 'active',
         scope: candidate.scope.kind === 'collections'
@@ -719,7 +735,7 @@ export class D1CampaignRepository {
       if (publication.state !== 'active' || publication.discountId !== discountId || !['active', 'scheduled'].includes(current.status)) {
         throw new CampaignConflictError('Campaign is not published with the confirmed platform discount.');
       }
-      const stagedCandidate: CampaignDraft = { ...normalizeOfferModules(candidate), status: nextStatus ?? current.status };
+      const stagedCandidate: CampaignDraft = { ...normalizeOfferModules(candidate), createdAtMs: current.createdAtMs, status: nextStatus ?? current.status };
       const errors = validateCampaign(stagedCandidate);
       if (errors.length) throw new CampaignValidationError(errors.join(' '));
       const existing = await this.rows(shopHandle);

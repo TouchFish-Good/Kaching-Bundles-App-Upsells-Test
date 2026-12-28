@@ -125,6 +125,7 @@
   "feedbackComments": "Comments",
   "feedbackCommentCount": "{{count}} comments",
   "feedbackDiscussion": "Discussion",
+  "feedbackReadOnly": "This suggestion is currently read-only. Voting and commenting are unavailable.",
   "feedbackNoDiscussion": "No discussion yet. Share your thoughts.",
   "feedbackComment": "Comment",
   "feedbackSubmitComment": "Submit comment",

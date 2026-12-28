@@ -15,7 +15,7 @@ function existingEntitlement(overrides: Partial<Entitlement> = {}): Entitlement 
   };
 }
 
-function serviceFor(status: string, endAt: number, initial = existingEntitlement()) {
+function serviceFor(status: string, endAt: number, initial = existingEntitlement(), history?: string) {
   let saved: Entitlement | null = initial;
   const expiryVersions: number[] = [];
   const operations: Array<Record<string, unknown>> = [];
@@ -39,7 +39,9 @@ function serviceFor(status: string, endAt: number, initial = existingEntitlement
   } as unknown as D1SubscriptionRepository;
   const service = new EntitlementService(repository, {
     listSubscriptions: async () => ({
-      subscriptions: [{ subId: `sub-${status}`, status, type: 'paid', spuKey: 'ultra', handle: 'shop-a', startAt: now - 10_000, endAt, autoRecurring: false, isTrial: false }],
+      subscriptions: [{ subId: `sub-${status}`, status, type: 'paid', spuKey: 'ultra', handle: 'shop-a', startAt: now - 10_000, endAt, autoRecurring: false, isTrial: false },
+        ...(history ? [{ subId: 'old', status: history, type: 'trial', spuKey: 'ultra', handle: 'shop-a',
+          startAt: now - 50 * ONE_DAY_MS, endAt: now - 40 * ONE_DAY_MS, autoRecurring: false, isTrial: true }] : [])],
       lastPage: true,
     }),
     getSubscriptionDetail: async () => ({ featureKeys: [] }),
@@ -87,4 +89,10 @@ describe('subscription cancellation entitlement', () => {
     });
     expect(expiryVersions).toEqual([2]);
   });
+});
+
+it.each(['cancelled', 'unactive', 'pending'])('ignores historical %s when the current period expired normally', async history => {
+  const { service, expiryVersions } = serviceFor('expired', now - 3600000, existingEntitlement(), history);
+  expect((await service.reconcileEntitlement({ appKey: 'app-a', handle: 'shop-a' }))?.state).toBe('grace');
+  expect(expiryVersions).toEqual([]);
 });

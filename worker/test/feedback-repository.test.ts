@@ -93,7 +93,7 @@ describe('D1 feedback repository', () => {
 
     await repository.updateStatus({ requestId: feedback.id, status: 'pending', note: 'Reviewed but held.' });
 
-    await expect(repository.readDetailForViewer(feedback.id, 'author-store')).resolves.toMatchObject({ canWithdraw: false });
+    await expect(repository.readDetailForViewer(feedback.id, 'author-store')).resolves.toMatchObject({ canWithdraw: false, canInteract: false });
     await expect(repository.withdrawSuggestion(feedback.id, 'author-store')).resolves.toBe(false);
   });
 

@@ -125,6 +125,7 @@
   "feedbackComments": "Reacties",
   "feedbackCommentCount": "{{count}} reacties",
   "feedbackDiscussion": "Discussie",
+  "feedbackReadOnly": "Deze suggestie is momenteel alleen-lezen. Stemmen en reageren is niet mogelijk.",
   "feedbackNoDiscussion": "Nog geen discussie. Deel je gedachten.",
   "feedbackComment": "Reactie",
   "feedbackSubmitComment": "Reactie plaatsen",

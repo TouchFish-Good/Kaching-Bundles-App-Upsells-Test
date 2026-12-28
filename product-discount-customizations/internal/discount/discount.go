@@ -33,6 +33,7 @@ type discountTier struct {
 }
 
 type discountRule struct {
+	CreatedAtMs            int64          `json:"createdAtMs"`
 	SchemaVersion          int            `json:"schemaVersion"`
 	CampaignID             string         `json:"campaignId"`
 	StoreCurrencyCode      string         `json:"storeCurrencyCode"`
@@ -62,8 +63,29 @@ type outputBucketKey struct {
 }
 
 type productRuleMatch struct {
-	priority int
-	count    int
+	priority    int
+	count       int
+	campaignID  string
+	createdAtMs int64
+}
+
+// Collection ties are resolved per product before evaluating quantity tiers.
+// Never let an edit or a different node order change the selected campaign.
+func (m productRuleMatch) include(rule discountRule) productRuleMatch {
+	p := scopePriority(rule.Scope)
+	if m.count == 0 || p > m.priority || (p == 1 && m.priority == p && (rule.CreatedAtMs > m.createdAtMs ||
+		(rule.CreatedAtMs == m.createdAtMs && rule.CampaignID > m.campaignID))) {
+		return productRuleMatch{priority: p, count: 1, campaignID: rule.CampaignID, createdAtMs: rule.CreatedAtMs}
+	}
+	if p == m.priority && (p != 1 || (m.createdAtMs == rule.CreatedAtMs && m.campaignID == rule.CampaignID)) {
+		m.count++
+	}
+	return m
+}
+
+func (m productRuleMatch) owns(rule discountRule) bool {
+	return m.count == 1 && m.priority == scopePriority(rule.Scope) && m.campaignID == rule.CampaignID &&
+		(m.priority != 1 || m.createdAtMs == rule.CreatedAtMs)
 }
 
 func EvaluateDiscounts(req *module.ProductDiscountCustomizationFunctionRequest) module.ProductDiscountCustomizationFunctionResponse {
@@ -117,14 +139,7 @@ func evaluateDiscounts(req *module.ProductDiscountCustomizationFunctionRequest, 
 			}
 			if !seen[id] && appliesToProduct(entry.rule.Scope, id, product.InCollections) {
 				seen[id] = true
-				priority := scopePriority(entry.rule.Scope)
-				match := productMatches[id]
-				if priority > match.priority {
-					productMatches[id] = productRuleMatch{priority: priority, count: 1}
-				} else if priority == match.priority && priority != 1 {
-					match.count++
-					productMatches[id] = match
-				}
+				productMatches[id] = productMatches[id].include(entry.rule)
 			}
 		}
 	}
@@ -264,7 +279,7 @@ func applyRule(rule discountRule, node *module.DiscountNode, req *module.Product
 		}
 		id := *line.Merchandise.ProductVariant.Product.Id
 		match := productMatches[id]
-		if match.count != 1 || match.priority != scopePriority(rule.Scope) || !appliesToProduct(rule.Scope, id, line.Merchandise.ProductVariant.Product.InCollections) {
+		if !match.owns(rule) || !appliesToProduct(rule.Scope, id, line.Merchandise.ProductVariant.Product.InCollections) {
 			continue
 		}
 		if quantities[id] > math.MaxInt64-*line.Quantity {

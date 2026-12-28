@@ -159,7 +159,7 @@ test('official replies use the localized app name and configured avatar', async 
 
 test('every shared app locale includes the fixed feedback copy', async () => {
   const files = (await readdir(new URL('../src/locales/', import.meta.url))).filter((file) => file.endsWith('.json') && file !== 'zh-hans-cn.json');
-  const required = ['feedbackTitle', 'feedbackAddSuggestion', 'feedbackStatusAll', 'feedbackStatusPending', 'feedbackStatusApproved', 'feedbackStatusInProgress', 'feedbackStatusReleased', 'feedbackStatusRejected', 'feedbackOfficialReply', 'feedbackSubmitComment', 'feedbackLoading', 'feedbackSearchPlaceholder'];
+  const required = ['feedbackReadOnly', 'feedbackTitle', 'feedbackAddSuggestion', 'feedbackStatusAll', 'feedbackStatusPending', 'feedbackStatusApproved', 'feedbackStatusInProgress', 'feedbackStatusReleased', 'feedbackStatusRejected', 'feedbackOfficialReply', 'feedbackSubmitComment', 'feedbackLoading', 'feedbackSearchPlaceholder'];
 
   for (const file of files) {
     const messages = JSON.parse(await readFile(new URL(`../src/locales/${file}`, import.meta.url), 'utf8'));
@@ -294,6 +294,10 @@ test('detail dialog uses the server withdrawal permission and displays the comme
     assert.match(allowed, /撤销建议/);
     assert.match(allowed, /2026\/10\/29 08:00:00/);
     assert.doesNotMatch(forbidden, /撤销建议/);
+    assert.match(forbidden, /此建议目前仅供查看，无法投票或评论。/);
+    assert.match(forbidden, /<textarea[^>]*disabled/);
+    assert.match(forbidden, /<button[^>]*aria-pressed="false"[^>]*disabled/);
+    assert.doesNotMatch(allowed, /<textarea[^>]*disabled/);
   } finally {
     await vite.close();
   }

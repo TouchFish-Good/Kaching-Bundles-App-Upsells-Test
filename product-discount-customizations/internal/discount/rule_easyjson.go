@@ -26,6 +26,8 @@ func (v *discountRule) UnmarshalEasyJSON(in *jlexer.Lexer) {
 		switch key {
 		case "schemaVersion":
 			v.SchemaVersion = int(in.Int())
+		case "createdAtMs":
+			v.CreatedAtMs = int64(in.Int64())
 		case "campaignId":
 			v.CampaignID = string(in.String())
 		case "storeCurrencyCode":

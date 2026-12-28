@@ -63,6 +63,16 @@ export class D1TranslationRepository {
       .bind(shopHandle, locale).first<{ copy_json: string }>();
   }
 
+  // The editor reads only the exact saved key. On the storefront a regional
+  // locale can use its base language when no regional record exists.
+  async readStorefront(shopHandle: string, locale: string): Promise<Record<string, string>> {
+    const row = await this.database.prepare(`SELECT copy_json FROM quantity_breaks_translations
+      WHERE shop_handle = ? AND locale COLLATE NOCASE IN (?, ?)
+      ORDER BY locale = ? DESC, locale = ? COLLATE NOCASE DESC, locale LIMIT 1`)
+      .bind(shopHandle, locale, locale.split('-')[0], locale, locale).first<{ copy_json: string }>();
+    return row ? knownCopy(parseStoredCopy(row.copy_json)) : {};
+  }
+
   async read(shopHandle: string, locale: string): Promise<Copy> {
     const row = await this.row(shopHandle, locale);
     return row ? knownCopy(parseStoredCopy(row.copy_json)) : {};

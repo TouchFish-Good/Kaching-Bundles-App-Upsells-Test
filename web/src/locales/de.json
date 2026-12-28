@@ -125,6 +125,7 @@
   "feedbackComments": "Kommentare",
   "feedbackCommentCount": "{{count}} Kommentare",
   "feedbackDiscussion": "Diskussion",
+  "feedbackReadOnly": "Dieser Vorschlag kann derzeit nur angesehen werden. Abstimmen und Kommentieren sind nicht möglich.",
   "feedbackNoDiscussion": "Noch keine Diskussion. Teilen Sie Ihre Gedanken.",
   "feedbackComment": "Kommentar",
   "feedbackSubmitComment": "Kommentar absenden",

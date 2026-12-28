@@ -2,8 +2,8 @@ export type FeedbackStatus = 'pending' | 'approved' | 'in_progress' | 'released'
 
 export type FeedbackComment = { id: string; authorLabel: string; content: string; createdAt: string };
 export type FeedbackReply = { id: string; authorLabel: '多件折扣'; isOfficial: true; content: string; createdAt: string };
-export type FeedbackDetail = { id: string; authorLabel: string; isMine: boolean; title: string; content: string; status: FeedbackStatus; voteCount: number; commentCount: number; voted: boolean; createdAt: string; updatedAt: string; canWithdraw: boolean; comments: FeedbackComment[]; replies: FeedbackReply[] };
-export type FeedbackSummary = { id: string; authorLabel: string; isMine: boolean; title: string; excerpt: string; status: FeedbackStatus; voteCount: number; commentCount: number; voted: boolean; createdAt: string; hasOfficialReply: boolean };
+export type FeedbackDetail = { id: string; authorLabel: string; isMine: boolean; canInteract?: boolean; title: string; content: string; status: FeedbackStatus; voteCount: number; commentCount: number; voted: boolean; createdAt: string; updatedAt: string; canWithdraw: boolean; comments: FeedbackComment[]; replies: FeedbackReply[] };
+export type FeedbackSummary = { id: string; authorLabel: string; isMine: boolean; canInteract?: boolean; title: string; excerpt: string; status: FeedbackStatus; voteCount: number; commentCount: number; voted: boolean; createdAt: string; hasOfficialReply: boolean };
 export type FeedbackStatusFilter = FeedbackStatus | 'all';
 export type FeedbackStatusCounts = { all: number; pending: number; approved: number; in_progress: number; released: number; rejected: number };
 export type FeedbackList = { items: FeedbackSummary[]; counts: FeedbackStatusCounts; mineCount: number; page: number; pageSize: number; total: number; totalPages: number };

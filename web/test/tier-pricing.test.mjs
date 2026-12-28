@@ -6,6 +6,7 @@ test("tier pricing applies each supported mode per variant in minor units", asyn
   const vite = await createServer({ server: { middlewareMode: true }, appType: "custom" });
   try {
     const { calculateTierPricing, validateTierPricing } = await vite.ssrLoadModule("/src/prototype/tier-pricing.ts");
+    assert.deepEqual(calculateTierPricing([1005, 1005], { discountType: 'percentage', discountValue: 10 }), { original: 2010, discounted: 1808, savings: 202 });
     const prices = [10000, 11600, 9800];
     assert.deepEqual(calculateTierPricing(prices, { quantity: 3, label: "Three", discountPercent: 20 }), { original: 31400, discounted: 25120, savings: 6280 });
     assert.deepEqual(calculateTierPricing(prices, { quantity: 3, label: "Three", discountPercent: 0, discountType: "fixed_amount", discountValue: 1000 }), { original: 31400, discounted: 28400, savings: 3000 });

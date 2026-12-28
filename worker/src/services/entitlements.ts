@@ -208,11 +208,17 @@ export class EntitlementService {
         .sort((left, right) => (right.endAt ?? 0) - (left.endAt ?? 0));
       const unavailableUltra = subscriptions.filter((subscription) => (subscription.handle === null || subscription.handle === input.handle)
         && subscription.spuKey === 'ultra');
-      const immediatelyRevokedUltra = unavailableUltra.find((subscription) => ['cancelled', 'unactive', 'pending'].includes(subscription.status));
       const expiredUltra = unavailableUltra
         .filter((subscription) => subscription.status === 'expired'
           || (subscription.status === 'active' && subscription.endAt !== null && subscription.endAt <= now))
         .sort((left, right) => (right.endAt ?? 0) - (left.endAt ?? 0))[0];
+      // A previous trial/cancellation cannot revoke a later normally expired period.
+      const immediatelyRevokedUltra = unavailableUltra.some(period => {
+        if (!['cancelled', 'unactive', 'pending'].includes(period.status)) return false;
+        if (!expiredUltra || period.subId === existing?.activeSubscriptionId) return true;
+        if (expiredUltra.subId === existing?.activeSubscriptionId) return false;
+        return (period.startAt ?? period.endAt ?? 0) >= (expiredUltra.startAt ?? expiredUltra.endAt ?? 0);
+      });
       let invalidUltra: SubscriptionRecord | null = null;
       for (const subscription of candidates) {
         const detail = await this.partner.getSubscriptionDetail({ appKey: input.appKey, handle: input.handle, subId: subscription.subId });

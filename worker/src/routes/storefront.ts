@@ -78,10 +78,8 @@ export function registerStorefrontRoutes(app: App): void {
       if (!installed?.storeId || (shopId && installed.storeId !== shopId) || !hasSubscriptionAccess(await new D1SubscriptionRepository(c.env.DB).readEntitlement(c.env.SHOPLINE_APP_KEY, shop))) return c.json(empty);
       const repository = new D1CampaignRepository(c.env.DB), now = c.env.now?.() ?? Date.now();
       const discountIds: string[] = [], sources: Array<{id:string;campaignId:string;name:string}> = [];
-      for (const campaign of await repository.list(shop)) {
-        if (campaign.status !== 'active' || (campaign.startsAt && Date.parse(campaign.startsAt) > now) || (campaign.endsAt && Date.parse(campaign.endsAt) <= now)) continue;
-        const publication = await repository.getPublication(shop, campaign.id);
-        if (publication.state === 'active' && publication.discountId) { discountIds.push(publication.discountId); sources.push({id:publication.discountId,campaignId:campaign.id,name:campaign.name}); }
+      for (const {campaign, discountId} of await repository.listPublished(shop, now)) {
+        if (discountId) { discountIds.push(discountId); sources.push({id:discountId,campaignId:campaign.id,name:campaign.name}); }
       }
       if (sources.length && (await sessions.installationScope(shop))?.cacheKey !== installed.cacheKey) return c.json(empty);
       return c.json({version:1, discountIds:[...new Set(discountIds)], sources});
@@ -136,11 +134,7 @@ export function registerStorefrontRoutes(app: App): void {
       const now = v2 ? (c.env.now?.() ?? Date.now()) : Date.now();
       const repository = new D1CampaignRepository(c.env.DB);
       // Main eligibility follows campaign scope; accessory identity is per cart line.
-      const published: Campaign[] = [];
-      for (const campaign of await repository.list(shop)) {
-        if (campaign.status !== 'active' || (campaign.startsAt && Date.parse(campaign.startsAt) > now) || (campaign.endsAt && Date.parse(campaign.endsAt) <= now)) continue;
-        if ((await repository.getPublication(shop, campaign.id)).state === 'active') published.push(campaign);
-      }
+      const published = (await repository.listPublished(shop, now)).map(row => row.campaign);
       // Legacy published rules have generated accessory exclusions. Keep their
       // public behavior until the new Function and rules have been verified.
       if (c.env.SHOPLINE_MAIN_LINE_ELIGIBILITY_ENABLED !== 'true' && published.some(campaign => offerSelections(campaign).some(selection => selection.productId === productId))) {
@@ -158,18 +152,23 @@ export function registerStorefrontRoutes(app: App): void {
       if (!matches.length) return c.json({ error: 'No published campaign for this product.' }, 404);
       const priority = Math.max(...matches.map((campaign) => scopePriority(campaign.scope)));
       const preferred = matches.filter((campaign) => scopePriority(campaign.scope) === priority);
-      if (preferred.length > 1) return c.json({ error: 'Multiple published campaigns match this product.' }, 409);
-      const locale = normalizeStorefrontLocale(params.get('locale') ?? undefined) ?? 'en';
-      const copy: Record<string, string> = await new D1TranslationRepository(c.env.DB).read(shop, locale).catch(() => ({}));
+      // Same ordering as productRuleMatch in the Function. Never use updatedAt.
+      if (priority === 1) preferred.sort((left, right) =>
+        (right.createdAtMs ?? 0) - (left.createdAtMs ?? 0) || (right.id > left.id ? 1 : right.id < left.id ? -1 : 0));
+      if (preferred.length > 1 && priority !== 1) return c.json({ error: 'Multiple published campaigns match this product.' }, 409);
+      const requested = params.get('locale') ?? '';
+      const locale = normalizeStorefrontLocale(requested) ??
+        (/^[a-z]{2,3}(?:-[a-z0-9]{2,8}){1,3}$/i.test(requested) ? requested : 'en');
+      const copy: Record<string, string> = await new D1TranslationRepository(c.env.DB).readStorefront(shop, locale).catch(() => ({}));
       const countryCode = params.get('countryCode') ?? undefined;
       const marketId = await resolveStorefrontMarketId(shop, countryCode, c.env, v2, installed.cacheKey);
       const selected = preferred[0];
-      if (v2 && hasEnabledOffers(selected)) {
-        const digest = await offerConfigDigest(selected);
-        const latest = await repository.get(shop, selected.id);
-        if (!latest || latest.revision !== selected.revision) return c.json({ error: 'Campaign revision changed.', code: 'STALE_REVISION' }, 409);
-        const currentNow = c.env.now?.() ?? Date.now();
-        if (latest.status !== 'active' || (latest.startsAt && Date.parse(latest.startsAt) > currentNow) || (latest.endsAt && Date.parse(latest.endsAt) <= currentNow) || (await repository.getPublication(shop, selected.id)).state !== 'active' || (await sessions.installationScope(shop))?.cacheKey !== installed.cacheKey || !hasSubscriptionAccess(await new D1SubscriptionRepository(c.env.DB).readEntitlement(c.env.SHOPLINE_APP_KEY, shop))) return c.json({ error: 'No published campaign for this product.' }, 404);
+      const digest = v2 && hasEnabledOffers(selected) ? await offerConfigDigest(selected) : null;
+      const latest = await repository.get(shop, selected.id);
+      if (!latest || latest.revision !== selected.revision) return c.json({ error: 'Campaign revision changed.', code: 'STALE_REVISION' }, 409);
+      const currentNow = v2 ? (c.env.now?.() ?? Date.now()) : Date.now();
+      if (latest.status !== 'active' || (latest.startsAt && Date.parse(latest.startsAt) > currentNow) || (latest.endsAt && Date.parse(latest.endsAt) <= currentNow) || (await repository.getPublication(shop, selected.id)).state !== 'active' || (await sessions.installationScope(shop))?.cacheKey !== installed.cacheKey || !hasSubscriptionAccess(await new D1SubscriptionRepository(c.env.DB).readEntitlement(c.env.SHOPLINE_APP_KEY, shop))) return c.json({ error: 'No published campaign for this product.' }, 404);
+      if (digest) {
         return c.json({ version: 2, clientFeatures: 'gift-bundles-v1', campaign: { ...publicCampaign(selected), shopHandle:shop, revision: selected.revision, ...(marketId ? { marketId } : {}), widgetTitle: copy['widget.title']?.trim() ?? '', copy,
           ...(selected.gifts?.enabled ? { gifts: publicOfferModule(selected.gifts) } : {}), ...(selected.bundles?.enabled ? { bundles: publicOfferModule(selected.bundles) } : {}),
           offerModuleOrder: offerModuleOrder(selected.gifts, selected.bundles),
@@ -177,9 +176,6 @@ export function registerStorefrontRoutes(app: App): void {
           catalogSource: 'theme', catalogIndex: { namespace: OFFER_INDEX_NAMESPACE, key: OFFER_INDEX_KEY, version: 1, digest },
           offerCapability: { protocol: 'gift-bundles-v1', functionVerified: supportedOfferFunction(shop, c.env) },
         } });
-      }
-      if ((await sessions.installationScope(shop))?.cacheKey !== installed.cacheKey) {
-        return c.json({ error: 'No published campaign for this product.' }, 404);
       }
       return c.json({ campaign: { ...publicCampaign(preferred[0]), shopHandle:shop, ...(marketId ? { marketId } : {}), widgetTitle: copy['widget.title']?.trim() ?? '', copy } });
     } catch { return c.json({ error: 'Campaign data is unavailable.' }, 503); }

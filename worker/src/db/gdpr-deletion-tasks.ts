@@ -17,6 +17,8 @@ export type CreateVerifiedGdprTask = {
   webhookId: string; kind: GdprDeletionKind; storeId: string; shopDomain: string; customerIdDigest?: string; receivedAt: number;
 };
 
+// While running, next_attempt_at is the earliest safe recovery time.
+const CLAIM_MS = 10 * 60_000;
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 
 function decode(row: TaskRow): GdprDeletionTask {
@@ -47,32 +49,31 @@ export class D1GdprDeletionTasks {
 
   async claimDue(now = this.clock(), limit = 20): Promise<GdprDeletionTask[]> {
     const due = await this.database.prepare(`SELECT webhook_id FROM gdpr_deletion_tasks
-      WHERE state IN ('pending', 'retrying') AND next_attempt_at <= ? AND deadline_at >= ? ORDER BY next_attempt_at, webhook_id LIMIT ?`)
-      .bind(now, now, Math.max(1, Math.min(limit, 100))).all<{ webhook_id: string }>();
+      WHERE state IN ('pending', 'retrying', 'running') AND next_attempt_at <= ? ORDER BY next_attempt_at, webhook_id LIMIT ?`)
+      .bind(now, Math.max(1, Math.min(limit, 100))).all<{ webhook_id: string }>();
     const claimed: GdprDeletionTask[] = [];
     for (const row of due.results) {
-      const updated = await this.database.prepare(`UPDATE gdpr_deletion_tasks SET state = 'running', attempts = attempts + 1, last_error_code = NULL
-        WHERE webhook_id = ? AND state IN ('pending', 'retrying') AND next_attempt_at <= ?`).bind(row.webhook_id, now).run();
-      if ((updated.meta.changes ?? 0) !== 1) continue;
-      const task = await this.get(row.webhook_id);
-      if (task) claimed.push(task);
+      const updated = await this.database.prepare(`UPDATE gdpr_deletion_tasks SET state = 'running', attempts = attempts + 1, next_attempt_at = ?, last_error_code = NULL
+        WHERE webhook_id = ? AND state IN ('pending', 'retrying', 'running') AND next_attempt_at <= ? RETURNING *`)
+        .bind(now + CLAIM_MS, row.webhook_id, now).first<TaskRow>();
+      if (updated) claimed.push(decode(updated));
     }
     return claimed;
   }
 
-  async complete(webhookId: string, completedAt = this.clock()): Promise<void> {
+  async complete(webhookId: string, completedAt: number, attempt: number): Promise<void> {
     await this.database.prepare(`UPDATE gdpr_deletion_tasks SET state = 'completed', shop_domain = NULL, completed_at = ?, next_attempt_at = ?, last_error_code = NULL
-      WHERE webhook_id = ? AND state = 'running'`).bind(completedAt, completedAt, webhookId).run();
+      WHERE webhook_id = ? AND state = 'running' AND attempts = ?`).bind(completedAt, completedAt, webhookId, attempt).run();
   }
 
-  async retry(webhookId: string, errorCode: string, nextAttemptAt: number): Promise<void> {
+  async retry(webhookId: string, errorCode: string, nextAttemptAt: number, attempt: number): Promise<void> {
     await this.database.prepare(`UPDATE gdpr_deletion_tasks SET state = 'retrying', last_error_code = ?, next_attempt_at = ?
-      WHERE webhook_id = ? AND state = 'running'`).bind(errorCode, nextAttemptAt, webhookId).run();
+      WHERE webhook_id = ? AND state = 'running' AND attempts = ?`).bind(errorCode, nextAttemptAt, webhookId, attempt).run();
   }
 
   async requestRetry(webhookId: string, now = this.clock()): Promise<GdprDeletionTask | null> {
     const result = await this.database.prepare(`UPDATE gdpr_deletion_tasks SET state = 'pending', next_attempt_at = ?, last_error_code = NULL
-      WHERE webhook_id = ? AND state IN ('pending', 'retrying', 'failed')`).bind(now, webhookId).run();
+      WHERE webhook_id = ? AND (state IN ('pending', 'retrying', 'failed') OR (state = 'running' AND next_attempt_at <= ?))`).bind(now, webhookId, now).run();
     return (result.meta.changes ?? 0) === 1 ? this.get(webhookId) : null;
   }
 

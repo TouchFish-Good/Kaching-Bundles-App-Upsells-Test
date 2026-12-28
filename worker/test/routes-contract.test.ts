@@ -2,6 +2,9 @@ import { env, createExecutionContext, waitOnExecutionContext } from 'cloudflare:
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import worker from '../src';
+import { buildDiscountRule } from '../src/services/discounts';
+import { D1TranslationRepository } from '../src/db/translations';
+import { reconcileSubscriptionsDaily } from '../src/jobs/subscription-reconciliation';
 import { hmacHex } from '../src/crypto';
 import { applyMigrations } from '../src/db/migrate';
 import { D1SessionStore } from '../src/db/sessions';
@@ -42,6 +45,53 @@ describe('Worker route contracts', () => {
       activeSubscriptionId: 'active-subscription', activeSpuKey: 'ultra', validFrom: null, validUntil: null,
       graceUntil: null, autoRecurring: true, absenceConfirmations: 0,
     });
+  });
+
+  it('reconciles a trial even when no webhook arrived', async () => {
+    await testEnv.DB.prepare("UPDATE quantity_breaks_entitlements SET state='trial' WHERE shop_handle='route-shop'").run();
+    const stub = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({subscriptions:{data:[],last_page:true}}));
+    try { expect((await reconcileSubscriptionsDaily(testEnv)).shops).toBe(1); }
+    finally { stub.mockRestore(); }
+  });
+
+  it('selects the newest created collection campaign and rechecks status after loading markets', async () => {
+    const shop = 'route-shop';
+    let time = Date.parse('2026-02-01T00:00:00Z');
+    const repo = new D1CampaignRepository(testEnv.DB, () => time);
+    const create = async (id: string) => {
+      const campaign: CampaignDraft = { id, name: id, status: 'draft', startsAt: '2026-01-01T00:00:00Z',
+        scope: { kind: 'collections', collectionIds: [id], excludedProductIds: [] },
+        tiers: [{ tierId: 't', displayOrder: 0, quantity: 1, discountType: 'none' }],
+        combinesWith: { orderDiscounts: false, productDiscounts: false, shippingDiscounts: false } };
+      await repo.save(shop, campaign, 0);
+      const lease = await repo.beginPublication(shop, id, 1, 'publish', ['one']);
+      await repo.finishPublication(shop, id, 1, 'publish', 'discount-' + id, lease.owner);
+      return lease.campaign;
+    };
+    const older = await create('z-old');
+    time += 5000;
+    const newer = await create('a-new');
+    time += 5000;
+    const edited = await repo.beginUpdate(shop, { ...older, status: 'active', name: 'Edited' }, 2, 'discount-z-old');
+    expect(buildDiscountRule(edited.campaign, 'USD').createdAtMs).toBe(time - 10000);
+    expect(buildDiscountRule(newer, 'USD').createdAtMs).toBe(time - 5000);
+    await repo.finishUpdate(shop, older.id, 2, edited.discountId, edited.owner);
+    const request = (query: string) => worker.fetch(new Request('https://example.test/public/quantity-breaks/campaign?shop=route-shop&productId=one&collectionIds=z-old,a-new&collectionsComplete=true&collectionCount=2&' + query), testEnv, createExecutionContext());
+    await new D1TranslationRepository(testEnv.DB).write(shop, 'ja-JP', { 'widget.title': '地域別' });
+    const reads = vi.spyOn(D1CampaignRepository.prototype, 'getPublication');
+    try {
+      expect(await (await request('locale=ja-JP')).json()).toMatchObject({ campaign: { id: 'a-new', widgetTitle: '地域別' } });
+      expect(reads.mock.calls.length).toBeLessThan(2);
+    } finally { reads.mockRestore(); }
+    await new D1TranslationRepository(testEnv.DB).write(shop, 'fr', { 'widget.title': 'Offre' });
+    expect(await (await request('locale=ja-jp')).json()).toMatchObject({ campaign: { widgetTitle: '地域別' } });
+    expect(await (await request('locale=fr-CA')).json()).toMatchObject({ campaign: { widgetTitle: 'Offre' } });
+    const stub = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
+      await testEnv.DB.prepare("UPDATE quantity_breaks_publications SET state='paused' WHERE shop_handle='route-shop'").run();
+      return new Response(null, { status: 503 });
+    });
+    try { expect((await request('countryCode=FR')).status).toBe(404); }
+    finally { stub.mockRestore(); }
   });
 
   it('keeps the campaign list response shape', async () => {

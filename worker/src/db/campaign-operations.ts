@@ -31,6 +31,7 @@ type OperationRow = {
 export type CampaignOperation = {
   id: string;
   batchId: string;
+  installation: string | null;
   handle: string;
   campaignId: string;
   type: CampaignOperationType;
@@ -57,14 +58,20 @@ export type EnqueueCampaignOperationBatch = {
 
 function decodeOperation(row: OperationRow): CampaignOperation {
   let candidate: Record<string, unknown> | null = null;
+  let installation: string | null = null;
   if (row.candidate_json) {
     try {
       const parsed = JSON.parse(row.candidate_json) as unknown;
-      candidate = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed as Record<string, unknown> : null;
+      if (parsed && typeof parsed === 'object' && 'installation' in parsed && typeof parsed.installation === 'string') {
+        installation = parsed.installation;
+        if ('candidate' in parsed && parsed.candidate && typeof parsed.candidate === 'object' && !Array.isArray(parsed.candidate)) {
+          candidate = parsed.candidate as Record<string, unknown>;
+        }
+      }
     } catch { /* A malformed candidate is handled as a deterministic job failure. */ }
   }
   return {
-    id: row.id, batchId: row.batch_id, handle: row.shop_handle, campaignId: row.campaign_id,
+    installation, id: row.id, batchId: row.batch_id, handle: row.shop_handle, campaignId: row.campaign_id,
     type: row.type, expectedRevision: row.expected_revision, candidate, state: row.state,
     attempts: row.attempts, leaseExpiresAt: row.lease_expires_at, nextAttemptAt: row.next_attempt_at,
     lastError: row.last_error,
@@ -74,10 +81,17 @@ function decodeOperation(row: OperationRow): CampaignOperation {
 export class D1CampaignOperationRepository {
   constructor(private readonly database: D1Database, private readonly clock: () => number = Date.now) {}
 
+  async installation(handle: string): Promise<string | null> {
+    const row = await this.database.prepare(`SELECT store_id, created_at FROM shopline_sessions
+      WHERE handle = ? AND installed = 1`).bind(handle).first<{ store_id: string | null; created_at: string }>();
+    return row ? JSON.stringify([row.store_id, row.created_at]) : null;
+  }
+
   async enqueueBatch(input: EnqueueCampaignOperationBatch): Promise<CampaignOperationBatch> {
     if (!input.handle || !input.campaigns.length) throw new Error('A shop and at least one campaign are required.');
     const now = this.clock();
     const id = crypto.randomUUID();
+    const installation = await this.installation(input.handle);
     const statements: D1PreparedStatement[] = [
       this.database.prepare(`INSERT INTO quantity_breaks_campaign_operation_batches
         (id, shop_handle, type, state, created_at, updated_at) VALUES (?, ?, ?, 'queued', ?, ?)`)
@@ -91,7 +105,7 @@ export class D1CampaignOperationRepository {
         (id, batch_id, shop_handle, campaign_id, type, expected_revision, candidate_json, state, attempts, lease_expires_at, next_attempt_at, last_error, created_at, updated_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, 'queued', 0, NULL, ?, NULL, ?, ?)`)
         .bind(crypto.randomUUID(), id, input.handle, campaign.campaignId, input.type, campaign.expectedRevision,
-          campaign.candidate ? JSON.stringify(campaign.candidate) : null, now, now + position, now + position));
+          JSON.stringify({ installation, candidate: campaign.candidate ?? null }), now, now + position, now + position));
     }
     await this.database.batch(statements);
     const batch = await this.readBatch(input.handle, id);
@@ -116,7 +130,7 @@ export class D1CampaignOperationRepository {
     return row ? decodeOperation(row) : null;
   }
 
-  async claimDue(now: number, limit: number): Promise<CampaignOperation[]> {
+  async claimDue(now: number, limit: number, servedShops: string[] = []): Promise<CampaignOperation[]> {
     await this.database.prepare(`UPDATE quantity_breaks_campaign_operations
       SET state = 'retrying', lease_expires_at = NULL, next_attempt_at = ?, updated_at = ?
       WHERE state = 'running' AND lease_expires_at IS NOT NULL AND lease_expires_at <= ?`).bind(now, this.clock(), now).run();
@@ -127,8 +141,9 @@ export class D1CampaignOperationRepository {
       WHERE state IN ('queued', 'retrying') AND next_attempt_at <= ?
         AND NOT EXISTS (SELECT 1 FROM quantity_breaks_campaign_operations AS running
           WHERE running.shop_handle = pending.shop_handle AND running.state = 'running')
-    ) SELECT * FROM ranked WHERE position = 1 ORDER BY next_attempt_at, created_at, id LIMIT ?`)
-      .bind(now, Math.max(1, Math.min(limit, 50))).all<OperationRow>();
+    ) SELECT * FROM ranked WHERE position = 1
+      ORDER BY shop_handle IN (SELECT value FROM json_each(?)), next_attempt_at, created_at, id LIMIT ?`)
+      .bind(now, JSON.stringify(servedShops), Math.max(1, Math.min(limit, 50))).all<OperationRow>();
     const claimed: CampaignOperation[] = [];
     for (const row of due.results) {
       const update = await this.database.prepare(`UPDATE quantity_breaks_campaign_operations
@@ -145,24 +160,24 @@ export class D1CampaignOperationRepository {
     return claimed;
   }
 
-  async finish(id: string): Promise<void> {
+  async finish({ id, attempts }: CampaignOperation): Promise<void> {
     await this.database.prepare(`UPDATE quantity_breaks_campaign_operations
-      SET state = 'succeeded', lease_expires_at = NULL, last_error = NULL, updated_at = ? WHERE id = ? AND state = 'running'`)
-      .bind(this.clock(), id).run();
+      SET state = 'succeeded', lease_expires_at = NULL, last_error = NULL, updated_at = ? WHERE id = ? AND state = 'running' AND attempts = ?`)
+      .bind(this.clock(), id, attempts).run();
     await this.refreshBatch(id);
   }
 
-  async retry(id: string, nextAttemptAt: number, message: string, terminal = false): Promise<void> {
+  async retry({ id, attempts }: CampaignOperation, nextAttemptAt: number, message: string, terminal = false): Promise<void> {
     await this.database.prepare(`UPDATE quantity_breaks_campaign_operations
-      SET state = ?, lease_expires_at = NULL, next_attempt_at = ?, last_error = ?, updated_at = ? WHERE id = ? AND state = 'running'`)
-      .bind(terminal ? 'failed' : 'retrying', nextAttemptAt, message.slice(0, 256), this.clock(), id).run();
+      SET state = ?, lease_expires_at = NULL, next_attempt_at = ?, last_error = ?, updated_at = ? WHERE id = ? AND state = 'running' AND attempts = ?`)
+      .bind(terminal ? 'failed' : 'retrying', nextAttemptAt, message.slice(0, 256), this.clock(), id, attempts).run();
     await this.refreshBatch(id);
   }
 
-  async requirePause(id: string, message = 'Current campaign is active. Pause it before deleting.'): Promise<void> {
+  async requirePause({ id, attempts }: CampaignOperation, message = 'Current campaign is active. Pause it before deleting.'): Promise<void> {
     await this.database.prepare(`UPDATE quantity_breaks_campaign_operations
-      SET state = 'requires_pause', lease_expires_at = NULL, last_error = ?, updated_at = ? WHERE id = ? AND state = 'running'`)
-      .bind(message.slice(0, 256), this.clock(), id).run();
+      SET state = 'requires_pause', lease_expires_at = NULL, last_error = ?, updated_at = ? WHERE id = ? AND state = 'running' AND attempts = ?`)
+      .bind(message.slice(0, 256), this.clock(), id, attempts).run();
     await this.refreshBatch(id);
   }
 

@@ -125,6 +125,7 @@
   "feedbackComments": "コメント",
   "feedbackCommentCount": "{{count}} 件のコメント",
   "feedbackDiscussion": "ディスカッション",
+  "feedbackReadOnly": "この提案は現在閲覧専用です。投票やコメントはできません。",
   "feedbackNoDiscussion": "まだ議論はありません。ぜひご意見をお寄せください。",
   "feedbackComment": "コメント",
   "feedbackSubmitComment": "コメントを送信",

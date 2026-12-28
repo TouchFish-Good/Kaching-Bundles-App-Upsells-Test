@@ -125,6 +125,7 @@
   "feedbackComments": "Komen",
   "feedbackCommentCount": "{{count}} komen",
   "feedbackDiscussion": "Perbincangan",
+  "feedbackReadOnly": "Cadangan ini hanya boleh dibaca. Buat masa ini anda tidak boleh mengundi atau mengulas.",
   "feedbackNoDiscussion": "Belum ada perbincangan. Kongsi pendapat anda.",
   "feedbackComment": "Komen",
   "feedbackSubmitComment": "Hantar komen",
