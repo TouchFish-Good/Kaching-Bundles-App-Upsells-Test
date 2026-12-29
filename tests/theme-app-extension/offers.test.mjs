@@ -407,9 +407,60 @@ test('native legacy columns infer card layout and narrow width lowers columns wi
  }
 });
 
-test('native unpriced variants keep the bundle unavailable and hide its dropdown',async()=>{
- const h=setupOffers({markup:offerMarkup().replace('data-offer-variant="v-c" data-title="S" data-price="2000" data-available="true"','data-offer-variant="v-c" data-title="S" data-price="" data-available="true"')});await h.theme.mountBlock(h.block);
- const card=h.block.querySelector('[data-offer-rule="c"]');assert.equal(!!card.querySelector('select'),false);assert.equal(card.dataset.included,'false');assert.equal(card.querySelector('[data-offer-select]').disabled,true);
+test('partial pricing defaults to a priced SKU and ignores an invalid change without losing the dropdown', async () => {
+  const markup = offerMarkup().replace('data-price="2000" data-available="true"></span><span data-offer-variant="v-c-2"', 'data-price="" data-available="true"></span><span data-offer-variant="v-c-2"');
+  const h = setupOffers({markup});
+  await h.theme.mountBlock(h.block);
+  changeOfferSelection(h, 'c');
+  const card = () => h.block.querySelector('[data-offer-rule="c"]');
+  assert.equal(card().dataset.included, 'true');
+  const select = card().querySelector('select');
+  assert.equal(select.querySelector('[value="v-c"]').disabled, true);
+  assert.equal(select.querySelector('[value="v-c-2"]').selected, true);
+  Object.defineProperty(select, 'value', { value: 'v-c' });
+  select.dispatchEvent(new h.window.Event('change', { bubbles: true }));
+  assert.ok(card().querySelector('select'));
+  assert.equal(card().dataset.included, 'true');
+});
+
+test('explicit auto conversion works in the same currency or at zero, never assumes a foreign rate', async () => {
+  for (const [shop, value, included] of [['USD',500,true],['CAD',0,true],['CAD',500,false]]) {
+    const campaign = offerCampaign();
+    campaign.marketId = 'm';
+    Object.assign(campaign.bundles.items[0], {discountType:'fixed_price', discountValue:value, marketOverrides:{m:{mode:'auto_convert'}}});
+    const h = setupOffers({campaign, markup:offerMarkup(campaign).replaceAll('data-shop-currency="USD"', 'data-shop-currency="'+shop+'"')});
+    await h.theme.mountBlock(h.block);
+    changeOfferSelection(h,'c');
+    assert.equal(h.block.querySelector('[data-offer-rule="c"]').dataset.included,String(included));
+    if (included) assert.ok(h.block.querySelector('.qb-offer-receipt[data-offer-role="bundle"]').textContent.includes(value?'$5.00':'$0.00'));
+  }
+});
+
+test('OS2.1 image errors fall back to the main image, then to the option name', async () => {
+  const context = structuredClone(os21Context);
+  context.product.featured_image = '/main.jpg';
+  const campaign = offerCampaign();
+  campaign.widget = {variants:{selectorStyle:'image',showImageColorValue:false}};
+  const h = setupOffers({campaign,markup:renderOs21(context)});
+  await h.theme.mountBlock(h.block);
+  const tile = h.block.querySelector('.qb-value-image');
+  const fail = () => tile.querySelector('img').dispatchEvent(new h.window.Event('error'));
+  fail();
+  assert.equal(tile.querySelector('img').getAttribute('src'),'/main.jpg');
+  fail();
+  assert.equal(tile.textContent,'Black');
+  assert.equal(tile.querySelector('img'), null);
+});
+
+test('OS2.1 empty featured image can use the first image media preview', async () => {
+  const context = structuredClone(os21Context);
+  context.product.media = [{media_type:'image',preview_image:'/media.jpg'}];
+  context.product.variants[0].image = '';
+  const campaign = offerCampaign();
+  campaign.widget = {variants:{selectorStyle:'image',showImageColorValue:false}};
+  const h = setupOffers({campaign,markup:renderOs21(context)});
+  await h.theme.mountBlock(h.block);
+  assert.equal(h.block.querySelector('.qb-value-image img')?.getAttribute('src'),'/media.jpg');
 });
 
 test('OS2.1 reuses one native Product for independent gift and bundle cards, filtering both only on its own page',async()=>{

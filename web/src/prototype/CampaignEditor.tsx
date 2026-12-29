@@ -284,7 +284,7 @@ function EditorForm(props: Props) {
   const [previewMarketId, setPreviewMarketId] = useState('');
   const [previewCountryChoice, setPreviewCountryChoice] = useState<{ marketId: string; code: string }>();
   const [priceDemand, setPriceDemand] = useState<{ productId: string; ids: string[] }>({ productId: '', ids: [] });
-  const priceClient = useMemo(() => createPreviewPriceClient(fetcher), [fetcher]);
+  const priceClient = useMemo(() => createPreviewPriceClient(fetcher), [fetcher, previewSessionKey]);
   const onPreviewPriceDemand = useCallback((productId: string, ids: string[]) => {
     setPriceDemand(current => current.productId === productId && current.ids.join(',') === ids.join(',') ? current : { productId, ids });
   }, []);

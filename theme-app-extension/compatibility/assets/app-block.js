@@ -147,7 +147,16 @@
         image: node.dataset.image || '',
       };
     }).filter((variant) => variant.id && Number.isFinite(variant.price) && variant.price >= 0);
-    return { optionNames, variants };
+    const imagesByValue = new Map();
+    const failedImages = new Set();
+    for (const variant of variants) {
+      const value = variant.options[optionNames[0]];
+      if (!value || !variant.image.trim()) continue;
+      if (!imagesByValue.has(value)) imagesByValue.set(value, new Set());
+      imagesByValue.get(value).add(variant.image.trim());
+    }
+    const media = block.querySelector('[data-product-media-image]')?.dataset.productMediaImage;
+    return { optionNames, variants, imagesByValue, failedImages, media };
   }
 
   function readCollections(block) {
@@ -752,6 +761,22 @@ function offerMarketOverrideForTier(rule, tier, marketId) {
 }
 exports.offerMarketOverrideForTier = offerMarketOverrideForTier;
 
+// Older WebViews can format currency without enumerating it. NumberFormat
+// alone accepts invented three-letter codes. Use a snapshot of the Node 22
+// Intl currency list only when enumeration is unavailable.
+let supportedCurrencies;
+function supportsOfferCurrency(code) {
+  if (!/^[A-Z]{3}$/.test(code)) return false;
+  if (!supportedCurrencies) {
+    const codes = typeof Intl.supportedValuesOf === 'function'
+      ? Intl.supportedValuesOf('currency')
+      : 'AED AFN ALL AMD ANG AOA ARS AUD AWG AZN BAM BBD BDT BGN BHD BIF BMD BND BOB BRL BSD BTN BWP BYN BZD CAD CDF CHF CLP CNY COP CRC CUC CUP CVE CZK DJF DKK DOP DZD EGP ERN ETB EUR FJD FKP GBP GEL GHS GIP GMD GNF GTQ GYD HKD HNL HRK HTG HUF IDR ILS INR IQD IRR ISK JMD JOD JPY KES KGS KHR KMF KPW KRW KWD KYD KZT LAK LBP LKR LRD LSL LYD MAD MDL MGA MKD MMK MNT MOP MRU MUR MVR MWK MXN MYR MZN NAD NGN NIO NOK NPR NZD OMR PAB PEN PGK PHP PKR PLN PYG QAR RON RSD RUB RWF SAR SBD SCR SDG SEK SGD SHP SLE SLL SOS SRD SSP STN SVC SYP SZL THB TJS TMT TND TOP TRY TTD TWD TZS UAH UGX USD UYU UZS VES VND VUV WST XAF XCD XCG XDR XOF XPF XSU YER ZAR ZMW ZWG ZWL'.split(' ');
+    supportedCurrencies = new Set(codes);
+  }
+  return supportedCurrencies.has(code);
+}
+exports.supportsOfferCurrency = supportsOfferCurrency;
+
 // Returns per-unit savings, not the resulting price. auto_convert requires the caller
 // to supply a trusted converted specified_amount; this pure core does no FX lookup.
 function offerDiscountMinor(unitPrice, rule, override) {
@@ -1042,7 +1067,7 @@ return exports; })();
     if (typeof text !== 'string' || !/^\d+(?:\.\d+)?$/.test(text)) return null;
     let decimals;
     try {
-      if (!Intl.supportedValuesOf('currency').includes(currency)) return null;
+      if (!OfferCore.supportsOfferCurrency(currency)) return null;
       decimals = currencyFractionDigits(currency);
     } catch (_) { return null; }
     // OS3 price is hundredths of major units; Handlebars price is the
@@ -1188,7 +1213,11 @@ return exports; })();
           const options=allowed.filter(v=>v.available!==false && (kind==='gifts' || gifts.hasSpare(v)));
           const renderable=Number.isSafeInteger(count) && count>0 && count<=100;
           const available=options.filter(v=>v.available===true);
-          const selected=renderable?OfferCore.allocateOfferUnits(available,count,choice.slots,choice.latest):[];
+          // Keep catalog order for the selector. Count unpriced stock when
+          // checking shortages, but do not default to it over a usable SKU.
+          const priced=available.filter(sellable);
+          const candidates=priced.length===available.length?available:[...priced,...available.filter(v=>!sellable(v))];
+          const selected=renderable?OfferCore.allocateOfferUnits(candidates,count,choice.slots,choice.latest):[];
           // A trusted product snapshot can omit deleted SKUs. A missing product
           // or explicit unknown availability still cannot establish a shortage.
           const insufficient=renderable && selected.length<count && !!product && product.variants.length>0 &&
@@ -1197,8 +1226,11 @@ return exports; })();
           if(renderable && !selected.length && !insufficient) selected.push(...Array(count).fill(undefined));
           const currentTier=campaign.tiers.filter(t=>t.quantity<=selectedQuantity).sort((a,b)=>b.quantity-a.quantity)[0];
           const moneyTier=eligible?currentTier:OfferCore.offerUnlockTier(rule,campaign.tiers)||currentTier;
-          const override=kind==='bundles'?OfferCore.offerMarketOverrideForTier(rule,moneyTier,campaign.marketId):campaign.marketId?rule.marketOverrides?.[campaign.marketId]:undefined;
-          const converted=override===null?false:!override ? currency===shopCurrency || rule.discountType==='percentage' || rule.discountValue===0 : override.mode==='specified_amount' && override.currencyCode===currency;
+          let override=kind==='bundles'?OfferCore.offerMarketOverrideForTier(rule,moneyTier,campaign.marketId):campaign.marketId?rule.marketOverrides?.[campaign.marketId]:undefined;
+          const needsRate=currency!==shopCurrency && rule.discountType!=='percentage' && rule.discountValue!==0;
+          if(override?.mode==='auto_convert' && !needsRate)override=undefined;
+          const converted=override!==null && (override===undefined ? !needsRate :
+            override.mode==='specified_amount' && override.currencyCode===currency);
           let ready=!!product && renderable && selected.every(sellable) && converted;
           const cap=OfferCore.offerQuota(rule,campaign.tiers,mainProducts(selectedQuantity));
           const original=ready?selected.reduce((sum,v)=>sum+v.priceMinor,0):0;
@@ -1309,7 +1341,9 @@ return exports; })();
           if(c.selected.length && c.options.length===1) {
             const value=element(doc,'span','qb-offer-variant qb-offer-variant-value',c.options[0].title);
             value.dataset.offerVariantValue='';description.append(value);
-          } else if(c.eligible && (kind==='gifts' || c.included) && c.selected.length && c.options.length)c.selected.forEach((v,i)=>{const select=element(doc,'select','qb-select qb-offer-variant');select.dataset.offerSlot=String(i);select.disabled=!c.eligible;select.setAttribute('aria-label',`${copy('widget.choose_option','Choose an option')} ${i+1}`);if(!v){const placeholder=element(doc,'option','',copy('widget.choose_option','Choose an option'));placeholder.value='';select.append(placeholder);}for(const option of c.options){const node=element(doc,'option','',option.title);node.value=option.id;node.selected=v?.id===option.id;node.disabled=!sellable(option);select.append(node);}select.addEventListener('change',()=>{choice.latest=i;choice.slots[i]=select.value;if(inline){const tier=campaign.tiers.find(t=>t.quantity===quantity);if(tier)chooseTier(tier);}else rerender();});const field=element(doc,'div','qb-offer-variant-field');field.append(select);description.append(field);});
+          } else if(c.eligible && (kind==='gifts' || c.included) && c.selected.length && c.options.length)c.selected.forEach((v,i)=>{const select=element(doc,'select','qb-select qb-offer-variant');select.dataset.offerSlot=String(i);select.disabled=!c.eligible;select.setAttribute('aria-label',`${copy('widget.choose_option','Choose an option')} ${i+1}`);if(!v){const placeholder=element(doc,'option','',copy('widget.choose_option','Choose an option'));placeholder.value='';select.append(placeholder);}for(const option of c.options){const node=element(doc,'option','',option.title);node.value=option.id;node.selected=v?.id===option.id;node.disabled=!sellable(option);select.append(node);}select.addEventListener('change',()=>{
+              if(!c.options.some(option=>option.id===select.value && sellable(option))){rerender();return;}
+              choice.latest=i;choice.slots[i]=select.value;if(inline){const tier=campaign.tiers.find(t=>t.quantity===quantity);if(tier)chooseTier(tier);}else rerender();});const field=element(doc,'div','qb-offer-variant-field');field.append(select);description.append(field);});
           if(!c.eligible){
             const overlay=element(doc,'button','qb-offer-lock');overlay.type='button';overlay.disabled=!tier;
             overlay.setAttribute('aria-label',tier?copy('widget.offer_unlock','Unlock with {quantity} items',{quantity:tier.quantity}):copy('widget.offer_unavailable','Unavailable'));
@@ -1789,9 +1823,10 @@ return exports; })();
       } else {
         const valuesRow = element(doc, 'div', 'qb-values');
         for (const value of values) {
-          const image = usesImages
-            ? catalog.variants.find(variant => variant.options[name] === value && variant.image)?.image || block.dataset.productImage
-            : null;
+          const sources = usesImages ? [...new Set([
+            ...(catalog.imagesByValue.get(value) || []), block.dataset.productImage, catalog.media,
+          ])].filter(url => url && !catalog.failedImages.has(url)) : [];
+          const image = sources[0];
           const hideCaption = usesImages
             ? Boolean(image) && config.variants?.showImageColorValue === false
             : selectorStyle === 'swatch' && config.variants?.showImageColorValue === false;
@@ -1802,8 +1837,21 @@ return exports; })();
           choice.classList.toggle('qb-value-sold-out', soldOut);
           choice.setAttribute('aria-label', `${copy('widget.item_option', 'Item {index}: {option}', { index: index + 1, option: name })}: ${value}`);
           choice.setAttribute('aria-pressed', String(selected[name] === value));
-          if (usesImages) {
-            if (image) { const img = element(doc, 'img'); img.src = image; img.alt = ''; choice.prepend(img); }
+          if (image) {
+            const img = element(doc, 'img');
+            img.alt = '';
+            let source = 0;
+            img.addEventListener('error', () => {
+              catalog.failedImages.add(sources[source]);
+              const next = sources[++source];
+              if (next) img.src = next;
+              else {
+                img.remove();
+                if (hideCaption) choice.textContent = value;
+              }
+            });
+            img.src = image;
+            choice.prepend(img);
           }
           if (selectorStyle === 'swatch') choice.style.setProperty('--qb-swatch', value);
           choice.addEventListener('click', () => chooseVariant(index, name, value));

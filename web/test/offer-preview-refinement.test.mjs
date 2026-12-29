@@ -736,3 +736,96 @@ test('original option images prefer the first actual sibling image before the pr
   await click(document.querySelector('button[aria-label="L"]'));
   assert.equal(image('Blue'),'/0.jpg');
 }));
+
+test('switching markets retains only unpriced metadata and revisiting restores exact session quotes',()=>harness(async({vite,render})=>{
+  const {useOfferPreview}=await vite.ssrLoadModule('/src/prototype/offer-preview-client.ts');
+  const gifts=moduleFor('gifts',[rule('a')]);
+  let state,release;
+  const calls=[];
+  const fetcher=async(_,opts)=>{
+    const body=JSON.parse(opts.body);
+    calls.push(body.marketId);
+    if(body.marketId==='second')await new Promise(r=>release=r);
+    return Response.json({...body,locale:'en',version:2,products:[products[0]]});
+  };
+  function Probe({marketId,sessionKey='a'}){
+    state=useOfferPreview(gifts,undefined,{marketId,sessionKey,locale:'en'},fetcher);
+    return null;
+  }
+  await render(Probe,{marketId:'first'});
+  await render(Probe,{marketId:'second'});
+  assert.equal(state.products[0]?.title,products[0].title);
+  assert.equal(state.products[0]?.variants[0].price,null);
+  assert.equal(state.products[0]?.stale,true);
+  await act(async()=>release());
+  await render(Probe,{marketId:'first'});
+  assert.deepEqual(calls,['first','second']);
+  assert.ok(state.products[0].variants[0].price);
+  await render(Probe,{marketId:'first',sessionKey:'b'});
+  assert.equal(calls.length,3);
+}));
+
+test('fixed amount tag never relabels the base amount while another market loads',()=>harness(async({vite,render})=>{
+  const {StorefrontWidget}=await vite.ssrLoadModule('/src/prototype/StorefrontWidget.tsx');
+  const tier={...base.tiers[0],discountType:'fixed_price',discountValue:1000,tag:'TAG {discount_value}',marketOverrides:{jp:{mode:'specified_amount',currencyCode:'JPY',amountMinor:12}}};
+  await render(StorefrontWidget,{...base,tiers:[tier],previewMarketId:'jp',offerCurrencyCode:'JPY',previewPricing:{state:'loading',shopCurrencyCode:'USD'}});
+  assert.doesNotMatch(document.body.textContent,/TAG ¥1,000/);
+}));
+
+test('legacy Intl supports real currency precision without allowing fabricated codes',()=>harness(async({vite})=>{
+  const {trustedOfferVariant}=await vite.ssrLoadModule('/src/prototype/offer-selection.ts');
+  const saved=Intl.supportedValuesOf;
+  try {
+    Intl.supportedValuesOf=undefined;
+    const quote=(currencyCode,currencyDecimals)=>trustedOfferVariant({available:true,price:{currencyCode,currencyDecimals,amountMinor:123}});
+    assert.equal(quote('KWD',3),true);
+    assert.equal(quote('JPY',0),true);
+    assert.equal(quote('JPY',2),false);
+    assert.equal(quote('ZZZ',2),false);
+  } finally {Intl.supportedValuesOf=saved;}
+}));
+
+test('first price wave covers multiple large products before their remaining variants',()=>harness(async({vite,render})=>{
+  const {useOfferPreview}=await vite.ssrLoadModule('/src/prototype/offer-preview-client.ts');
+  const gifts=moduleFor('gifts',['a','b'].map(id=>({...rule(id),allowedVariantIds:Array.from({length:9},(_,i)=>id+i)})));
+  const calls=[];
+  const fetcher=async(_,opts)=>{
+    const body=JSON.parse(opts.body);calls.push(body.selection);
+    return Response.json({...body,version:2,products:[]});
+  };
+  function Probe(){useOfferPreview(gifts,undefined,{locale:'en',marketId:'ca',primary:false,countryCode:'CA',currencyCode:'CAD'},fetcher);return null;}
+  await render(Probe,{});
+  assert.deepEqual(calls[0].map(x=>x.variantIds),[['a0'],['b0']]);
+  const ids=calls.flat().flatMap(s=>s.variantIds);
+  assert.equal(ids.length,18);assert.equal(new Set(ids).size,18);
+}));
+
+test('loading another country keeps a late selected option visible without borrowing another SKU price',()=>harness(async({vite,render})=>{
+  const {useOfferPreview}=await vite.ssrLoadModule('/src/prototype/offer-preview-client.ts');
+  const {useOfferSelection}=await vite.ssrLoadModule('/src/prototype/offer-selection.ts');
+  const ids=Array.from({length:7},(_,i)=>'a'+i);
+  const bundles=moduleFor('bundles',[{...rule('a'),allowedVariantIds:ids}]);
+  let state,release;
+  const fetcher=async(_,opts)=>{
+    const body=JSON.parse(opts.body);
+    const requested=body.selection[0].variantIds;
+    if(body.marketId==='second' && requested.includes('a6'))await new Promise(r=>release=r);
+    const variants=requested.map(id=>({...products[0].variants[0],id,catalogPosition:ids.indexOf(id)}));
+    return Response.json({...body,version:2,products:[{...products[0],variants}]});
+  };
+  function Probe({marketId}){
+    const preview=useOfferPreview(undefined,bundles,{locale:'en',marketId,sessionKey:'s',primary:false,currencyCode:'USD'},fetcher);
+    state=useOfferSelection({bundles,preview,tiers:base.tiers,mainQuantity:2,currencyCode:'USD'});
+    return null;
+  }
+  const card=()=>state.groups[0].cards[0];
+  await render(Probe,{marketId:'first'});
+  await act(()=>state.selectVariant('bundles','a',0,'a6'));
+  await render(Probe,{marketId:'second'});
+  assert.equal(card().selected[0]?.id,'a6');
+  assert.equal(card().selected[0]?.price,null);
+  assert.equal(card().ready,false);
+  await act(async()=>release());
+  assert.equal(card().selected[0].id,'a6');
+  assert.equal(card().ready,true);
+}));

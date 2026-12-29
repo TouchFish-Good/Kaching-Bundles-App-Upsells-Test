@@ -101,7 +101,7 @@ test('native gift lock overlay unlocks an automatic gift with no cancellation co
 
 test('native lock cannot turn unknown prices into a selectable or advertised offer', async () => {
   const campaign = lockedCampaign();
-  const h = setupOffers({ campaign, markup: offerMarkup(campaign).replaceAll('data-price="2000"', 'data-price=""') });
+  const h = setupOffers({ campaign, markup: offerMarkup(campaign).replaceAll('data-price="2000"', 'data-price=""').replaceAll('data-price="4000"', 'data-price=""') });
   await h.theme.mountBlock(h.block);
   const card = h.block.querySelector('[data-offer-rule="c"]');
   assert.equal(card.querySelector('.qb-offer-lock')?.disabled, false);
@@ -232,6 +232,7 @@ test('missing gift prices do not advertise zero amounts in badges', async () => 
   campaign.gifts.items[0].label = '{discount_text} {original_price}';
   const h = setupOffers({campaign});
   h.block.querySelector('[data-offer-variant="v-a"]').removeAttribute('data-price');
+  h.block.querySelector('[data-offer-variant="v-a-2"]').removeAttribute('data-price');
   await h.theme.mountBlock(h.block);
   assert.equal(!!h.block.querySelector('[data-offer-rule="a"] .qb-offer-label'), false);
 });
@@ -258,7 +259,12 @@ test('bundle badge wording stays literal and unknown prices hide only templates 
  const campaign=offerCampaign();campaign.copy={'widget.bundles.discount_text':'<b>{discount_value}</b>'};campaign.bundles.items[0].label='{discount_text} {discount_value}';
  const h=setupOffers({campaign});await h.theme.mountBlock(h.block);
  const badge=h.block.querySelector('[data-offer-rule="c"] .qb-offer-label');assert.equal(badge.textContent,'<b>{discount_value}</b> 50%');assert.equal(badge.querySelector('*'),null);
- const missing=offerCampaign();missing.bundles.items[0].label='{saving_amount}';const other=setupOffers({campaign:missing});other.block.querySelector('[data-offer-variant="v-c"]').removeAttribute('data-price');await other.theme.mountBlock(other.block);assert.equal(Boolean(other.block.querySelector('[data-offer-rule="c"] .qb-offer-label')),false);
+ const missing=offerCampaign();
+ missing.bundles.items[0].label='{saving_amount}';
+ const other=setupOffers({campaign:missing});
+ for (const variant of other.block.querySelectorAll('[data-offer-product="p-c"] [data-offer-variant]')) variant.removeAttribute('data-price');
+ await other.theme.mountBlock(other.block);
+ assert.equal(Boolean(other.block.querySelector('[data-offer-rule="c"] .qb-offer-label')),false);
 });
 
 for (const version of ['2.1', '3.0']) test('receipt separates actual offer options and follows changes on ' + version, async () => {

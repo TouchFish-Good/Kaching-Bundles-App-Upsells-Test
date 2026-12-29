@@ -186,6 +186,22 @@ function offerMarketOverrideForTier(rule, tier, marketId) {
 }
 export { offerMarketOverrideForTier };
 
+// Older WebViews can format currency without enumerating it. NumberFormat
+// alone accepts invented three-letter codes. Use a snapshot of the Node 22
+// Intl currency list only when enumeration is unavailable.
+let supportedCurrencies;
+function supportsOfferCurrency(code) {
+  if (!/^[A-Z]{3}$/.test(code)) return false;
+  if (!supportedCurrencies) {
+    const codes = typeof Intl.supportedValuesOf === 'function'
+      ? Intl.supportedValuesOf('currency')
+      : 'AED AFN ALL AMD ANG AOA ARS AUD AWG AZN BAM BBD BDT BGN BHD BIF BMD BND BOB BRL BSD BTN BWP BYN BZD CAD CDF CHF CLP CNY COP CRC CUC CUP CVE CZK DJF DKK DOP DZD EGP ERN ETB EUR FJD FKP GBP GEL GHS GIP GMD GNF GTQ GYD HKD HNL HRK HTG HUF IDR ILS INR IQD IRR ISK JMD JOD JPY KES KGS KHR KMF KPW KRW KWD KYD KZT LAK LBP LKR LRD LSL LYD MAD MDL MGA MKD MMK MNT MOP MRU MUR MVR MWK MXN MYR MZN NAD NGN NIO NOK NPR NZD OMR PAB PEN PGK PHP PKR PLN PYG QAR RON RSD RUB RWF SAR SBD SCR SDG SEK SGD SHP SLE SLL SOS SRD SSP STN SVC SYP SZL THB TJS TMT TND TOP TRY TTD TWD TZS UAH UGX USD UYU UZS VES VND VUV WST XAF XCD XCG XDR XOF XPF XSU YER ZAR ZMW ZWG ZWL'.split(' ');
+    supportedCurrencies = new Set(codes);
+  }
+  return supportedCurrencies.has(code);
+}
+export { supportsOfferCurrency };
+
 // Returns per-unit savings, not the resulting price. auto_convert requires the caller
 // to supply a trusted converted specified_amount; this pure core does no FX lookup.
 function offerDiscountMinor(unitPrice, rule, override) {

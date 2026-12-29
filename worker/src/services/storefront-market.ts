@@ -1,3 +1,4 @@
+import { parsePageCursor } from './market-pages';
 import { createShoplineFetch } from './shopline-egress';
 import { withFreshAccessToken } from '../auth/session';
 import { D1SessionStore } from '../db/sessions';
@@ -47,11 +48,23 @@ async function loadMarkets(shopHandle: string, env: Env, readOnly = false, insta
   if (existing && existing.expiresAt > now) return existing.markets;
   const session = readOnly ? await new D1SessionStore(env.DB, env.TOKEN_ENCRYPTION_KEY).get(shopHandle) : await withFreshAccessToken(shopHandle, env);
   if (!session || (readOnly && (!('installed' in session) || !session.installed || !('expiresAt' in session) || Date.parse(session.expiresAt as string) <= now))) throw new Error('Readonly market context unavailable.');
-  const response = await createShoplineFetch(env)(`https://${shopHandle}.myshopline.com/admin/openapi/${VERSION}/markets.json?limit=100`, {
-    headers: shoplineAdminHeaders(session.accessToken),
-  });
-  if (!response.ok) throw new Error(`SHOPLINE markets request failed: ${response.status}`);
-  const markets = marketsFromPayload(await response.json());
+  const request = createShoplineFetch(env);
+  const markets: MarketRecord[] = [];
+  const seen = new Set<string>();
+  let cursor: string | null = null;
+  do {
+    const suffix: string = cursor ? '&page_info=' + encodeURIComponent(cursor) : '';
+    const response = await request(`https://${shopHandle}.myshopline.com/admin/openapi/${VERSION}/markets.json?limit=100${suffix}`, {
+      headers: shoplineAdminHeaders(session.accessToken),
+    });
+    if (!response.ok) throw new Error(`SHOPLINE markets request failed: ${response.status}`);
+    markets.push(...marketsFromPayload(await response.json()));
+    const page = parsePageCursor(response.headers.get('Link'));
+    cursor = page.cursor;
+    if (page.nextSegmentFound && (!cursor || seen.has(cursor))) throw new Error('Invalid market pagination.');
+    if (cursor) seen.add(cursor);
+  } while (cursor);
+  // Never cache an incomplete market list.
   if (cache.size >= 256) cache.delete(cache.keys().next().value!);
   cache.set(key, { expiresAt: now + CACHE_TTL_MS, markets });
   return markets;

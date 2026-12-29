@@ -59,3 +59,5 @@ export function createGiftReservation(): {
 };
 export function allocateOfferUnits<T extends { id: string; inventoryLimit?: number }>(options: T[], count: number, choices: (string | undefined)[], latest?: number): T[];
 export function exceedsUnitLimit(units: { id: string; inventoryLimit?: number }[]): boolean;
+
+export function supportsOfferCurrency(code: string): boolean;

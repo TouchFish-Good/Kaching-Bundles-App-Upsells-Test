@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { OfferModuleConfig } from "../../../shared/offer-core.mjs";
 import { normalizeStorefrontLocale } from "./storefront-locales";
 export type OfferPrice = {
@@ -161,6 +161,10 @@ function temporarilyMissing(v: OfferPreviewVariant) {
   );
 }
 
+type ProductQuote = { product: OfferPreviewProduct; expiresAt: number };
+type QuoteCache = Map<string, ProductQuote>;
+const MAX_PREVIEW_CONTEXTS = 4;
+
 export function useOfferPreview(
   gifts: OfferModuleConfig | undefined,
   bundles: OfferModuleConfig | undefined,
@@ -181,21 +185,41 @@ export function useOfferPreview(
     .map(([productId, ids]) => [productId, [...ids].sort()] as const);
   const key = demand.length ? JSON.stringify([selectionsKey, context.marketId ?? "", context.currencyCode ?? "", context.countryCode ?? "", context.sessionKey ?? "", normalizeStorefrontLocale(context.locale) ?? "en"]) : "";
   const contextKey = JSON.stringify([context.marketId ?? "", context.currencyCode ?? "", context.countryCode ?? "", context.sessionKey ?? "", normalizeStorefrontLocale(context.locale) ?? "en"]);
-  // Deliberately scoped to this mounted editor and authenticated fetcher.
-  const cache = useRef<{ contextKey: string; fetcher: typeof fetch; products: Map<string, { product: OfferPreviewProduct; expiresAt: number }>; metadata: Map<string, OfferPreviewProduct> }>({ contextKey, fetcher, products: new Map(), metadata: new Map() });
-  if (cache.current.contextKey !== contextKey || cache.current.fetcher !== fetcher)
-    cache.current = { contextKey, fetcher, products: new Map(), metadata: new Map() };
-  const visibleProducts = () => selectionsKey.flatMap(([id, ids]) => {
-    const cached = cache.current.products.get(id);
+  // A mounted editor owns its caches. Never carry a quote, metadata or
+  // cooldown across an authenticated fetcher or store change.
+  const session = useMemo(() => ({
+    quotes: new Map<string, QuoteCache>(),
+    metadata: new Map<string, OfferPreviewProduct>(),
+    retryUntil: 0,
+  }), [fetcher, context.sessionKey]);
+  const activeCache = useMemo(() => ({
+    products: session.quotes.get(contextKey) ?? new Map<string, ProductQuote>(),
+    pending: new Map<string, Set<string>>(),
+    metadata: context.sessionKey ? session.metadata : new Map<string, OfferPreviewProduct>(),
+  }), [session, contextKey, context.sessionKey]);
+  const lastContext = useRef<string>();
+  const visibleProducts = () => selectionsKey.flatMap(([id]) => {
+    const cached = activeCache.products.get(id);
     const fresh = cached && cached.expiresAt > Date.now();
-    const product = fresh ? cached.product : cache.current.metadata.get(id);
+    const metadata = activeCache.metadata.get(id);
+    const product = fresh ? cached.product : metadata;
     if (!product) return [];
-    if (fresh && product.variants.every(v => ids.includes(v.id))) return [product];
-    return [{ ...product, ...(fresh ? {} : {stale: true}), variants: product.variants.filter(v => ids.includes(v.id)).map(v => fresh ? v : {...v, price: null, compareAtPrice: null}) }];
+    const wanted = requested.get(id)!;
+    const pending = activeCache.pending.get(id);
+    // Preserve the selected SKU when a faster batch returns a different one.
+    // Placeholders cannot authorize a price, a stock deduction or an add.
+    const placeholders = fresh && pending?.size
+      ? metadata?.variants.filter(v => wanted.has(v.id) && pending.has(v.id)) ?? [] : [];
+    if (!placeholders.length && product.variants.every(v => wanted.has(v.id))) return [product];
+    const variants = product.variants.filter(v => wanted.has(v.id) && (!fresh || !pending?.has(v.id)));
+    if (placeholders.length) {
+      variants.push(...placeholders);
+      variants.sort((a,b) => (a.catalogPosition ?? Infinity) - (b.catalogPosition ?? Infinity));
+    }
+    return [{ ...product, variants }];
   });
   const [attempt, setAttempt] = useState(0);
   const sequence = useRef(0);
-  const retryUntil = useRef(0);
   const [result, setResult] = useState<{
     key: string;
     fetcher?: typeof fetch;
@@ -203,26 +227,31 @@ export function useOfferPreview(
   }>({ key: "", value: { state: "unavailable", products: [] } });
   useEffect(() => {
     if (!key) return;
-    const activeCache = cache.current;
+    const switching = lastContext.current !== undefined && lastContext.current !== contextKey;
+    lastContext.current = contextKey;
+    session.quotes.delete(contextKey);
+    session.quotes.set(contextKey, activeCache.products);
+    if (session.quotes.size > MAX_PREVIEW_CONTEXTS)
+      session.quotes.delete(session.quotes.keys().next().value!);
     for (const id of activeCache.metadata.keys()) if (!requested.has(id)) activeCache.metadata.delete(id);
     const controller = new AbortController();
     const revision = `draft-${++sequence.current}`;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let retries = 0;
     const run = async () => {
-      if (controller.signal.aborted || cache.current !== activeCache) return;
+      if (controller.signal.aborted) return;
       clearTimeout(timer);
-      if (Date.now() < retryUntil.current) {
+      if (Date.now() < session.retryUntil) {
         setResult({
           key,
           fetcher,
           value: {
             state: "unavailable",
             products: visibleProducts(),
-            retryAt: retryUntil.current,
+            retryAt: session.retryUntil,
           },
         });
-        timer = setTimeout(run, retryUntil.current - Date.now());
+        timer = setTimeout(run, session.retryUntil - Date.now());
         return;
       }
       for (const [id, entry] of activeCache.products)
@@ -232,21 +261,33 @@ export function useOfferPreview(
       // latency in the worker deadline, and publish each batch as it finishes.
       const limit = context.primary === false ? 6 : 16;
       const items = new Map<string, string[]>();
+      activeCache.pending.clear();
       for (const [productId, ids] of requested) {
         const cached = activeCache.products.get(productId);
         const known = cached && cached.expiresAt > Date.now() ? new Set(cached.product.variants.filter(v => !temporarilyMissing(v)).map(v => v.id)) : new Set<string>();
         const missing = [...ids].filter(id => !known.has(id));
-        if (missing.length) items.set(productId, missing);
+        if (missing.length) {
+          items.set(productId, missing);
+          activeCache.pending.set(productId, new Set(missing));
+        }
       }
-      // Prioritize small products, keeping each product's first batch first.
-      const selections = [...items].sort(([, a], [, b]) => a.length - b.length)
-        .flatMap(([productId, ids]) =>
-          Array.from({ length: Math.ceil(ids.length / limit) }, (_, i) => ({
-            productId,
-            variantIds: ids.slice(i * limit, (i + 1) * limit),
-          })),
-        );
-      const batches: (typeof selections)[] = [];
+      // Market prices are serialized. Give each card a usable first SKU
+      // before waiting for the rest of a large product's options.
+      const orderedItems = [...items].sort(([, a], [, b]) => a.length - b.length);
+      const batches: Array<Array<{productId: string; variantIds: string[]}>> = [];
+      if (context.primary === false && orderedItems.reduce((sum, [, ids]) => sum + ids.length, 0) > limit) {
+        for (let start = 0; start < orderedItems.length; start += limit) {
+          batches.push(orderedItems.slice(start, start + limit).map(([productId, ids]) => ({
+            productId, variantIds: ids.splice(0, 1),
+          })));
+        }
+      }
+      const selections = orderedItems.flatMap(([productId, ids]) =>
+        Array.from({ length: Math.ceil(ids.length / limit) }, (_, i) => ({
+          productId,
+          variantIds: ids.slice(i * limit, (i + 1) * limit),
+        })),
+      );
       for (const selection of selections) {
         const last = batches.at(-1);
         if (
@@ -264,7 +305,7 @@ export function useOfferPreview(
       try {
         for (const batch of batches) {
           const products = await loadOfferPreview(batch, revision, context, fetcher, controller.signal, kind);
-          if (controller.signal.aborted || cache.current !== activeCache) return;
+          if (controller.signal.aborted) return;
           for (const product of products) {
             const previous = activeCache.products.get(product.id);
             const old = previous && previous.expiresAt > Date.now() ? previous.product : undefined;
@@ -281,13 +322,22 @@ export function useOfferPreview(
               expiresAt: Math.min(old ? previous!.expiresAt : Infinity, Date.now() + 5 * 60_000),
             });
           }
-          for (const product of products) {
-            const refreshed = activeCache.products.get(product.id);
-            if (refreshed) activeCache.metadata.set(product.id, refreshed.product);
+          for (const {productId, variantIds} of batch) {
+            const pending = activeCache.pending.get(productId);
+            for (const id of variantIds) pending?.delete(id);
+            if (pending?.size) continue;
+            const refreshed = activeCache.products.get(productId)?.product;
+            if (refreshed) activeCache.metadata.set(productId, {
+              ...refreshed, stale: true, available: false, availability: 'unknown', unavailableReason: undefined,
+              variants: refreshed.variants.map(v => ({
+                ...v, available: false, availability: 'unknown', inventoryLimit: undefined,
+                unavailableReason: undefined, price: null, compareAtPrice: null,
+              })),
+            });
           }
           setResult({ key, fetcher, value: { state: "loading", products: visibleProducts() } });
         }
-        if (!controller.signal.aborted && cache.current === activeCache) {
+        if (!controller.signal.aborted) {
           // Only recover variants known before this request. A genuinely omitted
           // API variant must not create an unbounded immediate retry loop.
           const lostCachedVariant = selectionsKey.some(([id, ids]) => {
@@ -328,19 +378,19 @@ export function useOfferPreview(
           },
         });
         if (seconds) {
-          retryUntil.current = Date.now() + seconds * 1000;
+          session.retryUntil = Date.now() + seconds * 1000;
           timer = setTimeout(run, seconds * 1000);
         }
       }
     };
-    if (kind) timer = setTimeout(run, 300);
+    if (kind && !switching) timer = setTimeout(run, 300);
     else void run();
     return () => {
       controller.abort();
       clearTimeout(timer);
     };
-  }, [key, fetcher, kind, attempt, context.primary]);
-  return result.key === key && result.fetcher === fetcher && cache.current.fetcher === fetcher && cache.current.contextKey === contextKey
+  }, [key, fetcher, kind, attempt, context.primary, session, activeCache]);
+  return result.key === key && result.fetcher === fetcher
     ? {
         ...result.value,
         products: key ? visibleProducts() : [],

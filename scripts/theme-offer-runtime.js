@@ -112,7 +112,7 @@
     if (typeof text !== 'string' || !/^\d+(?:\.\d+)?$/.test(text)) return null;
     let decimals;
     try {
-      if (!Intl.supportedValuesOf('currency').includes(currency)) return null;
+      if (!OfferCore.supportsOfferCurrency(currency)) return null;
       decimals = currencyFractionDigits(currency);
     } catch (_) { return null; }
     // OS3 price is hundredths of major units; Handlebars price is the
@@ -258,7 +258,11 @@
           const options=allowed.filter(v=>v.available!==false && (kind==='gifts' || gifts.hasSpare(v)));
           const renderable=Number.isSafeInteger(count) && count>0 && count<=100;
           const available=options.filter(v=>v.available===true);
-          const selected=renderable?OfferCore.allocateOfferUnits(available,count,choice.slots,choice.latest):[];
+          // Keep catalog order for the selector. Count unpriced stock when
+          // checking shortages, but do not default to it over a usable SKU.
+          const priced=available.filter(sellable);
+          const candidates=priced.length===available.length?available:[...priced,...available.filter(v=>!sellable(v))];
+          const selected=renderable?OfferCore.allocateOfferUnits(candidates,count,choice.slots,choice.latest):[];
           // A trusted product snapshot can omit deleted SKUs. A missing product
           // or explicit unknown availability still cannot establish a shortage.
           const insufficient=renderable && selected.length<count && !!product && product.variants.length>0 &&
@@ -267,8 +271,11 @@
           if(renderable && !selected.length && !insufficient) selected.push(...Array(count).fill(undefined));
           const currentTier=campaign.tiers.filter(t=>t.quantity<=selectedQuantity).sort((a,b)=>b.quantity-a.quantity)[0];
           const moneyTier=eligible?currentTier:OfferCore.offerUnlockTier(rule,campaign.tiers)||currentTier;
-          const override=kind==='bundles'?OfferCore.offerMarketOverrideForTier(rule,moneyTier,campaign.marketId):campaign.marketId?rule.marketOverrides?.[campaign.marketId]:undefined;
-          const converted=override===null?false:!override ? currency===shopCurrency || rule.discountType==='percentage' || rule.discountValue===0 : override.mode==='specified_amount' && override.currencyCode===currency;
+          let override=kind==='bundles'?OfferCore.offerMarketOverrideForTier(rule,moneyTier,campaign.marketId):campaign.marketId?rule.marketOverrides?.[campaign.marketId]:undefined;
+          const needsRate=currency!==shopCurrency && rule.discountType!=='percentage' && rule.discountValue!==0;
+          if(override?.mode==='auto_convert' && !needsRate)override=undefined;
+          const converted=override!==null && (override===undefined ? !needsRate :
+            override.mode==='specified_amount' && override.currencyCode===currency);
           let ready=!!product && renderable && selected.every(sellable) && converted;
           const cap=OfferCore.offerQuota(rule,campaign.tiers,mainProducts(selectedQuantity));
           const original=ready?selected.reduce((sum,v)=>sum+v.priceMinor,0):0;
@@ -379,7 +386,9 @@
           if(c.selected.length && c.options.length===1) {
             const value=element(doc,'span','qb-offer-variant qb-offer-variant-value',c.options[0].title);
             value.dataset.offerVariantValue='';description.append(value);
-          } else if(c.eligible && (kind==='gifts' || c.included) && c.selected.length && c.options.length)c.selected.forEach((v,i)=>{const select=element(doc,'select','qb-select qb-offer-variant');select.dataset.offerSlot=String(i);select.disabled=!c.eligible;select.setAttribute('aria-label',`${copy('widget.choose_option','Choose an option')} ${i+1}`);if(!v){const placeholder=element(doc,'option','',copy('widget.choose_option','Choose an option'));placeholder.value='';select.append(placeholder);}for(const option of c.options){const node=element(doc,'option','',option.title);node.value=option.id;node.selected=v?.id===option.id;node.disabled=!sellable(option);select.append(node);}select.addEventListener('change',()=>{choice.latest=i;choice.slots[i]=select.value;if(inline){const tier=campaign.tiers.find(t=>t.quantity===quantity);if(tier)chooseTier(tier);}else rerender();});const field=element(doc,'div','qb-offer-variant-field');field.append(select);description.append(field);});
+          } else if(c.eligible && (kind==='gifts' || c.included) && c.selected.length && c.options.length)c.selected.forEach((v,i)=>{const select=element(doc,'select','qb-select qb-offer-variant');select.dataset.offerSlot=String(i);select.disabled=!c.eligible;select.setAttribute('aria-label',`${copy('widget.choose_option','Choose an option')} ${i+1}`);if(!v){const placeholder=element(doc,'option','',copy('widget.choose_option','Choose an option'));placeholder.value='';select.append(placeholder);}for(const option of c.options){const node=element(doc,'option','',option.title);node.value=option.id;node.selected=v?.id===option.id;node.disabled=!sellable(option);select.append(node);}select.addEventListener('change',()=>{
+              if(!c.options.some(option=>option.id===select.value && sellable(option))){rerender();return;}
+              choice.latest=i;choice.slots[i]=select.value;if(inline){const tier=campaign.tiers.find(t=>t.quantity===quantity);if(tier)chooseTier(tier);}else rerender();});const field=element(doc,'div','qb-offer-variant-field');field.append(select);description.append(field);});
           if(!c.eligible){
             const overlay=element(doc,'button','qb-offer-lock');overlay.type='button';overlay.disabled=!tier;
             overlay.setAttribute('aria-label',tier?copy('widget.offer_unlock','Unlock with {quantity} items',{quantity:tier.quantity}):copy('widget.offer_unavailable','Unavailable'));

@@ -122,11 +122,15 @@ export function StorefrontWidget({ device, accent, locale, config, notify, tiers
   }, [campaignProduct]);
   // Resolve one stable image per value before falling back to the product.
   const tileImages = useMemo(() => {
-    const images = new Map<string, string>();
+    const images = new Map<string, string[]>();
     const first = campaignProduct?.optionNames?.[0] ?? Object.keys(catalog[0]?.options ?? {})[0];
     for (const variant of catalog) {
       const value = variant.options[first];
-      if (value && variant.image && !images.has(value)) images.set(value, variant.image);
+      const url = variant.image?.trim();
+      if (!value || !url) continue;
+      const sources = images.get(value) ?? [];
+      if (!sources.includes(url)) sources.push(url);
+      images.set(value, sources);
     }
     return images;
   }, [campaignProduct, catalog]);
@@ -444,7 +448,7 @@ export function StorefrontWidget({ device, accent, locale, config, notify, tiers
                 : optionTier.tier.discountValue !== undefined ? moneyFor(optionTier.tier.discountValue) : '';
               const tierTag = option.tag ? formatBundleLabel(option.tag, copy('widget.tier_discount_text'),
                 !tierIncomplete && optionPriceReady && optionTier.status !== 'unavailable' ? moneyFor(optionPricing.savings) : undefined,
-                percentageTier || (!tierIncomplete && optionTier.status !== 'unavailable') ? discountValue : undefined) : '';
+                percentageTier || (!tierIncomplete && optionPriceReady && optionTier.status !== 'unavailable') ? discountValue : undefined) : '';
               const subtitle = tierDescription(option);
               return <div key={index} data-tier-selected={isSelectedTier} className={`${styles.tierChoice} ${isSelectedTier ? styles.tierChoiceSelected : ""}`}>
                 <button type="button" className={styles.tierOption} aria-pressed={isSelectedTier} onClick={() => chooseTier(option.quantity)}>
@@ -508,7 +512,7 @@ export function StorefrontWidget({ device, accent, locale, config, notify, tiers
 
 type CopyRenderer = (key: StorefrontCopyKey, variables?: Record<string, string | number>) => string;
 
-function VariantBundleComposer({ slots, linePrices, locale, showComparison, config, onChange, copy, catalog, optionLabels, optionValues, priceOverridesByVariant, formatMoney, tileImages, productImage }: { tileImages: Map<string, string>; productImage?: string | null; slots: (SlotSelection | null)[]; linePrices?: number[]; locale: string; showComparison: boolean; config: WidgetPreviewConfig; onChange: (index: number, patch: Partial<SlotSelection>) => void; copy: CopyRenderer; catalog: Variant[]; optionLabels: Array<{ name: string; value: string }>; optionValues: string[][]; priceOverridesByVariant?: Record<string, number>; formatMoney: (amountMinor: number) => string }) {
+function VariantBundleComposer({ slots, linePrices, locale, showComparison, config, onChange, copy, catalog, optionLabels, optionValues, priceOverridesByVariant, formatMoney, tileImages, productImage }: { tileImages: Map<string, string[]>; productImage?: string | null; slots: (SlotSelection | null)[]; linePrices?: number[]; locale: string; showComparison: boolean; config: WidgetPreviewConfig; onChange: (index: number, patch: Partial<SlotSelection>) => void; copy: CopyRenderer; catalog: Variant[]; optionLabels: Array<{ name: string; value: string }>; optionValues: string[][]; priceOverridesByVariant?: Record<string, number>; formatMoney: (amountMinor: number) => string }) {
   const [page, setPage] = useState(0);
   const pages = Math.ceil(slots.length / 100);
   const current = Math.max(0, Math.min(page, pages - 1));
@@ -523,7 +527,16 @@ function VariantBundleComposer({ slots, linePrices, locale, showComparison, conf
   </div>;
 }
 
-function VariantSlot({ index, slot, discounted, showComparison, config, onChange, copy, catalog, optionLabels, optionValues, priceOverridesByVariant, formatMoney, tileImages, productImage }: { tileImages: Map<string, string>; productImage?: string | null; index: number; slot: SlotSelection | null; discounted?: number; showComparison: boolean; config: WidgetPreviewConfig; onChange: (index: number, patch: Partial<SlotSelection>) => void; copy: CopyRenderer; catalog: Variant[]; optionLabels: Array<{ name: string; value: string }>; optionValues: string[][]; priceOverridesByVariant?: Record<string, number>; formatMoney: (amountMinor: number) => string }) {
+function OptionImage({ sources, value, caption, radius }: { sources: string[]; value: string; caption: boolean; radius: number }) {
+  const [index, setIndex] = useState(0);
+  const image = sources[index];
+  return <>
+    {image && <img src={image} alt="" onError={() => setIndex(index + 1)} style={{ borderRadius: radius, clipPath: `inset(0 round ${radius}px)` }} />}
+    {(!image || caption) && <span>{value}</span>}
+  </>;
+}
+
+function VariantSlot({ index, slot, discounted, showComparison, config, onChange, copy, catalog, optionLabels, optionValues, priceOverridesByVariant, formatMoney, tileImages, productImage }: { tileImages: Map<string, string[]>; productImage?: string | null; index: number; slot: SlotSelection | null; discounted?: number; showComparison: boolean; config: WidgetPreviewConfig; onChange: (index: number, patch: Partial<SlotSelection>) => void; copy: CopyRenderer; catalog: Variant[]; optionLabels: Array<{ name: string; value: string }>; optionValues: string[][]; priceOverridesByVariant?: Record<string, number>; formatMoney: (amountMinor: number) => string }) {
   const variant = selectedVariant(slot, catalog);
   const priceOverrideMinor = variant ? priceOverridesByVariant?.[variant.id] : undefined;
   const pricePending = priceOverridesByVariant !== undefined && priceOverrideMinor === undefined;
@@ -540,8 +553,8 @@ function VariantSlot({ index, slot, discounted, showComparison, config, onChange
     if (config.selectorStyle === "Dropdown") return <label className={styles.dropdownLine} key={name}>{name}<select value={slot?.[name] ?? ''} onChange={(event) => onChange(index, { [name]: event.target.value })}>{!slot?.[name] && <option value="" disabled>{copy("widget.choose_option")}</option>}{values.map((value) => { const unavailable = !hasPurchasableOption(catalog, name, value, slot, earlier); return <option key={value} value={value}>{value}{unavailable ? ` (${copy("widget.sold_out")})` : ""}</option>; })}</select></label>;
     if (config.selectorStyle === "Original variant images" && optionIndex === 0) return <div className={styles.optionLine} key={name}><span>{name}</span><div className={styles.imageTileGrid} style={{ '--variant-tile-size': `${normalizeImageTileSize(config.imageTileSize)}px`, '--variant-tile-radius': `${config.imageTileRadius}px` } as React.CSSProperties}>{values.map((value) => {
       const unavailable = !hasPurchasableOption(catalog, name, value, slot, earlier);
-      const image = tileImages.get(value) || productImage;
-      return <button type="button" key={value} aria-label={value} aria-pressed={slot?.[name] === value} className={`${styles.imageTile} ${slot?.[name] === value ? styles.imageTileActive : ''} ${unavailable ? styles.optionSoldOut : ''}`} style={{ borderRadius: config.imageTileRadius }} onClick={() => onChange(index, { [name]: value })}>{image ? <img src={image} alt="" style={{ borderRadius: config.imageTileRadius, clipPath: `inset(0 round ${config.imageTileRadius}px)` }} /> : null}{(!image || config.showImageColorValue) && <span>{value}</span>}</button>;
+      const sources = [...new Set([...(tileImages.get(value) ?? []), ...(productImage ? [productImage] : [])])];
+      return <button type="button" key={value} aria-label={value} aria-pressed={slot?.[name] === value} className={`${styles.imageTile} ${slot?.[name] === value ? styles.imageTileActive : ''} ${unavailable ? styles.optionSoldOut : ''}`} style={{ borderRadius: config.imageTileRadius }} onClick={() => onChange(index, { [name]: value })}><OptionImage key={JSON.stringify(sources)} sources={sources} value={value} caption={config.showImageColorValue} radius={config.imageTileRadius} /></button>;
     })}</div></div>;
     return <div className={styles.optionLine} key={name}><span>{name}</span><div>{values.map((value) => {
       const unavailable = !hasPurchasableOption(catalog, name, value, slot, earlier);

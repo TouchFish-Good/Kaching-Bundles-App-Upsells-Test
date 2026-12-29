@@ -24,3 +24,14 @@ test('samples reject fully sold out products and rules omit their unavailable va
  assert.deepEqual(new Set(sample.map(p=>p.id)),new Set(['mixed','untracked']));
  for(const kind of ['gifts','bundles']) assert.deepEqual(translationOfferModule(kind,sample).items.find(r=>r.productId==='mixed').allowedVariantIds,['m2']);
 });
+
+test('translation uses catalog currency even if first country differs, and shares two examples',async()=>{
+ const {translationMarketContext,splitTranslationOffers}=await vite.ssrLoadModule('/src/prototype/translation-offers-preview.ts');
+ const market={id:'m',primary:true,enabled:true,regionCodes:['JP','CA'],countryCurrencies:{JP:'JPY',CA:'CAD'}};
+ const ctx=translationMarketContext({shopCurrencyCode:'CAD',markets:[market]});
+ assert.equal(ctx.currencyCode,'CAD');
+ assert.equal(ctx.countryCode,'CA');
+ assert.equal(translationMarketContext({shopCurrencyCode:'CAD',markets:[{...market,regionCodes:['JP']}]}).countryCode,undefined);
+ const samples=['main','g','b'].map(id=>({id}));
+ assert.deepEqual(splitTranslationOffers(samples,'main'),{gifts:[samples[1]],bundles:[samples[2]]});
+});

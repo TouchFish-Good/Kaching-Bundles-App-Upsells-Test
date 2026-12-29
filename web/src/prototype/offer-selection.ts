@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 import {
   allocateOfferUnits,
+  supportsOfferCurrency,
   createGiftReservation,
   offerModuleOrder,
   offerEligible,
@@ -44,7 +45,7 @@ export function trustedOfferVariant(
     return false;
   try {
     return (
-      Intl.supportedValuesOf("currency").includes(v.price.currencyCode) &&
+      supportsOfferCurrency(v.price.currencyCode) &&
       minorUnits(v.price.currencyCode) === v.price.currencyDecimals
     );
   } catch {

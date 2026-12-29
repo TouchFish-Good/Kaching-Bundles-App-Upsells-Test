@@ -185,7 +185,11 @@ describe('Worker route contracts', () => {
       expect(String(input)).toContain('/markets.json?limit=100');
       expect(new Headers(init?.headers).get('Accept')).toBe('application/json');
       expect(new Headers(init?.headers).get('User-Agent')).toBe('SHOPLINE-Quantity-Breaks-App/1.0');
-      return Response.json({ markets: [{ market_id: 'market-fr', enabled: true, regions: [{ code: 'FR' }] }, { market_id: 'market-us', enabled: true, regions: [{ code: 'US' }] }, { market_id: 'market-ca', enabled: true, regions: [{ code: 'CA' }] }] });
+      if (!String(input).includes('page_info=second')) {
+        return Response.json({ markets: [{ market_id: 'market-ca', enabled: true, regions: [{ code: 'CA' }] }] },
+          { headers: { Link: '</markets.json?page_info=second>; rel="next"' } });
+      }
+      return Response.json({ markets: [{ market_id: 'market-fr', enabled: true, regions: [{ code: 'FR' }] }, { market_id: 'market-us', enabled: true, regions: [{ code: 'US' }] }] });
     });
     vi.stubGlobal('fetch', fetcher);
 
@@ -202,6 +206,7 @@ describe('Worker route contracts', () => {
     const unmatchedResponse = await worker.fetch(new Request('https://raised-stability-gaps-html.trycloudflare.com/public/quantity-breaks/campaign?shop=route-shop&productId=product-1&countryCode=DE'), testEnv, createExecutionContext());
     const unmatchedBody = await unmatchedResponse.json() as { campaign: { marketId?: string } };
     expect(unmatchedBody.campaign.marketId).toBeUndefined();
+    expect(fetcher).toHaveBeenCalledTimes(2);
   });
 
   it('keeps legacy translation creates and retries safe, and merges only guarded edits', async () => {

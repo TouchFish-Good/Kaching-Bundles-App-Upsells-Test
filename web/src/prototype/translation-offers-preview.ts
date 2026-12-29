@@ -39,6 +39,21 @@ export async function readTranslationPreviewData(path: string, fetcher: typeof f
     });
   }
 }
+// Main product prices on the translation page come from the shop catalog.
+// Use the same currency for every sample, regardless of translation language.
+export function translationMarketContext(data?: MarketsResponse) {
+  const market = data && selectPreviewMarket(data.markets);
+  const currencyCode = data?.shopCurrencyCode;
+  const countryCode = market?.regionCodes.find(code => previewCurrency(market, code, currencyCode) === currencyCode);
+  return { primary: market?.primary, marketId: market?.id, currencyCode, countryCode, locale: market?.defaultLocale ?? 'en' };
+}
+
+export function splitTranslationOffers(products: Product[], mainProductId?: string) {
+  const samples = products.filter(p => p.id !== mainProductId).slice(0, 4);
+  const giftCount = Math.ceil(samples.length / 2);
+  return { gifts: samples.slice(0, giftCount), bundles: samples.slice(giftCount) };
+}
+
 export function useTranslationOffersPreview(shopId: string | null, fetcher: typeof fetch, catalog: Product[], mainProductId?: string) {
   const [data, setData] = useState<{ shopId: string; products: Product[]; markets: MarketsResponse }>();
   const [error, setError] = useState(false);
@@ -56,12 +71,11 @@ export function useTranslationOffersPreview(shopId: string | null, fetcher: type
     return () => controller.abort();
   }, [shopId, fetcher, retry, catalog]);
   const current = data?.shopId === shopId ? data : undefined;
-  const gifts = useMemo(() => translationOfferModule('gifts', current?.products.filter(p => p.id !== mainProductId).slice(0, 2) ?? []), [current, mainProductId]);
-  const bundles = useMemo(() => translationOfferModule('bundles', current?.products.filter(p => p.id !== mainProductId).slice(2, 4) ?? []), [current, mainProductId]);
-  const market = current && selectPreviewMarket(current.markets.markets);
-  const currencyCode = previewCurrency(market, market?.regionCodes[0], current?.markets.shopCurrencyCode);
-  const context = { primary: market?.primary === true && currencyCode === current?.markets.shopCurrencyCode, sessionKey: shopId ?? undefined, marketId: market?.id, currencyCode, countryCode: market?.regionCodes[0], locale: market?.defaultLocale ?? 'en' };
+  const samples = useMemo(() => splitTranslationOffers(current?.products ?? [], mainProductId), [current, mainProductId]);
+  const gifts = useMemo(() => translationOfferModule('gifts', samples.gifts), [samples]);
+  const bundles = useMemo(() => translationOfferModule('bundles', samples.bundles), [samples]);
+  const context = { ...translationMarketContext(current?.markets), sessionKey: shopId ?? undefined };
   const giftPreview = useOfferModulePreview('gifts', gifts, context, fetcher);
   const bundlePreview = useOfferModulePreview('bundles', bundles, context, fetcher);
-  return { gifts, bundles, preview: { gifts: giftPreview, bundles: bundlePreview }, currencyCode, marketId: market?.id, error, retry: () => setRetry(n => n + 1) };
+  return { gifts, bundles, preview: { gifts: giftPreview, bundles: bundlePreview }, currencyCode: context.currencyCode, marketId: context.marketId, error, retry: () => setRetry(n => n + 1) };
 }
