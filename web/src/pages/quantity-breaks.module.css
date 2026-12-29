@@ -65,7 +65,7 @@
 .imageTile { position:relative; display:grid; grid-template-columns:var(--variant-tile-size) minmax(0,1fr); grid-template-rows:auto auto; align-items:center; column-gap:8px; min-width:0; min-height:var(--variant-tile-size); padding:4px; overflow:hidden; border:1px solid #c9d5d0; border-radius:6px; color:#40534c; background:white; cursor:pointer; text-align:left; font-weight:700; font-size:10px; line-height:1.2; font-family:inherit; transition:border-color .18s,background .18s,box-shadow .18s; }
 .imageTile:hover:not(:disabled) { border-color:#6f9086; }
 .imageTileActive { border:2px solid var(--variant-selected-border,#171717); padding:3px; color:var(--variant-selected-text,#171717); background:var(--variant-selected-background,#fff); box-shadow:inset 0 0 0 1px var(--variant-selected-border,#171717); }
-.imageTile img { grid-row:1 / 3; width:var(--variant-tile-size); height:var(--variant-tile-size); max-width:100%; object-fit:cover; background:#e8eeeb; }
+.imageTile img { grid-row:1 / 3; width:var(--variant-tile-size); height:var(--variant-tile-size); max-width:100%; object-fit:cover;}
 .imageTile span,.imageTile small,.imageTile b { display:block; overflow:hidden; text-overflow:ellipsis; white-space: normal;margin: 0 5px;}
 .imageTile small { align-self:start; color:#64716d; font-size:9px; font-weight:600; }
 .imageTileSoldOut { border-color:#e4d6d2; color:#8a5a50; background:#faf8f7; cursor:not-allowed; opacity:.68; }
