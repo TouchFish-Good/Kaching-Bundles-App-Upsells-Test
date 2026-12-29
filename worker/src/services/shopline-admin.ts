@@ -58,6 +58,19 @@ export function variantOptions(variant: Record<string, unknown>, names: string[]
   return result;
 }
 
+// No limit means explicitly untracked or overselling. Missing inventory
+// metadata must keep the existing API-specific fallback.
+export function previewStock(variant: Record<string, unknown>) {
+  const tracker = variant.inventory_tracker ?? variant.inventoryTracker;
+  const policy = variant.inventory_policy ?? variant.inventoryPolicy;
+  if (tracker === false || policy === 'continue') return { stockAvailable: true };
+  const quantity = variant.inventory_quantity ?? variant.inventory;
+  if (tracker !== true || policy !== 'deny' || quantity == null || quantity === '') return {};
+  const units = Number(quantity);
+  if (!Number.isSafeInteger(units)) return {};
+  return { stockAvailable: units > 0, inventoryLimit: Math.max(0, units) };
+}
+
 export function normalizeCampaignProduct(raw: unknown): CampaignProduct {
   if (!raw || typeof raw !== 'object') throw new CampaignProductLookupError('SHOPLINE product response is invalid.');
   const source = raw as Record<string, unknown>;
@@ -75,7 +88,7 @@ export function normalizeCampaignProduct(raw: unknown): CampaignProduct {
     const inventory = Math.max(0, Number(variant.inventory_quantity ?? variant.inventory ?? 0));
     const inventoryTracker = typeof (variant.inventory_tracker ?? variant.inventoryTracker) === 'boolean' ? Boolean(variant.inventory_tracker ?? variant.inventoryTracker) : undefined;
     const inventoryPolicy: 'deny' | 'continue' = (variant.inventory_policy ?? variant.inventoryPolicy) === 'continue' ? 'continue' : 'deny';
-    const available = inventoryTracker === false || inventoryPolicy === 'continue' || (variant.available !== false && inventory > 0);
+    const available = previewStock(variant).stockAvailable ?? (variant.available !== false && inventory > 0);
     const price = Number(variant.price ?? 0);
     const compareValue = variant.compare_at_price ?? variant.compareAtPrice;
     const compareAtPrice = compareValue == null ? null : Number(compareValue);

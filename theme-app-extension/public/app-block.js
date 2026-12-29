@@ -119,6 +119,13 @@
     }
   }
 
+  // available alone decides whether a SKU can be sold. Only a reliable
+  // positive tracked quantity limits how many can be added in this request.
+  function unitLimit(data) {
+    return data.inventoryTracker === 'true' && data.inventoryPolicy === 'deny'
+      && /^[1-9]\d*$/.test(data.inventoryQuantity) ? Number(data.inventoryQuantity) : Infinity;
+  }
+
   function readCatalog(block) {
     const optionNames = Array.from(block.querySelectorAll('[data-product-option]'), (node) => node.dataset.productOption).filter(Boolean);
     const variants = Array.from(block.querySelectorAll('[data-variant-id]'), (node) => {
@@ -129,9 +136,7 @@
         title: node.dataset.variantTitle || block.dataset.productTitle || 'Product',
         options,
         available: node.dataset.available === 'true',
-        // Hints for automatic defaults only. Never infer sellability from stock.
-        suggestedUnits: node.dataset.inventoryTracker === 'true' && node.dataset.inventoryPolicy === 'deny'
-          && /^[1-9]\d*$/.test(node.dataset.inventoryQuantity) ? Number(node.dataset.inventoryQuantity) : Infinity,
+        suggestedUnits: unitLimit(node.dataset),
         // SLine prices use hundredths even for JPY; the pricing helpers take major units.
         price: Number(node.dataset.price) / (block.dataset.themeVersion === '2.1' ? 10 ** currencyFractionDigits(block.dataset.currency || block.dataset.shopCurrency || 'USD') : 100),
         compareAtPrice: node.dataset.compareAtPrice === '' || node.dataset.compareAtPrice == null ? null : Number(node.dataset.compareAtPrice) / (block.dataset.themeVersion === '2.1' ? 10 ** currencyFractionDigits(block.dataset.currency || block.dataset.shopCurrency || 'USD') : 100),
@@ -847,6 +852,42 @@ function bundleCartLabel(locale) {
 }
 exports.bundleCartLabel = bundleCartLabel;
 
+// Allocate the configured quantity in full. Never silently reduce a gift.
+// Reserve explicit choices first, starting with the most recent edit.
+function allocateOfferUnits(options, count, choices, latest) {
+  const remaining = new Map(options.map(v => [v.id, v.inventoryLimit ?? Infinity]));
+  const result = Array(count);
+  const take = (i, v) => {
+    if (!v || !(remaining.get(v.id) > 0)) return;
+    result[i] = v;
+    remaining.set(v.id, remaining.get(v.id) - 1);
+  };
+  if (Number.isInteger(latest) && latest >= 0 && latest < count)
+    take(latest, options.find(v => v.id === choices[latest]));
+  for (let i = 0; i < count; i++) {
+    if (!result[i] && choices[i]) take(i, options.find(v => v.id === choices[i]));
+  }
+  for (let i = 0; i < count; i++) {
+    if (!result[i]) take(i, options.find(v => remaining.get(v.id) > 0));
+    if (!result[i]) return [];
+  }
+  return result;
+}
+exports.allocateOfferUnits = allocateOfferUnits;
+
+// Count the units of each SKU across all roles in this submission only.
+function exceedsUnitLimit(units) {
+  const remaining = new Map();
+  for (const unit of units) {
+    const left = remaining.get(unit.id) || { limit: Infinity, count: 0 };
+    left.limit = Math.min(left.limit, unit.inventoryLimit ?? Infinity);
+    if (++left.count > left.limit) return true;
+    remaining.set(unit.id, left);
+  }
+  return false;
+}
+exports.exceedsUnitLimit = exceedsUnitLimit;
+
 return exports; })();
   // Included in the existing app-block asset. No accessory asset/network request
   // is introduced for legacy or disabled modules. Business math comes from core.
@@ -999,7 +1040,7 @@ return exports; })();
         seen.add(variantId);
         const values = [1, 2, 3, 4, 5].map(index => v.dataset['option' + index]);
         const title = OfferCore.offerVariantName(v.dataset.title, values, variantId);
-        variants.push({id:variantId,title,available:v.dataset.available==='true'?true:v.dataset.available==='false'?false:null,priceMinor:nativePriceMinor(v.dataset.price,root.dataset.currency,block.dataset.themeVersion),compareAtPriceMinor:nativePriceMinor(v.dataset.compareAtPrice,root.dataset.currency,block.dataset.themeVersion),image:offerImageUrl(v.dataset.image)});
+        variants.push({id:variantId,title,inventoryLimit:unitLimit(v.dataset),available:v.dataset.available==='true'?true:v.dataset.available==='false'?false:null,priceMinor:nativePriceMinor(v.dataset.price,root.dataset.currency,block.dataset.themeVersion),compareAtPriceMinor:nativePriceMinor(v.dataset.compareAtPrice,root.dataset.currency,block.dataset.themeVersion),image:offerImageUrl(v.dataset.image)});
       }
       products.set(id,{id,handle:node.dataset.handle,title:node.dataset.title || node.dataset.handle,image:offerImageUrl(node.dataset.image),variants});
     }
@@ -1106,11 +1147,12 @@ return exports; })();
           const soldOut=!!product && rule.allowedVariantIds.length>0 && rule.allowedVariantIds.every(id=>allowed.some(v=>v.id===id && v.available===false));
           const options=allowed.filter(v=>v.available!==false);
           const renderable=Number.isSafeInteger(count) && count>0 && count<=100;
-          const selected=renderable?Array.from({length:count},(_,i)=>{
-            const saved=choice.slots[i], v=(saved?options.find(v=>v.id===saved):null) || options.find(v=>v.available===true);
-            if(v)choice.slots[i]=v.id;
-            return v;
-          }):[];
+          const available=options.filter(v=>v.available===true);
+          const selected=renderable?OfferCore.allocateOfferUnits(available,count,choice.slots,choice.latest):[];
+          const insufficient=renderable && selected.length<count && allowed.length===rule.allowedVariantIds.length &&
+            allowed.every(v=>v.available!==null);
+          // Keep unknown metadata visible as unavailable, without quoting it.
+          if(renderable && !selected.length && !insufficient) selected.push(...Array(count).fill(undefined));
           const currentTier=campaign.tiers.filter(t=>t.quantity<=selectedQuantity).sort((a,b)=>b.quantity-a.quantity)[0];
           const moneyTier=eligible?currentTier:OfferCore.offerUnlockTier(rule,campaign.tiers)||currentTier;
           const override=kind==='bundles'?OfferCore.offerMarketOverrideForTier(rule,moneyTier,campaign.marketId):campaign.marketId?rule.marketOverrides?.[campaign.marketId]:undefined;
@@ -1125,7 +1167,7 @@ return exports; })();
           const displayCap=eligible?cap:unlockTier?OfferCore.offerQuota(rule,campaign.tiers,mainProducts(unlockTier.quantity)):0;
           const displaySavings=ready?selected.reduce((sum,v,i)=>sum+(i<displayCap?OfferCore.offerDiscountMinor(v.priceMinor,rule,override):0),0):0;
           ready=ready && safeAmount(original) && safeAmount(savings) && safeAmount(original-savings) && safeAmount(displaySavings) && safeAmount(original-displaySavings);
-          return {kind,module,rule,override,product,eligible,choice,count,options,selected,ready,original,savings,displaySavings,unlockTier,soldOut,included:ready && eligible && (kind==='gifts' || choice.selected)};
+          return {kind,module,rule,override,product,eligible,choice,count,options,selected,ready,original,savings,displaySavings,unlockTier,soldOut:soldOut || insufficient,included:ready && eligible && (kind==='gifts' || choice.selected)};
         }).filter(c=>!c.soldOut && !(trusted && !c.product && entry.refs.some(ref=>ref.id===c.rule.productId && native.unpublished.get(ref.id)===ref.handle)));
         if(cards.length===0)continue;
         section.hidden=(!inline && tiered) || (module.display?.hideUntilUnlocked===true && !cards.some(c=>c.eligible));
@@ -1224,7 +1266,7 @@ return exports; })();
           if(c.selected.length && c.options.length===1) {
             const value=element(doc,'span','qb-offer-variant qb-offer-variant-value',c.options[0].title);
             value.dataset.offerVariantValue='';description.append(value);
-          } else if(c.eligible && (kind==='gifts' || c.included) && c.selected.length && c.options.length)c.selected.forEach((v,i)=>{const select=element(doc,'select','qb-select qb-offer-variant');select.dataset.offerSlot=String(i);select.disabled=!c.eligible;select.setAttribute('aria-label',`${copy('widget.choose_option','Choose an option')} ${i+1}`);if(!v){const placeholder=element(doc,'option','',copy('widget.choose_option','Choose an option'));placeholder.value='';select.append(placeholder);}for(const option of c.options){const node=element(doc,'option','',option.title);node.value=option.id;node.selected=v?.id===option.id;node.disabled=!sellable(option);select.append(node);}select.addEventListener('change',()=>{choice.slots[i]=select.value;if(inline){const tier=campaign.tiers.find(t=>t.quantity===quantity);if(tier)chooseTier(tier);}else rerender();});const field=element(doc,'div','qb-offer-variant-field');field.append(select);description.append(field);});
+          } else if(c.eligible && (kind==='gifts' || c.included) && c.selected.length && c.options.length)c.selected.forEach((v,i)=>{const select=element(doc,'select','qb-select qb-offer-variant');select.dataset.offerSlot=String(i);select.disabled=!c.eligible;select.setAttribute('aria-label',`${copy('widget.choose_option','Choose an option')} ${i+1}`);if(!v){const placeholder=element(doc,'option','',copy('widget.choose_option','Choose an option'));placeholder.value='';select.append(placeholder);}for(const option of c.options){const node=element(doc,'option','',option.title);node.value=option.id;node.selected=v?.id===option.id;node.disabled=!sellable(option);select.append(node);}select.addEventListener('change',()=>{choice.latest=i;choice.slots[i]=select.value;if(inline){const tier=campaign.tiers.find(t=>t.quantity===quantity);if(tier)chooseTier(tier);}else rerender();});const field=element(doc,'div','qb-offer-variant-field');field.append(select);description.append(field);});
           if(!c.eligible){
             const overlay=element(doc,'button','qb-offer-lock');overlay.type='button';overlay.disabled=!tier;
             overlay.setAttribute('aria-label',tier?copy('widget.offer_unlock','Unlock with {quantity} items',{quantity:tier.quantity}):copy('widget.offer_unavailable','Unavailable'));
@@ -1303,7 +1345,7 @@ return exports; })();
       const included=allCards.filter(c=>c.included);
       const original=included.reduce((n,c)=>n+c.original,0),savings=included.reduce((n,c)=>n+c.savings,0),count=included.reduce((n,c)=>n+c.count,0);
       const safe=[original,savings,count,original-savings].every(safeAmount);
-      quote={original:safe?original:0,savings:safe?savings:0,discounted:safe?original-savings:0,quantity:safe?count:0,safe,lines:safe?included.flatMap(c=>c.selected.map((v,i)=>({id:v.id,quantity:1,role:c.kind==='gifts'?'gift':'bundle',ruleId:c.rule.ruleId,productId:c.rule.productId,handle:c.product.handle,title:c.product.title,variantTitle:v.title,priceMinor:v.priceMinor,discountedMinor:v.priceMinor-(i<OfferCore.offerQuota(c.rule,campaign.tiers,mainProducts(selectedQuantity))?OfferCore.offerDiscountMinor(v.priceMinor,c.rule,c.override):0)}))):[]};
+      quote={original:safe?original:0,savings:safe?savings:0,discounted:safe?original-savings:0,quantity:safe?count:0,safe,lines:safe?included.flatMap(c=>c.selected.map((v,i)=>({id:v.id,inventoryLimit:v.inventoryLimit,quantity:1,role:c.kind==='gifts'?'gift':'bundle',ruleId:c.rule.ruleId,productId:c.rule.productId,handle:c.product.handle,title:c.product.title,variantTitle:v.title,priceMinor:v.priceMinor,discountedMinor:v.priceMinor-(i<OfferCore.offerQuota(c.rule,campaign.tiers,mainProducts(selectedQuantity))?OfferCore.offerDiscountMinor(v.priceMinor,c.rule,c.override):0)}))):[]};
       if(!safe){invalidate();container.append(element(doc,'p','qb-offer-unavailable',copy('widget.offer_unavailable','Unavailable')));}
       if(focusedRule)for(const input of container.querySelectorAll('[data-offer-select],[data-offer-slot]'))if(input.closest('[data-offer-rule]')?.dataset.offerRule===focusedRule && (focusedSlot===undefined ? input.hasAttribute('data-offer-select') : input.dataset.offerSlot===focusedSlot))input.focus({preventScroll:true});
       if(focusedRule && focusedSlot===undefined)for(const card of container.querySelectorAll('[data-offer-rule][role="checkbox"]'))if(card.dataset.offerRule===focusedRule)card.focus?.({preventScroll:true});
@@ -1506,15 +1548,42 @@ return exports; })();
       if (manual) return { selections, partials };
       // Complete only compatible partial choices. Keep the original input in
       // buyerSlots so returning to manual mode never confirms unchosen options.
+      const pending = [];
       for (let i = 0; i < visibleCount; i++) {
-        if (!partials[i]) continue;
-        const compatible = candidates.filter(v => matches(v, partials[i]));
-        const match = compatible.find(remaining) || compatible[0];
-        if (match) {
-          selections[i] = match.id;
-          partials[i] = null;
-          reserve(match.id);
+        if (partials[i]) pending.push({ i, options: candidates.filter(v => matches(v, partials[i])) });
+      }
+      // Find a capacity-respecting assignment. Re-route only partial choices,
+      // never completed ones, even when two slots have equally many options.
+      const owners = new Map();
+      for (const slot of pending.sort((a,b) => a.options.length - b.options.length)) {
+        const queue = [slot], parents = new Map();
+        let free;
+        for (let n = 0; n < queue.length && !free; n++) {
+          for (const v of queue[n].options) {
+            if (parents.has(v.id)) continue;
+            parents.set(v.id, queue[n]);
+            if (remaining(v)) { free = v.id; break; }
+            for (const owner of owners.get(v.id) || []) queue.push(owner);
+          }
         }
+        if (!free) continue;
+        reserve(free);
+        while (free) {
+          const owner = parents.get(free);
+          const previous = selections[owner.i];
+          if (previous) owners.get(previous).delete(owner);
+          if (!owners.has(free)) owners.set(free, new Set());
+          owners.get(free).add(owner);
+          selections[owner.i] = free;
+          partials[owner.i] = null;
+          free = previous;
+        }
+      }
+      // Keep over-limit selections editable and let quantity validation explain the shortage.
+      for (const {i, options} of pending) if (!selections[i] && options.length) {
+        selections[i] = options[0].id;
+        partials[i] = null;
+        reserve(selections[i]);
       }
       let cursor = 0;
       for (let i = 0; i < visibleCount; i++) {
@@ -1612,18 +1681,15 @@ return exports; })();
         const candidates = catalog.variants.filter(variant => variant.options[name] === value &&
           earlier.every(option => !current[option] || variant.options[option] === current[option]));
         if (!manual) {
-          // Preserve exact matches (including sold-out SKUs). For a missing
-          // combination, match the preview by retaining the clicked value.
-          const matching = catalog.variants.filter(v => v.options[name] === value);
-          selected = matching.find(isSellableVariant) || matching[0];
+          // Changing size must never silently replace a previously chosen color.
+          selected = candidates.find(isSellableVariant) || candidates[0];
         }
         else if (!candidates.some(v => matches(v, wanted))) {
           wanted = Object.fromEntries(earlier.filter(key => current[key]).map(key => [key, current[key]]));
           wanted[name] = value;
-          if (!candidates.length) wanted = { [name]: value };
         }
       }
-      const choice = { id: selected?.id ?? null, partial: selected || !manual ? null : wanted };
+      const choice = { id: selected?.id ?? null, partial: selected ? null : wanted };
       if (activeConfig().variants?.allowMixedVariants === false) {
         buyerSlots.clear();
         buyerSlots.set(0, choice);
@@ -1715,6 +1781,10 @@ return exports; })();
       const unavailable = (incomplete && visible.some((id, i) => !id && partials[i] && !catalog.variants.some(v => isSellableVariant(v) && matches(v, partials[i]))))
         || !catalog.variants.some(isSellableVariant) || validity.reason === 'unavailable'
         || (incomplete && selectedIds.length > 0 && validateSelections(selectedIds, catalog.variants).reason === 'unavailable');
+      const combinedShortage = !unavailable && accessory.lines.length > 0 && OfferCore.exceedsUnitLimit([
+        ...selectedIds.map(id => ({ id, inventoryLimit: catalog.variants.find(v => v.id === id)?.suggestedUnits })),
+        ...accessory.lines,
+      ]);
       const marketOverride = campaign.marketId ? selectedTier.marketOverrides?.[campaign.marketId] : undefined;
       const preview = validity.reason ? null : discountTotal(selectedTier, visible, catalog.variants, currency, shopCurrency, marketOverride);
       const summaryPricing = preview?.total == null ? null : calculateSummary(selectedTier, visible, catalog.variants, marketOverride, currency);
@@ -1751,7 +1821,7 @@ return exports; })();
         if (tierTag) header.append(element(doc, 'span', 'qb-badge', tierTag));
         header.addEventListener('click', () => chooseTier(tier));
         card.append(header);
-        if (!tooLarge && tier.tierId === selectedTier.tierId && canChoose()) {
+        if (!tooLarge && tier.tierId === selectedTier.tierId && (canChoose() || (combinedShortage && multiple))) {
           const slots = element(doc, 'div', 'qb-slots');
           const pages = Math.ceil(quantity / pageSize);
           page = Math.min(page, pages - 1);
@@ -1855,7 +1925,7 @@ return exports; })();
       const canCheck=transaction?.status==='uncertain' && typeof transaction.resolve==='function';
       const cartQuantity = quantity + (accessoryActive ? accessory.quantity : 0);
       if (canCheck) buttonLabel.textContent = copy('widget.check_cart', 'Check cart');
-      else if (unavailable) buttonLabel.textContent = copy('widget.sold_out', 'Sold out');
+      else if (unavailable || combinedShortage) buttonLabel.textContent = copy('widget.sold_out', 'Sold out');
       else if (incomplete) buttonLabel.textContent = copy('widget.select_options_progress', progressTemplate, { selected_quantity: selectedIds.length, quantity });
       else if (!showTotals) buttonLabel.textContent = copy('widget.add_to_cart_quantity', 'Add {quantity} to cart', { quantity: cartQuantity });
       else buttonLabel.textContent = copy('widget.add_to_cart', 'Add {quantity} to cart · {price}', { quantity: cartQuantity, price: total.textContent });
@@ -1868,12 +1938,12 @@ return exports; })();
       rotator.hidden = !busy;
       button.setAttribute('aria-label', buttonLabel.textContent);
       button.setAttribute('aria-busy', String(busy));
-      button.disabled = busy || (transaction ? !canCheck : unavailable || Boolean(validity.reason));
+      button.disabled = busy || (transaction ? !canCheck : unavailable || combinedShortage || Boolean(validity.reason));
       if(giftFocus?.slot!==undefined)for(const input of choices.querySelectorAll('.qb-tier-selected [data-offer-slot]')){
         if(input.dataset.offerSlot===giftFocus.slot && input.closest('[data-offer-rule]')?.dataset.offerRule===giftFocus.rule){input.focus({preventScroll:true});break;}
       }
       const result=saved.cartResult;
-      status.textContent = validity.insufficient && !transaction ? copy('widget.no_stock', 'Not enough available variants for this quantity.')
+      status.textContent = (validity.insufficient || combinedShortage) && !transaction ? copy('widget.no_stock', 'Not enough available variants for this quantity.')
         : tooLarge && !transaction ? copy('widget.offer_unavailable', 'Unavailable') : incomplete && !transaction ? '' : result?.status === 'added' ? copy('widget.cart_success', '{quantity} items were added as {lines} cart lines.', {quantity:result.quantity,lines:result.lines}) : transaction?.status==='uncertain' || result?.status==='uncertain'
         ? copy('widget.cart_uncertain', 'We could not confirm your cart. Check it before trying again.') : result?.status==='invalid'
           ? copy('widget.no_stock', 'Not enough available variants for this quantity.') : result?.status==='unavailable' ? copy('widget.offer_unavailable','Unavailable') : result?.status==='failed' ? copy('widget.cart_failure', 'Bundle could not be added. Your selections have been kept so you can retry.') : '';

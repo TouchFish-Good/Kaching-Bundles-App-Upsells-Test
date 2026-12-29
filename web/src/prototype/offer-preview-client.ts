@@ -7,6 +7,7 @@ export type OfferPrice = {
   currencyDecimals: number;
 };
 export type OfferPreviewVariant = {
+  inventoryLimit?: number;
   id: string;
   catalogPosition?: number;
   title?: string;

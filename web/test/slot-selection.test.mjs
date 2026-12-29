@@ -174,3 +174,16 @@ test('earlier choices are not marked sold out by later selections', async()=>{
     assert.equal(hasPurchasableOption(variants,'Color','Red',{Color:'Blue',Size:'S'},[]),true);
   } finally {await vite.close();}
 });
+
+test('preview honors inventory policy over available and preserves earlier options', async () => {
+  const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
+  try {
+    const { isVariantSoldOut, chooseAvailableVariant, chooseManualOptions } = await vite.ssrLoadModule('/src/prototype/slot-selection.ts');
+    for(const [inventoryTracker,inventoryPolicy,inventory,sold] of [[true,'continue',-1,false],[false,'deny',0,false],[true,'deny',1,false],[true,'deny',0,true],[true,'deny',-1,true]]){
+      assert.equal(isVariantSoldOut({inventoryTracker,inventoryPolicy,inventory,available:sold}),sold);
+    }
+    const variants = [{options:{Color:'Blue',Size:'S'}},{options:{Color:'Red',Size:'M'}}];
+    for(const choose of [chooseAvailableVariant,chooseManualOptions])
+      assert.deepEqual(choose(variants[0].options,{Size:'M'},variants,['Color','Size']),{Color:'Blue',Size:'M'});
+  } finally {await vite.close();}
+});

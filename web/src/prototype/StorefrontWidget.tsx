@@ -17,7 +17,7 @@ import { useOfferSelection } from './offer-selection';
 import { OfferPreview, OfferReceipt } from './OfferPreview';
 import { offerText } from './offer-messages';
 import { initialTranslationDraft, selectionButtonDefaults } from './storefront-translation-defaults';
-import { formatBundleLabel } from '../../../shared/offer-core.mjs';
+import { exceedsUnitLimit, formatBundleLabel } from '../../../shared/offer-core.mjs';
 
 const firstSlots: SlotSelection[] = [
   { Color: "Black", Size: "M" }, { Color: "White", Size: "L" }, { Color: "Black", Size: "S" }, { Color: "Black", Size: "L" }, { Color: "White", Size: "S" },
@@ -175,7 +175,7 @@ export function StorefrontWidget({ device, accent, locale, config, notify, tiers
   useEffect(() => {
     if (campaignProduct) onPreviewPriceDemand?.(campaignProduct.id, neededVariantIds);
   }, [campaignProduct?.id, priceDemandKey, onPreviewPriceDemand]);
-  const partialStockIssue = manuallySelectSlots && visibleSlots.some(slot => slot && !selectedVariant(slot, catalog) &&
+  const partialStockIssue = visibleSlots.some(slot => slot && !selectedVariant(slot, catalog) &&
     !catalog.some(v => !isVariantSoldOut(v) && Object.entries(slot).every(([key, value]) => v.options[key] === value)));
   const stockIssue = partialStockIssue || Object.values(grouped).find(({ variant, quantity: count }) => isVariantSoldOut(variant) || (variant.inventoryTracker !== false && variant.inventoryPolicy !== 'continue' && count > variant.inventory));
   const marketCurrencyReady = previewPricing?.state === 'ready' && /^[A-Z]{3}$/.test(previewPricing.currencyCode ?? '');
@@ -202,6 +202,10 @@ export function StorefrontWidget({ device, accent, locale, config, notify, tiers
   const discounted = pricing.discounted;
   const previewBlocked = Boolean(previewPricing && (!marketPriceReady || previewTier.status === 'unavailable'));
   const offers = useOfferSelection({ gifts, bundles, showEmptyOfferHeadings, preview: offerPreview, tiers: activeTiers, mainProductId: campaignProduct?.id ?? '__simulated_main', mainQuantity: quantity, currencyCode: previewPricing?.currencyCode ?? offerCurrencyCode ?? 'USD', marketId: previewMarketId, pricingContext: previewPricing ? previewMarket : undefined });
+  const combinedStockIssue = stockIssue || (offers.quantity > 0 && exceedsUnitLimit([
+    ...selected.map(v => ({ id: v.id, inventoryLimit: v.inventoryTracker === true && v.inventoryPolicy === 'deny' ? v.inventory : undefined })),
+    ...offers.groups.flatMap(group => group.cards.flatMap(card => card.included ? card.selected.flatMap(v => v ? [v] : []) : [])),
+  ]));
   const combinedQuantity = quantity + offers.quantity;
   const combinedTotal = discounted + offers.discounted;
   const combinedOriginal = original + offers.original;
@@ -230,7 +234,7 @@ export function StorefrontWidget({ device, accent, locale, config, notify, tiers
     : offerPreview.state === 'loading');
   const showCheckoutNote = showPriceSummary && !missingSelection && !stockIssue && !summaryReady && !priceLoading && !offersLoading;
   const buttonDefaults = selectionButtonDefaults(locale);
-  const cartButtonLabel = oversized ? offerText(locale, 'unavailable') : stockIssue ? copy('widget.sold_out')
+  const cartButtonLabel = oversized ? offerText(locale, 'unavailable') : combinedStockIssue ? copy('widget.sold_out')
     : choosing ? renderStorefrontCopy('widget.select_options_progress', {
       'widget.select_options_progress': translations['widget.select_options_progress']?.trim() || buttonDefaults.progress,
     }, { selected_quantity: selected.length, quantity })
@@ -259,7 +263,7 @@ export function StorefrontWidget({ device, accent, locale, config, notify, tiers
   const updateSlot = (index: number, patch: Partial<SlotSelection>) => setSlots((current) => {
     const next = manuallySelectSlots
       ? chooseManualOptions(current[index], patch, catalog, optionLabels.map(option => option.name))
-      : chooseAvailableVariant(current[index], patch, catalog);
+      : chooseAvailableVariant(current[index], patch, catalog, optionLabels.map(option => option.name));
     return current.map((slot, slotIndex) => slotIndex === index ? next : slot);
   });
   const chooseTier = (next: number) => {
@@ -272,7 +276,7 @@ export function StorefrontWidget({ device, accent, locale, config, notify, tiers
     setQuantity(tierQuantity);
     setSlots((current) => {
       const expanded = normalizeSlots(current, tierQuantity, catalog, previewFallback).slice(0, tierQuantity);
-      const next = chooseAvailableVariant(expanded[index] ?? null, patch, catalog);
+      const next = chooseAvailableVariant(expanded[index] ?? null, patch, catalog, optionLabels.map(option => option.name));
       return expanded.map((slot, slotIndex) => slotIndex === index ? next : slot);
     });
   };
@@ -283,7 +287,7 @@ export function StorefrontWidget({ device, accent, locale, config, notify, tiers
       notify(copy("widget.no_stock"), "error");
       return;
     }
-    if (stockIssue) return;
+    if (combinedStockIssue) return;
     setCartFeedback(null);
     setAdding(true);
     const outcome = previewCartOutcome ?? (cartFailure ? 'failure' : 'success');
@@ -480,7 +484,7 @@ export function StorefrontWidget({ device, accent, locale, config, notify, tiers
             </>}
             {showCheckoutNote && <p className={styles.checkoutNote}>{calculatedAtCheckout}</p>}
           </div>}
-          <Button onClick={addBundle} disabled={!combinedSafe || previewBlocked || adding || Boolean(stockIssue) || missingSelection} aria-busy={adding} aria-label={cartButtonLabel} className={styles.addBundle}><span hidden={adding}>{cartButtonLabel}</span>{adding && <div className={styles.cartLoadingRotator}><svg aria-hidden="true" focusable="false" className="icon" width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M18.3332 9.99935C18.3332 14.6017 14.6022 18.3327 9.99984 18.3327C5.39746 18.3327 1.6665 14.6017 1.6665 9.99935C1.6665 5.39698 5.39746 1.66602 9.99984 1.66602" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" /></svg></div>}</Button>
+          <Button onClick={addBundle} disabled={!combinedSafe || previewBlocked || adding || Boolean(combinedStockIssue) || missingSelection} aria-busy={adding} aria-label={cartButtonLabel} className={styles.addBundle}><span hidden={adding}>{cartButtonLabel}</span>{adding && <div className={styles.cartLoadingRotator}><svg aria-hidden="true" focusable="false" className="icon" width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M18.3332 9.99935C18.3332 14.6017 14.6022 18.3327 9.99984 18.3327C5.39746 18.3327 1.6665 14.6017 1.6665 9.99935C1.6665 5.39698 5.39746 1.66602 9.99984 1.66602" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" /></svg></div>}</Button>
           <p className={styles.cartFeedback} data-cart-feedback role="status" aria-live="polite">{!choosing && cartFeedback && copy(cartFeedbackKeys[cartFeedback.outcome], cartFeedback)}</p>
           {!previewOnly && <label className={styles.failureToggle}><input type="checkbox" checked={cartFailure} onChange={(event) => setCartFailure(event.target.checked)} /> Preview cart failure feedback</label>}
           {!previewOnly && <p className={styles.checkoutNote}>{copy("widget.checkout_note")}</p>}

@@ -222,3 +222,28 @@ it('records the native catalog position even when the requested subset is sorted
   const result = await resolveOfferPreview(session, selection, context);
   expect(result.products[0].variants[0]).toMatchObject({id:variantId, catalogPosition:1});
 });
+
+it.each([
+  [true, 'continue', -1, true, undefined],
+  [false, 'deny', 0, true, undefined],
+  [true, 'deny', 2, true, 2],
+  [true, 'deny', 0, false, 0],
+  [true, 'deny', -1, false, 0],
+] as const)('main and offer preview use tracker=%s policy=%s quantity=%s over conflicting availability', async (inventory_tracker, inventory_policy, inventory_quantity, expected, limit) => {
+  const { normalizeCampaignProduct } = await import('../src/services/shopline-admin');
+  const stock = { inventory_tracker, inventory_policy, inventory_quantity, available: !expected };
+  const product = normalizeCampaignProduct({id:'123',title:'Test',variants:[{id:'345', ...stock}]});
+  expect(product.variants[0].available).toBe(expected);
+  const fetcher = upstream(expected ? 'unavailable' : 'valid');
+  vi.stubGlobal('fetch',async (url:RequestInfo|URL,init?:RequestInit)=>{
+    const response=await fetcher(url,init);
+    if(!String(url).includes('/products/products.json')) return response;
+    const data=await response.json() as {products:{variants:Record<string,unknown>[]}[]};
+    Object.assign(data.products[0].variants[0], stock);
+    return Response.json(data);
+  });
+  const result=await resolveOfferPreview(session,selection,context);
+  const variant = result.products[0].variants[0];
+  expect(variant.inventoryLimit).toBe(limit);
+  expect(variant.availability).toBe(expected ? 'available' : 'sold_out');
+});

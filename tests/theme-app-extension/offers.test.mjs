@@ -582,3 +582,28 @@ for (const version of ['2.1','3.0']) test(`OS${version} displays the sole in-sto
     assert.equal(card.querySelector('[data-offer-variant-value]').textContent,'Blue / L');
   }
 });
+
+test('accessory unit limits split gifts and omit insufficient fixed quantities without blocking main',async()=>{
+  for(const count of [2,3]){
+    const campaign=offerCampaign();
+    campaign.gifts.items[0].quantity=count;
+    const markup=offerMarkup(campaign).replaceAll('data-offer-variant=', 'data-inventory-tracker="true" data-inventory-policy="deny" data-inventory-quantity="1" data-offer-variant=');
+    const h=setupOffers({campaign,markup});
+    await h.theme.mountBlock(h.block);
+    const slots=Array.from(h.block.querySelectorAll('[data-offer-rule="a"] select'));
+    assert.deepEqual(slots.map(s=>s.value),count===2?['v-a','v-a-2']:[]);
+    assert.equal(h.block.querySelector('[data-add-bundle]').disabled,false);
+  }
+});
+
+test('a selected bundle shares this add request’s SKU limit with the main tier',async()=>{
+  const markup=offerMarkup().replace('data-variant-id="v-main"','data-variant-id="v-c" data-inventory-tracker="true" data-inventory-policy="deny" data-inventory-quantity="4"');
+  const h=setupOffers({markup});
+  await h.theme.mountBlock(h.block);
+  const button=h.block.querySelector('[data-add-bundle]');
+  assert.equal(button.disabled,false);
+  changeOfferSelection(h,'c');
+  assert.ok(button.disabled);
+  changeOfferSelection(h,'c');
+  assert.equal(button.disabled,false);
+});

@@ -634,3 +634,18 @@ test('missing prices stop after two retries and never poll sold-out or unsupport
     assert.equal(typeof state.retry,'function');
   } finally { globalThis.setTimeout = timeout; }
 }));
+
+test('gift preview respects per-SKU limits and omits incomplete fixed gifts',()=>harness(async({vite,render})=>{
+  const {useOfferSelection}=await vite.ssrLoadModule('/src/prototype/offer-selection.ts');
+  const product={...products[0],variants:products[0].variants.map(v=>({...v,inventoryLimit:1}))};
+  let selection;
+  function Probe({quantity}){
+    const gifts=moduleFor('gifts',[{...rule('a'),quantity}]);
+    selection=useOfferSelection({gifts,preview:{state:'ready',products:[product]},tiers:base.tiers,mainProductId:'main',mainQuantity:2,currencyCode:'USD'});
+    return null;
+  }
+  await render(Probe,{quantity:2});
+  assert.deepEqual(selection.groups[0].cards[0].selected.map(v=>v.id),['as','al']);
+  await render(Probe,{quantity:3});
+  assert.equal(selection.lines.length,0);
+}));

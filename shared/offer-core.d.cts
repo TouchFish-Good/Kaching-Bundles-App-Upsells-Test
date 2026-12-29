@@ -51,3 +51,5 @@ export function formatGiftLabelParts(template: string, originalPrice: string | u
 export function formatBundleLabel(template: string, discountText: string, savingAmount: string | undefined, discountValue: string | undefined): string;
 
 export function bundleCartLabel(locale: string): string;
+export function allocateOfferUnits<T extends { id: string; inventoryLimit?: number }>(options: T[], count: number, choices: (string | undefined)[], latest?: number): T[];
+export function exceedsUnitLimit(units: { id: string; inventoryLimit?: number }[]): boolean;

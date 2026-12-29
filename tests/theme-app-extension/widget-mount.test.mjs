@@ -951,3 +951,37 @@ test('tracked deny stock caps repeated units and releases on a smaller tier', as
   block.querySelector('.qb-tier-header').click();
   assert.equal(block.querySelector('.qb-add').disabled,false);
 });
+
+test('a missing size combination keeps the chosen color and blocks add until corrected', async () => {
+  const {theme,block,window}=setup(async()=>Response.json({campaign}));
+  await theme.mountBlock(block);
+  const pick = value => {
+    const field=block.querySelector('select[data-option-name="Size"]');
+    field.querySelector('option[value="'+value+'"]').selected=true;
+    field.dispatchEvent(new window.Event('change'));
+  };
+  pick('L');
+  assert.equal(block.querySelector('select[data-option-name="Color"]').value,'Black');
+  assert.ok(block.querySelector('.qb-add').disabled);
+  pick('S');
+  assert.equal(block.querySelector('.qb-add').disabled,false);
+});
+
+test('cross-device partial choices reserve constrained sizes before flexible colors', async () => {
+  let resize;
+  const media={matches:false,addEventListener(_,fn){resize=fn;}};
+  const widget={variants:{defaultSelection:'none'},mobile:{variants:{defaultSelection:'first_available',showSelectors:false}}};
+  const {theme,block,window}=setup(async()=>Response.json({campaign:{...campaign,widget}}),media);
+  Object.assign(block.querySelector('[data-variant-id="black-s"]').dataset,
+    {inventoryTracker:'true',inventoryPolicy:'deny',inventoryQuantity:'1'});
+  block.querySelector('[data-variant-id="white-l"]').dataset.option1='Black';
+  await theme.mountBlock(block);
+  for(const [index,name,value] of [[0,'Color','Black'],[1,'Size','S']]){
+    const field=block.querySelector('select[data-slot-index="'+index+'"][data-option-name="'+name+'"]');
+    field.querySelector('option[value="'+value+'"]').selected=true;
+    field.dispatchEvent(new window.Event('change'));
+  }
+  media.matches=true;resize();
+  assert.equal(block.querySelector('.qb-add').disabled,false);
+  assert.equal(block.querySelectorAll('[data-product-row]').length,2);
+});

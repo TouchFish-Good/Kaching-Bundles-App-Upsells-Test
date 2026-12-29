@@ -290,3 +290,39 @@ function bundleCartLabel(locale) {
   return prefix + ' · {product_title} · {variant_name}';
 }
 exports.bundleCartLabel = bundleCartLabel;
+
+// Allocate the configured quantity in full. Never silently reduce a gift.
+// Reserve explicit choices first, starting with the most recent edit.
+function allocateOfferUnits(options, count, choices, latest) {
+  const remaining = new Map(options.map(v => [v.id, v.inventoryLimit ?? Infinity]));
+  const result = Array(count);
+  const take = (i, v) => {
+    if (!v || !(remaining.get(v.id) > 0)) return;
+    result[i] = v;
+    remaining.set(v.id, remaining.get(v.id) - 1);
+  };
+  if (Number.isInteger(latest) && latest >= 0 && latest < count)
+    take(latest, options.find(v => v.id === choices[latest]));
+  for (let i = 0; i < count; i++) {
+    if (!result[i] && choices[i]) take(i, options.find(v => v.id === choices[i]));
+  }
+  for (let i = 0; i < count; i++) {
+    if (!result[i]) take(i, options.find(v => remaining.get(v.id) > 0));
+    if (!result[i]) return [];
+  }
+  return result;
+}
+exports.allocateOfferUnits = allocateOfferUnits;
+
+// Count the units of each SKU across all roles in this submission only.
+function exceedsUnitLimit(units) {
+  const remaining = new Map();
+  for (const unit of units) {
+    const left = remaining.get(unit.id) || { limit: Infinity, count: 0 };
+    left.limit = Math.min(left.limit, unit.inventoryLimit ?? Infinity);
+    if (++left.count > left.limit) return true;
+    remaining.set(unit.id, left);
+  }
+  return false;
+}
+exports.exceedsUnitLimit = exceedsUnitLimit;

@@ -6,7 +6,7 @@ import { D1SessionStore } from '../db/sessions';
 import type { Env } from '../env';
 import { catalogScope, hasEnabledOffers, offerConfigDigest, offerSelections, type OfferSelection } from './offer-config';
 import { supportedOfferFunction } from './discounts';
-import { productOptionNames, variantOptions } from './shopline-admin';
+import { productOptionNames, variantOptions, previewStock } from './shopline-admin';
 import { shoplineAdminHeaders, shoplineAdminRetryAfter } from './shopline-admin-request-headers';
 export const OFFER_INDEX_NAMESPACE = 'qb_test_offers';
 export const OFFER_INDEX_KEY = 'catalog_v1';
@@ -28,7 +28,7 @@ async function request(session: AuthContext, path: string, init: RequestInit = {
 /** Existing authenticated Admin product API establishes nested Product/variant ownership; never accepts editable handles. */
 type VerifiedOfferRef = OfferProductRef & {
   status?: string; title: string; imageUrl: string | null; optionNames: string[];
-  variants: Array<{ catalogPosition: number; catalogCompareAtPrice?: unknown; id: string; status?: string; title: string; imageUrl: string | null; options: Array<{ name: string; value: string }> }>;
+  variants: Array<{ catalogPosition: number; catalogCompareAtPrice?: unknown; stockAvailable?: boolean; inventoryLimit?: number; id: string; status?: string; title: string; imageUrl: string | null; options: Array<{ name: string; value: string }> }>;
 };
 export async function verifiedOfferReferences(session: AuthContext, selections: OfferSelection[], signal?: AbortSignal): Promise<VerifiedOfferRef[]> {
   const refs = new Map<string, VerifiedOfferRef>();
@@ -61,7 +61,7 @@ export async function verifiedOfferReferences(session: AuthContext, selections: 
           const catalogPosition = variants.get(id)!;
           const variant = productVariants[catalogPosition] as Record<string, unknown>;
           const options = variantOptions(variant, optionNames);
-          return { id, catalogPosition, catalogCompareAtPrice: variant.compare_at_price, title: typeof variant.title === 'string' ? variant.title : options.map(option => option.value).join(' / ') || id,
+          return { id, catalogPosition, ...previewStock(variant), catalogCompareAtPrice: variant.compare_at_price, title: typeof variant.title === 'string' ? variant.title : options.map(option => option.value).join(' / ') || id,
             imageUrl: object(variant.image) && typeof variant.image.src === 'string' && variant.image.src.startsWith('https://') ? variant.image.src : null,
             options,
           };

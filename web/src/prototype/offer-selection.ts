@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 import {
+  allocateOfferUnits,
   offerModuleOrder,
   offerEligible,
   offerUnlockTier,
@@ -112,18 +113,23 @@ export function useOfferSelection({
           Number.isSafeInteger(count) &&
           count >= 1 &&
           count <= MAX_PREVIEW_UNIT_CONTROLS;
-        const selected = countPreviewable
-          ? Array.from({ length: count }, (_, index) => {
-              const saved = variants[`${kind}:${rule.ruleId}:${index}`];
-              return options.find((v) => v.id === saved)
-                ?? options.find((v) => v.availability === "available" || (v.available === true && v.availability !== "unknown"))
-                ?? options[0];
-            })
-          : [];
+        const key = `${kind}:${rule.ruleId}`;
+        const available = options.filter(v => v.availability === "available" || (v.available === true && v.availability !== "unknown"));
+        const requested = countPreviewable
+          ? Array.from({ length: count }, (_, index) => variants[`${key}:${index}`]) : [];
+        const allocated = countPreviewable
+          ? allocateOfferUnits(available, count, requested, Number(variants[`${key}:latest`])) : [];
+        const insufficient = countPreviewable && allocated.length < count && rule.allowedVariantIds.every(id =>
+          product?.variants.some(v => v.id === id && (soldOut(v) || available.includes(v))));
+        // An explicit pending choice remains visible but cannot authorize a quote.
+        const selected = requested.map((id, index) => {
+          const pending = options.find(v => v.id === id && v.availability === "unknown");
+          return pending ?? allocated[index] ?? options.find(v => v.id === id) ?? options[0];
+        });
         const ready =
           product?.available === true && !product.stale &&
           countPreviewable &&
-          selected.length === count &&
+          allocated.length === count &&
           selected.every((v) => trustedOfferVariant(v, currencyCode));
         const cap = !mainQualifies ? 0 : mainProductId
           ? offerQuota(kind === "bundles" ? { ...rule, quantity: count } : rule, offerTiers, [
@@ -177,7 +183,7 @@ export function useOfferSelection({
           rule,
           product,
           eligible,
-          hidden: !!product && (["draft", "archived"].includes(product.status ?? "") || (rule.allowedVariantIds.length > 0 && rule.allowedVariantIds.every(id => product.variants.some(v => v.id === id && soldOut(v))))),
+          hidden: insufficient || !!product && (["draft", "archived"].includes(product.status ?? "") || (rule.allowedVariantIds.length > 0 && rule.allowedVariantIds.every(id => product.variants.some(v => v.id === id && soldOut(v))))),
           selectable: !!product && countPreviewable && options.length > 0,
           chosen: kind === "gifts" ? eligible : choices.includes(rule.ruleId) && eligible,
           checked: kind === "bundles" && eligible && choices.includes(rule.ruleId),
@@ -238,6 +244,7 @@ export function useOfferSelection({
       setVariants((current) => ({
         ...current,
         [`${kind}:${id}:${index}`]: variantId,
+        [`${kind}:${id}:latest`]: String(index),
       })), []);
   return {
     groups,
