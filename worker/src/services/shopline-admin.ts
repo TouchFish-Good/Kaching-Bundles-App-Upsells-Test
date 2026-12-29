@@ -14,7 +14,7 @@ export type CampaignProduct = {
   variants: Array<{
     id: string;
     title: string;
-    price: number;
+    price: number | null;
     compareAtPrice: number | null;
     options: Array<{ name: string; value: string }>;
     imageUrl: string | null;
@@ -71,6 +71,13 @@ export function previewStock(variant: Record<string, unknown>) {
   return { stockAvailable: units > 0, inventoryLimit: Math.max(0, units) };
 }
 
+// Preserve a genuine zero. Number(null) and Number('') would otherwise turn
+// a missing catalog quote into a free product on the translation preview.
+function catalogPrice(raw: unknown): number | null {
+  const value = typeof raw === 'string' && /^\d+(?:\.\d+)?$/.test(raw.trim()) ? Number(raw) : raw;
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null;
+}
+
 export function normalizeCampaignProduct(raw: unknown): CampaignProduct {
   if (!raw || typeof raw !== 'object') throw new CampaignProductLookupError('SHOPLINE product response is invalid.');
   const source = raw as Record<string, unknown>;
@@ -89,14 +96,11 @@ export function normalizeCampaignProduct(raw: unknown): CampaignProduct {
     const inventoryTracker = typeof (variant.inventory_tracker ?? variant.inventoryTracker) === 'boolean' ? Boolean(variant.inventory_tracker ?? variant.inventoryTracker) : undefined;
     const inventoryPolicy: 'deny' | 'continue' = (variant.inventory_policy ?? variant.inventoryPolicy) === 'continue' ? 'continue' : 'deny';
     const available = previewStock(variant).stockAvailable ?? (variant.available !== false && inventory > 0);
-    const price = Number(variant.price ?? 0);
-    const compareValue = variant.compare_at_price ?? variant.compareAtPrice;
-    const compareAtPrice = compareValue == null ? null : Number(compareValue);
     return [{
       id: variantId,
       title: typeof variant.title === 'string' ? variant.title : options.map(option => option.value).join(' / ') || variantId,
-      price: Number.isFinite(price) ? price : 0,
-      compareAtPrice: Number.isFinite(compareAtPrice) ? compareAtPrice : null,
+      price: catalogPrice(variant.price),
+      compareAtPrice: catalogPrice(variant.compare_at_price ?? variant.compareAtPrice),
       options,
       imageUrl: imageUrl(variant.image), inventory, inventoryPolicy, ...(inventoryTracker === undefined ? {} : { inventoryTracker }), available,
     }];

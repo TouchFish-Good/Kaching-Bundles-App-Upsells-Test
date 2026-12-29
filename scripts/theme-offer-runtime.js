@@ -304,7 +304,7 @@
           const card=element(doc,'article','qb-offer-card');card.dataset.offerRule=rule.ruleId;card.dataset.offerRole=kind==='gifts'?'gift':'bundle';card.dataset.included=String(c.included);
           card.dataset.locked=String(!c.eligible);
           if(!c.eligible && display.hideUntilUnlocked)card.style.display="none";
-          const referenceOriginal=c.ready?c.selected.reduce((sum,v)=>sum+(safeAmount(v.compareAtPriceMinor)?v.compareAtPriceMinor:v.priceMinor),0):null;
+          const referenceOriginal=kind==='gifts' && c.ready?OfferCore.giftOriginalTotalMinor(c.selected):undefined;
           const giftLabelParts=kind==='gifts'?OfferCore.formatGiftLabelParts(rule.label,
             safeAmount(referenceOriginal)?moneyMinor(referenceOriginal,currency,locale):undefined,
             c.ready?moneyMinor(c.original,currency,locale):undefined,

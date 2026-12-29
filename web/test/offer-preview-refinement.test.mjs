@@ -829,3 +829,21 @@ test('loading another country keeps a late selected option visible without borro
   assert.equal(card().selected[0].id,'a6');
   assert.equal(card().ready,true);
 }));
+
+test('gift preview falls back per unit for missing, zero and incompatible compare-at values', () => harness(async ({ vite, render }) => {
+  const { OfferPreview } = await vite.ssrLoadModule('/src/prototype/OfferPreview.tsx');
+  const gifts = moduleFor('gifts', [{...rule('a'), quantity: 2, label: '{original_price} {price}'}]);
+  const money = (amountMinor, currencyCode = 'USD', currencyDecimals = 2) => ({ amountMinor, currencyCode, currencyDecimals });
+  for (const compareAtPrice of [money(0), null, money(500), money(3000, 'EUR'), money(3000, 'USD', 3)]) {
+    const props = previewProps(gifts, 'gifts');
+    const card = props.selection.groups[0].cards[0];
+    card.selected = [
+      {...products[0].variants[0], compareAtPrice: money(1500)},
+      {...products[0].variants[1], compareAtPrice},
+    ];
+    card.original = 3000;
+    await render(OfferPreview, props);
+    const badge = document.querySelector('[class*="badge_"]');
+    assert.deepEqual([...badge.querySelectorAll('del')].map(n => n.textContent), ['$35.00', '$30.00']);
+  }
+}));

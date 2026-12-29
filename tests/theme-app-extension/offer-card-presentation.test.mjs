@@ -287,3 +287,37 @@ for (const version of ['2.1', '3.0']) test('receipt separates actual offer optio
   assert.equal(receipt('bundle').firstElementChild.textContent, 'Bundled products · Product c × 1');
   assert.equal(receipt('bundle').querySelector('.qb-product-price').textContent, '$20.00');
 });
+
+for (const version of ['2.1', '3.0']) {
+  test('gift original uses a valid compare-at or the same SKU selling price on OS ' + version, async () => {
+    for (const [sale, compare, expected] of [
+      ['2000', '0', '$20.00'], ['2000', '0.00', '$20.00'], ['2000', '', '$20.00'],
+      ['2000', 'invalid', '$20.00'], ['2000', '1200', '$20.00'], ['2000', '3000', '$30.00'],
+      ['0', '0', '$0.00'], ['0', '3000', '$30.00'],
+    ]) {
+      const campaign = offerCampaign();
+      campaign.gifts.items[0].label = '{discount_text} {original_price}';
+      const h = setupOffers({campaign});
+      h.block.dataset.themeVersion = version;
+      Object.assign(h.block.querySelector('[data-offer-variant="v-a"]').dataset, {price: sale, compareAtPrice: compare});
+      await h.theme.mountBlock(h.block);
+      const badge = h.block.querySelector('[data-offer-rule="a"] .qb-offer-label');
+      assert.equal(badge?.textContent, 'FREE ' + expected, 'compare-at ' + compare);
+      assert.equal(badge.querySelector('del').textContent, expected);
+    }
+  });
+}
+
+test('multi-unit gift sums per-SKU fallback prices after changing just one slot', async () => {
+  const campaign = offerCampaign();
+  Object.assign(campaign.gifts.items[0], {quantity: 2, label: '{original_price} {price}'});
+  const h = setupOffers({campaign});
+  h.block.querySelector('[data-offer-variant="v-a"]').dataset.compareAtPrice = '3000';
+  h.block.querySelector('[data-offer-variant="v-a-2"]').dataset.compareAtPrice = '0';
+  await h.theme.mountBlock(h.block);
+  const select = h.block.querySelectorAll('[data-offer-rule="a"] select')[1];
+  for (const option of select.options) option.selected = option.value === 'v-a-2';
+  select.dispatchEvent(new h.window.Event('change'));
+  const label = h.block.querySelector('[data-offer-rule="a"] .qb-offer-label');
+  assert.deepEqual([...label.querySelectorAll('del')].map(node => node.textContent), ['$70.00', '$60.00']);
+});

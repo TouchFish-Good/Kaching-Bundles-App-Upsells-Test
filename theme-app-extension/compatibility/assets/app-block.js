@@ -142,7 +142,7 @@
         available: node.dataset.available === 'true',
         suggestedUnits: unitLimit(node.dataset),
         // SLine prices use hundredths even for JPY; the pricing helpers take major units.
-        price: Number(node.dataset.price) / (block.dataset.themeVersion === '2.1' ? 10 ** currencyFractionDigits(block.dataset.currency || block.dataset.shopCurrency) : 100),
+        price: Number(node.dataset.price?.trim() || NaN) / (block.dataset.themeVersion === '2.1' ? 10 ** currencyFractionDigits(block.dataset.currency || block.dataset.shopCurrency) : 100),
         compareAtPrice: node.dataset.compareAtPrice === '' || node.dataset.compareAtPrice == null ? null : Number(node.dataset.compareAtPrice) / (block.dataset.themeVersion === '2.1' ? 10 ** currencyFractionDigits(block.dataset.currency || block.dataset.shopCurrency) : 100),
         image: node.dataset.image || '',
       };
@@ -853,6 +853,21 @@ function receiptUnits(units) {
 }
 exports.receiptUnits = receiptUnits;
 
+// Themes may encode an unset compare-at as zero. Fall back per selected
+// unit, keeping a genuine zero selling price and never inventing a missing one.
+function giftOriginalTotalMinor(units) {
+  if (!units.length) return undefined;
+  let total = 0;
+  for (const unit of units) {
+    if (!integer(unit?.priceMinor)) return undefined;
+    const { priceMinor, compareAtPriceMinor } = unit;
+    total += integer(compareAtPriceMinor) && compareAtPriceMinor > priceMinor ? compareAtPriceMinor : priceMinor;
+    if (!integer(total)) return undefined;
+  }
+  return total;
+}
+exports.giftOriginalTotalMinor = giftOriginalTotalMinor;
+
 // Preserve token identity for safe rendering: only price variables are struck.
 // Merchant text and translations stay literal, never nested templates or HTML.
 function formatGiftLabelParts(template, originalPrice, price, discountText) {
@@ -1259,7 +1274,7 @@ return exports; })();
           const card=element(doc,'article','qb-offer-card');card.dataset.offerRule=rule.ruleId;card.dataset.offerRole=kind==='gifts'?'gift':'bundle';card.dataset.included=String(c.included);
           card.dataset.locked=String(!c.eligible);
           if(!c.eligible && display.hideUntilUnlocked)card.style.display="none";
-          const referenceOriginal=c.ready?c.selected.reduce((sum,v)=>sum+(safeAmount(v.compareAtPriceMinor)?v.compareAtPriceMinor:v.priceMinor),0):null;
+          const referenceOriginal=kind==='gifts' && c.ready?OfferCore.giftOriginalTotalMinor(c.selected):undefined;
           const giftLabelParts=kind==='gifts'?OfferCore.formatGiftLabelParts(rule.label,
             safeAmount(referenceOriginal)?moneyMinor(referenceOriginal,currency,locale):undefined,
             c.ready?moneyMinor(c.original,currency,locale):undefined,

@@ -279,3 +279,11 @@ it('paginates market metadata and prices in the selected country currency, even 
   expect(calls).toEqual(['first','second']);
   expect(result.products[0].variants[0].price).toEqual({amountMinor:1850,currencyCode:'JPY',currencyDecimals:0});
 });
+
+it('keeps absent or malformed catalog prices distinct from a real zero', async () => {
+  const { normalizeCampaignProduct } = await import('../src/services/shopline-admin');
+  const values = [undefined, null, '', '  ', 'abc', -10, false, 0, '0.00', '12.50'];
+  const product = normalizeCampaignProduct({id:'123',title:'Test',variants:values.map((price,i) => ({id:String(i), price, compare_at_price:''}))});
+  expect(product.variants.map(v => v.price)).toEqual([null,null,null,null,null,null,null,0,0,12.5]);
+  expect(product.variants.every(v => v.compareAtPrice === null)).toBe(true);
+});

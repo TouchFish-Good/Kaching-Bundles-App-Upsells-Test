@@ -37,7 +37,7 @@ export type Campaign = {
 export type Variant = {
   id: string;
   options: Record<string, string>;
-  price: number;
+  price: number | null;
   compareAtPrice?: number | null;
   inventory: number;
   inventoryPolicy?: "deny" | "continue";

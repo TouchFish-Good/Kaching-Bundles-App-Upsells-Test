@@ -212,9 +212,10 @@ export function StorefrontWidget({ device, accent, locale, config, notify, tiers
     ? formatMinorMoney(amountMinor, previewCurrency, locale) : '…';
   const previewMarket = { primary: previewPricing?.isPrimaryMarket === true, shopCurrencyCode: previewPricing?.shopCurrencyCode, marketCurrencyCode: previewCurrency, autoExchangeRate: previewPricing?.autoExchangeRate !== false, exchangeRate: previewPricing?.exchangeRate ?? null };
   const previewTier = marketCurrencyReady && previewMarketId ? resolveMarketPreviewTier(tier, previewMarketId, previewMarket) : { status: 'ready' as const, tier };
-  const tierPrices = selected.map((variant) => marketCurrencyReady ? marketPriceFor(variant) ?? 0 : Math.round(variant.price * previewScale));
+  const catalogPriceMissing = !previewPricing && selected.some(variant => variant.price == null);
+  const tierPrices = selected.map((variant) => marketCurrencyReady ? marketPriceFor(variant) ?? 0 : Math.round((variant.price ?? 0) * previewScale));
   const groupPricing = previewTier.tier.discountType === 'bundle_fixed_amount' || previewTier.tier.discountType === 'bundle_fixed_price';
-  const pricedTier = missingSelection || stockIssue || previewTier.status === 'unavailable'
+  const pricedTier = missingSelection || stockIssue || catalogPriceMissing || previewTier.status === 'unavailable'
     || (previewPricing && (!marketCurrencyReady || (groupPricing && !marketPriceReady))) ? undefined : previewTier.tier;
   const pricing = calculatePreviewPricing(tierPrices, pricedTier);
   const linePrices = allocateTierPrices(tierPrices, pricedTier, pricing.discounted);
@@ -223,7 +224,7 @@ export function StorefrontWidget({ device, accent, locale, config, notify, tiers
   // Tier savings are relative to the normal selling price, as in the theme.
   const original = pricing.original;
   const discounted = pricing.discounted;
-  const previewBlocked = Boolean(previewPricing && (!marketPriceReady || previewTier.status === 'unavailable'));
+  const previewBlocked = catalogPriceMissing || Boolean(previewPricing && (!marketPriceReady || previewTier.status === 'unavailable'));
   const offers = useOfferSelection({ gifts, bundles, showEmptyOfferHeadings, preview: offerPreview, tiers: activeTiers, mainProductId: campaignProduct?.id ?? '__simulated_main', mainQuantity: quantity, currencyCode: previewCurrency ?? '', marketId: previewMarketId, pricingContext: previewPricing ? previewMarket : undefined });
   const combinedStockIssue = stockIssue || (offers.quantity > 0 && exceedsUnitLimit([
     ...selected.map(v => ({ id: v.id, inventoryLimit: v.inventoryTracker === true && v.inventoryPolicy === 'deny' ? v.inventory : undefined })),
@@ -432,7 +433,7 @@ export function StorefrontWidget({ device, accent, locale, config, notify, tiers
         {!previewOnly && <><span className={styles.productEyebrow}>Daily ritual</span><p className={styles.productLead}>A focused formula with three selectable finish-and-size variants.</p></>}
         <div className={styles.widget}>
           {(!previewOnly || label) && <div className={styles.widgetIntro}><div>{label && <strong>{label}</strong>}{!previewOnly && <p>{copy("widget.description")}</p>}</div>{!previewOnly && <span className={styles.widgetRule}>{copy("widget.tier_rule")}</span>}</div>}
-          {previewBlocked && !choosing && <p className={styles.stockError} role="status">{previewStatus}</p>}
+          {previewBlocked && previewStatus && !choosing && <p className={styles.stockError} role="status">{previewStatus}</p>}
           {Boolean(previewPricing?.unavailableVariantIds?.length) && onRetryPreviewPrices && <button type="button" onClick={onRetryPreviewPrices}>{previewMessages?.retry ?? 'Retry'}</button>}
           <fieldset ref={tierChoicesRef} className={styles.tierChoices} data-layout={campaignConfig?.layout ?? 'stacked'} data-badge-position={campaignConfig?.badgePosition ?? 'corner'}>
             <legend className={styles.srOnly}>Quantity tier</legend>
@@ -441,7 +442,7 @@ export function StorefrontWidget({ device, accent, locale, config, notify, tiers
               const tierVariants = (isSelectedTier ? visibleSlots : slotsForTier(option.quantity)).map(slot => selectedVariant(slot, catalog));
               const counts = new Map<string, number>();
               const tierIncomplete = tierVariants.length < option.quantity || tierVariants.some(variant => {
-                if (!variant) return true;
+                if (!variant || (!previewPricing && variant.price == null)) return true;
                 const count = (counts.get(variant.id) ?? 0) + 1;
                 counts.set(variant.id, count);
                 return exceedsStock(variant, count);
@@ -479,7 +480,7 @@ export function StorefrontWidget({ device, accent, locale, config, notify, tiers
                     catalog={catalog}
                     optionLabels={optionLabels}
                     optionValues={optionValues}
-                    priceOverridesByVariant={previewPricing ? previewPricing.amountsByVariant ?? {} : offerCurrencyCode ? Object.fromEntries(catalog.map(v => [v.id, Math.round(v.price * previewScale)])) : undefined}
+                    priceOverridesByVariant={previewPricing ? previewPricing.amountsByVariant ?? {} : offerCurrencyCode ? Object.fromEntries(catalog.flatMap(v => v.price == null ? [] : [[v.id, Math.round(v.price * previewScale)]])) : undefined}
                     tileImages={tileImages} productImage={campaignProduct?.imageUrl}
                     formatMoney={moneyFor}
                   />
@@ -495,8 +496,8 @@ export function StorefrontWidget({ device, accent, locale, config, notify, tiers
             {showDetails && Object.values(grouped).map(({ variant, quantity: count }) => {
               const itemName = Object.values(variant.options).join(' / ') || campaignProduct?.title || '';
               const itemSoldOut = exceedsStock(variant, count);
-              const priceKnown = !previewPricing || (marketCurrencyReady && marketPriceFor(variant) !== undefined);
-              const itemBasePrice = marketPriceFor(variant) ?? Math.round(variant.price * previewScale);
+              const priceKnown = previewPricing ? marketCurrencyReady && marketPriceFor(variant) !== undefined : variant.price != null;
+              const itemBasePrice = marketPriceFor(variant) ?? Math.round((variant.price ?? 0) * previewScale);
               const itemOriginal = itemBasePrice * count;
               const showDiscount = summaryReady && !stockIssue;
               const itemDiscounted = showDiscount ? totalsByVariant.get(variant.id)! : itemBasePrice * count;
@@ -551,8 +552,8 @@ function OptionImage({ sources, value, caption, radius }: { sources: string[]; v
 function VariantSlot({ index, slot, discounted, showComparison, config, onChange, copy, catalog, optionLabels, optionValues, priceOverridesByVariant, formatMoney, tileImages, productImage }: { tileImages: Map<string, string[]>; productImage?: string | null; index: number; slot: SlotSelection | null; discounted?: number; showComparison: boolean; config: WidgetPreviewConfig; onChange: (index: number, patch: Partial<SlotSelection>) => void; copy: CopyRenderer; catalog: Variant[]; optionLabels: Array<{ name: string; value: string }>; optionValues: string[][]; priceOverridesByVariant?: Record<string, number>; formatMoney: (amountMinor: number) => string }) {
   const variant = selectedVariant(slot, catalog);
   const priceOverrideMinor = variant ? priceOverridesByVariant?.[variant.id] : undefined;
-  const pricePending = priceOverridesByVariant !== undefined && priceOverrideMinor === undefined;
-  const slotBasePrice = priceOverrideMinor ?? (variant ? Math.round(variant.price * 100) : 0);
+  const pricePending = priceOverrideMinor === undefined && (priceOverridesByVariant !== undefined || variant?.price == null);
+  const slotBasePrice = priceOverrideMinor ?? Math.round((variant?.price ?? 0) * 100);
   const soldOut = variant ? isVariantSoldOut(variant) : false;
   const slotPrice = !soldOut && discounted !== undefined ? discounted : slotBasePrice;
   const slotOriginal = slotBasePrice;

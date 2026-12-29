@@ -8,7 +8,7 @@ import { SelectorListHeader } from './SelectorListHeader';
 import { ProductSoldOutBadge } from './ProductSoldOutBadge';
 import { unpublishedProductLabel, isUnpublishedProductStatus } from './offer-messages';
 
-export type ProductVariant = { id: string; title: string; price: number; compareAtPrice: number | null; options: Array<{ name: string; value: string }>; imageUrl: string | null; inventory: number; inventoryPolicy: 'deny' | 'continue'; inventoryTracker?: boolean; available: boolean };
+export type ProductVariant = { id: string; title: string; price: number | null; compareAtPrice: number | null; options: Array<{ name: string; value: string }>; imageUrl: string | null; inventory: number; inventoryPolicy: 'deny' | 'continue'; inventoryTracker?: boolean; available: boolean };
 export type Product = { status?: string; id: string; title: string; imageUrl: string | null; optionNames?: string[]; variants?: ProductVariant[] };
 type Labels = { search: string; loading: string; empty: string; failed: string; unavailable?: string; previous: string; next: string; retry: string; remove: string; add: string; selectTitle: string; selectedTitle: string; viewSelected: string; cancel: string; selectItems: (count: number) => string; close: string; selectedCount: (count: number) => string };
 const labels: Record<string, Labels> = {

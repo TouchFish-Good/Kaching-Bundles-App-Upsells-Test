@@ -1029,3 +1029,16 @@ test('fractional tier discounts, unavailable SKUs and stock overcommit use consi
   assert.match(block.querySelector('[data-product-row="black-s"]').textContent, /Sold out/);
   assert.equal(block.querySelector('.qb-add').disabled, true);
 });
+
+test('blank main SKU price is not a zero-priced tier, but an explicit zero remains valid', async () => {
+  for (const version of ['2.1', '3.0']) {
+    for (const raw of ['', '  ', '0', '0.00']) {
+      const {theme, block} = setup(async () => Response.json({campaign}));
+      block.dataset.themeVersion = version;
+      for (const node of block.querySelectorAll('[data-variant-id]')) node.dataset.price = raw;
+      await theme.mountBlock(block);
+      if (raw.trim()) assert.equal(block.querySelector('.qb-tier-price')?.textContent, '$0.00');
+      else assert.equal(block.querySelectorAll('.qb-add, .qb-tier-price').length, 0);
+    }
+  }
+});

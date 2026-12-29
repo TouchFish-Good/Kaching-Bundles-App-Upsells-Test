@@ -208,3 +208,22 @@ test('automatic tier over stock is unavailable without advertising savings', asy
     dom.window.close();
   } finally { await vite.close(); }
 });
+
+test('a missing catalog price cannot produce a free translation preview or override a live market price', async () => {
+  const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
+  try {
+    const { StorefrontWidget } = await vite.ssrLoadModule('/src/prototype/StorefrontWidget.tsx');
+    for (const [price, market, expected] of [[null, undefined, null], [0, undefined, '$0.00'], [null, 2000, '$16.00']]) {
+      const doc = new JSDOM(renderToStaticMarkup(React.createElement(StorefrontWidget, {
+        ...props, offerCurrencyCode: 'USD',
+        campaignProduct: { ...product, variants: [{ ...product.variants[0], price }] },
+        previewPricing: market === undefined ? undefined : { state:'ready', currencyCode:'USD', amountsByVariant:{available:market} },
+      }))).window.document;
+      const button = doc.querySelector('button[class*="addBundle"]');
+      assert.equal(button.disabled, expected === null);
+      if (expected) assert.ok(button.textContent.includes(expected));
+      else assert.doesNotMatch(doc.body.textContent, /\$0\.00/);
+      doc.defaultView.close();
+    }
+  } finally { await vite.close(); }
+});

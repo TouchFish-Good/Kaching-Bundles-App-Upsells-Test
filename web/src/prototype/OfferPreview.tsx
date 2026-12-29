@@ -8,6 +8,7 @@ import {
   receiptUnits,
   offerVariantName,
   formatGiftLabelParts,
+  giftOriginalTotalMinor,
   formatBundleLabel,
   offerUnlockTier,
   offerEligible,
@@ -323,19 +324,22 @@ const OfferCard = memo(function OfferCard({card, group, inline, selection, colum
             const labelPosition = inline ? "below_title" : group.module.display?.labelPosition ?? card.rule.labelPosition;
             const image = card.selected[0]?.imageUrl || card.product?.imageUrl;
             const bundle = group.kind === "bundles";
-            const referenceOriginal = card.ready ? card.selected.reduce((sum, variant) => {
+            const referenceOriginal = !bundle && card.ready ? giftOriginalTotalMinor(card.selected.map(variant => {
+              const price = variant?.price;
               const compare = variant?.compareAtPrice;
-              const amount = compare && compare.currencyCode === currencyCode && Number.isSafeInteger(compare.amountMinor) && compare.amountMinor >= 0
-                ? compare.amountMinor : variant?.price?.amountMinor ?? 0;
-              return sum + amount;
-            }, 0) : undefined;
+              return {
+                priceMinor: price?.amountMinor,
+                compareAtPriceMinor: compare && compare.currencyCode === currencyCode && compare.currencyDecimals === price?.currencyDecimals
+                  ? compare.amountMinor : undefined,
+              };
+            })) : undefined;
             const discountValue = card.ready && card.discountValue !== undefined
               ? card.rule.discountType === 'percentage'
                 ? new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 2 }).format(card.discountValue / 10000)
                 : formatMinorMoney(card.discountValue, currencyCode, locale)
               : undefined;
             const giftLabelParts = bundle ? [] : formatGiftLabelParts(card.rule.label,
-              referenceOriginal !== undefined && Number.isSafeInteger(referenceOriginal) ? formatMinorMoney(referenceOriginal, currencyCode, locale) : undefined,
+              referenceOriginal !== undefined ? formatMinorMoney(referenceOriginal, currencyCode, locale) : undefined,
               card.ready ? formatMinorMoney(card.original, currencyCode, locale) : undefined,
               renderStorefrontCopy("widget.gifts.discount_text", translations));
             const label = bundle ? formatBundleLabel(card.rule.label,

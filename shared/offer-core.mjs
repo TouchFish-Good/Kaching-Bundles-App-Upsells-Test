@@ -278,6 +278,21 @@ function receiptUnits(units) {
 }
 export { receiptUnits };
 
+// Themes may encode an unset compare-at as zero. Fall back per selected
+// unit, keeping a genuine zero selling price and never inventing a missing one.
+function giftOriginalTotalMinor(units) {
+  if (!units.length) return undefined;
+  let total = 0;
+  for (const unit of units) {
+    if (!integer(unit?.priceMinor)) return undefined;
+    const { priceMinor, compareAtPriceMinor } = unit;
+    total += integer(compareAtPriceMinor) && compareAtPriceMinor > priceMinor ? compareAtPriceMinor : priceMinor;
+    if (!integer(total)) return undefined;
+  }
+  return total;
+}
+export { giftOriginalTotalMinor };
+
 // Preserve token identity for safe rendering: only price variables are struck.
 // Merchant text and translations stay literal, never nested templates or HTML.
 function formatGiftLabelParts(template, originalPrice, price, discountText) {
