@@ -1,0 +1,32 @@
+{
+  "appBlock": {
+    "block": {
+      "name": "Achetez plus et économisez",
+      "settings": {}
+    },
+    "cartBadgeHelp": {
+      "title": "Petit rappel",
+      "message": "Si les étiquettes ne s’affichent pas correctement sur les articles admissibles du panier, contactez : appideasbox@gmail.com"
+    },
+    "cartBadges": {
+      "name": "Association des offres au panier",
+      "gift": "Badge de cadeau",
+      "bundle": "Badge de lot",
+      "multi": "Badge de remise quantitative",
+      "enabled": "Afficher le badge",
+      "showText": "Afficher le texte",
+      "showIcon": "Afficher l’icône",
+      "position": "Position du badge",
+      "background": "Couleur de fond",
+      "color": "Couleur du texte et de l’icône",
+      "fontSize": "Taille de police (px)",
+      "iconSize": "Taille de l’icône (px)",
+      "radius": "Rayon des angles (px)",
+      "topLeft": "En haut à gauche de l’image",
+      "bottomLeft": "En bas à gauche de l’image",
+      "topRight": "En haut à droite de l’image",
+      "bottomRight": "En bas à droite de l’image",
+      "productInfo": "Dans les informations du produit"
+    }
+  }
+}

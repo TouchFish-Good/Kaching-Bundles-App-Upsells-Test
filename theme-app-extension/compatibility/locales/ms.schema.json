@@ -1,0 +1,32 @@
+{
+  "appBlock": {
+    "block": {
+      "name": "Diskaun Pembelian Berbilang Item",
+      "settings": {}
+    },
+    "cartBadgeHelp": {
+      "title": "Peringatan",
+      "message": "Jika label tidak dipaparkan dengan betul pada item troli yang layak, sila hubungi: appideasbox@gmail.com"
+    },
+    "cartBadges": {
+      "name": "Pautan tawaran troli",
+      "gift": "Lencana hadiah",
+      "bundle": "Lencana pakej",
+      "multi": "Lencana diskaun kuantiti",
+      "enabled": "Tunjukkan lencana",
+      "showText": "Tunjukkan teks",
+      "showIcon": "Tunjukkan ikon",
+      "position": "Kedudukan lencana",
+      "background": "Warna latar belakang",
+      "color": "Warna teks dan ikon",
+      "fontSize": "Saiz fon (px)",
+      "iconSize": "Saiz ikon (px)",
+      "radius": "Jejari bucu (px)",
+      "topLeft": "Kiri atas imej produk",
+      "bottomLeft": "Kiri bawah imej produk",
+      "topRight": "Kanan atas imej produk",
+      "bottomRight": "Kanan bawah imej produk",
+      "productInfo": "Dalam maklumat produk"
+    }
+  }
+}

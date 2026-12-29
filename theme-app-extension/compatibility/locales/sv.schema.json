@@ -1,0 +1,32 @@
+{
+  "appBlock": {
+    "block": {
+      "name": "Köp fler och spara",
+      "settings": {}
+    },
+    "cartBadgeHelp": {
+      "title": "Påminnelse",
+      "message": "Om etiketter inte visas korrekt på kvalificerade varor i varukorgen, kontakta: appideasbox@gmail.com"
+    },
+    "cartBadges": {
+      "name": "Koppla erbjudanden i varukorgen",
+      "gift": "Presentetikett",
+      "bundle": "Paketetikett",
+      "multi": "Etikett för mängdrabatt",
+      "enabled": "Visa etikett",
+      "showText": "Visa text",
+      "showIcon": "Visa ikon",
+      "position": "Etikettens placering",
+      "background": "Bakgrundsfärg",
+      "color": "Text- och ikonfärg",
+      "fontSize": "Textstorlek (px)",
+      "iconSize": "Ikonstorlek (px)",
+      "radius": "Hörnradie (px)",
+      "topLeft": "Överst till vänster på produktbilden",
+      "bottomLeft": "Nederst till vänster på produktbilden",
+      "topRight": "Överst till höger på produktbilden",
+      "bottomRight": "Nederst till höger på produktbilden",
+      "productInfo": "I produktinformationen"
+    }
+  }
+}

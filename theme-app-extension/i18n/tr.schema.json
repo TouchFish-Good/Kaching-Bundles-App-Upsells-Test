@@ -7,6 +7,26 @@
     "cartBadgeHelp": {
       "title": "Hatırlatma",
       "message": "Uygun sepet ürünlerinde etiketler doğru görünmüyorsa lütfen iletişime geçin: appideasbox@gmail.com"
+    },
+    "cartBadges": {
+      "name": "Sepet tekliflerini bağlama",
+      "gift": "Hediye etiketi",
+      "bundle": "Paket etiketi",
+      "multi": "Çoklu alım indirimi etiketi",
+      "enabled": "Etiketi göster",
+      "showText": "Metni göster",
+      "showIcon": "Simgeyi göster",
+      "position": "Etiket konumu",
+      "background": "Arka plan rengi",
+      "color": "Metin ve simge rengi",
+      "fontSize": "Yazı boyutu (px)",
+      "iconSize": "Simge boyutu (px)",
+      "radius": "Köşe yarıçapı (px)",
+      "topLeft": "Ürün görselinin sol üstü",
+      "bottomLeft": "Ürün görselinin sol altı",
+      "topRight": "Ürün görselinin sağ üstü",
+      "bottomRight": "Ürün görselinin sağ altı",
+      "productInfo": "Ürün bilgilerinde"
     }
   }
 }

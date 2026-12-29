@@ -7,6 +7,26 @@
     "cartBadgeHelp": {
       "title": "Lưu ý",
       "message": "Nếu nhãn không hiển thị đúng trên các sản phẩm đủ điều kiện trong giỏ hàng, vui lòng liên hệ: appideasbox@gmail.com"
+    },
+    "cartBadges": {
+      "name": "Liên kết ưu đãi trong giỏ hàng",
+      "gift": "Nhãn quà tặng",
+      "bundle": "Nhãn gói sản phẩm",
+      "multi": "Nhãn giảm giá theo số lượng",
+      "enabled": "Hiện nhãn",
+      "showText": "Hiện văn bản",
+      "showIcon": "Hiện biểu tượng",
+      "position": "Vị trí nhãn",
+      "background": "Màu nền",
+      "color": "Màu chữ và biểu tượng",
+      "fontSize": "Cỡ chữ (px)",
+      "iconSize": "Kích thước biểu tượng (px)",
+      "radius": "Bán kính góc (px)",
+      "topLeft": "Góc trên bên trái ảnh sản phẩm",
+      "bottomLeft": "Góc dưới bên trái ảnh sản phẩm",
+      "topRight": "Góc trên bên phải ảnh sản phẩm",
+      "bottomRight": "Góc dưới bên phải ảnh sản phẩm",
+      "productInfo": "Trong thông tin sản phẩm"
     }
   }
 }

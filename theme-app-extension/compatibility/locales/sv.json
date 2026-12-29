@@ -37,11 +37,5 @@
       "cart_multi_badge": "Flerköp",
       "bundle_discount_text": "Spara"
     }
-  },
-  "appBlock": {
-    "cartBadgeHelp": {
-      "title": "Påminnelse",
-      "message": "Om etiketter inte visas korrekt på kvalificerade varor i varukorgen, kontakta: appideasbox@gmail.com"
-    }
   }
 }

@@ -37,11 +37,5 @@
       "cart_multi_badge": "Mua nhiều",
       "bundle_discount_text": "Tiết kiệm"
     }
-  },
-  "appBlock": {
-    "cartBadgeHelp": {
-      "title": "Lưu ý",
-      "message": "Nếu nhãn không hiển thị đúng trên các sản phẩm đủ điều kiện trong giỏ hàng, vui lòng liên hệ: appideasbox@gmail.com"
-    }
   }
 }

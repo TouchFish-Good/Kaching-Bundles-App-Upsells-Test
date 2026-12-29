@@ -37,11 +37,5 @@
       "cart_multi_badge": "एकाधिक खरीद",
       "bundle_discount_text": "बचाएं"
     }
-  },
-  "appBlock": {
-    "cartBadgeHelp": {
-      "title": "अनुस्मारक",
-      "message": "यदि पात्र कार्ट उत्पादों पर लेबल सही ढंग से नहीं दिखते हैं, तो संपर्क करें: appideasbox@gmail.com"
-    }
   }
 }

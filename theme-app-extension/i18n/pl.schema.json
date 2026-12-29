@@ -7,6 +7,26 @@
     "cartBadgeHelp": {
       "title": "Przypomnienie",
       "message": "Jeśli etykiety nie wyświetlają się poprawnie przy kwalifikujących się produktach w koszyku, skontaktuj się: appideasbox@gmail.com"
+    },
+    "cartBadges": {
+      "name": "Łączenie ofert w koszyku",
+      "gift": "Etykieta prezentu",
+      "bundle": "Etykieta zestawu",
+      "multi": "Etykieta rabatu ilościowego",
+      "enabled": "Pokaż etykietę",
+      "showText": "Pokaż tekst",
+      "showIcon": "Pokaż ikonę",
+      "position": "Położenie etykiety",
+      "background": "Kolor tła",
+      "color": "Kolor tekstu i ikony",
+      "fontSize": "Rozmiar czcionki (px)",
+      "iconSize": "Rozmiar ikony (px)",
+      "radius": "Promień narożników (px)",
+      "topLeft": "Lewy górny róg zdjęcia produktu",
+      "bottomLeft": "Lewy dolny róg zdjęcia produktu",
+      "topRight": "Prawy górny róg zdjęcia produktu",
+      "bottomRight": "Prawy dolny róg zdjęcia produktu",
+      "productInfo": "W informacjach o produkcie"
     }
   }
 }

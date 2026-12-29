@@ -7,6 +7,26 @@
     "cartBadgeHelp": {
       "title": "Hinweis",
       "message": "Wenn bei berechtigten Warenkorbartikeln keine korrekten Labels angezeigt werden, kontaktieren Sie bitte: appideasbox@gmail.com"
+    },
+    "cartBadges": {
+      "name": "Warenkorbangebote verknüpfen",
+      "gift": "Geschenk-Badge",
+      "bundle": "Bundle-Badge",
+      "multi": "Mengenrabatt-Badge",
+      "enabled": "Badge anzeigen",
+      "showText": "Text anzeigen",
+      "showIcon": "Symbol anzeigen",
+      "position": "Badge-Position",
+      "background": "Hintergrundfarbe",
+      "color": "Text- und Symbolfarbe",
+      "fontSize": "Schriftgröße (px)",
+      "iconSize": "Symbolgröße (px)",
+      "radius": "Eckenradius (px)",
+      "topLeft": "Produktbild oben links",
+      "bottomLeft": "Produktbild unten links",
+      "topRight": "Produktbild oben rechts",
+      "bottomRight": "Produktbild unten rechts",
+      "productInfo": "In den Produktinformationen"
     }
   }
 }

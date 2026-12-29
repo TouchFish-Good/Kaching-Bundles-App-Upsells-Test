@@ -57,14 +57,14 @@ test('check detects inline locale drift without changing files', t => {
   assert.equal(readFileSync(path, 'utf8'), before);
 });
 
-test('migrates byte-identical generated OS3 editor copies but preserves custom and orphan locale files', t => {
+test('preserves unmanaged editor and storefront locale files when no embed is configured', t => {
   const { file, run } = fixture(t);
   const legacy = file('compatibility/locales/en.schema.json');
   writeFileSync(legacy, readFileSync(file('i18n/en.schema.json')));
   assert.notEqual(run('--check').status, 0);
   assert.ok(existsSync(legacy), 'check is read-only');
-  assert.equal(run().status, 0);
-  assert.equal(existsSync(legacy), false);
+  assert.notEqual(run().status, 0);
+  assert.ok(existsSync(legacy));
   writeFileSync(legacy, '{"custom":"preserve this"}');
   writeFileSync(file('compatibility/locales/custom.json'), '{"custom":"also preserve"}');
   const result = run();
@@ -100,7 +100,7 @@ test('sync generates embed-local translations for all locales and detects drift 
  assert.equal(run().status,0);writeFileSync(file('i18n/zh-hans-cn.json'),'{"app_block":{"widget":{"add":"添加"}}}');assert.notEqual(run().status,0);
 });
 
-test('embed editor translations are published in OS2.1 locale files and inline locales', t => {
+test('embed editor translations are published in separate OS2.1 schema files', t => {
   const { file, run } = fixture(t);
   for (const locale of ['en', 'zh-hans-cn']) {
     writeFileSync(file(`i18n/${locale}.schema.json`), JSON.stringify({ appBlock: { block: { name: 'Multi-item Discounts' }, cartBadgeHelp: { title: `${locale} reminder`, message: 'Contact appideasbox@gmail.com $&' } } }));
@@ -112,13 +112,12 @@ test('embed editor translations are published in OS2.1 locale files and inline l
   assert.equal(schema.name, 'Cart offer linking');
   assert.equal(schema.settings[1].label, '赠品标签');
   for (const locale of ['en', 'zh-hans-cn']) {
-    assert.equal(schema.locales[locale].appBlock.cartBadgeHelp.title, `${locale} reminder`);
-    assert.equal(schema.locales[locale].appBlock.cartBadgeHelp.message, 'Contact appideasbox@gmail.com $&');
+    const editor = JSON.parse(readFileSync(file(`compatibility/locales/${locale}.schema.json`), 'utf8'));
+    assert.equal(editor.appBlock.cartBadgeHelp.title, `${locale} reminder`);
+    assert.equal(editor.appBlock.cartBadgeHelp.message, 'Contact appideasbox@gmail.com $&');
     const published = JSON.parse(readFileSync(file(`compatibility/locales/${locale}.json`), 'utf8'));
-    assert.deepEqual(published.appBlock.cartBadgeHelp, schema.locales[locale].appBlock.cartBadgeHelp);
-    assert.equal(published.appBlock.block, undefined, 'only referenced editor copy is published');
-    assert.ok(published.app_block.widget.title, 'storefront translations are preserved');
+    assert.equal(published.appBlock, undefined);
+    assert.ok(published.app_block.widget.title);
   }
-  assert.equal(schema.locales.en.app_block, undefined);
   assert.equal(run('--check').status, 0);
 });

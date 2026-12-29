@@ -1,0 +1,32 @@
+{
+  "appBlock": {
+    "block": {
+      "name": "Kupujte více a ušetřete",
+      "settings": {}
+    },
+    "cartBadgeHelp": {
+      "title": "Upozornění",
+      "message": "Pokud se štítky u způsobilých položek v košíku nezobrazují správně, kontaktujte: appideasbox@gmail.com"
+    },
+    "cartBadges": {
+      "name": "Propojení nabídek v košíku",
+      "gift": "Štítek dárku",
+      "bundle": "Štítek sady",
+      "multi": "Štítek množstevní slevy",
+      "enabled": "Zobrazit štítek",
+      "showText": "Zobrazit text",
+      "showIcon": "Zobrazit ikonu",
+      "position": "Umístění štítku",
+      "background": "Barva pozadí",
+      "color": "Barva textu a ikony",
+      "fontSize": "Velikost písma (px)",
+      "iconSize": "Velikost ikony (px)",
+      "radius": "Poloměr rohů (px)",
+      "topLeft": "Vlevo nahoře na obrázku produktu",
+      "bottomLeft": "Vlevo dole na obrázku produktu",
+      "topRight": "Vpravo nahoře na obrázku produktu",
+      "bottomRight": "Vpravo dole na obrázku produktu",
+      "productInfo": "V informacích o produktu"
+    }
+  }
+}

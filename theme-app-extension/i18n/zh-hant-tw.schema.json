@@ -7,6 +7,26 @@
     "cartBadgeHelp": {
       "title": "溫馨提示",
       "message": "若符合條件的購物車商品行未能正常顯示標籤，請聯絡：appideasbox@gmail.com"
+    },
+    "cartBadges": {
+      "name": "購物車優惠關聯",
+      "gift": "贈品標籤",
+      "bundle": "組合商品標籤",
+      "multi": "多件商品標籤",
+      "enabled": "顯示標籤",
+      "showText": "顯示文字",
+      "showIcon": "顯示圖示",
+      "position": "標籤位置",
+      "background": "背景顏色",
+      "color": "文字及圖示顏色",
+      "fontSize": "字體大小（px）",
+      "iconSize": "圖示大小（px）",
+      "radius": "圓角（px）",
+      "topLeft": "商品圖左上",
+      "bottomLeft": "商品圖左下",
+      "topRight": "商品圖右上",
+      "bottomRight": "商品圖右下",
+      "productInfo": "商品資訊中"
     }
   }
 }

@@ -1,0 +1,32 @@
+{
+  "appBlock": {
+    "block": {
+      "name": "Kupite više i uštedite",
+      "settings": {}
+    },
+    "cartBadgeHelp": {
+      "title": "Podsjetnik",
+      "message": "Ako se oznake ne prikazuju ispravno na prihvatljivim artiklima u košarici, obratite se na: appideasbox@gmail.com"
+    },
+    "cartBadges": {
+      "name": "Povezivanje ponuda u košarici",
+      "gift": "Oznaka poklona",
+      "bundle": "Oznaka paketa",
+      "multi": "Oznaka količinskog popusta",
+      "enabled": "Prikaži oznaku",
+      "showText": "Prikaži tekst",
+      "showIcon": "Prikaži ikonu",
+      "position": "Položaj oznake",
+      "background": "Boja pozadine",
+      "color": "Boja teksta i ikone",
+      "fontSize": "Veličina fonta (px)",
+      "iconSize": "Veličina ikone (px)",
+      "radius": "Polumjer kutova (px)",
+      "topLeft": "Gore lijevo na slici proizvoda",
+      "bottomLeft": "Dolje lijevo na slici proizvoda",
+      "topRight": "Gore desno na slici proizvoda",
+      "bottomRight": "Dolje desno na slici proizvoda",
+      "productInfo": "U podacima o proizvodu"
+    }
+  }
+}

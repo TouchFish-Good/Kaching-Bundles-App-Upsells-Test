@@ -37,11 +37,5 @@
       "cart_multi_badge": "شراء متعدد",
       "bundle_discount_text": "وفّر"
     }
-  },
-  "appBlock": {
-    "cartBadgeHelp": {
-      "title": "تذكير",
-      "message": "إذا لم تظهر التسميات بشكل صحيح على المنتجات المؤهلة في سلة التسوق، يُرجى التواصل عبر: appideasbox@gmail.com"
-    }
   }
 }

@@ -37,11 +37,5 @@
       "cart_multi_badge": "Pembelian banyak",
       "bundle_discount_text": "Hemat"
     }
-  },
-  "appBlock": {
-    "cartBadgeHelp": {
-      "title": "Pengingat",
-      "message": "Jika label tidak tampil dengan benar pada produk keranjang yang memenuhi syarat, hubungi: appideasbox@gmail.com"
-    }
   }
 }

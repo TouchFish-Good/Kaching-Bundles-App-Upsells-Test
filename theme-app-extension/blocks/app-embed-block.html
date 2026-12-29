@@ -32,7 +32,7 @@
 <script src="{{ "cart-associations.js" | asset_url() }}" defer></script>
 {{#schema}}
 {
-  "name": "Cart offer linking",
+  "name": "t:appBlock.cartBadges.name",
   "target": "body",
   "settings": [
     {
@@ -42,50 +42,50 @@
     },
     {
       "type": "group_header",
-      "label": "赠品标签"
+      "label": "t:appBlock.cartBadges.gift"
     },
     {
       "type": "switch",
       "id": "gift_badge_enabled",
-      "label": "显示标签",
+      "label": "t:appBlock.cartBadges.enabled",
       "default": true
     },
     {
       "type": "switch",
       "id": "gift_badge_show_text",
-      "label": "显示文字",
+      "label": "t:appBlock.cartBadges.showText",
       "default": true
     },
     {
       "type": "switch",
       "id": "gift_badge_show_icon",
-      "label": "显示图标",
+      "label": "t:appBlock.cartBadges.showIcon",
       "default": true
     },
     {
       "type": "select",
       "id": "gift_badge_position",
-      "label": "标签位置",
+      "label": "t:appBlock.cartBadges.position",
       "options": [
         {
           "value": "top-left",
-          "label": "商品图左上"
+          "label": "t:appBlock.cartBadges.topLeft"
         },
         {
           "value": "bottom-left",
-          "label": "商品图左下"
+          "label": "t:appBlock.cartBadges.bottomLeft"
         },
         {
           "value": "top-right",
-          "label": "商品图右上"
+          "label": "t:appBlock.cartBadges.topRight"
         },
         {
           "value": "bottom-right",
-          "label": "商品图右下"
+          "label": "t:appBlock.cartBadges.bottomRight"
         },
         {
           "value": "product-info",
-          "label": "商品信息中"
+          "label": "t:appBlock.cartBadges.productInfo"
         }
       ],
       "default": "top-left"
@@ -93,19 +93,19 @@
     {
       "type": "color_background",
       "id": "gift_badge_background",
-      "label": "背景颜色",
+      "label": "t:appBlock.cartBadges.background",
       "default": "linear-gradient(134deg, #E91E63 0%, #FF6584 100%)"
     },
     {
       "type": "color",
       "id": "gift_badge_color",
-      "label": "字体及图标颜色",
+      "label": "t:appBlock.cartBadges.color",
       "default": "#ffffff"
     },
     {
       "type": "range",
       "id": "gift_badge_font_size",
-      "label": "字体大小（px）",
+      "label": "t:appBlock.cartBadges.fontSize",
       "min": 8,
       "max": 20,
       "step": 1,
@@ -114,7 +114,7 @@
     {
       "type": "range",
       "id": "gift_badge_icon_size",
-      "label": "图标大小（px）",
+      "label": "t:appBlock.cartBadges.iconSize",
       "min": 8,
       "max": 24,
       "step": 1,
@@ -123,7 +123,7 @@
     {
       "type": "range",
       "id": "gift_badge_radius",
-      "label": "圆角（px）",
+      "label": "t:appBlock.cartBadges.radius",
       "min": 0,
       "max": 24,
       "step": 1,
@@ -131,50 +131,50 @@
     },
     {
       "type": "group_header",
-      "label": "捆绑标签"
+      "label": "t:appBlock.cartBadges.bundle"
     },
     {
       "type": "switch",
       "id": "bundle_badge_enabled",
-      "label": "显示标签",
+      "label": "t:appBlock.cartBadges.enabled",
       "default": true
     },
     {
       "type": "switch",
       "id": "bundle_badge_show_text",
-      "label": "显示文字",
+      "label": "t:appBlock.cartBadges.showText",
       "default": true
     },
     {
       "type": "switch",
       "id": "bundle_badge_show_icon",
-      "label": "显示图标",
+      "label": "t:appBlock.cartBadges.showIcon",
       "default": true
     },
     {
       "type": "select",
       "id": "bundle_badge_position",
-      "label": "标签位置",
+      "label": "t:appBlock.cartBadges.position",
       "options": [
         {
           "value": "top-left",
-          "label": "商品图左上"
+          "label": "t:appBlock.cartBadges.topLeft"
         },
         {
           "value": "bottom-left",
-          "label": "商品图左下"
+          "label": "t:appBlock.cartBadges.bottomLeft"
         },
         {
           "value": "top-right",
-          "label": "商品图右上"
+          "label": "t:appBlock.cartBadges.topRight"
         },
         {
           "value": "bottom-right",
-          "label": "商品图右下"
+          "label": "t:appBlock.cartBadges.bottomRight"
         },
         {
           "value": "product-info",
-          "label": "商品信息中"
+          "label": "t:appBlock.cartBadges.productInfo"
         }
       ],
       "default": "top-left"
@@ -182,19 +182,19 @@
     {
       "type": "color_background",
       "id": "bundle_badge_background",
-      "label": "背景颜色",
+      "label": "t:appBlock.cartBadges.background",
       "default": "linear-gradient(134deg, #7C3AED 0%, #C084FC 100%)"
     },
     {
       "type": "color",
       "id": "bundle_badge_color",
-      "label": "字体及图标颜色",
+      "label": "t:appBlock.cartBadges.color",
       "default": "#ffffff"
     },
     {
       "type": "range",
       "id": "bundle_badge_font_size",
-      "label": "字体大小（px）",
+      "label": "t:appBlock.cartBadges.fontSize",
       "min": 8,
       "max": 20,
       "step": 1,
@@ -203,7 +203,7 @@
     {
       "type": "range",
       "id": "bundle_badge_icon_size",
-      "label": "图标大小（px）",
+      "label": "t:appBlock.cartBadges.iconSize",
       "min": 8,
       "max": 24,
       "step": 1,
@@ -212,7 +212,7 @@
     {
       "type": "range",
       "id": "bundle_badge_radius",
-      "label": "圆角（px）",
+      "label": "t:appBlock.cartBadges.radius",
       "min": 0,
       "max": 24,
       "step": 1,
@@ -220,50 +220,50 @@
     },
     {
       "type": "group_header",
-      "label": "多件商品标签"
+      "label": "t:appBlock.cartBadges.multi"
     },
     {
       "type": "switch",
       "id": "multi_badge_enabled",
-      "label": "显示标签",
+      "label": "t:appBlock.cartBadges.enabled",
       "default": true
     },
     {
       "type": "switch",
       "id": "multi_badge_show_text",
-      "label": "显示文字",
+      "label": "t:appBlock.cartBadges.showText",
       "default": true
     },
     {
       "type": "switch",
       "id": "multi_badge_show_icon",
-      "label": "显示图标",
+      "label": "t:appBlock.cartBadges.showIcon",
       "default": true
     },
     {
       "type": "select",
       "id": "multi_badge_position",
-      "label": "标签位置",
+      "label": "t:appBlock.cartBadges.position",
       "options": [
         {
           "value": "top-left",
-          "label": "商品图左上"
+          "label": "t:appBlock.cartBadges.topLeft"
         },
         {
           "value": "bottom-left",
-          "label": "商品图左下"
+          "label": "t:appBlock.cartBadges.bottomLeft"
         },
         {
           "value": "top-right",
-          "label": "商品图右上"
+          "label": "t:appBlock.cartBadges.topRight"
         },
         {
           "value": "bottom-right",
-          "label": "商品图右下"
+          "label": "t:appBlock.cartBadges.bottomRight"
         },
         {
           "value": "product-info",
-          "label": "商品信息中"
+          "label": "t:appBlock.cartBadges.productInfo"
         }
       ],
       "default": "top-left"
@@ -271,19 +271,19 @@
     {
       "type": "color_background",
       "id": "multi_badge_background",
-      "label": "背景颜色",
+      "label": "t:appBlock.cartBadges.background",
       "default": "linear-gradient(135deg, #6d57ff 0%, #280c91 100%)"
     },
     {
       "type": "color",
       "id": "multi_badge_color",
-      "label": "字体及图标颜色",
+      "label": "t:appBlock.cartBadges.color",
       "default": "#ffffff"
     },
     {
       "type": "range",
       "id": "multi_badge_font_size",
-      "label": "字体大小（px）",
+      "label": "t:appBlock.cartBadges.fontSize",
       "min": 8,
       "max": 20,
       "step": 1,
@@ -292,7 +292,7 @@
     {
       "type": "range",
       "id": "multi_badge_icon_size",
-      "label": "图标大小（px）",
+      "label": "t:appBlock.cartBadges.iconSize",
       "min": 8,
       "max": 24,
       "step": 1,
@@ -301,7 +301,7 @@
     {
       "type": "range",
       "id": "multi_badge_radius",
-      "label": "圆角（px）",
+      "label": "t:appBlock.cartBadges.radius",
       "min": 0,
       "max": 24,
       "step": 1,

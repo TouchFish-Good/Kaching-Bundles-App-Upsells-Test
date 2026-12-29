@@ -7,6 +7,26 @@
     "cartBadgeHelp": {
       "title": "Emlékeztető",
       "message": "Ha a megfelelő kosártételeken nem jelennek meg helyesen a címkék, lépjen kapcsolatba velünk: appideasbox@gmail.com"
+    },
+    "cartBadges": {
+      "name": "Kosárajánlatok összekapcsolása",
+      "gift": "Ajándékcímke",
+      "bundle": "Csomagcímke",
+      "multi": "Mennyiségi kedvezmény címkéje",
+      "enabled": "Címke megjelenítése",
+      "showText": "Szöveg megjelenítése",
+      "showIcon": "Ikon megjelenítése",
+      "position": "Címke helye",
+      "background": "Háttérszín",
+      "color": "Szöveg és ikon színe",
+      "fontSize": "Betűméret (px)",
+      "iconSize": "Ikonméret (px)",
+      "radius": "Sarokkerekítés sugara (px)",
+      "topLeft": "A termékkép bal felső sarkában",
+      "bottomLeft": "A termékkép bal alsó sarkában",
+      "topRight": "A termékkép jobb felső sarkában",
+      "bottomRight": "A termékkép jobb alsó sarkában",
+      "productInfo": "A termékadatoknál"
     }
   }
 }

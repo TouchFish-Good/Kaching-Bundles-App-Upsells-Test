@@ -37,11 +37,5 @@
       "cart_multi_badge": "Vairāku preču pirkums",
       "bundle_discount_text": "Ietaupiet"
     }
-  },
-  "appBlock": {
-    "cartBadgeHelp": {
-      "title": "Atgādinājums",
-      "message": "Ja atbilstošajām groza precēm etiķetes netiek rādītas pareizi, sazinieties: appideasbox@gmail.com"
-    }
   }
 }

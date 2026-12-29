@@ -37,11 +37,5 @@
       "cart_multi_badge": "Множество артикули",
       "bundle_discount_text": "Спестете"
     }
-  },
-  "appBlock": {
-    "cartBadgeHelp": {
-      "title": "Напомняне",
-      "message": "Ако етикетите не се показват правилно за отговарящите на условията артикули в количката, свържете се с: appideasbox@gmail.com"
-    }
   }
 }

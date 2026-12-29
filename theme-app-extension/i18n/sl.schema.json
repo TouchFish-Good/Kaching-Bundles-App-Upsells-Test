@@ -7,6 +7,26 @@
     "cartBadgeHelp": {
       "title": "Opomnik",
       "message": "Če oznake pri ustreznih izdelkih v košarici niso pravilno prikazane, se obrnite na: appideasbox@gmail.com"
+    },
+    "cartBadges": {
+      "name": "Povezovanje ponudb v košarici",
+      "gift": "Oznaka darila",
+      "bundle": "Oznaka paketa",
+      "multi": "Oznaka količinskega popusta",
+      "enabled": "Prikaži oznako",
+      "showText": "Prikaži besedilo",
+      "showIcon": "Prikaži ikono",
+      "position": "Položaj oznake",
+      "background": "Barva ozadja",
+      "color": "Barva besedila in ikone",
+      "fontSize": "Velikost pisave (px)",
+      "iconSize": "Velikost ikone (px)",
+      "radius": "Polmer zaobljenosti (px)",
+      "topLeft": "Zgoraj levo na sliki izdelka",
+      "bottomLeft": "Spodaj levo na sliki izdelka",
+      "topRight": "Zgoraj desno na sliki izdelka",
+      "bottomRight": "Spodaj desno na sliki izdelka",
+      "productInfo": "V informacijah o izdelku"
     }
   }
 }

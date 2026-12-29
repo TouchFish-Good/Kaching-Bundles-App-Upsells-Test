@@ -1,0 +1,32 @@
+{
+  "appBlock": {
+    "block": {
+      "name": "Pērciet vairāk un ietaupiet",
+      "settings": {}
+    },
+    "cartBadgeHelp": {
+      "title": "Atgādinājums",
+      "message": "Ja atbilstošajām groza precēm etiķetes netiek rādītas pareizi, sazinieties: appideasbox@gmail.com"
+    },
+    "cartBadges": {
+      "name": "Piedāvājumu saistīšana grozā",
+      "gift": "Dāvanas etiķete",
+      "bundle": "Komplekta etiķete",
+      "multi": "Apjoma atlaides etiķete",
+      "enabled": "Rādīt etiķeti",
+      "showText": "Rādīt tekstu",
+      "showIcon": "Rādīt ikonu",
+      "position": "Etiķetes novietojums",
+      "background": "Fona krāsa",
+      "color": "Teksta un ikonas krāsa",
+      "fontSize": "Fonta lielums (px)",
+      "iconSize": "Ikonas lielums (px)",
+      "radius": "Stūru rādiuss (px)",
+      "topLeft": "Preces attēla augšā pa kreisi",
+      "bottomLeft": "Preces attēla apakšā pa kreisi",
+      "topRight": "Preces attēla augšā pa labi",
+      "bottomRight": "Preces attēla apakšā pa labi",
+      "productInfo": "Preces informācijā"
+    }
+  }
+}

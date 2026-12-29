@@ -1,0 +1,32 @@
+{
+  "appBlock": {
+    "block": {
+      "name": "Diskon Pembelian Banyak Produk",
+      "settings": {}
+    },
+    "cartBadgeHelp": {
+      "title": "Pengingat",
+      "message": "Jika label tidak tampil dengan benar pada produk keranjang yang memenuhi syarat, hubungi: appideasbox@gmail.com"
+    },
+    "cartBadges": {
+      "name": "Penautan penawaran keranjang",
+      "gift": "Label hadiah",
+      "bundle": "Label bundel",
+      "multi": "Label diskon kuantitas",
+      "enabled": "Tampilkan label",
+      "showText": "Tampilkan teks",
+      "showIcon": "Tampilkan ikon",
+      "position": "Posisi label",
+      "background": "Warna latar belakang",
+      "color": "Warna teks dan ikon",
+      "fontSize": "Ukuran font (px)",
+      "iconSize": "Ukuran ikon (px)",
+      "radius": "Radius sudut (px)",
+      "topLeft": "Kiri atas gambar produk",
+      "bottomLeft": "Kiri bawah gambar produk",
+      "topRight": "Kanan atas gambar produk",
+      "bottomRight": "Kanan bawah gambar produk",
+      "productInfo": "Di informasi produk"
+    }
+  }
+}

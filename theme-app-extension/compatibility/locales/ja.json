@@ -37,11 +37,5 @@
       "cart_multi_badge": "まとめ買い",
       "bundle_discount_text": "お得"
     }
-  },
-  "appBlock": {
-    "cartBadgeHelp": {
-      "title": "ご案内",
-      "message": "対象のカート商品にラベルが正しく表示されない場合は、こちらまでお問い合わせください：appideasbox@gmail.com"
-    }
   }
 }

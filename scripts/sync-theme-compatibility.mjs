@@ -1,6 +1,6 @@
 // i18n/ and public/ are shared sources; OS2.1 has its own localization format.
 // Do not run generate-theme-i18n.mjs here: it would overwrite edited copy.
-import { mkdir, readdir, readFile, writeFile, unlink } from 'node:fs/promises';
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 
 const root = new URL('../theme-app-extension/', import.meta.url);
 const check = process.argv.includes('--check');
@@ -18,9 +18,18 @@ const schema = JSON.parse(schemaMatch[1]);
 const embedPath = 'compatibility/blocks/app-embed-block.html';
 const embed = (await optionalRead(embedPath))?.toString('utf8');
 const embedKeys = [...(embed || '').matchAll(/{{\s*t\s+'([^']+)'\s*}}/g)].map(([, key]) => key);
-const embedSchemaSettings = embed ? JSON.parse(schemaPattern.exec(embed)[1]).settings : [];
-const editorKeys = [...JSON.stringify(embedSchemaSettings).matchAll(/"t:([^"]+)"/g)].map(([, key]) => key);
-const editorLocales = {};
+// Editor t: references are resolved from locales/<language>.schema.json.
+// Inline schema.locales and the regular locale JSON supply storefront copy.
+const editorKeys = new Set();
+function collectEditorKeys(value) {
+  if (typeof value === 'string' && value.startsWith('t:')) editorKeys.add(value.slice(2));
+  else if (value && typeof value === 'object') Object.values(value).forEach(collectEditorKeys);
+}
+for (const source of [embed, (await optionalRead('blocks/app-embed-block.html'))?.toString('utf8')]) {
+  if (!source) continue;
+  const { name, settings } = JSON.parse(schemaPattern.exec(source)[1]);
+  collectEditorKeys({ name, settings });
+}
 const keys = [...template.matchAll(/{{\s*t\s+'([^']+)'\s*}}/g)].map(([, key]) => key);
 const sources = (await list('i18n/')).filter(name => name.endsWith('.json') && !name.endsWith('.schema.json')).sort();
 for (const name of sources) {
@@ -32,21 +41,18 @@ for (const name of sources) {
       throw new Error(`${locale}: missing storefront translation ${key}`);
     }
   }
-  const editorCopy = editorKeys.length ? JSON.parse((await read(`i18n/${locale}.schema.json`)).toString('utf8')) : {};
-  for (const key of editorKeys) {
-    if (typeof key.split('.').reduce((value, part) => value?.[part], editorCopy) !== 'string') throw new Error(`${locale}: missing editor translation ${key}`);
+  if (editorKeys.size) {
+    const editorName = `${locale}.schema.json`;
+    const editor = await read(`i18n/${editorName}`);
+    const editorCopy = JSON.parse(editor.toString('utf8'));
+    for (const key of editorKeys) {
+      const value = key.split('.').reduce((entry, part) => entry?.[part], editorCopy);
+      if (typeof value !== 'string' || !value.trim()) throw new Error(`${locale}: missing editor translation ${key}`);
+    }
+    outputs.set(`compatibility/locales/${editorName}`, editor);
   }
-  editorLocales[locale] = editorCopy;
   locales[locale] = copy;
-  // Legacy editor translation keys must also ship in its locale resources.
-  // Keep product-block inline locales limited to storefront copy to avoid duplication.
-  const legacyCopy = structuredClone(copy);
-  for (const key of editorKeys) {
-    const parts = key.split('.'); let target = legacyCopy;
-    for (const part of parts.slice(0, -1)) target = target[part] ||= {};
-    target[parts.at(-1)] = parts.reduce((value, part) => value[part], editorCopy);
-  }
-  outputs.set(`compatibility/locales/${name}`, editorKeys.length ? Buffer.from(JSON.stringify(legacyCopy, null, 2) + '\n') : content);
+  outputs.set(`compatibility/locales/${name}`, content);
 }
 if (!locales.en) throw new Error('i18n/en.json is required as the shared English source');
 const editorEnglish = JSON.parse((await read('i18n/en.schema.json')).toString('utf8'));
@@ -61,15 +67,15 @@ const schemaJson = JSON.stringify(generatedSchema, null, 2);
 const compactSchema = schemaJson.replace(JSON.stringify(locales, null, 2).replaceAll('\n', '\n  '), () =>
   '{\n' + Object.entries(locales).map(([key, copy]) => '    ' + JSON.stringify(key) + ': ' + JSON.stringify(copy)).join(',\n') + '\n  }');
 const generatedTemplate = template.replace(schemaPattern, () => `{{#schema}}\n${compactSchema}\n{{/schema}}`);
-if (embed && (embedKeys.length || editorKeys.length)) {
+if (embed && embedKeys.length) {
   const embedSchema = JSON.parse(schemaPattern.exec(embed)[1]);
   const embedLocales = {};
   for (const [locale, copy] of Object.entries(locales)) {
     const translated = embedSchema.locales?.[locale]?.name ? { name:embedSchema.locales[locale].name } : {};
-    for (const key of [...new Set([...embedKeys, ...editorKeys])]) {
+    for (const key of new Set(embedKeys)) {
       const parts = key.split('.'); let target = translated;
       for (const part of parts.slice(0, -1)) target = target[part] ||= {};
-      target[parts.at(-1)] = parts.reduce((value, part) => value[part], editorKeys.includes(key) ? editorLocales[locale] : copy);
+      target[parts.at(-1)] = parts.reduce((value, part) => value[part], copy);
     }
     embedLocales[locale] = translated;
   }
@@ -83,24 +89,17 @@ if (blockBytes > 102400) throw new Error(`OS2.1 blocks exceed 100 KiB (102400 by
 outputs.set(templatePath, Buffer.from(generatedTemplate));
 for (const asset of ['app-block.js', 'app-block.css', 'cart-associations.js']) outputs.set(`compatibility/assets/${asset}`, await read(`public/${asset}`));
 
-// Only remove the exact OS3 editor copies produced by the previous sync
-// implementation. Custom or orphan files need manual review and stay intact.
-const obsolete = [];
 const blocked = [];
 for (const name of await list('compatibility/locales/')) {
   const path = `compatibility/locales/${name}`;
   if (outputs.has(path)) continue;
-  if (name.endsWith('.schema.json')) {
-    const source = await optionalRead(`i18n/${name}`);
-    if (source && source.equals(await read(path))) { obsolete.push(path); continue; }
-  }
   blocked.push(`${path} (not generated; review and remove manually)`);
 }
 if (blocked.length) {
   console.error(`Unmanaged OS2.1 locale files preserved:\n${blocked.join('\n')}`);
   process.exitCode = 1;
 } else {
-  const stale = [...obsolete];
+  const stale = [];
   for (const [path, content] of outputs) {
     if (!(await optionalRead(path))?.equals(content)) stale.push(path);
   }
@@ -115,7 +114,6 @@ if (blocked.length) {
       await mkdir(new URL('.', new URL(path, root)), { recursive: true });
       await writeFile(new URL(path, root), content);
     }
-    for (const path of obsolete) { await unlink(new URL(path, root)); console.log(`Removed generated OS3 editor copy: ${path}`); }
     console.log(`OS2.1 resources synchronized (${outputs.size} files, ${sources.length} languages, ${blockBytes} block bytes).`);
   }
 }

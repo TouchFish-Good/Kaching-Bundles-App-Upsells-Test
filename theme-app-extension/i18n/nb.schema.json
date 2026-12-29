@@ -7,6 +7,26 @@
     "cartBadgeHelp": {
       "title": "Påminnelse",
       "message": "Hvis etiketter ikke vises riktig på kvalifiserte varer i handlekurven, kontakt: appideasbox@gmail.com"
+    },
+    "cartBadges": {
+      "name": "Koble tilbud i handlekurven",
+      "gift": "Gavemerke",
+      "bundle": "Pakkemerke",
+      "multi": "Merke for mengderabatt",
+      "enabled": "Vis merke",
+      "showText": "Vis tekst",
+      "showIcon": "Vis ikon",
+      "position": "Plassering av merke",
+      "background": "Bakgrunnsfarge",
+      "color": "Tekst- og ikonfarge",
+      "fontSize": "Skriftstørrelse (px)",
+      "iconSize": "Ikonstørrelse (px)",
+      "radius": "Hjørneradius (px)",
+      "topLeft": "Øverst til venstre på produktbildet",
+      "bottomLeft": "Nederst til venstre på produktbildet",
+      "topRight": "Øverst til høyre på produktbildet",
+      "bottomRight": "Nederst til høyre på produktbildet",
+      "productInfo": "I produktinformasjonen"
     }
   }
 }

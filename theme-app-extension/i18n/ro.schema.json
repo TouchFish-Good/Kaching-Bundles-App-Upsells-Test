@@ -7,6 +7,26 @@
     "cartBadgeHelp": {
       "title": "Memento",
       "message": "Dacă etichetele nu apar corect pentru produsele eligibile din coș, contactați: appideasbox@gmail.com"
+    },
+    "cartBadges": {
+      "name": "Asocierea ofertelor din coș",
+      "gift": "Etichetă cadou",
+      "bundle": "Etichetă pachet",
+      "multi": "Etichetă reducere de cantitate",
+      "enabled": "Afișează eticheta",
+      "showText": "Afișează textul",
+      "showIcon": "Afișează pictograma",
+      "position": "Poziția etichetei",
+      "background": "Culoarea fundalului",
+      "color": "Culoarea textului și a pictogramei",
+      "fontSize": "Dimensiunea fontului (px)",
+      "iconSize": "Dimensiunea pictogramei (px)",
+      "radius": "Raza colțurilor (px)",
+      "topLeft": "Stânga sus pe imaginea produsului",
+      "bottomLeft": "Stânga jos pe imaginea produsului",
+      "topRight": "Dreapta sus pe imaginea produsului",
+      "bottomRight": "Dreapta jos pe imaginea produsului",
+      "productInfo": "În informațiile despre produs"
     }
   }
 }

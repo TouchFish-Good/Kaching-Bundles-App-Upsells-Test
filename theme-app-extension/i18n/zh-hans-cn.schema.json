@@ -7,6 +7,26 @@
     "cartBadgeHelp": {
       "title": "温馨提示",
       "message": "若符合条件的购物车商品行未能正常显示标签，请联系：appideasbox@gmail.com"
+    },
+    "cartBadges": {
+      "name": "购物车优惠关联",
+      "gift": "赠品标签",
+      "bundle": "捆绑标签",
+      "multi": "多件商品标签",
+      "enabled": "显示标签",
+      "showText": "显示文字",
+      "showIcon": "显示图标",
+      "position": "标签位置",
+      "background": "背景颜色",
+      "color": "字体及图标颜色",
+      "fontSize": "字体大小（px）",
+      "iconSize": "图标大小（px）",
+      "radius": "圆角（px）",
+      "topLeft": "商品图左上",
+      "bottomLeft": "商品图左下",
+      "topRight": "商品图右上",
+      "bottomRight": "商品图右下",
+      "productInfo": "商品信息中"
     }
   }
 }

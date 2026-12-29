@@ -37,11 +37,5 @@
       "cart_multi_badge": "Flerkøb",
       "bundle_discount_text": "Spar"
     }
-  },
-  "appBlock": {
-    "cartBadgeHelp": {
-      "title": "Påmindelse",
-      "message": "Hvis mærkater ikke vises korrekt på kvalificerede varer i kurven, kontakt: appideasbox@gmail.com"
-    }
   }
 }

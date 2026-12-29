@@ -37,11 +37,5 @@
       "cart_multi_badge": "Více kusů",
       "bundle_discount_text": "Ušetřete"
     }
-  },
-  "appBlock": {
-    "cartBadgeHelp": {
-      "title": "Upozornění",
-      "message": "Pokud se štítky u způsobilých položek v košíku nezobrazují správně, kontaktujte: appideasbox@gmail.com"
-    }
   }
 }

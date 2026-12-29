@@ -37,11 +37,5 @@
       "cart_multi_badge": "Usean tuotteen osto",
       "bundle_discount_text": "Säästä"
     }
-  },
-  "appBlock": {
-    "cartBadgeHelp": {
-      "title": "Muistutus",
-      "message": "Jos tunnisteet eivät näy oikein ehdot täyttävillä ostoskorin tuotteilla, ota yhteyttä: appideasbox@gmail.com"
-    }
   }
 }

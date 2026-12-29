@@ -45,17 +45,19 @@ test('OS2.1 hides unavailable products and supports Chinese static translations'
   const locale = JSON.parse(readFileSync(new URL('i18n/zh-hans-cn.json', extension), 'utf8'));
   assert.equal(block.querySelector('[data-qb-copy="widget.sold_out"]').textContent, locale.app_block.widget.sold_out);
 });
-test('OS2.1 assets and storefront locales preserve the shared source without OS3 editor locale files', () => {
+test('OS2.1 assets and separate storefront and editor locale files preserve the shared sources', () => {
   for (const name of ['app-block.js', 'app-block.css']) {
     assert.equal(readFileSync(new URL(`compatibility/assets/${name}`, extension), 'utf8'), readFileSync(new URL(`public/${name}`, extension), 'utf8'));
   }
   const names = readdirSync(new URL('compatibility/locales/', extension));
-  assert.equal(names.some(name => name.endsWith('.schema.json')), false);
+  assert.equal(names.filter(name => name.endsWith('.schema.json')).length, 36);
   for (const name of readdirSync(new URL('i18n/', extension)).filter(name => !name.endsWith('.schema.json'))) {
     const legacy = JSON.parse(readFileSync(new URL(`compatibility/locales/${name}`, extension), 'utf8'));
     const storefront = JSON.parse(readFileSync(new URL(`i18n/${name}`, extension), 'utf8'));
     const editor = JSON.parse(readFileSync(new URL(`i18n/${name.replace('.json', '.schema.json')}`, extension), 'utf8'));
-    assert.deepEqual(legacy, { ...storefront, appBlock: { cartBadgeHelp: editor.appBlock.cartBadgeHelp } });
+    assert.deepEqual(legacy, storefront);
+    const editorFile = name.replace('.json', '.schema.json');
+    assert.deepEqual(JSON.parse(readFileSync(new URL(`compatibility/locales/${editorFile}`, extension), 'utf8')), editor);
   }
 });
 test('initializes theme editor replacement blocks exactly once without duplicate cart handlers', async () => {

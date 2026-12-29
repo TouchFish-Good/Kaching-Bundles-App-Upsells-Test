@@ -37,11 +37,5 @@
       "cart_multi_badge": "多件",
       "bundle_discount_text": "優惠"
     }
-  },
-  "appBlock": {
-    "cartBadgeHelp": {
-      "title": "溫馨提示",
-      "message": "若符合條件的購物車商品行未能正常顯示標籤，請聯絡：appideasbox@gmail.com"
-    }
   }
 }

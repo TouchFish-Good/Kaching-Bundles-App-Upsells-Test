@@ -37,11 +37,5 @@
       "cart_multi_badge": "Çoklu alım",
       "bundle_discount_text": "tasarruf edin"
     }
-  },
-  "appBlock": {
-    "cartBadgeHelp": {
-      "title": "Hatırlatma",
-      "message": "Uygun sepet ürünlerinde etiketler doğru görünmüyorsa lütfen iletişime geçin: appideasbox@gmail.com"
-    }
   }
 }

@@ -581,7 +581,7 @@ test('OS3 badges switch between all image corners and the last product-info chil
 test('OS3 position controls use precise image labels and include product info, OS2.1 has no position controls',()=>{
  for(const folder of ['blocks','compatibility/blocks']){
   const source=fs.readFileSync(new URL('../../theme-app-extension/'+folder+'/app-embed-block.html',import.meta.url),'utf8'),schema=JSON.parse(source.match(/{{#schema}}([\s\S]*?){{\/schema}}/)[1]);
-  for(const kind of ['gift','bundle','multi']){const setting=schema.settings.find(s=>s.id===kind+'_badge_position');if(folder==='compatibility/blocks')assert.equal(setting,undefined);else assert.deepEqual(setting.options,[{value:'top-left',label:'商品图左上'},{value:'bottom-left',label:'商品图左下'},{value:'top-right',label:'商品图右上'},{value:'bottom-right',label:'商品图右下'},{value:'product-info',label:'商品信息中'}]);}
+  for(const kind of ['gift','bundle','multi']){const setting=schema.settings.find(s=>s.id===kind+'_badge_position');if(folder==='compatibility/blocks')assert.equal(setting,undefined);else assert.deepEqual(setting.options,[{value:'top-left',label:'t:appBlock.cartBadges.topLeft'},{value:'bottom-left',label:'t:appBlock.cartBadges.bottomLeft'},{value:'top-right',label:'t:appBlock.cartBadges.topRight'},{value:'bottom-right',label:'t:appBlock.cartBadges.bottomRight'},{value:'product-info',label:'t:appBlock.cartBadges.productInfo'}]);}
  }
 });
 
@@ -660,4 +660,28 @@ test('test cart uses only its own store and badge configuration next to a produc
   assert.deepEqual(requested, ['sandbox']);
   assert.equal(picture.querySelector('[data-qb-gift-badge]').textContent, 'Live');
   assert.equal(picture.querySelector('[data-qb-test-gift-badge]').textContent, 'Sandbox');
+});
+
+test('each embed name, help, setting and option resolves through its own editor locale files',()=>{
+  const root = new URL('../../theme-app-extension/',import.meta.url);
+  const locales = fs.readdirSync(new URL('i18n/',root)).filter(name=>name.endsWith('.schema.json'));
+  assert.equal(locales.length,36);
+  for (const [folder,translations] of [['blocks','i18n'],['compatibility/blocks','compatibility/locales']]) {
+    const html = fs.readFileSync(new URL(folder+'/app-embed-block.html',root),'utf8');
+    const schema = JSON.parse(html.match(/{{#schema}}([\s\S]*?){{\/schema}}/)[1]);
+    const fields = [schema.name, ...schema.settings.flatMap(setting=>[
+      setting.label, ...(setting.info ? [setting.info] : []), ...(setting.options ?? []).map(option=>option.label),
+    ])];
+    assert.ok(fields.includes('t:appBlock.cartBadgeHelp.title'));
+    assert.ok(fields.includes('t:appBlock.cartBadgeHelp.message'));
+    for (const locale of locales) {
+      const data = JSON.parse(fs.readFileSync(new URL(translations+'/'+locale,root),'utf8'));
+      for (const field of fields) {
+        assert.match(field,/^t:/);
+        const value = field.slice(2).split('.').reduce((obj,key)=>obj?.[key],data);
+        assert.ok(typeof value==='string' && value.trim() && !value.startsWith('t:'),folder+' '+locale+' '+field);
+      }
+      assert.match(data.appBlock.cartBadgeHelp.message,/appideasbox@gmail\.com/);
+    }
+  }
 });

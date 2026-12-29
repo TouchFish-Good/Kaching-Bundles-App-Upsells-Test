@@ -1,0 +1,32 @@
+{
+  "appBlock": {
+    "block": {
+      "name": "Osta enemmän ja säästä",
+      "settings": {}
+    },
+    "cartBadgeHelp": {
+      "title": "Muistutus",
+      "message": "Jos tunnisteet eivät näy oikein ehdot täyttävillä ostoskorin tuotteilla, ota yhteyttä: appideasbox@gmail.com"
+    },
+    "cartBadges": {
+      "name": "Ostoskorin tarjousten yhdistäminen",
+      "gift": "Lahjamerkintä",
+      "bundle": "Pakettimerkintä",
+      "multi": "Määräalennusmerkintä",
+      "enabled": "Näytä merkintä",
+      "showText": "Näytä teksti",
+      "showIcon": "Näytä kuvake",
+      "position": "Merkinnän sijainti",
+      "background": "Taustaväri",
+      "color": "Tekstin ja kuvakkeen väri",
+      "fontSize": "Fonttikoko (px)",
+      "iconSize": "Kuvakkeen koko (px)",
+      "radius": "Kulman säde (px)",
+      "topLeft": "Tuotekuvan vasen yläkulma",
+      "bottomLeft": "Tuotekuvan vasen alakulma",
+      "topRight": "Tuotekuvan oikea yläkulma",
+      "bottomRight": "Tuotekuvan oikea alakulma",
+      "productInfo": "Tuotetiedoissa"
+    }
+  }
+}

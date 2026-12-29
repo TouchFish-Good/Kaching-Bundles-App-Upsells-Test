@@ -7,6 +7,26 @@
     "cartBadgeHelp": {
       "title": "Herinnering",
       "message": "Als labels niet correct worden weergegeven bij in aanmerking komende winkelwagenartikelen, neem contact op met: appideasbox@gmail.com"
+    },
+    "cartBadges": {
+      "name": "Winkelwagenaanbiedingen koppelen",
+      "gift": "Cadeaulabel",
+      "bundle": "Bundellabel",
+      "multi": "Label voor volumekorting",
+      "enabled": "Label tonen",
+      "showText": "Tekst tonen",
+      "showIcon": "Pictogram tonen",
+      "position": "Labelpositie",
+      "background": "Achtergrondkleur",
+      "color": "Tekst- en pictogramkleur",
+      "fontSize": "Lettergrootte (px)",
+      "iconSize": "Pictogramgrootte (px)",
+      "radius": "Hoekradius (px)",
+      "topLeft": "Linksboven op de productafbeelding",
+      "bottomLeft": "Linksonder op de productafbeelding",
+      "topRight": "Rechtsboven op de productafbeelding",
+      "bottomRight": "Rechtsonder op de productafbeelding",
+      "productInfo": "In de productinformatie"
     }
   }
 }

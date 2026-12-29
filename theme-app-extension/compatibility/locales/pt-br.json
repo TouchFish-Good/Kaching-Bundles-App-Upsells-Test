@@ -37,11 +37,5 @@
       "cart_multi_badge": "Compra múltipla",
       "bundle_discount_text": "Economize"
     }
-  },
-  "appBlock": {
-    "cartBadgeHelp": {
-      "title": "Lembrete",
-      "message": "Se as etiquetas não aparecerem corretamente nos itens elegíveis do carrinho, entre em contato: appideasbox@gmail.com"
-    }
   }
 }

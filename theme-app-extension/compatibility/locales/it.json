@@ -37,11 +37,5 @@
       "cart_multi_badge": "Acquisto multiplo",
       "bundle_discount_text": "Risparmia"
     }
-  },
-  "appBlock": {
-    "cartBadgeHelp": {
-      "title": "Promemoria",
-      "message": "Se le etichette non vengono visualizzate correttamente sugli articoli idonei nel carrello, contatta: appideasbox@gmail.com"
-    }
   }
 }

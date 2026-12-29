@@ -7,6 +7,26 @@
     "cartBadgeHelp": {
       "title": "Meeldetuletus",
       "message": "Kui sobivate ostukorvitoodete sildid ei ilmu õigesti, võtke ühendust: appideasbox@gmail.com"
+    },
+    "cartBadges": {
+      "name": "Ostukorvi pakkumiste sidumine",
+      "gift": "Kingituse silt",
+      "bundle": "Komplekti silt",
+      "multi": "Kogusesoodustuse silt",
+      "enabled": "Näita silti",
+      "showText": "Näita teksti",
+      "showIcon": "Näita ikooni",
+      "position": "Sildi asukoht",
+      "background": "Taustavärv",
+      "color": "Teksti ja ikooni värv",
+      "fontSize": "Fondi suurus (px)",
+      "iconSize": "Ikooni suurus (px)",
+      "radius": "Nurga raadius (px)",
+      "topLeft": "Tootepildi vasakus ülanurgas",
+      "bottomLeft": "Tootepildi vasakus alanurgas",
+      "topRight": "Tootepildi paremas ülanurgas",
+      "bottomRight": "Tootepildi paremas alanurgas",
+      "productInfo": "Tooteteabes"
     }
   }
 }

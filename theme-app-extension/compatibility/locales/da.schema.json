@@ -1,0 +1,32 @@
+{
+  "appBlock": {
+    "block": {
+      "name": "Køb mere og spar",
+      "settings": {}
+    },
+    "cartBadgeHelp": {
+      "title": "Påmindelse",
+      "message": "Hvis mærkater ikke vises korrekt på kvalificerede varer i kurven, kontakt: appideasbox@gmail.com"
+    },
+    "cartBadges": {
+      "name": "Tilknyt tilbud i indkøbskurven",
+      "gift": "Gavemærke",
+      "bundle": "Pakkemærke",
+      "multi": "Mærke for mængderabat",
+      "enabled": "Vis mærke",
+      "showText": "Vis tekst",
+      "showIcon": "Vis ikon",
+      "position": "Mærkets placering",
+      "background": "Baggrundsfarve",
+      "color": "Tekst- og ikonfarve",
+      "fontSize": "Skriftstørrelse (px)",
+      "iconSize": "Ikonstørrelse (px)",
+      "radius": "Hjørneradius (px)",
+      "topLeft": "Øverst til venstre på produktbilledet",
+      "bottomLeft": "Nederst til venstre på produktbilledet",
+      "topRight": "Øverst til højre på produktbilledet",
+      "bottomRight": "Nederst til højre på produktbilledet",
+      "productInfo": "I produktoplysningerne"
+    }
+  }
+}

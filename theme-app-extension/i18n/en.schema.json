@@ -7,6 +7,26 @@
     "cartBadgeHelp": {
       "title": "Friendly reminder",
       "message": "If labels do not appear correctly on eligible cart items, please contact: appideasbox@gmail.com"
+    },
+    "cartBadges": {
+      "name": "Cart offer linking",
+      "gift": "Gift badge",
+      "bundle": "Bundle badge",
+      "multi": "Multi-item discount badge",
+      "enabled": "Show badge",
+      "showText": "Show text",
+      "showIcon": "Show icon",
+      "position": "Badge position",
+      "background": "Background color",
+      "color": "Text and icon color",
+      "fontSize": "Font size (px)",
+      "iconSize": "Icon size (px)",
+      "radius": "Corner radius (px)",
+      "topLeft": "Top left of product image",
+      "bottomLeft": "Bottom left of product image",
+      "topRight": "Top right of product image",
+      "bottomRight": "Bottom right of product image",
+      "productInfo": "In product details"
     }
   }
 }

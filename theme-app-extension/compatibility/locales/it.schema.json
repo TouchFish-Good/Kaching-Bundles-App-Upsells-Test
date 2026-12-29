@@ -1,0 +1,32 @@
+{
+  "appBlock": {
+    "block": {
+      "name": "Acquista di più e risparmia",
+      "settings": {}
+    },
+    "cartBadgeHelp": {
+      "title": "Promemoria",
+      "message": "Se le etichette non vengono visualizzate correttamente sugli articoli idonei nel carrello, contatta: appideasbox@gmail.com"
+    },
+    "cartBadges": {
+      "name": "Collegamento delle offerte al carrello",
+      "gift": "Etichetta omaggio",
+      "bundle": "Etichetta pacchetto",
+      "multi": "Etichetta sconto quantità",
+      "enabled": "Mostra etichetta",
+      "showText": "Mostra testo",
+      "showIcon": "Mostra icona",
+      "position": "Posizione etichetta",
+      "background": "Colore di sfondo",
+      "color": "Colore del testo e dell’icona",
+      "fontSize": "Dimensione carattere (px)",
+      "iconSize": "Dimensione icona (px)",
+      "radius": "Raggio degli angoli (px)",
+      "topLeft": "In alto a sinistra sull’immagine",
+      "bottomLeft": "In basso a sinistra sull’immagine",
+      "topRight": "In alto a destra sull’immagine",
+      "bottomRight": "In basso a destra sull’immagine",
+      "productInfo": "Nelle informazioni sul prodotto"
+    }
+  }
+}

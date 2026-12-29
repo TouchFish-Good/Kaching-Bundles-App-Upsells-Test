@@ -1,0 +1,32 @@
+{
+  "appBlock": {
+    "block": {
+      "name": "Compra más y ahorra",
+      "settings": {}
+    },
+    "cartBadgeHelp": {
+      "title": "Recordatorio",
+      "message": "Si las etiquetas no aparecen correctamente en los artículos elegibles del carrito, contacte con: appideasbox@gmail.com"
+    },
+    "cartBadges": {
+      "name": "Vinculación de ofertas del carrito",
+      "gift": "Etiqueta de regalo",
+      "bundle": "Etiqueta de paquete",
+      "multi": "Etiqueta de descuento por cantidad",
+      "enabled": "Mostrar etiqueta",
+      "showText": "Mostrar texto",
+      "showIcon": "Mostrar icono",
+      "position": "Posición de la etiqueta",
+      "background": "Color de fondo",
+      "color": "Color de texto e icono",
+      "fontSize": "Tamaño de fuente (px)",
+      "iconSize": "Tamaño del icono (px)",
+      "radius": "Radio de las esquinas (px)",
+      "topLeft": "Arriba a la izquierda de la imagen",
+      "bottomLeft": "Abajo a la izquierda de la imagen",
+      "topRight": "Arriba a la derecha de la imagen",
+      "bottomRight": "Abajo a la derecha de la imagen",
+      "productInfo": "En la información del producto"
+    }
+  }
+}

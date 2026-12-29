@@ -37,11 +37,5 @@
       "cart_multi_badge": "Πολλαπλή αγορά",
       "bundle_discount_text": "Εξοικονομήστε"
     }
-  },
-  "appBlock": {
-    "cartBadgeHelp": {
-      "title": "Υπενθύμιση",
-      "message": "Αν οι ετικέτες δεν εμφανίζονται σωστά στα επιλέξιμα προϊόντα του καλαθιού, επικοινωνήστε στο: appideasbox@gmail.com"
-    }
   }
 }

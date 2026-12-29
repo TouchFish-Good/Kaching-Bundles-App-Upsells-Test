@@ -1,0 +1,32 @@
+{
+  "appBlock": {
+    "block": {
+      "name": "複数購入割引",
+      "settings": {}
+    },
+    "cartBadgeHelp": {
+      "title": "ご案内",
+      "message": "対象のカート商品にラベルが正しく表示されない場合は、こちらまでお問い合わせください：appideasbox@gmail.com"
+    },
+    "cartBadges": {
+      "name": "カートの特典連携",
+      "gift": "ギフトラベル",
+      "bundle": "セット商品ラベル",
+      "multi": "まとめ買いラベル",
+      "enabled": "ラベルを表示",
+      "showText": "テキストを表示",
+      "showIcon": "アイコンを表示",
+      "position": "ラベルの位置",
+      "background": "背景色",
+      "color": "文字とアイコンの色",
+      "fontSize": "文字サイズ（px）",
+      "iconSize": "アイコンサイズ（px）",
+      "radius": "角の丸み（px）",
+      "topLeft": "商品画像の左上",
+      "bottomLeft": "商品画像の左下",
+      "topRight": "商品画像の右上",
+      "bottomRight": "商品画像の右下",
+      "productInfo": "商品情報内"
+    }
+  }
+}

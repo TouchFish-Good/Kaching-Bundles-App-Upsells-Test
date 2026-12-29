@@ -9,7 +9,7 @@
 - `theme-app-extension/public/app-block.js`、`app-block.css`：两个版本的交互/样式唯一源。
 - `theme-app-extension/i18n/`：36 种店铺语言及 OS3 schema 标签唯一源。
 - `compatibility/assets/`：共享 JS/CSS 的发布副本。
-- `compatibility/locales/`：仅前台语言 JSON 的发布副本，不复制 OS3 的 `*.schema.json`。不要直接在副本维护样式或翻译。
+- `compatibility/locales/` 包含 OS2.1 的前台译文 `<语言>.json` 和编辑器译文 `<语言>.schema.json`。两类文件都由 `i18n/` 同步，修改源文件后运行 `npm run theme:sync`。
 - `compatibility/blocks/app-block.html` 的 `schema.locales`：由同一份前台翻译生成，使用官方迁移指南明确记录的 OS2.1 字段。模板正文手动维护，schema 内 locales 由同步脚本维护。
 - `.shopline-cli.yml` 原有 `compatibility: true` 保留。
 - 两版 schema 的商品页标识不同：OS2.1 为 `templates: ["products/detail"]`，OS3 为 `templates: ["product"]`，不能直接复制此字段。2.1 值已按平台实际报错列出的枚举修正；此前仅检查 JSON 格式不足以验证平台 schema。
@@ -21,9 +21,9 @@
 ## OS2.1 本地化约定与验证边界
 
 - 前台模板使用 Handlebars 的 `{{t 'app_block.widget.title'}}`；保留现有 `{quantity}`、`{price}`、`{saving_amount}` 等单层花括号变量，最终由共享 JS 替换，不改为 SLine 过滤器或 Liquid 语法。
-- OS2.1 的主题编辑器名称固定为英文品牌名 `Multi-item Discounts`（从共享英文 schema 源读取）。不依赖尚未确认的 `t:appBlock.block.name` 或 OS3 编辑器语言文件解析，避免编辑器显示原始键名。OS3 继续使用原有多语言编辑器名称。OS2.1 编辑器名称的多语言适配仍待取得旧版完整约定并进行平台验证。
-- `npm run theme:check` 为只读检查，同时检查 JS/CSS、36 份前台语言文件及内嵌 schema 是否与源一致。同步前先确认模板使用的翻译键在每种语言中均为字符串，并按 UTF-8 字节检查 OS2.1 blocks 总量不超过 CLI 的 102400 字节限制；当前为 53351 字节。
-- 旧版同步脚本生成的 `.schema.json` 副本，只有与当前同名源文件逐字节相同时才在同步时移除并输出记录；自定义/孤立文件保留并报错，核实后手动处理。源语言删除同样不会静默删掉未知副本。
+- OS2.1 商品块沿用英文名称 `Multi-item Discounts`。两版 `app-embed-block.html` 的名称、说明、分组及配置均通过 `t:` 引用编辑器译文。3.0 的五种标签位置选项也使用相同机制，2.1 不提供此控件。
+- `npm run theme:check` 只读校验资源、两版嵌入块编辑器键、36 种语言的前台和编辑器译文，以及 OS2.1 两个模板的 UTF-8 总字节数。上限为 102400 字节。
+- 不要把编辑器键放进普通前台译文或依赖内嵌 `schema.locales` 来翻译编辑器。同步脚本遇到来源不明的语言文件会保留并报错。
 - 不擅自将语言文件改为 `en.default.json` / `zh-CN.json`。所提供的文件结构指南混用了 Liquid、`product` 模板枚举及默认文件命名，与官方 Handlebars 指南和实际平台枚举冲突。当前 CLI 中发现的默认文件校验调用方是 Checkout UI 等扩展，主题打包仅核对 JSON 扩展名，不能证明主题必须使用该命名。旧版主题的默认文件名、缺失语言回退和编辑器解析行为仍需平台验收。
 - 本地 Handlebars 测试只从 `compatibility/locales` 读取前台翻译，不再借用 OS3 i18n 文件；另核对每种语言的 schema.locales 与发布文件一致。这里是受控的 t helper 测试，不是 SHOPLINE 服务端本地化解析器的仿真或平台验证。
 
