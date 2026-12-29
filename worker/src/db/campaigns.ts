@@ -486,7 +486,6 @@ export class D1CampaignRepository {
         if (!creating) {
           throw new CampaignConflictError('Campaign is already active or has a platform discount.');
         }
-        if (campaign.scope.kind === 'all') throw new CampaignConflictError('Only specified products or collections can be published.');
         if (campaign.scope.kind === 'collections' && !resolvedProductIds.length) {
           throw new CampaignConflictError('Collection membership verification is required before publication.');
         }
@@ -590,7 +589,6 @@ export class D1CampaignRepository {
       };
       const errors = validateCampaign(replacement);
       if (errors.length) throw new CampaignValidationError(errors.join(' '));
-      if (replacement.scope.kind === 'all') throw new CampaignConflictError('Only specified products or collections can be published.');
       if (replacement.scope.kind === 'collections' && !resolvedProductIds.length) {
         throw new CampaignConflictError('Collection membership verification is required before publication.');
       }

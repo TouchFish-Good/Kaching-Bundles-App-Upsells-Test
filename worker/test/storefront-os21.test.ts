@@ -132,3 +132,12 @@ it('spaces different product reads for one merchant and applies merchant-wide 42
   expect((await request({ productId: 'other-4' })).status).toBe(503);
   expect(upstream).toHaveBeenCalledTimes(count);
 });
+
+it('OS2.1 uses eligible exclusions first and keeps excluded products eligible for other campaigns', async () => {
+  await publish('all', { kind: 'all', excludedProductIds: [] });
+  await publish('except', { kind: 'all', excludedProductIds: ['product-1'] });
+  expect(await (await request()).json()).toMatchObject({ campaign: { id: 'all' } });
+  expect(await (await request({ productId: 'product-2' })).json()).toMatchObject({ campaign: { id: 'except' } });
+  await publish('direct', { kind: 'products', productIds: ['product-1'], excludedProductIds: [] });
+  expect(await (await request()).json()).toMatchObject({ campaign: { id: 'direct' } });
+});

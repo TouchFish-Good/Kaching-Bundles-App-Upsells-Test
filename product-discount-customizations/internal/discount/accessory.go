@@ -339,19 +339,6 @@ func eligible(item offerRule, tiers []discountTier, qty int64) bool {
 	}
 	return false
 }
-func ownsProduct(nodes []ruleNode, owner int, l *module.CartLineInput) bool {
-	id := actualProduct(l)
-	if id == "" {
-		return false
-	}
-	var match productRuleMatch
-	for _, e := range nodes {
-		if appliesToProduct(e.rule.Scope, id, l.Merchandise.ProductVariant.Product.InCollections) {
-			match = match.include(e.rule)
-		}
-	}
-	return match.owns(nodes[owner].rule)
-}
 
 type offerAllocation struct {
 	ruleID    string
@@ -363,7 +350,7 @@ type offerAllocation struct {
 	accessory bool
 }
 
-func evaluateOffersV2(req *module.ProductDiscountCustomizationFunctionRequest, nodes []ruleNode) []candidate {
+func evaluateOffersV2(req *module.ProductDiscountCustomizationFunctionRequest, nodes []ruleNode, matches map[string]productRuleMatch) []candidate {
 	lines := append([]*module.CartLineInput(nil), req.Cart.Lines...)
 	sort.SliceStable(lines, func(i, j int) bool {
 		a, b := "", ""
@@ -388,7 +375,7 @@ func evaluateOffersV2(req *module.ProductDiscountCustomizationFunctionRequest, n
 	}
 	var out []candidate
 	used := map[string]bool{}
-	for index, e := range nodes {
+	for _, e := range nodes {
 		r := e.rule
 		if r.SchemaVersion != 2 {
 			continue
@@ -399,7 +386,7 @@ func evaluateOffersV2(req *module.ProductDiscountCustomizationFunctionRequest, n
 		for _, l := range lines {
 			id := actualProduct(l)
 			p := protocol(l)
-			if id == "" || !p.main || !ownsProduct(nodes, index, l) {
+			if id == "" || !p.main || !matches[id].owns(r) || !appliesToProduct(r.Scope, id, l.Merchandise.ProductVariant.Product.InCollections) {
 				continue
 			}
 			if p.marked && (p.values["_qb_campaign"] != r.CampaignID || p.values["_qb_source_product"] != id) {

@@ -2,6 +2,7 @@ import { normalizeOfferModule, type OfferModuleConfig } from '../../../shared/of
 import type { Campaign, Tier, CampaignListStatus } from './model';
 import { defaultCampaignWidgetConfig, normalizeCampaignWidgetConfig, type CampaignWidgetConfig } from './widget-config';
 import { formatMinorMoney } from './money';
+import { scopeLabels } from './product-scope';
 import { campaignText } from './campaign-editor-messages';
 
 export type ServerCampaign = {
@@ -65,7 +66,9 @@ export const endedCampaignsLabel = (locale = 'en') => labelsFor(locale)[3];
 export function campaignProductsLabel(campaign: Campaign, locale = 'en'): string {
   const { scope, products } = campaign;
   if (!scope) return products;
-  if (scope.kind === 'all') return campaignText(locale, 'allProducts');
+  if (scope.kind === 'all') return scope.excludedProductIds?.length
+    ? scopeLabels(locale).labels['Exclude specific products'] + ' (' + scope.excludedProductIds.length + ')'
+    : campaignText(locale, 'allProducts');
   if (scope.kind === 'collections') return `${campaignText(locale, 'productCollections')} (${scope.collectionIds?.length ?? 0})`;
   const count = scope.productIds?.length ?? 0;
   if (count === 1 && products !== '1 selected products') return products;

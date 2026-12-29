@@ -33,14 +33,14 @@ export async function readCampaignByPlatformDiscount(id: string, fetcher: Fetche
 
 export type CampaignCoverageCandidate = {
   id?: string;
-  scope: { kind: 'products' | 'collections'; productIds?: string[]; collectionIds?: string[]; excludedProductIds: string[] };
+  scope: { kind: 'products' | 'collections' | 'all'; productIds?: string[]; collectionIds?: string[]; excludedProductIds: string[] };
   startsAt?: string;
   endsAt?: string;
   neverExpires?: boolean;
 };
 export type CampaignCoverage = {
   state: 'clear' | 'conflict' | 'unverified';
-  conflicts: Array<{ campaignId: string; campaignName: string; discountName: string; itemId: string; itemName: string; type: 'products' | 'collections' }>;
+  conflicts: Array<{ campaignId: string; campaignName: string; discountName: string; itemId: string; itemName: string; type: 'products' | 'collections' | 'all' }>;
 };
 
 export async function checkCampaignCoverage(candidate: CampaignCoverageCandidate, fetcher: Fetcher = fetch, signal?: AbortSignal): Promise<CampaignCoverage> {
@@ -154,7 +154,7 @@ export type CampaignStatusResult = {
     campaignName: string;
     conflictingCampaignId: string;
     conflictingCampaignName: string;
-    overlap: { type: 'products' | 'collections'; ids: string[]; names: string[] };
+    overlap: { type: 'products' | 'collections' | 'all'; ids: string[]; names: string[] };
   };
 };
 

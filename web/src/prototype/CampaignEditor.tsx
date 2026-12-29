@@ -3,6 +3,8 @@ import { advanceSchedule, nextBoundary, scheduleAt } from './schedule-boundary';
 import { discountSourceId, focusDiscountSource, type DiscountSourceFocus } from './discount-source-navigation';
 import type { CombinationSource } from './combination-policy';
 import { OfferModuleSorter } from './OfferModuleSorter';
+import { collectionPages } from './collection-pages';
+import { editorScope, scopeLabels, scopeOptions, selectedScope } from './product-scope';
 import { collectionScopeText, type CampaignSaveContext } from './collection-scope-feedback';
 import { findOfferMoneyConflicts, type OfferMoneyRuleReference } from '../../../shared/offer-money-conflicts.mjs';
 import { MarketMoneyFeedback, getMarketMoneyIssue, marketMoneyRowId, focusMarketMoney, marketMoneySaveMessage, marketMoneyAmountRequired, type MarketMoneyFocus } from './MarketMoneyFeedback';
@@ -78,7 +80,7 @@ type EditorTier = Tier & { tierId: string };
 type CollectionProduct = { id: string; title: string };
 type PreviewPricingState = { contextKey?: string; state: 'loading' | 'ready' | 'unavailable'; amountsByVariant?: Record<string, number>; unavailableVariantIds?: string[]; currencyCode?: string; isPrimaryMarket?: boolean; shopCurrencyCode?: string; autoExchangeRate?: boolean; exchangeRate?: number | null };
 
-async function loadSelectedCollectionProducts(fetcher: typeof fetch, collectionIds: string[], signal?: AbortSignal): Promise<CollectionProduct[]> {
+async function loadSelectedCollectionProducts(readPage: ReturnType<typeof collectionPages>, collectionIds: string[], signal: AbortSignal): Promise<CollectionProduct[]> {
   const products = new Map<string, CollectionProduct>();
   for (const collectionId of collectionIds) {
     const seenCursors = new Set<string>();
@@ -86,10 +88,7 @@ async function loadSelectedCollectionProducts(fetcher: typeof fetch, collectionI
     do {
       const query = pageInfo ? `?page_info=${encodeURIComponent(pageInfo)}` : '';
       signal?.throwIfAborted();
-      const response = await fetcher(`/api/quantity-breaks/collections/${encodeURIComponent(collectionId)}/products${query}`, { credentials: 'same-origin', signal });
-      if (!response.ok) throw new Error('Collection products are unavailable.');
-      const page = await response.json() as { products?: CollectionProduct[]; nextPageInfo?: string | null };
-      if (!Array.isArray(page.products)) throw new Error('Collection products are unavailable.');
+      const page = await readPage(`/api/quantity-breaks/collections/${encodeURIComponent(collectionId)}/products${query}`, signal);
       for (const product of page.products) if (typeof product.id === 'string' && typeof product.title === 'string') products.set(product.id, product);
       pageInfo = typeof page.nextPageInfo === 'string' ? page.nextPageInfo : null;
       if (pageInfo && (seenCursors.has(pageInfo) || pageInfo.length > 2048)) throw new Error('Collection pagination is invalid.');
@@ -135,9 +134,10 @@ function editorFields({ campaign, shopTimeZone }: Props): import('./campaign-rec
   return {
     name: campaign?.name ?? "",
     discountName: campaign?.discountName ?? campaign?.name ?? "",
-    scope: (campaign?.scope?.kind === 'collections' ? 'Product collections' : 'Specific products'),
+    scope: editorScope(campaign?.scope),
     selectedProductIds: campaign?.scope?.productIds ?? [],
     selectedCollectionIds: campaign?.scope?.collectionIds ?? [],
+    excludedProductIds: campaign?.scope?.kind === 'all' ? campaign.scope.excludedProductIds ?? [] : [],
     tiers: (campaign?.tiers ?? defaultTiers).map((tier) => ({ ...tier, tierId: tier.tierId ?? crypto.randomUUID() })),
     startsAt: toDateTimeInput(campaign?.startsAt, timeZone),
     endsAt: toDateTimeInput(campaign?.endsAt, timeZone),
@@ -223,7 +223,19 @@ function EditorForm(props: Props) {
   const [scope, setScope] = useState<PrototypeScope>(initial.scope);
   const [selectedProductIds, setSelectedProductIds] = useState<string[]>(initial.selectedProductIds);
   const [selectedCollectionIds, setSelectedCollectionIds] = useState<string[]>(initial.selectedCollectionIds);
-  const { key: previewScopeKey, product: previewProduct, products: previewProducts, chooseProduct: setPreviewProduct, state: previewProductState, emptyReason: previewEmptyReason, retry: retryPreviewProduct } = useCampaignPreviewProduct({ fetcher, scope, productIds: selectedProductIds, collectionIds: selectedCollectionIds });
+  const [excludedProductIds, setExcludedProductIds] = useState<string[]>(initial.excludedProductIds ?? []);
+  const scopeCopy = scopeLabels(i18n.language ?? 'en');
+  const excluding = scope === 'Exclude specific products';
+  const readCollection = useMemo(() => collectionPages(fetcher), [fetcher, previewSessionKey]);
+  const currentScope = useMemo(() => {
+    const selected = selectedScope(scope, selectedProductIds, selectedCollectionIds, excludedProductIds);
+    // A name-only edit must not expand an older rule with generated exclusions.
+    if (selected.kind !== 'all' && selected.kind === campaign?.scope?.kind && campaign.scope.excludedProductIds?.length) {
+      return { ...selected, excludedProductIds: campaign.scope.excludedProductIds };
+    }
+    return selected;
+  }, [scope, selectedProductIds, selectedCollectionIds, excludedProductIds, campaign?.scope]);
+  const { key: previewScopeKey, product: previewProduct, products: previewProducts, chooseProduct: setPreviewProduct, state: previewProductState, emptyReason: previewEmptyReason, retry: retryPreviewProduct } = useCampaignPreviewProduct({ fetcher, scope, productIds: selectedProductIds, collectionIds: selectedCollectionIds, excludedProductIds: currentScope.excludedProductIds, readCollection });
   const [tiers, setTiers] = useState<EditorTier[]>(() => initial.tiers);
   const [amountDrafts, setAmountDrafts] = useState<Record<string, string>>(initial.amountDrafts);
   const [amountErrors, setAmountErrors] = useState<Record<string, string>>(initial.amountErrors);
@@ -335,7 +347,7 @@ function EditorForm(props: Props) {
   const offerPreview = markets.state === 'loading'
     ? { gifts: pendingPreview, bundles: pendingPreview }
     : { gifts: giftPreview, bundles: bundlePreview };
-  const moneyConflicts = useMemo(() => gifts.enabled || bundles.enabled ? findOfferMoneyConflicts({ tiers, gifts, bundles, scope: { kind: scope === 'Specific products' ? 'products' : 'collections', productIds: selectedProductIds } }) : [], [tiers, gifts, bundles, scope, selectedProductIds]);
+  const moneyConflicts = useMemo(() => gifts.enabled || bundles.enabled ? findOfferMoneyConflicts({ tiers, gifts, bundles, scope: currentScope }) : [], [tiers, gifts, bundles, currentScope]);
   const knownMoneyProducts = { ...Object.fromEntries([...giftPreview.products, ...bundlePreview.products].map(p => [p.id, p.title])), ...moneyProductTitles };
   const locateMoneyRule = (rule: Pick<OfferMoneyRuleReference, 'kind' | 'id'>, marketId: string, field: 'mode' | 'amount' = 'mode') => {
     if (rule.kind === 'tier') {
@@ -409,6 +421,7 @@ function EditorForm(props: Props) {
   const marketAmountError = Object.values(marketAmountErrors).find(Boolean);
   const configError = !name.trim() ? ct('nameRequired')
     : !discountName.trim() ? ct('discountNameRequired')
+    : excluding && !excludedProductIds.length ? scopeCopy.required
     : scope === 'Specific products' && !selectedProductIds.length ? ct('coverageBlocked')
     : scope === 'Product collections' && !selectedCollectionIds.length ? collectionScopeText(i18n.language, 'select')
     : quantities.some((quantity) => !Number.isInteger(quantity) || quantity < 1) ? ct('quantityRequired')
@@ -437,20 +450,18 @@ function EditorForm(props: Props) {
     : invalidRange ? ct('endAfterStart')
     : "");
   const shownError = showRangeError ? ct('endAfterStart') : submitted ? validationError : '';
-  const errorTarget = !name.trim() ? "campaign-name" : !discountName.trim() ? "campaign-discount-name" : scope === 'Specific products' && !selectedProductIds.length ? 'campaign-product-search' : scope === 'Product collections' && !selectedCollectionIds.length ? 'campaign-collection-search' : invalidTierIndex >= 0 ? `tier-quantity-${invalidTierIndex}` : invalidAmountIndex >= 0 ? `tier-amount-${invalidAmountIndex}` : invalidMarketIndex >= 0 ? `tier-discount-${invalidMarketIndex}` : invalidPriceIndex >= 0 ? `tier-discount-${invalidPriceIndex}` : invalidActiveColorKey ? `widget-color-${activeStyleDevice}-${invalidActiveColorKey}` : invalidDesktopColorKey ? `widget-color-desktop-${invalidDesktopColorKey}` : invalidMobileColorKey ? `widget-color-mobile-${invalidMobileColorKey}` : offerValidation ? `offer-${invalidOfferKind}-panel` : !summaryStartsAt ? "schedule-starts-at" : "schedule-ends-at";
+  const errorTarget = !name.trim() ? "campaign-name" : !discountName.trim() ? "campaign-discount-name" : excluding && !excludedProductIds.length ? 'campaign-exclude-search' : scope === 'Specific products' && !selectedProductIds.length ? 'campaign-product-search' : scope === 'Product collections' && !selectedCollectionIds.length ? 'campaign-collection-search' : invalidTierIndex >= 0 ? `tier-quantity-${invalidTierIndex}` : invalidAmountIndex >= 0 ? `tier-amount-${invalidAmountIndex}` : invalidMarketIndex >= 0 ? `tier-discount-${invalidMarketIndex}` : invalidPriceIndex >= 0 ? `tier-discount-${invalidPriceIndex}` : invalidActiveColorKey ? `widget-color-${activeStyleDevice}-${invalidActiveColorKey}` : invalidDesktopColorKey ? `widget-color-desktop-${invalidDesktopColorKey}` : invalidMobileColorKey ? `widget-color-mobile-${invalidMobileColorKey}` : offerValidation ? `offer-${invalidOfferKind}-panel` : !summaryStartsAt ? "schedule-starts-at" : "schedule-ends-at";
   const enabledCombinationTypes = getEnabledCombinationTypes({ combineOrder, combineProduct, combineShipping });
   const specifiedMarketRows = getSpecifiedMarketCombinationRows(tiers, Object.fromEntries((markets.data?.markets ?? []).map((market) => [market.id, market.name])), bundles, markets.state === 'ready' ? markets.data?.markets.filter(market => market.enabled).map(market => market.id) : undefined);
   const coverageCandidate: CampaignCoverageCandidate = {
     id: campaign?.id,
-    scope: scope === 'Product collections'
-      ? { kind: 'collections', collectionIds: selectedCollectionIds, excludedProductIds: [] }
-      : { kind: 'products', productIds: selectedProductIds, excludedProductIds: [] },
+    scope: currentScope,
     startsAt: summaryStartsAt, endsAt: summaryEndsAt, neverExpires,
   };
   const coverageContext = useMemo(() => coverageContextKey(previewSessionKey, campaign?.id, campaigns), [previewSessionKey, campaign?.id, campaigns]);
   const coverageKey = coverageRequestKey(coverageContext, coverageCandidate);
 
-  const fields = { name, discountName, scope, selectedProductIds, selectedCollectionIds, tiers,
+  const fields = { name, discountName, scope, selectedProductIds, selectedCollectionIds, excludedProductIds, tiers,
     startsAt, endsAt, neverExpires, timeZone, combineOrder, combineProduct, combineShipping,
     widget, gifts, bundles, amountDrafts, amountErrors, marketAmountDrafts, marketAmountErrors };
   const editorSnapshot = JSON.stringify({ ...fields, giftDraftError, bundleDraftError });
@@ -552,7 +563,11 @@ function EditorForm(props: Props) {
     coverageController.current = controller;
     const current = () => coverageController.current === controller && !controller.signal.aborted;
     const kind = candidate.scope.kind;
-    const ids = [...(kind === 'collections' ? selectedCollectionIds : selectedProductIds)];
+    const ids = candidate.scope.collectionIds ?? [];
+    if (excluding && !excludedProductIds.length) {
+      notify(scopeCopy.required, 'notice');
+      return 'blocked';
+    }
     setCoverageDetails(null);
     const applySnapshot = (snapshot: CoverageCheckSnapshot) => {
       setCoverageConflicts(snapshot.conflicts);
@@ -575,14 +590,15 @@ function EditorForm(props: Props) {
     try {
       let nextPriorityNotices: CollectionPriorityNotice[] = [];
       if (kind === 'collections') {
-        const products = await loadSelectedCollectionProducts(fetcher, ids, controller.signal);
+        const excluded = new Set(candidate.scope.excludedProductIds);
+        const products = (await loadSelectedCollectionProducts(readCollection, ids, controller.signal)).filter(item => !excluded.has(item.id));
         if (!current()) return 'blocked';
         if (!products.length) {
           const snapshot: CoverageCheckSnapshot = { state: 'empty', conflicts: [], priorityNotices: [] };
           coverageCache.set(requestKey, snapshot);
           return applySnapshot(snapshot);
         }
-        nextPriorityNotices = findCollectionPriorityNotices(campaigns, products, campaign?.id);
+        nextPriorityNotices = findCollectionPriorityNotices(campaigns, products, campaign?.id, candidate);
       }
       const result = await checkCampaignCoverage(candidate, fetcher, controller.signal);
       if (!current()) return 'blocked';
@@ -597,13 +613,14 @@ function EditorForm(props: Props) {
       return 'blocked';
     }
   };
-  const changeScopeSelection = (kind: 'products' | 'collections', ids: string[]) => {
+  const changeScopeSelection = (kind: 'products' | 'collections' | 'exclude', ids: string[]) => {
     resetCoverage();
     if (kind === 'products') setSelectedProductIds(ids);
+    else if (kind === 'exclude') setExcludedProductIds(ids);
     else setSelectedCollectionIds(ids);
     setCoverageSelectionRevision(revision => revision + 1);
   };
-  const changeScopeKind = (option: 'Specific products' | 'Product collections') => {
+  const changeScopeKind = (option: PrototypeScope) => {
     resetCoverage();
     setScope(option);
   };
@@ -616,15 +633,15 @@ function EditorForm(props: Props) {
     if (previous && (previous.context !== coverageContext || previous.fetcher !== fetcher)) coverageCache.clear();
     resetCoverage();
     const ids = coverageCandidate.scope.kind === 'collections' ? selectedCollectionIds : selectedProductIds;
-    if (ids.length) void checkOverlap(true);
+    if (coverageCandidate.scope.kind === 'all' ? !excluding || excludedProductIds.length > 0 : ids.length > 0) void checkOverlap(true);
   }, [coverageKey, coverageSelectionRevision, fetcher]);
   const coverageButtonLabel = checkState === 'checking' ? ct('checking')
-    : checkState === 'clear' ? ct('coverageButtonClear')
+    : checkState === 'clear' ? ct(priorityNotices.length ? 'checkCoverage' : 'coverageButtonClear')
       : checkState === 'conflict' ? ct('coverageButtonConflict')
         : checkState === 'unverified' ? ct('coverageUnverified')
           : checkState === 'empty' ? collectionScopeText(i18n.language ?? 'en', 'empty') : ct('checkCoverage');
   const { republish, coverageDetailsButton } = editorButtons(i18n.language);
-  const conflictTable = (rows: CampaignCoverage['conflicts']) => <div className={styles.coverageConflictTable}><table><thead><tr><th scope="col">{ct('conflictActivityName')}</th><th scope="col">{ct('conflictDiscountName')}</th><th scope="col">{ct(rows.every((conflict) => conflict.type === 'collections') ? 'conflictCollectionName' : 'conflictProductName')}</th></tr></thead><tbody>{rows.map((conflict) => <tr key={`${conflict.campaignId}:${conflict.itemId}`}><td>{conflict.campaignName}</td><td>{conflict.discountName}</td><td>{conflict.itemName}</td></tr>)}</tbody></table></div>;
+  const conflictTable = (rows: CampaignCoverage['conflicts']) => <div className={styles.coverageConflictTable}><table><thead><tr><th scope="col">{ct('conflictActivityName')}</th><th scope="col">{ct('conflictDiscountName')}</th><th scope="col">{ct(rows[0]?.type === 'all' ? 'productScope' : rows.every((conflict) => conflict.type === 'collections') ? 'conflictCollectionName' : 'conflictProductName')}</th></tr></thead><tbody>{rows.map((conflict) => <tr key={`${conflict.campaignId}:${conflict.itemId}`}><td>{conflict.campaignName}</td><td>{conflict.discountName}</td><td>{conflict.type === 'all' ? ct('allProducts') : conflict.itemName}</td></tr>)}</tbody></table></div>;
   const priorityTable = (rows: CollectionPriorityNotice[]) => <div className={styles.coverageConflictTable}><table><thead><tr><th scope="col">{ct('conflictActivityName')}</th><th scope="col">{ct('conflictDiscountName')}</th><th scope="col">{ct('conflictProductName')}</th></tr></thead><tbody>{rows.map((notice) => <tr key={`${notice.productTitle}:${notice.campaignName}`}><td>{notice.campaignName}</td><td>{notice.discountName}</td><td>{notice.productTitle}</td></tr>)}</tbody></table></div>;
   const save = async (intent: 'draft' | 'publish' | 'update' = campaign ? 'update' : 'publish', editorAction?: EditorAction) => {
     if (saving || saveLock.current || (confirmAction && !editorAction)) return;
@@ -646,6 +663,7 @@ function EditorForm(props: Props) {
       }
       if ((invalidDesktopColorKey || invalidMobileColorKey) && errorTarget.startsWith('widget-color-')) styleRef.current?.setAttribute("open", "");
       else if ((invalidTierIndex >= 0 || invalidPriceIndex >= 0 || invalidAmountIndex >= 0 || invalidMarketIndex >= 0) && name.trim()) tierPanelRefs.current[invalidTierIndex >= 0 ? invalidTierIndex : invalidAmountIndex >= 0 ? invalidAmountIndex : invalidMarketIndex >= 0 ? invalidMarketIndex : invalidPriceIndex]?.setAttribute("open", "");
+      else if (errorTarget.startsWith('campaign-exclude') || errorTarget.startsWith('campaign-product') || errorTarget.startsWith('campaign-collection')) scopeRef.current?.setAttribute("open", "");
       else settingsRef.current?.setAttribute("open", "");
       notify(error, "error");
       window.requestAnimationFrame(() => document.getElementById(errorTarget)?.focus());
@@ -678,8 +696,8 @@ function EditorForm(props: Props) {
         id: campaign?.id ?? newCampaignId.current,
         name: name.trim(),
         discountName: discountName.trim(),
-        products: scope === 'Product collections' ? `${selectedCollectionIds.length} collections` : `${selectedProductIds.length} selected products`,
-        scope: scope === 'Specific products' ? { kind: 'products', productIds: selectedProductIds, excludedProductIds: [] } : { kind: 'collections', collectionIds: selectedCollectionIds, excludedProductIds: [] },
+        products: currentScope.kind === 'all' ? 'All eligible products' : scope === 'Product collections' ? `${selectedCollectionIds.length} collections` : `${selectedProductIds.length} selected products`,
+        scope: currentScope,
         tiers,
         status,
         schedule: startsAt ? `Starts ${new Date(startsAt).toLocaleDateString("en-US")}` : "No schedule",
@@ -799,10 +817,15 @@ function EditorForm(props: Props) {
     <div className={styles.editorContent} ref={node => { if (node) node.inert = saving || Boolean(confirmAction); }}>
       <div className={styles.editorFormColumn}>
       <EditorPanel title={ct('productScope')} icon={Tag} initiallyOpen panelRef={scopeRef} headerAction={<button type="button" data-coverage-state={checkState} aria-live="polite" aria-busy={checkState === 'checking'} title={checkState === 'empty' ? collectionScopeText(i18n.language ?? 'en', 'activateBlocked') : undefined} onClick={() => { if (scopeRef.current) scopeRef.current.open = true; void checkOverlap(); }} disabled={checkState === 'checking'}>{coverageButtonLabel}</button>}>
-        {checkState === 'conflict' && <div className={`${styles.overlapGuard} ${styles.overlapClear} ${styles.overlapConflict}`} aria-live="polite"><div><b>{ct(coverageConflicts.every((conflict) => conflict.type === 'collections') ? 'coverageConflictCollectionsTitle' : 'coverageConflictProductsTitle')}</b>{conflictTable(coverageConflicts)}</div></div>}
+        {checkState === 'conflict' && <div className={`${styles.overlapGuard} ${styles.overlapClear} ${styles.overlapConflict}`} aria-live="polite"><div><b>{coverageConflicts[0]?.type === 'all' ? scopeCopy.conflict : ct(coverageConflicts.every((conflict) => conflict.type === 'collections') ? 'coverageConflictCollectionsTitle' : 'coverageConflictProductsTitle')}</b>{conflictTable(coverageConflicts)}</div></div>}
         {priorityNotices.length > 0 && <div className={`${styles.overlapGuard} ${styles.collectionPriorityGuard} ${priorityNotices.length > 5 ? styles.collectionPriorityGuardWithButton : ''}`} aria-live="polite"><div><b>{ct('collectionPriorityNotice')}</b>{priorityNotices.length > 5 ? <button type="button" className={styles.coverageDetailsButton} onClick={() => setCoverageDetails('priority')}>{coverageDetailsButton(priorityNotices.length)}</button> : priorityTable(priorityNotices)}</div></div>}
-        <div className={styles.scopeOptions}>{(["Specific products", "Product collections"] as const).map((option) => <label key={option}><input type="radio" name="campaign-scope" checked={scope === option} onChange={() => changeScopeKind(option)} />{ct(({ 'Specific products': 'specificProducts', 'Product collections': 'productCollections' } as const)[option])}</label>)}</div>
-            {scope === 'Specific products' && <CampaignProductPicker fetcher={fetcher} lazy selectedIds={selectedProductIds} selectedProductsLoading={previewProductState === 'loading'} selectedProducts={previewProducts} conflictIds={coverageConflicts.filter((conflict) => conflict.type === 'products').map((conflict) => conflict.itemId)} onChange={(ids) => changeScopeSelection('products', ids)} locale={i18n.language ?? 'en'} mode="dialog" />}
+        <div className={styles.scopeOptions}>{scopeOptions.map(option => <label key={option}>
+          <input type="radio" name="campaign-scope" value={option} checked={scope === option} onChange={() => changeScopeKind(option)} />
+          {scopeCopy.labels[option]}
+        </label>)}</div>
+        {scope === 'Specific products' && <CampaignProductPicker key="products" fetcher={fetcher} lazy selectedIds={selectedProductIds} selectedProductsLoading={previewProductState === 'loading'} selectedProducts={previewProducts} conflictIds={coverageConflicts.filter((conflict) => conflict.type === 'products').map((conflict) => conflict.itemId)} onChange={(ids) => changeScopeSelection('products', ids)} locale={i18n.language ?? 'en'} mode="dialog" />}
+        {excluding && <CampaignProductPicker key="exclude" fetcher={fetcher} lazy preloadSelection selectedIds={excludedProductIds} triggerLabel={scopeCopy.add}
+          inputId="campaign-exclude-search" onChange={ids => changeScopeSelection('exclude', ids)} locale={i18n.language ?? 'en'} mode="dialog" />}
         {scope === 'Product collections' && <CampaignCollectionPicker fetcher={fetcher} selectedIds={selectedCollectionIds} conflictIds={coverageConflicts.filter((conflict) => conflict.type === 'collections').map((conflict) => conflict.itemId)} onChange={(ids) => changeScopeSelection('collections', ids)} locale={i18n.language ?? 'en'} mode="dialog" />}
       </EditorPanel>
 
@@ -885,8 +908,8 @@ function EditorForm(props: Props) {
       <p className={styles.formHint}>{ct('tierRule')}</p>
       </div>
           <aside className={styles.editorPreviewColumn}>
-          <section className={styles.ruleSummary}><dl><div><dt>{ct('internalName')}</dt><dd>{name || ct('untitledCampaign')}</dd></div><div><dt>{ct('discountName')}</dt><dd>{discountName || ct('none')}</dd></div><div><dt>{ct('summaryScope')}</dt><dd>{ct(({ 'All products': 'allProducts', 'Specific products': 'specificProducts', 'Product collections': 'productCollections' } as const)[scope])}</dd></div><div><dt>{ct('storeDiscountCombinationTitle')}</dt><dd>{combinationLabels.length > 0 ? <div className={styles.ruleSummaryCombination}>{combinationLabels.map((label) => <span key={label}>{label}</span>)}</div> : ct('none')}</dd></div><div><dt>{ct('summaryTiers')}</dt><dd><div className={styles.ruleSummaryTiers}><table><thead><tr><th>{ct('tierLabel')}</th><th>{ct('discountType')}</th><th>{ct('discountValue')}</th><th>{ct('quantity')}</th><th>{ct('defaultSelected')}</th></tr></thead><tbody>{tiers.map((tier) => { const discount = summaryDiscount(tier); return <tr key={tier.tierId}><td><button type="button" className={styles.marketSourceLink} onClick={() => locateCombinationSource({ kind: 'tier' }, tier.tierId)}>{tier.label || ct('untitledCampaign')}</button></td><td>{discount.typeLabel}</td><td>{discount.value}</td><td>{tier.quantity}</td><td>{tier.recommended && <Check size={16} strokeWidth={2} aria-label={ct('defaultSelected')} />}</td></tr>; })}</tbody></table></div></dd></div><div><dt>{ct('startsAt')}</dt><dd>{summaryStartsAt ? <time dateTime={summaryStartsAt}>{formatSummaryDateTime(summaryStartsAt)}</time> : ct('none')}</dd></div><div><dt>{ct('endsAt')}</dt><dd>{neverExpires ? ct('neverExpires') : summaryEndsAt ? <time dateTime={summaryEndsAt}>{formatSummaryDateTime(summaryEndsAt)}</time> : ct('none')}</dd></div></dl></section>
-          <section className={styles.editorPreview} aria-live="polite" aria-label={ct('livePreview')}><header className={styles.previewToolbar} data-preview-toolbar><div className={styles.previewControl} data-preview-control="device"><span className={styles.previewControlLabel}>{ct('livePreview')}</span><div className={styles.previewDeviceToggle} role="group" aria-label={ct('livePreview')}><button type="button" aria-pressed={activeStyleDevice === 'desktop'} onClick={() => setActiveStyleDevice('desktop')}>PC</button><button type="button" aria-pressed={activeStyleDevice === 'mobile'} onClick={() => setActiveStyleDevice('mobile')}>{t('mobile', { defaultValue: 'Mobile' })}</button></div></div><div className={`${styles.previewControl} ${styles.previewProductPicker}`} data-preview-control="product"><span className={styles.previewControlLabel}>{productCopy.previewTrigger}</span><div className={styles.previewProductValue}><span data-preview-product-title title={previewProduct?.title ?? (previewProductState === 'error' ? productCopy.failed : previewProductState === 'empty' ? (previewEmptyReason ? collectionScopeText(i18n.language, previewEmptyReason === 'no-collection' ? 'select' : 'preview') : productCopy.empty) : productCopy.loading)}>{previewProduct?.title ?? (previewProductState === 'error' ? productCopy.failed : previewProductState === 'empty' ? (previewEmptyReason ? collectionScopeText(i18n.language, previewEmptyReason === 'no-collection' ? 'select' : 'preview') : productCopy.empty) : productCopy.loading)}</span><CampaignProductPicker fetcher={fetcher} selectedIds={previewProduct ? [previewProduct.id] : []} key={previewScopeKey} disabled={previewProducts !== undefined && previewProductState !== 'ready'} productsOverride={previewProducts} onChange={() => {}} onPreviewProduct={setPreviewProduct} lazy selectionLimit={1} triggerLabel={productCopy.previewTrigger} compactTrigger showSelectedItems={false} inputId="preview-product-search" locale={i18n.language ?? 'en'} mode="dialog" /></div></div><label className={`${styles.previewControl} ${styles.previewLanguageSelect}`} data-preview-control="country"><span className={styles.previewControlLabel}>{ct('previewCountry')}</span><select aria-label={ct('previewCountry')} value={previewCountry} disabled={!previewMarket?.regionCodes.length} onChange={event => setPreviewCountryChoice({ marketId: previewMarketId, code: event.target.value })}>{(previewMarket?.regionCodes ?? []).map(code => <option key={code} value={code}>{code}</option>)}</select></label><label className={`${styles.previewControl} ${styles.previewLanguageSelect}`} data-preview-control="market"><span className={styles.previewControlLabel}>{ct('specifiedMarket')}</span><select aria-label={ct('specifiedMarket')} value={previewMarketId} disabled={markets.state !== 'ready'} onChange={(event) => setPreviewMarketId(event.target.value)}>{(markets.data?.markets ?? []).map((market) => <option key={market.id} value={market.id} disabled={!market.enabled}>{market.name}{market.currencyCode ? ` (${market.currencyCode})` : ''}{market.enabled ? '' : ` · ${ct('disabled')}`}</option>)}</select></label></header><div className={styles.previewDeviceStage}><div className={activeStyleDevice === 'mobile' ? styles.previewPhoneFrame : undefined}>{activeStyleDevice === 'mobile' && <span className={styles.previewPhoneCamera} aria-hidden="true" />}{previewProduct ? <StorefrontWidget autoSelectPreviewVariant={scope === 'Product collections' && activeStyle.variants.defaultSelection !== 'none'} gifts={gifts} bundles={bundles} offerPreview={offerPreview} offerCurrencyCode={offerCurrencyCode} device={activeStyleDevice} accent={activeStyle.colors.border} locale={previewLocale} translations={previewTranslations} config={previewConfig} campaignConfig={activeStyle} tiers={tiers} compact previewOnly campaignProduct={previewProduct} previewPricing={previewPricing} onPreviewPriceDemand={onPreviewPriceDemand} onRetryPreviewPrices={() => setPreviewPriceRefresh(count => count + 1)} previewMarketId={previewMarketId} previewMessages={{ retry: t('retry'), loading: ct('marketPriceLoading'), unavailable: ct('marketPriceUnavailable'), conversionUnavailable: ct('marketConversionUnavailable') }} notify={notify} /> : <div className={styles.loadingFrame} role="status">{previewProductState === 'error' ? productCopy.failed : previewProductState === 'empty' ? (previewEmptyReason ? collectionScopeText(i18n.language, previewEmptyReason === 'no-collection' ? 'select' : 'preview') : productCopy.empty) : productCopy.loading}{previewProductState === 'error' && <button type="button" onClick={retryPreviewProduct}>{t('retry')}</button>}</div>}</div></div></section>
+          <section className={styles.ruleSummary}><dl><div><dt>{ct('internalName')}</dt><dd>{name || ct('untitledCampaign')}</dd></div><div><dt>{ct('discountName')}</dt><dd>{discountName || ct('none')}</dd></div><div><dt>{ct('summaryScope')}</dt><dd>{scopeCopy.labels[scope]}{excluding && ` (${excludedProductIds.length})`}</dd></div><div><dt>{ct('storeDiscountCombinationTitle')}</dt><dd>{combinationLabels.length > 0 ? <div className={styles.ruleSummaryCombination}>{combinationLabels.map((label) => <span key={label}>{label}</span>)}</div> : ct('none')}</dd></div><div><dt>{ct('summaryTiers')}</dt><dd><div className={styles.ruleSummaryTiers}><table><thead><tr><th>{ct('tierLabel')}</th><th>{ct('discountType')}</th><th>{ct('discountValue')}</th><th>{ct('quantity')}</th><th>{ct('defaultSelected')}</th></tr></thead><tbody>{tiers.map((tier) => { const discount = summaryDiscount(tier); return <tr key={tier.tierId}><td><button type="button" className={styles.marketSourceLink} onClick={() => locateCombinationSource({ kind: 'tier' }, tier.tierId)}>{tier.label || ct('untitledCampaign')}</button></td><td>{discount.typeLabel}</td><td>{discount.value}</td><td>{tier.quantity}</td><td>{tier.recommended && <Check size={16} strokeWidth={2} aria-label={ct('defaultSelected')} />}</td></tr>; })}</tbody></table></div></dd></div><div><dt>{ct('startsAt')}</dt><dd>{summaryStartsAt ? <time dateTime={summaryStartsAt}>{formatSummaryDateTime(summaryStartsAt)}</time> : ct('none')}</dd></div><div><dt>{ct('endsAt')}</dt><dd>{neverExpires ? ct('neverExpires') : summaryEndsAt ? <time dateTime={summaryEndsAt}>{formatSummaryDateTime(summaryEndsAt)}</time> : ct('none')}</dd></div></dl></section>
+          <section className={styles.editorPreview} aria-live="polite" aria-label={ct('livePreview')}><header className={styles.previewToolbar} data-preview-toolbar><div className={styles.previewControl} data-preview-control="device"><span className={styles.previewControlLabel}>{ct('livePreview')}</span><div className={styles.previewDeviceToggle} role="group" aria-label={ct('livePreview')}><button type="button" aria-pressed={activeStyleDevice === 'desktop'} onClick={() => setActiveStyleDevice('desktop')}>PC</button><button type="button" aria-pressed={activeStyleDevice === 'mobile'} onClick={() => setActiveStyleDevice('mobile')}>{t('mobile', { defaultValue: 'Mobile' })}</button></div></div><div className={`${styles.previewControl} ${styles.previewProductPicker}`} data-preview-control="product"><span className={styles.previewControlLabel}>{productCopy.previewTrigger}</span><div className={styles.previewProductValue}><span data-preview-product-title title={previewProduct?.title ?? (previewProductState === 'error' ? productCopy.failed : previewProductState === 'empty' ? (previewEmptyReason ? collectionScopeText(i18n.language, previewEmptyReason === 'no-collection' ? 'select' : 'preview') : productCopy.empty) : productCopy.loading)}>{previewProduct?.title ?? (previewProductState === 'error' ? productCopy.failed : previewProductState === 'empty' ? (previewEmptyReason ? collectionScopeText(i18n.language, previewEmptyReason === 'no-collection' ? 'select' : 'preview') : productCopy.empty) : productCopy.loading)}</span><CampaignProductPicker fetcher={fetcher} selectedIds={previewProduct ? [previewProduct.id] : []} key={previewScopeKey} hiddenIds={currentScope.excludedProductIds} disabled={previewProducts !== undefined && previewProductState !== 'ready'} productsOverride={previewProducts} onChange={() => {}} onPreviewProduct={setPreviewProduct} lazy selectionLimit={1} triggerLabel={productCopy.previewTrigger} compactTrigger showSelectedItems={false} inputId="preview-product-search" locale={i18n.language ?? 'en'} mode="dialog" /></div></div><label className={`${styles.previewControl} ${styles.previewLanguageSelect}`} data-preview-control="country"><span className={styles.previewControlLabel}>{ct('previewCountry')}</span><select aria-label={ct('previewCountry')} value={previewCountry} disabled={!previewMarket?.regionCodes.length} onChange={event => setPreviewCountryChoice({ marketId: previewMarketId, code: event.target.value })}>{(previewMarket?.regionCodes ?? []).map(code => <option key={code} value={code}>{code}</option>)}</select></label><label className={`${styles.previewControl} ${styles.previewLanguageSelect}`} data-preview-control="market"><span className={styles.previewControlLabel}>{ct('specifiedMarket')}</span><select aria-label={ct('specifiedMarket')} value={previewMarketId} disabled={markets.state !== 'ready'} onChange={(event) => setPreviewMarketId(event.target.value)}>{(markets.data?.markets ?? []).map((market) => <option key={market.id} value={market.id} disabled={!market.enabled}>{market.name}{market.currencyCode ? ` (${market.currencyCode})` : ''}{market.enabled ? '' : ` · ${ct('disabled')}`}</option>)}</select></label></header><div className={styles.previewDeviceStage}><div className={activeStyleDevice === 'mobile' ? styles.previewPhoneFrame : undefined}>{activeStyleDevice === 'mobile' && <span className={styles.previewPhoneCamera} aria-hidden="true" />}{previewProduct ? <StorefrontWidget autoSelectPreviewVariant={scope === 'Product collections' && activeStyle.variants.defaultSelection !== 'none'} gifts={gifts} bundles={bundles} offerPreview={offerPreview} offerCurrencyCode={offerCurrencyCode} device={activeStyleDevice} accent={activeStyle.colors.border} locale={previewLocale} translations={previewTranslations} config={previewConfig} campaignConfig={activeStyle} tiers={tiers} compact previewOnly campaignProduct={previewProduct} previewPricing={previewPricing} onPreviewPriceDemand={onPreviewPriceDemand} onRetryPreviewPrices={() => setPreviewPriceRefresh(count => count + 1)} previewMarketId={previewMarketId} previewMessages={{ retry: t('retry'), loading: ct('marketPriceLoading'), unavailable: ct('marketPriceUnavailable'), conversionUnavailable: ct('marketConversionUnavailable') }} notify={notify} /> : <div className={styles.loadingFrame} role="status">{previewProductState === 'error' ? productCopy.failed : previewProductState === 'empty' ? (previewEmptyReason ? collectionScopeText(i18n.language, previewEmptyReason === 'no-collection' ? 'select' : 'preview') : productCopy.empty) : productCopy.loading}{previewProductState === 'error' && <button type="button" onClick={retryPreviewProduct}>{t('retry')}</button>}</div>}</div></div></section>
       </aside>
     </div>
     {pendingDeleteId && <TierDeleteDialog title={ct('deleteTierTitle')} body={ct('deleteTierBody').replace('{tier}', tiers.find((tier) => tier.tierId === pendingDeleteId)?.label || ct('offerBar'))} cancelLabel={ct('cancelDeleteTier')} confirmLabel={ct('confirmDeleteTier')} onCancel={() => setPendingDeleteId(null)} onConfirm={confirmDeleteTier} returnFocus={deleteTriggerRef.current} />}

@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useMemo, useEffect, useRef, useState } from 'react';
 import { offerLockText } from './offer-lock-messages';
 import { Plus, X } from 'lucide-react';
 import styles from '../pages/quantity-breaks.module.css';
@@ -29,9 +29,9 @@ const previewLabels = {
 };
 
 export function productPickerLabels(locale: string) { return { ...(labels[locale] ?? labels.en), ...(previewLabels[locale as keyof typeof previewLabels] ?? previewLabels.en) }; }
-type Props = { fetcher: typeof fetch; selectedIds: string[]; productsOverride?: Product[]; selectedProducts?: Product[]; selectedProductsLoading?: boolean; disabled?: boolean; onChange: (ids: string[]) => void; locale: string; onPreviewProduct?: (product: Product) => void; inputId?: string; pageSize?: number; autoPreviewFirst?: boolean; onInitialProducts?: (products: Product[]) => void; mode?: 'inline' | 'dialog'; selectionLimit?: number; triggerLabel?: string; compactTrigger?: boolean; showSelectedItems?: boolean; excludedIds?: string[]; lazy?: boolean; triggerIcon?: ReactNode; inlineTrigger?: boolean; conflictIds?: string[] };
+type Props = { fetcher: typeof fetch; selectedIds: string[]; productsOverride?: Product[]; selectedProducts?: Product[]; selectedProductsLoading?: boolean; disabled?: boolean; onChange: (ids: string[]) => void; locale: string; onPreviewProduct?: (product: Product) => void; inputId?: string; pageSize?: number; autoPreviewFirst?: boolean; onInitialProducts?: (products: Product[]) => void; mode?: 'inline' | 'dialog'; selectionLimit?: number; triggerLabel?: string; compactTrigger?: boolean; showSelectedItems?: boolean; excludedIds?: string[]; lazy?: boolean; triggerIcon?: ReactNode; inlineTrigger?: boolean; conflictIds?: string[]; preloadSelection?: boolean; hiddenIds?: string[] };
 
-export function CampaignProductPicker({ fetcher, selectedIds, productsOverride, selectedProducts, selectedProductsLoading, disabled, onChange, locale, onPreviewProduct, inputId = 'campaign-product-search', pageSize = 50, autoPreviewFirst = false, onInitialProducts, mode = 'inline', selectionLimit, triggerLabel, compactTrigger = false, showSelectedItems = true, excludedIds = [], lazy = false, triggerIcon, inlineTrigger = false, conflictIds = [] }: Props) {
+export function CampaignProductPicker({ fetcher, selectedIds, productsOverride, selectedProducts, selectedProductsLoading, disabled, onChange, locale, onPreviewProduct, inputId = 'campaign-product-search', pageSize = 50, autoPreviewFirst = false, onInitialProducts, mode = 'inline', selectionLimit, triggerLabel, compactTrigger = false, showSelectedItems = true, excludedIds = [], lazy = false, triggerIcon, inlineTrigger = false, conflictIds = [], preloadSelection = false, hiddenIds = [] }: Props) {
   const copy = productPickerLabels(locale);
   const productTitle = (item: Product) => (
     <span className={styles.productTitleWithStatus}>
@@ -51,7 +51,12 @@ export function CampaignProductPicker({ fetcher, selectedIds, productsOverride, 
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const [pageIndex, setPageIndex] = useState(0);
   const [retry, setRetry] = useState(0);
-  const [products, setProducts] = useState<Product[]>([]);
+  const [pageProducts, setProducts] = useState<Product[]>([]);
+  const products = useMemo(() => {
+    if (!hiddenIds.length) return pageProducts;
+    const hidden = new Set(hiddenIds);
+    return pageProducts.filter(item => !hidden.has(item.id));
+  }, [pageProducts, hiddenIds]);
   const [selected, setSelected] = useState<Record<string, Product>>({});
   const [selectedLoadError, setSelectedLoadError] = useState(false);
   const [selectedRetry, setSelectedRetry] = useState(0);
@@ -63,21 +68,28 @@ export function CampaignProductPicker({ fetcher, selectedIds, productsOverride, 
   const active = !lazy || mode !== 'dialog' || selecting;
 
   useEffect(() => {
-    if (!active || selectedProducts || productsOverride || !showSelectedItems) return;
+    if ((!active && !preloadSelection) || selectedProducts || productsOverride || !showSelectedItems) return;
     const controller = new AbortController();
     const ids = selectedIds.filter((id) => !selected[id]);
     if (!ids.length) return () => controller.abort();
     setSelectedLoadError(false);
-    const url = `/api/quantity-breaks/products?ids=${encodeURIComponent(ids.join(','))}`;
-    void fetcher(url, { signal: controller.signal, credentials: 'same-origin' })
-      .then(async (response) => { if (!response.ok) throw new Error('Product unavailable'); return response.json() as Promise<{ products: Product[]; missingIds: string[] }>; })
-      .then(({ products, missingIds }) => {
+    void (async () => {
+      for (let start = 0; start < ids.length; start += 500) {
+        controller.signal.throwIfAborted();
+        const url = `/api/quantity-breaks/products?ids=${encodeURIComponent(ids.slice(start, start + 500).join(','))}`;
+        const response = await fetcher(url, { signal: controller.signal, credentials: 'same-origin' });
+        if (!response.ok) throw new Error('Product unavailable');
+        const { products, missingIds = [] }: { products: Product[]; missingIds?: string[] } = await response.json();
         if (controller.signal.aborted) return;
-        setSelected((current) => ({ ...current, ...Object.fromEntries(products.map((product) => [product.id, product])), ...Object.fromEntries(missingIds.map((id) => [id, { id, title: `${copy.unavailable ?? 'Unavailable product'} (${id})`, imageUrl: null }])) }));
-      })
-      .catch(() => { if (!controller.signal.aborted) setSelectedLoadError(true); });
+        setSelected(current => ({
+          ...current,
+          ...Object.fromEntries(products.map(product => [product.id, product])),
+          ...Object.fromEntries(missingIds.map(id => [id, { id, title: `${copy.unavailable ?? labels.en.unavailable!} (${id})`, imageUrl: null }])),
+        }));
+      }
+    })().catch(() => { if (!controller.signal.aborted) setSelectedLoadError(true); });
     return () => controller.abort();
-  }, [copy.unavailable, fetcher, selectedIds.join(','), selectedRetry, active, selectedProducts, productsOverride, showSelectedItems]);
+  }, [copy.unavailable, fetcher, selectedIds.join(','), selectedRetry, active, preloadSelection, selectedProducts, productsOverride, showSelectedItems]);
 
   useEffect(() => {
     if (!active) return;

@@ -63,7 +63,7 @@ async function editor(run, { coverage = async () => response(clear), collectionP
     };
     const confirm = async count => click(button(`Select ${count} ${count === 1 ? 'item' : 'items'}`, dialog()));
     const guard = () => document.querySelector('[class*="overlapGuard"]');
-    const switchScope = async kind => click(document.querySelectorAll('input[name="campaign-scope"]')[kind === 'collections' ? 1 : 0]);
+    const switchScope = async kind => click(document.querySelectorAll('input[name="campaign-scope"]')[kind === 'collections' ? 1 : 2]);
     const unmount = async () => { await act(() => root.unmount()); unmounted = true; };
     await run({ requests, collectionRequests, click, button, dialog, open, toggle, confirm, guard, switchScope, unmount, rerender });
   } finally {
@@ -202,7 +202,7 @@ for (const state of ['clear', 'conflict']) {
       const priority = document.querySelector('[class*="collectionPriorityGuard"]');
       assert.ok(priority);
       assert.match(priority.textContent, /Direct product discount/);
-      assert.doesNotMatch(document.body.textContent, /No conflicting campaign found/);
+      assert.doesNotMatch(document.body.textContent, /No conflicting campaign found|Selected products do not overlap/);
       assert.equal(document.querySelectorAll('[class*="overlapGuard"]').length, state === 'clear' ? 1 : 2);
       assert.equal(document.querySelector('button[data-coverage-state]').disabled, false);
       if (state === 'conflict') assert.match(document.body.textContent, /Conflicting collection campaign/);
@@ -487,4 +487,47 @@ test('priority details and republish have translations in every admin language',
     }
     assert.equal(editorButtons('zh-Hant').coverageDetailsButton(6), '查看詳情（6）');
   } finally { await vite.close(); }
+});
+
+test('four scope options keep exclusions local and select a preview outside the exclusion list', async () => {
+  await editor(async ({ requests, click, button, toggle, confirm, dialog }) => {
+    const choices = [...document.querySelectorAll('input[name="campaign-scope"]')];
+    assert.deepEqual(choices.map(input => input.parentElement.textContent), ['All products', 'Product collections', 'Specific products', 'Exclude specific products']);
+    assert.ok(choices[2].checked);
+    await click(choices[3]);
+    await click(button('Add products to exclude'));
+    await toggle('Product 1');
+    await confirm(1);
+    assert.deepEqual(requests.at(-1).candidate.scope, { kind: 'all', excludedProductIds: ['product-1'] });
+    assert.equal(document.querySelector('[data-preview-product-title]').textContent, 'Product 2');
+    await click(document.querySelector('[data-preview-control="product"] button'));
+    assert.doesNotMatch(dialog().textContent, /Product 1/);
+    await click(button('Cancel', dialog()));
+    await click(choices[0]);
+    assert.deepEqual(requests.at(-1).candidate.scope, { kind: 'all', excludedProductIds: [] });
+    assert.equal(document.querySelector('[data-preview-product-title]').textContent, 'Product 1');
+    await click(choices[3]);
+    assert.equal(document.querySelector('[data-preview-product-title]').textContent, 'Product 2');
+  });
+});
+
+test('preview and automatic coverage share the initial collection page', async () => {
+  await editor(async ({ switchScope, open, toggle, confirm, collectionRequests }) => {
+    await switchScope('collections');
+    await open('collections');
+    await toggle('Collection 1');
+    await confirm(1);
+    assert.equal(collectionRequests.length, 1);
+  });
+});
+
+test('editing a legacy collection preserves its own exclusions and previews only eligible products', async () => {
+  const scope = { kind: 'collections', collectionIds: ['collection-1'], excludedProductIds: ['product-1'] };
+  await editor(async ({ requests }) => {
+    assert.deepEqual(requests.at(-1).candidate.scope, scope);
+    assert.equal(document.querySelector('[data-preview-product-title]').textContent, 'Product 2');
+  }, {
+    campaign: { id: 'legacy', name: 'Legacy', scope, status: 'Draft', tiers: [{ tierId: 'one', quantity: 1, discountPercent: 0 }] },
+    collectionProducts: async () => response({ products, nextPageInfo: null }),
+  });
 });

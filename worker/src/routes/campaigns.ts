@@ -187,7 +187,7 @@ type CoverageConflict = {
   campaignName: string;
   conflictingCampaignId: string;
   conflictingCampaignName: string;
-  overlap: { type: 'products' | 'collections'; ids: string[]; names: string[] };
+  overlap: { type: 'products' | 'collections' | 'all'; ids: string[]; names: string[] };
 };
 type BatchResult = { id: string; outcome: 'activated' | 'activation_pending' | 'already_active' | 'paused' | 'pausing' | 'already_paused' | 'conflict' | 'unverified' | 'failed'; campaign?: unknown; message?: string; conflict?: CoverageConflict };
 
@@ -207,8 +207,18 @@ type CoverageDetail = {
   discountName: string;
   itemId: string;
   itemName: string;
-  type: 'products' | 'collections';
+  type: 'products' | 'collections' | 'all';
 };
+
+// Older rules could combine a positive scope with generated exclusions. Keep
+// those intact on edit, but never create a mixed scope through a merchant write.
+function validateScopeWrite(scope: CampaignDraft['scope'], previous?: CampaignDraft['scope']) {
+  if (!scope || !Array.isArray(scope.excludedProductIds)) throw new CampaignValidationError('Campaign scope is required.');
+  if (scope.kind !== 'all' && scope.excludedProductIds.length &&
+      (scope.kind !== previous?.kind || JSON.stringify(scope.excludedProductIds) !== JSON.stringify(previous.excludedProductIds))) {
+    throw new CampaignValidationError('Select only one product scope.');
+  }
+}
 
 function coverageCandidate(value: unknown): CampaignDraft {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new CampaignValidationError('Campaign coverage input is required.');
@@ -223,7 +233,11 @@ function coverageCandidate(value: unknown): CampaignDraft {
     return [...new Set(values)];
   };
   const kind = rawScope.kind;
-  if (kind !== 'products' && kind !== 'collections') throw new CampaignValidationError('Coverage checks require products or collections.');
+  if (kind !== 'products' && kind !== 'collections' && kind !== 'all') throw new CampaignValidationError('Unknown product scope.');
+  const excludedProductIds = ids('excludedProductIds');
+  if ((kind !== 'products' && ids('productIds').length) || (kind !== 'collections' && ids('collectionIds').length)) {
+    throw new CampaignValidationError('Select only one product scope.');
+  }
   const startsAt = candidate.startsAt;
   const endsAt = candidate.endsAt;
   if (startsAt !== undefined && (typeof startsAt !== 'string' || Number.isNaN(Date.parse(startsAt)))) throw new CampaignValidationError('startsAt is invalid.');
@@ -231,9 +245,9 @@ function coverageCandidate(value: unknown): CampaignDraft {
   return {
     id: typeof candidate.id === 'string' ? candidate.id : '', name: '', status: 'active', startsAt: startsAt as string | undefined, endsAt: endsAt as string | undefined,
     neverExpires: candidate.neverExpires === true,
-    scope: kind === 'products'
-      ? { kind, productIds: ids('productIds', true), excludedProductIds: ids('excludedProductIds') }
-      : { kind, collectionIds: ids('collectionIds', true), excludedProductIds: ids('excludedProductIds') },
+    scope: kind === 'all' ? { kind, excludedProductIds }
+      : kind === 'products' ? { kind, productIds: ids('productIds', true), excludedProductIds }
+      : { kind, collectionIds: ids('collectionIds', true), excludedProductIds },
     tiers: [], combinesWith: { orderDiscounts: false, productDiscounts: false, shippingDiscounts: false },
   };
 }
@@ -243,6 +257,10 @@ async function describeCoverageDetails(repository: D1CampaignRepository, session
   for (const other of await repository.list(session.handle)) {
     if (other.id === candidate.id || !campaignsConflict(candidate, other)) continue;
     if ((await repository.getPublication(session.handle, other.id)).state !== 'active') continue;
+    if (candidate.scope.kind === 'all') {
+      details.push({ campaignId: other.id, campaignName: other.name, discountName: other.discountName?.trim() || other.name, type: 'all', itemId: 'all', itemName: 'all' });
+      continue;
+    }
     const collectionConflict = candidate.scope.kind === 'collections' && other.scope.kind === 'collections';
     const ids = collectionConflict
       ? overlappingIds(candidate.scope.collectionIds, other.scope.collectionIds)
@@ -269,6 +287,10 @@ async function describeCoverageConflict(repository: D1CampaignRepository, sessio
     // Reserve the same scope and schedule sent to SHOPLINE while it is pending.
     const enabled = awaitingCreation ? { ...other, status: 'active' as const, endsAt: undefined, neverExpires: true } : other;
     if (!campaignsConflict(candidate, enabled) || (publication.state !== 'active' && !awaitingCreation)) continue;
+    if (candidate.scope.kind === 'all') {
+      return { campaignId: campaign.id, campaignName: campaign.name, conflictingCampaignId: other.id,
+        conflictingCampaignName: other.name, overlap: { type: 'all', ids: [], names: [] } };
+    }
     const collectionConflict = candidate.scope.kind === 'collections' && other.scope.kind === 'collections';
     const ids = collectionConflict
       ? overlappingIds(candidate.scope.collectionIds, other.scope.collectionIds)
@@ -491,6 +513,7 @@ async function submitDisable(
   const startsAt = scheduled ? new Date(now).toISOString() : current.startsAt;
   const sameScope = draft.scope.kind === current.scope.kind
     && JSON.stringify(draft.scope.productIds) === JSON.stringify(current.scope.productIds)
+    && JSON.stringify(draft.scope.excludedProductIds) === JSON.stringify(current.scope.excludedProductIds)
     && JSON.stringify(draft.scope.collectionIds) === JSON.stringify(current.scope.collectionIds);
   const edited: CampaignDraft = {
     ...draft, createdAtMs: current.createdAtMs, startsAt, endsAt: undefined, neverExpires: true,
@@ -592,6 +615,7 @@ export function registerCampaignRoutes(app: App): void {
       const expectedRevision = input.expectedRevision;
       if (!campaign || !Number.isInteger(expectedRevision)) throw new CampaignValidationError('Campaign and expectedRevision are required.');
       if (campaign.status === 'active' || campaign.status === 'scheduled') return c.json({ error: 'Direct active writes are not allowed. Save as Draft or Paused, then publish using the status endpoint.' }, 409);
+      validateScopeWrite(campaign.scope);
       const saved = await campaignRepository(c.env).save(session.handle, { ...campaign, scope: await refreshScopeHandleSnapshots(session, campaign.scope) }, expectedRevision as number);
       return c.json({ campaign: saved }, c.req.method === 'POST' ? 201 : 200);
     } catch (error) { return errorResponse(error); }
@@ -613,6 +637,7 @@ export function registerCampaignRoutes(app: App): void {
       const repository = campaignRepository(c.env);
       const beforeReconciliation = await repository.get(session.handle, campaign.id);
       if (!beforeReconciliation) return c.json({ error: 'Campaign not found.' }, 404);
+      validateScopeWrite(campaign.scope, beforeReconciliation.scope);
       if (beforeReconciliation.revision !== expectedRevision) throw new CampaignConflictError('Campaign revision has changed. Refresh and retry.');
       const revisionChanges: RevisionChanges = new Map();
       const platformStatus = await reconcileCampaign(repository, session, c.env, campaign.id, revisionChanges);

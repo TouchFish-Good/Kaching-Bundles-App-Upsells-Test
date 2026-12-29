@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { collectionPages } from './collection-pages';
 import type { Product } from './CampaignProductPicker';
 
 type PreviewSource = {
@@ -6,6 +7,8 @@ type PreviewSource = {
   scope: string;
   productIds: string[];
   collectionIds: string[];
+  excludedProductIds?: string[];
+  readCollection?: ReturnType<typeof collectionPages>;
 };
 const noCandidates: Product[] = [];
 type PreviewLookup = { product?: Product; products?: Product[] };
@@ -13,9 +16,9 @@ type Result = { key: string; state: 'loading' | 'ready' | 'empty' | 'error'; pro
 
 // Scope selection owns the automatic preview. The key also hides stale content
 // during the render before effect cleanup, including fetchers that ignore abort.
-export function useCampaignPreviewProduct({ fetcher, scope, productIds, collectionIds }: PreviewSource) {
+export function useCampaignPreviewProduct({ fetcher, scope, productIds, collectionIds, excludedProductIds = [], readCollection }: PreviewSource) {
   const scoped = scope === 'Product collections' || (scope === 'Specific products' && productIds.length > 0);
-  const key = JSON.stringify([scope, scope === 'Product collections' ? collectionIds : productIds]);
+  const key = JSON.stringify([scope, scope === 'Product collections' ? collectionIds : scope === 'Specific products' ? productIds : [], excludedProductIds]);
   const [result, setResult] = useState<Result>({ key, state: 'loading' });
   const [revision, setRevision] = useState(0);
   const request = useRef<AbortController>();
@@ -31,7 +34,8 @@ export function useCampaignPreviewProduct({ fetcher, scope, productIds, collecti
     setResult({ key, state: 'loading' });
     void (async () => {
       if (scope !== 'Product collections') {
-        const ids = scope === 'Specific products' ? productIds : [];
+        const ids = scope === 'Specific products' ? productIds.filter(id => !excludedProductIds.includes(id)) : [];
+        if (scoped && !ids.length) return { products: [] };
         const fetchedProducts: Product[] = [];
         if (ids.length) {
           for (let index = 0; index < ids.length; index += 500) {
@@ -40,6 +44,23 @@ export function useCampaignPreviewProduct({ fetcher, scope, productIds, collecti
             fetchedProducts.push(...page.products as Product[]);
           }
         } else {
+          if (excludedProductIds.length) {
+            const hidden = new Set(excludedProductIds);
+            const cursors = new Set<string>();
+            let cursor: string | null = null;
+            do {
+              const page = await read('/api/quantity-breaks/products?limit=50' + (cursor ? '&page_info=' + encodeURIComponent(cursor) : ''));
+              if (!Array.isArray(page.products)) throw Error('Invalid preview products');
+              const product = page.products.find((item: Product) => !hidden.has(item.id));
+              if (product) return { product };
+              cursor = page.nextPageInfo ?? null;
+              if (cursor !== null) {
+                if (typeof cursor !== 'string' || !cursor || cursors.has(cursor)) throw Error('Invalid product pagination');
+                cursors.add(cursor);
+              }
+            } while (cursor);
+            return {};
+          }
           const page = await read('/api/quantity-breaks/products?limit=1');
           if (!Array.isArray(page.products)) throw Error('Invalid preview products');
           fetchedProducts.push(...page.products as Product[]);
@@ -58,11 +79,12 @@ export function useCampaignPreviewProduct({ fetcher, scope, productIds, collecti
         let cursor: string | null = null;
         const seenCursors = new Set<string>();
         do {
-          const query = cursor ? `?page_info=${encodeURIComponent(cursor)}` : '';
-          const page = await read(`/api/quantity-breaks/collections/${encodeURIComponent(collectionId)}/products${query}`);
+          const query: string = cursor ? `?page_info=${encodeURIComponent(cursor)}` : '';
+          const url = `/api/quantity-breaks/collections/${encodeURIComponent(collectionId)}/products${query}`;
+          const page = readCollection ? await readCollection(url, controller.signal) : await read(url);
           if (!Array.isArray(page.products)) throw Error('Invalid collection products');
           const ids: string[] = page.products.map((product: { id: string }) => product.id);
-          const missingIds = [...new Set(ids.filter(id => !visited.has(id)))];
+          const missingIds = [...new Set(ids.filter(id => !visited.has(id) && !excludedProductIds.includes(id)))];
           if (missingIds.length) {
             const details = await read(`/api/quantity-breaks/products?ids=${encodeURIComponent(missingIds.join(','))}`);
             if (!Array.isArray(details.products)) throw Error('Invalid preview products');
@@ -101,13 +123,13 @@ export function useCampaignPreviewProduct({ fetcher, scope, productIds, collecti
       if (!controller.signal.aborted) setResult({ key, state: 'error' });
     });
     return () => controller.abort();
-  }, [fetcher, key, revision]);
+  }, [fetcher, key, revision, readCollection]);
   const visible = result.key === key ? result : { key, state: 'loading' as const, product: undefined, products: undefined, emptyReason: undefined };
   // Only an unrestricted picker may use undefined to request the entire catalog.
   const products = scoped ? visible.products ?? noCandidates : undefined;
   const chooseProduct = useCallback((product: Product) => {
     const candidate = scoped ? products?.find(item => item.id === product.id) : product;
-    if (!candidate) return;
+    if (!candidate || excludedProductIds.includes(candidate.id)) return;
     request.current?.abort();
     setResult({ key, product: candidate, products, state: 'ready' });
   }, [key, scoped, products]);

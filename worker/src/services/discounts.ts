@@ -117,7 +117,7 @@ export function buildDiscountRule(campaign: CampaignDraft, currency: string): Re
   const excludedProductIds = campaign.scope.excludedProductIds;
   return {
     schemaVersion: enabled ? 2 : 1, campaignId: campaign.id, storeCurrencyCode: currency,
-    ...(campaign.scope.kind === 'collections' && campaign.createdAtMs != null ? { createdAtMs: campaign.createdAtMs } : {}),
+    ...((campaign.scope.kind === 'collections' || (campaign.scope.kind === 'all' && excludedProductIds.length > 0)) && campaign.createdAtMs != null ? { createdAtMs: campaign.createdAtMs } : {}),
     storeCurrencyDecimals: currencyDecimals(currency),
     scope: campaign.scope.kind === 'products'
       ? { kind: 'products', productIds: campaign.scope.productIds, excludedProductIds }

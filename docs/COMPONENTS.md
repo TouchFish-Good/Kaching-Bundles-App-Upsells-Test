@@ -1,3 +1,9 @@
+## 商品范围
+
+`product-scope.ts` 负责四个选项、16 种应用语言和范围转换。`all` 配空的 `excludedProductIds` 表示全部商品，配非空数组表示排除指定商品。商品 ID 始终用字符串。指定商品和分类沿用 `products`、`collections`。兼容读取旧版本自动生成的附加商品排除记录。
+
+`CampaignProductPicker` 复用搜索、分页、全选和回显。预览的隐藏商品列表与普通选择器的禁选列表分离。`collection-pages.ts` 仅在同一编辑器共享进行中的分类分页请求。所有读取方都取消时终止请求。
+
 ## 赠品标签安全分段渲染（最新补充）
 
 共享 `formatGiftLabelParts` 一次解析赠品模板，保留价格变量身份；React与原生运行时仅为价格片段生成 `del`，其余使用安全文本节点。旧 `formatGiftLabel` 保留纯文本返回值。标题下方、角标、锁定标签复用同一分段结果，生成组件资源保持同步。无 `innerHTML` 或递归变量替换，不新增API／存储字段或Function协议。

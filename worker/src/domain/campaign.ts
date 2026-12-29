@@ -267,6 +267,7 @@ export function validateCampaign(value: CampaignDraft): string[] {
   if (!scope || !['all', 'products', 'collections'].includes(scope.kind)) errors.push('Valid product scope is required.');
   else {
     if (!nonEmptyIds(scope.excludedProductIds) || !unique(scope.excludedProductIds)) errors.push('excludedProductIds must contain unique IDs.');
+    if ((scope.kind !== 'products' && scope.productIds?.length) || (scope.kind !== 'collections' && scope.collectionIds?.length)) errors.push('Select only one product scope.');
     if (scope.kind === 'products' && (!nonEmptyIds(scope.productIds) || !scope.productIds.length || !unique(scope.productIds))) errors.push('productIds must contain unique IDs.');
     if (scope.kind === 'collections' && (!nonEmptyIds(scope.collectionIds) || !scope.collectionIds.length || !unique(scope.collectionIds))) errors.push('collectionIds must contain unique IDs.');
     if (scope.productHandles !== undefined && !hasExactHandleSnapshot(scope.productHandles, scope.productIds)) errors.push('productHandles must contain one non-empty handle for every selected product.');
@@ -327,6 +328,9 @@ export function scopesOverlap(left: CampaignScope, right: CampaignScope): boolea
 
 export function campaignsConflict(left: CampaignDraft, right: CampaignDraft): boolean {
   if (!live(left.status) || !live(right.status)) return false;
+  if (left.scope.kind === 'all' && right.scope.kind === 'all') {
+    return !left.scope.excludedProductIds.length && !right.scope.excludedProductIds.length && schedulesOverlap(left, right);
+  }
   if (left.scope.kind === 'collections' && right.scope.kind === 'collections') {
     return schedulesOverlap(left, right) && (left.scope.collectionIds ?? []).some((id) => (right.scope.collectionIds ?? []).includes(id));
   }

@@ -28,3 +28,12 @@ test("collection coverage reports specified-product precedence without treating 
     await vite.close();
   }
 });
+
+test("direct campaign ending when the collection starts does not take precedence", async () => {
+  const vite = await createServer({ server: { middlewareMode: true }, appType: "custom" });
+  try {
+    const { findCollectionPriorityNotices } = await vite.ssrLoadModule("/src/prototype/coverage.ts");
+    const campaigns = [{ id: 'a', name: 'Earlier', status: 'Active', endsAt: '2027-01-01T00:00:00Z', scope: { kind: 'products', productIds: ['p1'] } }];
+    assert.deepEqual(findCollectionPriorityNotices(campaigns, [{ id: 'p1', title: 'A' }], 'b', { startsAt: '2027-01-01T00:00:00Z' }), []);
+  } finally { await vite.close(); }
+});

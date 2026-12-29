@@ -886,7 +886,7 @@ function CampaignDetail({ currency, campaign, onEdit, onBack }: { currency?: str
   const { i18n } = useTranslation();
   const wt = (key: Parameters<typeof workspaceText>[1]) => workspaceText(i18n.language, key);
   const ct = (key: Parameters<typeof campaignText>[1]) => campaignText(i18n.language, key);
-  const scopeLabel = campaign.scope?.kind === 'products' ? ct('specificProducts') : campaign.scope?.kind === 'collections' ? ct('productCollections') : ct('allProducts');
+  const scopeLabel = campaign.scope?.kind === 'products' ? ct('specificProducts') : campaign.scope?.kind === 'collections' ? ct('productCollections') : campaignProductsLabel(campaign, i18n.language);
   const combinations = [campaign.combineOrder && ct('orderDiscounts'), campaign.combineShipping && ct('shippingDiscounts')].filter(Boolean).join(' · ') || ct('neverCombine');
   const isChinese = i18n.language.toLowerCase().startsWith('zh');
   const layoutName = (value: string) => isChinese ? ({ stacked: '纵向', horizontal: '横向', grid: '网格', list: '列表' } as Record<string, string>)[value] ?? value : value;

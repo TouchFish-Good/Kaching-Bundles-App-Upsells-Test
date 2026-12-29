@@ -1047,6 +1047,27 @@ describe('Worker route contracts', () => {
     await expect(repository.get('route-shop', 'vip-offer')).resolves.toMatchObject({ status: 'draft' });
   });
 
+  it('checks all products without enumerating the catalog and allows overlapping exclusion campaigns', async () => {
+    const repository = new D1CampaignRepository(testEnv.DB);
+    const existing: CampaignDraft = {
+      id: 'full', name: 'Full', status: 'draft', startsAt: '2026-01-01T00:00:00.000Z',
+      scope: { kind: 'all', excludedProductIds: [] },
+      tiers: [{ tierId: 'tier-1', displayOrder: 0, quantity: 1, discountType: 'none' }],
+      combinesWith: { orderDiscounts: false, productDiscounts: false, shippingDiscounts: false },
+    };
+    await repository.save('route-shop', existing, 0);
+    const publication = await repository.beginPublication('route-shop', existing.id, 1, 'publish');
+    await repository.finishPublication('route-shop', existing.id, 1, 'publish', 'discount-full', publication.owner);
+    const call = async (scope: CampaignDraft['scope'], path = 'campaigns/coverage') => worker.fetch(new Request(
+      'https://raised-stability-gaps-html.trycloudflare.com/api/quantity-breaks/' + path, {
+        method: 'POST', headers: { Authorization: `Bearer ${await jwt()}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ campaign: { ...existing, id: 'other', scope }, expectedRevision: 0 }),
+      }), testEnv, createExecutionContext());
+    expect(await (await call(existing.scope)).json()).toMatchObject({ state: 'conflict', conflicts: [{ campaignId: 'full', type: 'all' }] });
+    expect(await (await call({ kind: 'all', excludedProductIds: ['p'] })).json()).toEqual({ state: 'clear', conflicts: [] });
+    expect((await call({ kind: 'products', productIds: ['p'], excludedProductIds: ['p'] }, 'campaigns')).status).toBe(400);
+  });
+
   it('reports each included overlapping product with its active campaign name', async () => {
     const repository = new D1CampaignRepository(testEnv.DB);
     const existing: CampaignDraft = {

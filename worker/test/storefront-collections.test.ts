@@ -1,6 +1,7 @@
 import { env, createExecutionContext } from 'cloudflare:test';
 import { beforeEach, describe, expect, it } from 'vitest';
 import worker from '../src';
+import { buildDiscountRule } from '../src/services/discounts';
 import { applyMigrations } from '../src/db/migrate';
 import { D1SessionStore } from '../src/db/sessions';
 import { D1CampaignRepository } from '../src/db/campaigns';
@@ -48,6 +49,28 @@ describe('storefront current product collection membership', () => {
     });
   });
 
+  it('filters exclusions per campaign and chooses newest eligible exclusion before all products', async () => {
+    await publish('all', { kind: 'all' });
+    await publish('skip', { kind: 'all', excludedProductIds: ['product-1'] });
+    expect(await (await request([])).json()).toMatchObject({ campaign: { id: 'all' } });
+    await publish('older', { kind: 'all', excludedProductIds: ['product-2'] });
+    await new Promise(resolve => setTimeout(resolve, 10));
+    await publish('newer', { kind: 'all', excludedProductIds: ['product-3'] });
+    const saved = await new D1CampaignRepository(testEnv.DB).get(shop, 'newer');
+    expect(saved!.createdAtMs).toBeGreaterThan(0);
+    expect(buildDiscountRule(saved!, 'JPY')).toMatchObject({ createdAtMs: saved!.createdAtMs, scope: { kind: 'all', excludedProductIds: ['product-3'] } });
+    expect(await (await request([])).json()).toMatchObject({ campaign: { id: 'newer' } });
+    await publish('category', { kind: 'collections', collectionIds: ['c1'] });
+    expect(await (await request(['c1'])).json()).toMatchObject({ campaign: { id: 'category' } });
+    await publish('direct', { kind: 'products', productIds: ['product-1'] });
+    expect(await (await request(['c1'])).json()).toMatchObject({ campaign: { id: 'direct' } });
+  });
+
+  it('prevents two simultaneous unrestricted campaigns', async () => {
+    await publish('one', { kind: 'all' });
+    await expect(publish('two', { kind: 'all' })).rejects.toThrow(/overlaps/);
+  });
+
   it.each([101, 1000])('uses current membership across %i categories for a product absent from the snapshot', async (count) => {
     await publish('collection-offer', { kind: 'collections', collectionIds: ['collection-101'], resolvedProductIds: ['old-product'] });
     const ids = Array.from({ length: count }, (_, index) => `collection-${index + 1}`);
@@ -66,6 +89,15 @@ describe('storefront current product collection membership', () => {
   it('does not treat incomplete membership as a trustworthy cached or current match', async () => {
     await publish('collection-offer', { kind: 'collections', collectionIds: ['collection-1'], resolvedProductIds: ['product-1'] });
     expect((await request(['collection-1'], false)).status).toBe(404);
+  });
+
+  it('does not silently use the all-products discount when the theme reports incomplete membership', async () => {
+    await publish('full', { kind: 'all' });
+    await publish('category', { kind: 'collections', collectionIds: ['c1'] });
+    expect((await request([], false)).status).toBe(404);
+    expect(await (await request([])).json()).toMatchObject({ campaign: { id: 'full' } });
+    await publish('explicit', { kind: 'products', productIds: ['product-1'] });
+    expect(await (await request([], false)).json()).toMatchObject({ campaign: { id: 'explicit' } });
   });
 
   it('keeps product exclusions ahead of current membership', async () => {

@@ -69,15 +69,26 @@ type productRuleMatch struct {
 	createdAtMs int64
 }
 
-// Collection ties are resolved per product before evaluating quantity tiers.
+// Categories and all-except rules use creation time only after local exclusions.
+const (
+	allPriority = iota
+	exclusionPriority
+	collectionPriority
+	productPriority
+)
+
+func newestWins(priority int) bool {
+	return priority == collectionPriority || priority == exclusionPriority
+}
+
 // Never let an edit or a different node order change the selected campaign.
 func (m productRuleMatch) include(rule discountRule) productRuleMatch {
 	p := scopePriority(rule.Scope)
-	if m.count == 0 || p > m.priority || (p == 1 && m.priority == p && (rule.CreatedAtMs > m.createdAtMs ||
+	if m.count == 0 || p > m.priority || (newestWins(p) && m.priority == p && (rule.CreatedAtMs > m.createdAtMs ||
 		(rule.CreatedAtMs == m.createdAtMs && rule.CampaignID > m.campaignID))) {
 		return productRuleMatch{priority: p, count: 1, campaignID: rule.CampaignID, createdAtMs: rule.CreatedAtMs}
 	}
-	if p == m.priority && (p != 1 || (m.createdAtMs == rule.CreatedAtMs && m.campaignID == rule.CampaignID)) {
+	if p == m.priority && (!newestWins(p) || (m.createdAtMs == rule.CreatedAtMs && m.campaignID == rule.CampaignID)) {
 		m.count++
 	}
 	return m
@@ -85,7 +96,7 @@ func (m productRuleMatch) include(rule discountRule) productRuleMatch {
 
 func (m productRuleMatch) owns(rule discountRule) bool {
 	return m.count == 1 && m.priority == scopePriority(rule.Scope) && m.campaignID == rule.CampaignID &&
-		(m.priority != 1 || m.createdAtMs == rule.CreatedAtMs)
+		(!newestWins(m.priority) || m.createdAtMs == rule.CreatedAtMs)
 }
 
 func EvaluateDiscounts(req *module.ProductDiscountCustomizationFunctionRequest) module.ProductDiscountCustomizationFunctionResponse {
@@ -124,7 +135,7 @@ func evaluateDiscounts(req *module.ProductDiscountCustomizationFunctionRequest, 
 	}
 	trace("quantity-breaks: evaluate parsed nodes")
 	productMatches := map[string]productRuleMatch{}
-	missingMembershipReported := false
+	missingMembership := map[string]bool{}
 	for _, entry := range validNodes {
 		seen := map[string]bool{}
 		for _, line := range req.Cart.Lines {
@@ -133,14 +144,22 @@ func evaluateDiscounts(req *module.ProductDiscountCustomizationFunctionRequest, 
 			}
 			product := line.Merchandise.ProductVariant.Product
 			id := *product.Id
-			if entry.rule.Scope.Kind == "collections" && len(product.InCollections) == 0 && !missingMembershipReported {
-				trace("quantity-breaks: collection membership missing; check Function input variables")
-				missingMembershipReported = true
+			if entry.rule.Scope.Kind == "collections" && len(product.InCollections) == 0 && !entry.rule.Scope.excludes(id) {
+				if len(missingMembership) == 0 {
+					trace("quantity-breaks: collection membership missing; check Function input variables")
+				}
+				missingMembership[id] = true
 			}
 			if !seen[id] && appliesToProduct(entry.rule.Scope, id, product.InCollections) {
 				seen[id] = true
 				productMatches[id] = productMatches[id].include(entry.rule)
 			}
+		}
+	}
+	// Missing category data must not silently grant a lower-priority price.
+	for id := range missingMembership {
+		if productMatches[id].priority < collectionPriority {
+			delete(productMatches, id)
 		}
 	}
 	legacyReq := mainRequest(req)
@@ -159,7 +178,7 @@ func evaluateDiscounts(req *module.ProductDiscountCustomizationFunctionRequest, 
 			candidates = append(candidates, ruleCandidate)
 		}
 	}
-	v2 := evaluateOffersV2(req, validNodes)
+	v2 := evaluateOffersV2(req, validNodes, productMatches)
 	candidates = append(candidates, compatibleV2(candidates, v2)...)
 	trace("quantity-breaks: evaluate collected candidates")
 	for _, entry := range candidates {
@@ -227,14 +246,18 @@ func validRule(rule discountRule) bool {
 	return true
 }
 
-func appliesToProduct(scope ruleScope, productID string, memberships []*module.CollectionMembership) bool {
-	if productID == "" {
-		return false
-	}
+func (scope ruleScope) excludes(productID string) bool {
 	for _, excluded := range scope.ExcludedProductIDs {
 		if excluded == productID {
-			return false
+			return true
 		}
+	}
+	return false
+}
+
+func appliesToProduct(scope ruleScope, productID string, memberships []*module.CollectionMembership) bool {
+	if productID == "" || scope.excludes(productID) {
+		return false
 	}
 	if scope.Kind == "all" {
 		return true
@@ -262,12 +285,15 @@ func appliesToProduct(scope ruleScope, productID string, memberships []*module.C
 
 func scopePriority(scope ruleScope) int {
 	if scope.Kind == "products" {
-		return 2
+		return productPriority
 	}
 	if scope.Kind == "collections" {
-		return 1
+		return collectionPriority
 	}
-	return 0
+	if len(scope.ExcludedProductIDs) > 0 {
+		return exclusionPriority
+	}
+	return allPriority
 }
 
 func applyRule(rule discountRule, node *module.DiscountNode, req *module.ProductDiscountCustomizationFunctionRequest, productMatches map[string]productRuleMatch) (candidate, bool) {

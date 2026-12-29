@@ -643,7 +643,7 @@ label:has(:global(input#schedule-never-expires)) input { cursor:pointer; }
 .editorPanel summary span { min-width:0; overflow-wrap:anywhere; }
 .editorPanelBody { padding:0 16px 18px;}
 .editorPanelBody .field { margin-top:16px; }
-.editorPanelBody .scopeOptions { display:flex; gap:10px; }
+.editorPanelBody .scopeOptions { display:flex; flex-wrap:wrap; gap:10px 16px; }
 .editorPanelBody .scopeOptions label { display:flex; align-items:center; cursor: pointer; }
 .editorPanelBody .selectedProduct { margin-top:15px; }
 .productPicker { margin-top:14px; }

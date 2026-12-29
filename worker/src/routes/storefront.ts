@@ -36,7 +36,9 @@ function includesProduct(scope: CampaignScope, productId: string, collections?: 
 }
 
 function scopePriority(scope: CampaignScope): number {
-  return scope.kind === 'products' ? 2 : scope.kind === 'collections' ? 1 : 0;
+  if (scope.kind === 'products') return 3;
+  if (scope.kind === 'collections') return 2;
+  return scope.excludedProductIds?.length ? 1 : 0;
 }
 
 // Keep existing embedded theme validators compatible with newly saved positions.
@@ -145,6 +147,12 @@ export function registerStorefrontRoutes(app: App): void {
       if (os21 && !candidates.some(campaign => campaign.scope.kind === 'products' && includesProduct(campaign.scope, productId)) && candidates.some(campaign => campaign.scope.kind === 'collections')) {
         collections = { complete: true, ids: await resolveStorefrontCollections(shop, productId, c.env, v2, installed.cacheKey) };
       }
+      // An incomplete theme list cannot rule out a higher-priority category.
+      if (collections?.complete === false && published.some(({ scope }) =>
+        scope.kind === 'collections' && !scope.excludedProductIds.includes(productId)) &&
+        !candidates.some(({ scope }) => scope.kind === 'products')) {
+        return c.json({ error: 'No published campaign for this product.' }, 404);
+      }
       const matches: Campaign[] = [];
       for (const campaign of candidates) {
         if (!includesProduct(campaign.scope, productId, collections)) continue;
@@ -154,9 +162,10 @@ export function registerStorefrontRoutes(app: App): void {
       const priority = Math.max(...matches.map((campaign) => scopePriority(campaign.scope)));
       const preferred = matches.filter((campaign) => scopePriority(campaign.scope) === priority);
       // Same ordering as productRuleMatch in the Function. Never use updatedAt.
-      if (priority === 1) preferred.sort((left, right) =>
+      const newestWins = priority === 2 || priority === 1;
+      if (newestWins) preferred.sort((left, right) =>
         (right.createdAtMs ?? 0) - (left.createdAtMs ?? 0) || (right.id > left.id ? 1 : right.id < left.id ? -1 : 0));
-      if (preferred.length > 1 && priority !== 1) return c.json({ error: 'Multiple published campaigns match this product.' }, 409);
+      if (preferred.length > 1 && !newestWins) return c.json({ error: 'Multiple published campaigns match this product.' }, 409);
       const requested = params.get('locale') ?? '';
       const locale = normalizeStorefrontLocale(requested) ??
         (/^[a-z]{2,3}(?:-[a-z0-9]{2,8}){1,3}$/i.test(requested) ? requested : 'en');

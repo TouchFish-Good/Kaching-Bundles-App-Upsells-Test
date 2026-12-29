@@ -1802,3 +1802,18 @@ test('translation preview shares the picker page and keeps the main product out 
     assert.equal(cards.length,4);
     assert.ok(cards.every(card=>!card.dataset.ruleId.endsWith('-p0')));
   }));
+
+test('preloaded exclusion selections respect the catalog limit without opening the search', () => harness(async ({ vite, render }) => {
+  const { CampaignProductPicker } = await vite.ssrLoadModule('/src/prototype/CampaignProductPicker.tsx');
+  const selectedIds = Array.from({ length: 501 }, (_, i) => String(i + 1000));
+  const batches = [];
+  await render(CampaignProductPicker, { mode: 'dialog', lazy: true, preloadSelection: true, selectedIds, onChange() {}, locale: 'en',
+    fetcher: async url => {
+      const ids = new URL(url, 'https://example.test').searchParams.get('ids').split(',');
+      batches.push(ids);
+      return json({ products: ids.map(id => ({ id, title: id })), missingIds: [] });
+    } });
+  await settle();
+  assert.deepEqual(batches.map(ids => ids.length), [500, 1]);
+  assert.deepEqual(batches.flat(), selectedIds);
+}));

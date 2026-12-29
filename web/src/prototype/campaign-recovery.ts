@@ -3,7 +3,7 @@ import type { PrototypeScope } from './coverage';
 
 export type Fields = {
   name: string; discountName: string; scope: PrototypeScope;
-  selectedProductIds: string[]; selectedCollectionIds: string[];
+  selectedProductIds: string[]; selectedCollectionIds: string[]; excludedProductIds?: string[];
   tiers: (Tier & { tierId: string })[];
   timeZone: string; startsAt: string; endsAt: string; neverExpires: boolean;
   combineProduct: boolean; combineOrder: boolean; combineShipping: boolean;
@@ -28,6 +28,7 @@ export function campaignRecovery(storage: Pick<Storage,'getItem'|'setItem'|'remo
       const v = saved?.values;
       if ((saved?.revision !== revision) !== conflict || typeof saved.initial !== 'string' ||
         !v?.widget?.variants || !Array.isArray(v.gifts?.items) || !Array.isArray(v.bundles?.items) ||
+        (v.excludedProductIds !== undefined && (!Array.isArray(v.excludedProductIds) || v.excludedProductIds.some((id: unknown) => typeof id !== 'string' || !id.trim()))) ||
         !Array.isArray(v.tiers) || !Array.isArray(v.selectedProductIds) || !Array.isArray(v.selectedCollectionIds) ||
         typeof v.name !== 'string' || typeof v.timeZone !== 'string') return;
       if (saved.creationId && (typeof saved.creationId !== 'string' || !/^local-[a-f0-9-]+$/i.test(saved.creationId))) return;
