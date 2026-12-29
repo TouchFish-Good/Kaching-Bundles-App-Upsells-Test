@@ -649,3 +649,38 @@ test('gift preview respects per-SKU limits and omits incomplete fixed gifts',()=
   await render(Probe,{quantity:3});
   assert.equal(selection.lines.length,0);
 }));
+
+test('preview reserves gift inventory even with bundles first and ignores deleted variants in a fresh catalog',()=>harness(async({vite,render})=>{
+  const {useOfferSelection}=await vite.ssrLoadModule('/src/prototype/offer-selection.ts');
+  const gifts={...moduleFor('gifts',[rule('a')]),displayOrder:1};
+  const bundles={...moduleFor('bundles',[{...rule('a'),ruleId:'bundle'}]),displayOrder:0};
+  let selection;
+  function Probe({count}){
+    const product={...products[0],variants:products[0].variants.slice(0,count).map(v=>({...v,inventoryLimit:1}))};
+    selection=useOfferSelection({gifts,bundles,preview:{state:'ready',products:[product]},tiers:base.tiers,mainProductId:'main',mainQuantity:2,currencyCode:'USD'});
+    return null;
+  }
+  await render(Probe,{count:2});
+  assert.equal(selection.groups[0].kind,'bundles');
+  assert.deepEqual(selection.groups[0].cards[0].options.map(v=>v.id),['al']);
+  await render(Probe,{count:1});
+  assert.deepEqual(selection.groups.map(g=>g.kind),['gifts']);
+  gifts.items[0].quantity=2;
+  await render(Probe,{count:1});
+  assert.deepEqual(selection.groups.map(g=>g.kind),['bundles']);
+}));
+
+test('only a completed verified preview can hide all removed variants',()=>harness(async({vite,render})=>{
+  const {useOfferSelection}=await vite.ssrLoadModule('/src/prototype/offer-selection.ts');
+  const gifts=moduleFor('gifts',[rule('a')]);
+  let selection;
+  function Probe({state}){
+    const product={...products[0],available:false,variants:[]};
+    selection=useOfferSelection({gifts,preview:{state,products:[product]},tiers:base.tiers,mainProductId:'main',mainQuantity:2,currencyCode:'USD'});
+    return null;
+  }
+  await render(Probe,{state:'loading'});
+  assert.equal(selection.groups.length,1);
+  await render(Probe,{state:'ready'});
+  assert.equal(selection.groups.length,0);
+}));

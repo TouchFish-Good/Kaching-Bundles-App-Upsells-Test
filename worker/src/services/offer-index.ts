@@ -30,7 +30,7 @@ type VerifiedOfferRef = OfferProductRef & {
   status?: string; title: string; imageUrl: string | null; optionNames: string[];
   variants: Array<{ catalogPosition: number; catalogCompareAtPrice?: unknown; stockAvailable?: boolean; inventoryLimit?: number; id: string; status?: string; title: string; imageUrl: string | null; options: Array<{ name: string; value: string }> }>;
 };
-export async function verifiedOfferReferences(session: AuthContext, selections: OfferSelection[], signal?: AbortSignal): Promise<VerifiedOfferRef[]> {
+export async function verifiedOfferReferences(session: AuthContext, selections: OfferSelection[], signal?: AbortSignal, mode: 'strict' | 'preview' = 'strict'): Promise<VerifiedOfferRef[]> {
   const refs = new Map<string, VerifiedOfferRef>();
   for (let start = 0; start < selections.length; start += 50) {
     signal?.throwIfAborted();
@@ -49,15 +49,18 @@ export async function verifiedOfferReferences(session: AuthContext, selections: 
         if (!object(variant) || typeof variant.id !== 'string' || !variant.id || variants.has(variant.id) || (variant.product_id !== undefined && variant.product_id !== product.id)) throw new OfferIndexError('Configured variant identity is unverified.');
         variants.set(variant.id, variants.size);
       }
-      if (!selected.variantIds.every(id => variants.has(id))) throw new OfferIndexError('Configured variant ownership is unverified.');
+      // Only preview can omit deleted variants. Never fetch or return a
+      // variant outside this product, and require full ownership on writes.
+      const variantIds = selected.variantIds.filter(id => variants.has(id));
+      if (mode === 'strict' && variantIds.length !== selected.variantIds.length) throw new OfferIndexError('Configured variant ownership is unverified.');
       const productVariants = product.variants;
       const optionNames = productOptionNames(product.options);
-      refs.set(product.id, { id: product.id, handle: product.handle, variantIds: selected.variantIds,
+      refs.set(product.id, { id: product.id, handle: product.handle, variantIds,
         ...(typeof product.status === 'string' ? { status: product.status } : {}),
         title: typeof product.title === 'string' ? product.title : product.handle,
         imageUrl: object(product.image) && typeof product.image.src === 'string' && product.image.src.startsWith('https://') ? product.image.src : null,
         optionNames,
-        variants: selected.variantIds.map(id => {
+        variants: variantIds.map(id => {
           const catalogPosition = variants.get(id)!;
           const variant = productVariants[catalogPosition] as Record<string, unknown>;
           const options = variantOptions(variant, optionNames);

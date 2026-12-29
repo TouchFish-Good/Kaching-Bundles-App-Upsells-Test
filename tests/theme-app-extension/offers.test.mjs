@@ -607,3 +607,61 @@ test('a selected bundle shares this add request’s SKU limit with the main tier
   changeOfferSelection(h,'c');
   assert.equal(button.disabled,false);
 });
+
+test('OS2.1 uses inventory_management for main units and gift quantities while respecting continue and unmanaged stock', async () => {
+  for (const [management, policy, limited] of [[true,'deny',true], ['shopline','deny',true], [false,'deny',false], [true,'continue',false]]) {
+    const context=structuredClone(os21Context), campaign=offerCampaign();
+    const stock={inventory_management:management,inventory_policy:policy,inventory_quantity:1};
+    context.product.id='main';
+    Object.assign(context.product.variants[0],stock);
+    campaign.gifts.items=[{...rule('a',2,2),allowedVariantIds:['v-a']}];
+    campaign.bundles.enabled=false;
+    context.all_products={gift:{id:'p-a',handle:'gift',title:'Gift',variants:[{...stock,id:'v-a',price:100,available:true,title:'S'}]}};
+    context.shop.metafields={qb_test_offers:{catalog_v1:{value:{version:1,entries:[{campaignId:'offers',digest,scope:{kind:'products',productIds:['main']},products:[{id:'p-a',handle:'gift',variantIds:['v-a']}]}]}}}};
+    const h=setupOffers({campaign,markup:renderOs21(context)});
+    await h.theme.mountBlock(h.block);
+    assert.equal(!!h.block.querySelector('[data-add-bundle]').disabled,limited);
+    assert.equal(!!h.block.querySelector('[data-offer-rule="a"]'),!limited);
+  }
+});
+
+test('gifts reserve stock before bundles regardless of layout or order, releasing it on tier change', async () => {
+  for(const tiered of [false,true]) for(const spare of [false,true]){
+    const campaign=offerCampaign(), markup=offerMarkup(campaign);
+    campaign.offerModuleOrder=['bundles','gifts'];
+    campaign.gifts.items=[rule('a',4)];
+    if(tiered)campaign.gifts.style.desktop.layout.cardLayout='tiered';
+    campaign.bundles.items=[{...campaign.bundles.items[0],productId:'p-a',allowedVariantIds:['v-a','v-a-2']}];
+    const h=setupOffers({campaign,markup});
+    for(const v of h.block.querySelectorAll('[data-offer-product="p-a"] [data-offer-variant]')){
+      Object.assign(v.dataset,{inventoryTracker:'true',inventoryPolicy:'deny',inventoryQuantity:'1'});
+      if(!spare && v.dataset.offerVariant==='v-a-2')v.dataset.available='false';
+    }
+    await h.theme.mountBlock(h.block);
+    const card=()=>h.block.querySelector('[data-offer-rule="c"]');
+    assert.equal(!!card(),spare);
+    if(spare){
+      if(!tiered)assert.equal(h.block.querySelector('[data-offer-module]').dataset.offerModule,'bundles');
+      changeOfferSelection(h,'c');
+      assert.equal(card().querySelector('[data-offer-variant-value]')?.textContent,'L');
+      assert.equal(card().dataset.included,'true');
+      assert.equal(h.block.querySelector('[data-add-bundle]').disabled,false);
+    }
+    h.block.querySelector('[data-tier-id="t2"] .qb-tier-header').click();
+    assert.ok(card());
+  }
+});
+
+test('a removed SKU cannot keep an insufficient gift or sold-out bundle visible', async () => {
+  const campaign=offerCampaign();
+  campaign.gifts.items[0].quantity=2;
+  const h=setupOffers({campaign});
+  for(const id of ['a','c']){
+    h.block.querySelector('[data-offer-variant="v-'+id+'-2"]').remove();
+    Object.assign(h.block.querySelector('[data-offer-variant="v-'+id+'"]').dataset,
+      {inventoryTracker:'true',inventoryPolicy:'deny',inventoryQuantity:'1',available:String(id==='a')});
+  }
+  await h.theme.mountBlock(h.block);
+  assert.equal(h.block.querySelectorAll('[data-offer-rule="a"],[data-offer-rule="c"]').length,0);
+  assert.ok(h.block.querySelector('[data-offer-rule="b"]'));
+});

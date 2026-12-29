@@ -204,7 +204,10 @@
       const scrollPositions=new Map(Array.from(container.querySelectorAll('[data-offer-module]'),section=>[section.dataset.offerModule,section.querySelector('.qb-offer-grid')?.scrollLeft || 0]));
       container.replaceChildren();
       const allCards=[];
-      for (const {kind,module} of groups) {
+      const gifts = OfferCore.createGiftReservation();
+      // Allocate gifts before optional bundles, independently of visual order.
+      const bundlesFirst = groups[0]?.kind === 'bundles';
+      for (const {kind,module} of bundlesFirst ? [...groups].reverse() : groups) {
         const device=module.style[mediaQuery.matches?'mobile':'desktop'];
         const tiered=kind==='gifts' && device.layout.cardLayout==='tiered';
         if(inline && !tiered)continue;
@@ -252,13 +255,13 @@
           choice.slots=choice.slots.map(id=>rule.allowedVariantIds.includes(id)?id:undefined);
           const count=rule.quantity;
           const allowed=product?.variants.filter(v=>rule.allowedVariantIds.includes(v.id)) || [];
-          // Absence or unknown availability is not evidence of sold out stock.
-          const soldOut=!!product && rule.allowedVariantIds.length>0 && rule.allowedVariantIds.every(id=>allowed.some(v=>v.id===id && v.available===false));
-          const options=allowed.filter(v=>v.available!==false);
+          const options=allowed.filter(v=>v.available!==false && (kind==='gifts' || gifts.hasSpare(v)));
           const renderable=Number.isSafeInteger(count) && count>0 && count<=100;
           const available=options.filter(v=>v.available===true);
           const selected=renderable?OfferCore.allocateOfferUnits(available,count,choice.slots,choice.latest):[];
-          const insufficient=renderable && selected.length<count && allowed.length===rule.allowedVariantIds.length &&
+          // A trusted product snapshot can omit deleted SKUs. A missing product
+          // or explicit unknown availability still cannot establish a shortage.
+          const insufficient=renderable && selected.length<count && !!product && product.variants.length>0 &&
             allowed.every(v=>v.available!==null);
           // Keep unknown metadata visible as unavailable, without quoting it.
           if(renderable && !selected.length && !insufficient) selected.push(...Array(count).fill(undefined));
@@ -276,9 +279,10 @@
           const displayCap=eligible?cap:unlockTier?OfferCore.offerQuota(rule,campaign.tiers,mainProducts(unlockTier.quantity)):0;
           const displaySavings=ready?selected.reduce((sum,v,i)=>sum+(i<displayCap?OfferCore.offerDiscountMinor(v.priceMinor,rule,override):0),0):0;
           ready=ready && safeAmount(original) && safeAmount(savings) && safeAmount(original-savings) && safeAmount(displaySavings) && safeAmount(original-displaySavings);
-          return {kind,module,rule,override,product,eligible,choice,count,options,selected,ready,original,savings,displaySavings,unlockTier,soldOut:soldOut || insufficient,included:ready && eligible && (kind==='gifts' || choice.selected)};
+          return {kind,module,rule,override,product,eligible,choice,count,options,selected,ready,original,savings,displaySavings,unlockTier,soldOut:insufficient,included:ready && eligible && (kind==='gifts' || choice.selected)};
         }).filter(c=>!c.soldOut && !(trusted && !c.product && entry.refs.some(ref=>ref.id===c.rule.productId && native.unpublished.get(ref.id)===ref.handle)));
         if(cards.length===0)continue;
+        if(kind==='gifts')for(const c of cards)if(c.included)gifts.reserve(c.selected);
         section.hidden=(!inline && tiered) || (module.display?.hideUntilUnlocked===true && !cards.some(c=>c.eligible));
         if(section.hidden)section.style.display='none';
         if(kind==='bundles' && module.selectionMode==='single') {
@@ -441,12 +445,16 @@
           }
           list.append(nav);
         }
-        section.append(list);container.append(section);grid.scrollLeft=scrollPositions.get(kind) || 0;measureLayout();
+        section.append(list);
+        if(bundlesFirst && kind==='bundles')container.prepend(section);
+        else container.append(section);
+        grid.scrollLeft=scrollPositions.get(kind) || 0;measureLayout();
         // Initial render can precede mounting the offers container. Recheck
         // actual geometry after mount, then track resizing and badge wrapping.
         const layoutTimer=setTimeout(measureLayout,0);disposeLayout.push(()=>clearTimeout(layoutTimer));
         if(typeof scope.ResizeObserver==='function'){const observer=new scope.ResizeObserver(measureLayout);observer.observe(grid);for(const badge of grid.querySelectorAll('.qb-offer-label'))observer.observe(badge);disposeLayout.push(()=>observer.disconnect());}
-        allCards.push(...cards);
+        if(bundlesFirst && kind==='bundles')allCards.unshift(...cards);
+        else allCards.push(...cards);
       }
       const sections=Array.from(container.querySelectorAll('[data-offer-module]'));
       container.hidden=sections.every(section=>section.hidden);

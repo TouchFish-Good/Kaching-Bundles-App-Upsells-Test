@@ -247,3 +247,17 @@ it.each([
   expect(variant.inventoryLimit).toBe(limit);
   expect(variant.availability).toBe(expected ? 'available' : 'sold_out');
 });
+
+it('previews only verified remaining variants without weakening publication checks', async () => {
+  const { verifiedOfferReferences } = await import('../src/services/offer-index');
+  const fetcher = upstream();
+  vi.stubGlobal('fetch', fetcher);
+  const stale = [{ productId: 'gift-product', variantIds: [variantId, 'removed'] }];
+  await expect(verifiedOfferReferences(session, stale)).rejects.toThrow(/ownership/);
+  const result = await resolveOfferPreview(session, stale, context);
+  expect(result.products[0].variants.map(v => v.id)).toEqual([variantId]);
+  expect(result.products[0].variants[0].available).toBe(true);
+  const gone = await resolveOfferPreview(session, [{productId:'gift-product',variantIds:['removed']}], context);
+  expect(gone.products[0].variants).toEqual([]);
+  expect(fetcher.mock.calls.filter(([url]) => String(url).includes('/admin/graph/'))).toHaveLength(1);
+});

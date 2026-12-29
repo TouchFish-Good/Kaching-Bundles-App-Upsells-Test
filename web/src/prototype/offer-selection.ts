@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 import {
   allocateOfferUnits,
+  createGiftReservation,
   offerModuleOrder,
   offerEligible,
   offerUnlockTier,
@@ -82,7 +83,9 @@ export function useOfferSelection({
   const [choices, setChoices] = useState<string[]>([]);
   const [variants, setVariants] = useState<Record<string, string>>({});
   const mainQualifies = true;
-  const groups = offerModuleOrder(gifts, bundles)
+  const reservation = createGiftReservation();
+  const displayOrder = offerModuleOrder(gifts, bundles);
+  const groups = (["gifts", "bundles"] as const)
     .map(kind => [kind, kind === "gifts" ? gifts : bundles] as const)
     .filter(
       (p): p is readonly [OfferModuleKind, OfferModuleConfig] =>
@@ -105,10 +108,10 @@ export function useOfferSelection({
           kind === "gifts"
             ? rule.quantity
             : Number.isSafeInteger(rule.quantity) && rule.quantity >= 1 ? 1 : 0;
-        const options =
-          product?.variants.filter((v) =>
-            rule.allowedVariantIds.includes(v.id) && !soldOut(v),
-          ) ?? [];
+        const allowed = product?.variants.filter(v => rule.allowedVariantIds.includes(v.id)) ?? [];
+        const options = allowed.filter(v =>
+          !soldOut(v) && (kind === "gifts" || reservation.hasSpare(v)),
+        );
         const countPreviewable =
           Number.isSafeInteger(count) &&
           count >= 1 &&
@@ -119,8 +122,11 @@ export function useOfferSelection({
           ? Array.from({ length: count }, (_, index) => variants[`${key}:${index}`]) : [];
         const allocated = countPreviewable
           ? allocateOfferUnits(available, count, requested, Number(variants[`${key}:latest`])) : [];
-        const insufficient = countPreviewable && allocated.length < count && rule.allowedVariantIds.every(id =>
-          product?.variants.some(v => v.id === id && (soldOut(v) || available.includes(v))));
+        const complete = allowed.length === rule.allowedVariantIds.length ||
+          (modulePreview?.state === "ready" && !!product && !product.stale);
+        const insufficient = countPreviewable && allocated.length < count && complete &&
+          allowed.every(v => soldOut(v) || v.availability === "available" ||
+            (v.available && v.availability !== "unknown"));
         // An explicit pending choice remains visible but cannot authorize a quote.
         const selected = requested.map((id, index) => {
           const pending = options.find(v => v.id === id && v.availability === "unknown");
@@ -179,11 +185,16 @@ export function useOfferSelection({
           ? selected.reduce((n, v) => n + offerDiscountMinor(v!.price!.amountMinor, rule, override), 0) : 0;
         const safeMoney =
           Number.isSafeInteger(original) && Number.isSafeInteger(savings);
+        const hidden = insufficient || ["draft", "archived"].includes(product?.status ?? "") ||
+          (allowed.length > 0 && allowed.length === rule.allowedVariantIds.length && allowed.every(soldOut));
+        if (kind === "gifts" && eligible && ready && discountReady && safeMoney && !hidden) {
+          reservation.reserve(allocated);
+        }
         return {
           rule,
           product,
           eligible,
-          hidden: insufficient || !!product && (["draft", "archived"].includes(product.status ?? "") || (rule.allowedVariantIds.length > 0 && rule.allowedVariantIds.every(id => product.variants.some(v => v.id === id && soldOut(v))))),
+          hidden,
           selectable: !!product && countPreviewable && options.length > 0,
           chosen: kind === "gifts" ? eligible : choices.includes(rule.ruleId) && eligible,
           checked: kind === "bundles" && eligible && choices.includes(rule.ruleId),
@@ -206,6 +217,7 @@ export function useOfferSelection({
         };
       }).filter(card => !card.hidden),
     })).filter(group => group.cards.length > 0 || showEmptyOfferHeadings);
+  groups.sort((a, b) => displayOrder.indexOf(a.kind) - displayOrder.indexOf(b.kind));
   const bundle = groups.find((g) => g.kind === "bundles");
   if (bundle?.module.selectionMode === "single") {
     const selected = bundle.cards

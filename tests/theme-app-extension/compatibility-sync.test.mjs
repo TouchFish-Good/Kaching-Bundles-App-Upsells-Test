@@ -121,3 +121,16 @@ test('embed editor translations are published in separate OS2.1 schema files', t
   }
   assert.equal(run('--check').status, 0);
 });
+
+test('legacy locale bootstrap cannot overwrite edited storefront or embed translations',t=>{
+  const {file}=fixture(t);
+  const path=file('../scripts/generate-theme-i18n.mjs');
+  writeFileSync(path,readFileSync(new URL('../../scripts/generate-theme-i18n.mjs',import.meta.url)));
+  const editor={appBlock:{cartBadgeHelp:{message:'custom help'},cartBadges:{gift:'custom gift'}}};
+  writeFileSync(file('i18n/en.schema.json'),JSON.stringify(editor));
+  const before=readFileSync(file('i18n/en.json'),'utf8');
+  const result=spawnSync(process.execPath,[path],{encoding:'utf8'});
+  assert.equal(result.status,0,result.stderr);
+  assert.deepEqual(JSON.parse(readFileSync(file('i18n/en.schema.json'))),editor);
+  assert.equal(readFileSync(file('i18n/en.json'),'utf8'),before);
+});

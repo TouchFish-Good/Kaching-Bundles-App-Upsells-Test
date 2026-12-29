@@ -314,6 +314,27 @@ function allocateOfferUnits(options, count, choices, latest) {
 }
 exports.allocateOfferUnits = allocateOfferUnits;
 
+// Gifts are automatic. A bundle needs one additional unit, even when its
+// card is displayed first. Keep the original limit for the final cart check.
+function createGiftReservation() {
+  const used = new Map();
+  return {
+    reserve(units) {
+      for (const v of units) {
+        const slot = used.get(v.id) || { count: 0, limit: Infinity };
+        slot.count++;
+        slot.limit = Math.min(slot.limit, v.inventoryLimit ?? Infinity);
+        used.set(v.id, slot);
+      }
+    },
+    hasSpare(v) {
+      const slot = used.get(v.id);
+      return !slot || slot.count < Math.min(slot.limit, v.inventoryLimit ?? Infinity);
+    },
+  };
+}
+exports.createGiftReservation = createGiftReservation;
+
 // Count the units of each SKU across all roles in this submission only.
 function exceedsUnitLimit(units) {
   const remaining = new Map();

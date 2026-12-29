@@ -87,7 +87,7 @@ export async function resolveQueuedOfferPreview(session: AuthContext, selections
 export async function resolveOfferPreview(session: AuthContext, selections: OfferSelection[], context: Context, signal?: AbortSignal): Promise<{ products: OfferPreviewProduct[]; retryAfter?: number }> {
   signal?.throwIfAborted();
   let refs: Awaited<ReturnType<typeof verifiedOfferReferences>>;
-  try { refs = await verifiedOfferReferences(session, selections, signal); }
+  try { refs = await verifiedOfferReferences(session, selections, signal, 'preview'); }
   catch (failure) {
     if (failure instanceof OfferIndexError && failure.retryAfter) return { products: [], retryAfter: failure.retryAfter };
     throw failure;

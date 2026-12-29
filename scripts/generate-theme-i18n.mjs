@@ -46,11 +46,20 @@ const localized = {
   'zh-hant-tw': ['多買多省','選擇購買數量，再為每件商品選擇規格。','所有商品均按最高級距享有優惠','原價','預計節省','組合總價','將 {quantity} 件商品加入購物車 · {price}','正在加入購物車...','無法加入購物車。已保留您的選擇，請重試。','已將 {quantity} 件商品作為 {lines} 筆購物車商品加入。','購物車狀態暫未確認，請檢查購物車後再試。','請選擇規格','第 {index} 件：{option}','{quantity} 件商品','已售罄','可用規格庫存不足，無法購買此數量。','結帳時計算'],
 };
 
+// Bootstrap missing files only. Published translations and editor controls
+// are maintained in the JSON files and must survive a repeat invocation.
+function seed(path, content) {
+  try {
+    writeFileSync(path, content, { flag: 'wx' });
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw error;
+  }
+}
 mkdirSync(root, { recursive: true });
 for (const [locale, values] of Object.entries(localized)) {
   if (values.length !== keys.length) throw new Error(`${locale} is missing static copy`);
   const widget = Object.fromEntries(keys.map((key, index) => [key, values[index]]));
   const blockName = blockNames[locale] || values[0];
-  writeFileSync(resolve(root, `${locale}.json`), `${JSON.stringify({ app_block: { page_title: blockName, widget } }, null, 2)}\n`);
-  writeFileSync(resolve(root, `${locale}.schema.json`), `${JSON.stringify({ appBlock: { block: { name: blockName, settings: {} } } }, null, 2)}\n`);
+  seed(resolve(root, `${locale}.json`), `${JSON.stringify({ app_block: { page_title: blockName, widget } }, null, 2)}\n`);
+  seed(resolve(root, `${locale}.schema.json`), `${JSON.stringify({ appBlock: { block: { name: blockName, settings: {} } } }, null, 2)}\n`);
 }

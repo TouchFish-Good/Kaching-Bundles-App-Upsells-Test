@@ -674,6 +674,11 @@ test('each embed name, help, setting and option resolves through its own editor 
     ])];
     assert.ok(fields.includes('t:appBlock.cartBadgeHelp.title'));
     assert.ok(fields.includes('t:appBlock.cartBadgeHelp.message'));
+    if(folder==='compatibility/blocks') {
+      const labels=schema.settings.map(s=>s.label);
+      assert.equal(labels[labels.indexOf('t:appBlock.cartBadgeHelp.title')+1],'t:appBlock.cartBadgeHelp.message');
+      assert.ok(!schema.settings.some(s=>s.info==='t:appBlock.cartBadgeHelp.message'));
+    }
     for (const locale of locales) {
       const data = JSON.parse(fs.readFileSync(new URL(translations+'/'+locale,root),'utf8'));
       for (const field of fields) {
