@@ -212,3 +212,25 @@ test('bounds stale responses and leaves ordinary 404 and permanent errors idle',
   await new Promise(resolve => setTimeout(resolve, 1500));
   assert.deepEqual(reads, [1, 1, 3, 3]);
 });
+
+test('only stale revisions and rate limits recover after a transient client error', async () => {
+  const statuses = [409, 429, 409, 403];
+  const reads = statuses.map(() => 0);
+  const blocks = await Promise.all(statuses.map(async (status, i) => {
+    const campaign = offerCampaign();
+    const h = setupOffers({ campaign, fetcher: async url => {
+      assert.match(url, /quantity-breaks\/campaign/);
+      if (++reads[i] === 1) return Response.json(i === 0 ? {code:'STALE_REVISION'} : {}, {
+        status, headers: {'Retry-After':'1'},
+      });
+      return Response.json({ campaign });
+    }});
+    await h.theme.mountBlock(h.block);
+    return h.block;
+  }));
+  await new Promise(resolve => setTimeout(resolve, 420));
+  assert.deepEqual(reads, [2, 1, 1, 1]);
+  await new Promise(resolve => setTimeout(resolve, 850));
+  assert.deepEqual(reads, [2, 2, 1, 1]);
+  assert.deepEqual(blocks.map(block => !!block.querySelector('.qb-add')), [true, true, false, false]);
+});

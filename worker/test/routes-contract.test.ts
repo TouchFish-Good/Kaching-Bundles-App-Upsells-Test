@@ -227,6 +227,9 @@ describe('Worker route contracts', () => {
     await expect(stale.json()).resolves.toMatchObject({ translations: merged });
     const read = await worker.fetch(new Request(url, { headers }), testEnv, createExecutionContext());
     await expect(read.json()).resolves.toEqual({ translations: merged });
+    const regional = (suffix: string) => worker.fetch(new Request(url + '-AT' + suffix, { headers }), testEnv, createExecutionContext());
+    await expect((await regional('')).json()).resolves.toEqual({ translations: {} });
+    await expect((await regional('?view=storefront')).json()).resolves.toEqual({ translations: merged });
   });
 
   it('returns a safe request identifier when an authenticated translation read finds malformed stored data', async () => {

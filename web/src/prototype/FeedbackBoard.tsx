@@ -53,6 +53,9 @@ export function FeedbackBoard({ fetcher, notify, initialSuggestionDialogOpen = f
   const manualRefreshRef = useRef(false);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [votingIds, setVotingIds] = useState<Set<string>>(() => new Set());
+  // A detail or list read started before a vote can finish after it.
+  const confirmedVotes = useRef(new Map<string, Pick<FeedbackSummary, 'voted' | 'voteCount'>>());
+  const pendingVotes = useRef(new Set<string>());
   const [votePulseId, setVotePulseId] = useState<string | null>(null);
   const notifyRef = useRef(notify);
   const detailRequestRef = useRef<symbol | null>(null);
@@ -72,10 +75,14 @@ export function FeedbackBoard({ fetcher, notify, initialSuggestionDialogOpen = f
         loadingMoreRef.current = true;
         setIsLoadingMore(true);
       }
+      const beforeRead = confirmedVotes.current;
       void readFeedback(fetcher, { query: query.trim() || undefined, status: status === 'all' ? undefined : status, sort, mine, page, pageSize })
         .then((result) => {
           if (!active) return;
-          setItems((current) => isFirstPage ? result.items : [...current, ...result.items.filter((item) => !current.some((known) => known.id === item.id))]);
+          const votes = confirmedVotes.current;
+          const rows = result.items.map(item => votes.get(item.id) === beforeRead.get(item.id)
+            ? item : { ...item, ...votes.get(item.id) });
+          setItems((current) => isFirstPage ? rows : [...current, ...rows.filter((item) => !current.some((known) => known.id === item.id))]);
           setCounts(result.counts);
           setMineCount(result.mineCount);
           setTotal(result.total);
@@ -130,8 +137,10 @@ export function FeedbackBoard({ fetcher, notify, initialSuggestionDialogOpen = f
     setDetail(null);
     setDetailLoading(true);
     try {
+      const beforeRead = confirmedVotes.current.get(id);
       const loaded = await readFeedbackDetail(id, fetcher);
-      if (detailRequestRef.current === request) setDetail(loaded);
+      const vote = confirmedVotes.current.get(id);
+      if (detailRequestRef.current === request) setDetail(vote === beforeRead ? loaded : { ...loaded, ...vote });
     } catch (caught) {
       if (detailRequestRef.current === request) notify((caught as Error).message, 'error');
     } finally {
@@ -145,30 +154,25 @@ export function FeedbackBoard({ fetcher, notify, initialSuggestionDialogOpen = f
     votePulseTimerRef.current = window.setTimeout(() => setVotePulseId(null), 360);
   };
 
-  const toggleListVote = async (id: string) => {
-    if (votingIds.has(id)) return;
-    setVotingIds((current) => new Set(current).add(id));
+  const submitVote = async (id: string) => {
+    if (pendingVotes.current.has(id)) return;
+    pendingVotes.current.add(id);
+    setVotingIds(new Set(pendingVotes.current));
     try {
       const vote = await voteFeedback(id, fetcher);
-      setItems((current) => current.map((item) => item.id === id ? { ...item, ...vote } : item));
+      confirmedVotes.current = new Map(confirmedVotes.current).set(id, vote);
+      setItems(current => current.map(item => item.id === id ? { ...item, ...vote } : item));
+      setDetail(current => current?.id === id ? { ...current, ...vote } : current);
       pulseVote(id);
-    } catch (caught) {
-      notify((caught as Error).message, 'error');
     } finally {
-      setVotingIds((current) => {
-        const next = new Set(current);
-        next.delete(id);
-        return next;
-      });
+      pendingVotes.current.delete(id);
+      setVotingIds(new Set(pendingVotes.current));
     }
   };
 
-  const updateVote = async () => {
-    if (!detail) return;
-    const request = detailRequestRef.current;
-    const vote = await voteFeedback(detail.id, fetcher);
-    setDetail((current) => current?.id === detail.id && detailRequestRef.current === request ? { ...current, ...vote } : current);
-    setItems((current) => current.map((item) => item.id === detail.id ? { ...item, ...vote } : item));
+  const toggleListVote = async (id: string) => {
+    try { await submitVote(id); }
+    catch (caught) { notify((caught as Error).message, 'error'); }
   };
 
   const addComment = async (comment: { content: string; isAnonymous: boolean }) => {
@@ -227,7 +231,7 @@ export function FeedbackBoard({ fetcher, notify, initialSuggestionDialogOpen = f
     </section>
     {suggestionDialogOpen && <SubmitFeedbackDialog onClose={() => setSuggestionDialogOpen(false)} onSubmit={submitSuggestion} />}
     {detailLoading && <FeedbackDetailLoadingDialog onClose={closeDetail} />}
-    {detail && <FeedbackDetailDialog detail={detail} onClose={closeDetail} onVote={updateVote} onCommentSubmit={addComment} onWithdraw={withdraw} />}
+    {detail && <FeedbackDetailDialog detail={detail} onClose={closeDetail} votePending={votingIds.has(detail.id)} onVote={() => submitVote(detail.id)} onCommentSubmit={addComment} onWithdraw={withdraw} />}
   </section>;
 }
 

@@ -10,8 +10,9 @@ import { feedbackStatusEmojis } from './feedback-messages';
 
 export const formatFeedbackDate = formatFeedbackTimestamp;
 
-export function FeedbackDetailDialog({ detail, onClose, onVote, onCommentSubmit, onWithdraw }: {
+export function FeedbackDetailDialog({ detail, votePending = false, onClose, onVote, onCommentSubmit, onWithdraw }: {
   detail: FeedbackDetail;
+  votePending?: boolean;
   onClose: () => void;
   onVote: () => Promise<void>;
   onCommentSubmit: (comment: { content: string; isAnonymous: boolean }) => Promise<void>;
@@ -77,7 +78,7 @@ export function FeedbackDetailDialog({ detail, onClose, onVote, onCommentSubmit,
       <div className={styles.feedbackDialogScroll}>
         <p className={styles.feedbackFullContent}>{detail.content}</p>
         <div className={styles.feedbackDetailAuthor}><strong>{detail.authorLabel}</strong><time dateTime={detail.createdAt}>{formatFeedbackDate(detail.createdAt)}</time></div>
-        <div className={styles.feedbackDetailActions}><button type="button" className={`${styles.feedbackVote} ${votePulse ? styles.feedbackVotePulse : ''}`} aria-pressed={detail.voted} disabled={!canInteract || isVoting} onClick={() => void vote()}><ThumbsUp size={15} aria-hidden="true" />{detail.voted ? `${t('feedbackVoted')} ${detail.voteCount}` : `${t('feedbackVote')} ${detail.voteCount}`}</button></div>
+        <div className={styles.feedbackDetailActions}><button type="button" className={`${styles.feedbackVote} ${votePulse ? styles.feedbackVotePulse : ''}`} aria-pressed={detail.voted} disabled={!canInteract || isVoting || votePending} onClick={() => void vote()}><ThumbsUp size={15} aria-hidden="true" />{detail.voted ? `${t('feedbackVoted')} ${detail.voteCount}` : `${t('feedbackVote')} ${detail.voteCount}`}</button></div>
         <div className={styles.feedbackCommentDivider} aria-label={t('feedbackCommentCount', { count: detail.commentCount })}><span />{t('feedbackCommentCount', { count: detail.commentCount })}<span /></div>
         <section className={styles.feedbackDiscussion} aria-label={t('feedbackDiscussion')}>
           {discussion.map((item) => item.kind === 'official' ? <article className={styles.feedbackOfficialReply} key={item.id}><p>{item.content}</p><footer className={styles.feedbackDiscussionMeta}><strong><img className={styles.feedbackOfficialAvatar} src="https://img.myshopline.com/image/devcenter/8888/91404ae5d921457299c4416c4706b292.png" alt="" aria-hidden="true" />{t('campaignTitle')}</strong><time dateTime={item.createdAt}>{formatFeedbackDate(item.createdAt)}</time></footer></article> : <article key={item.id}><p>{item.content}</p><footer className={styles.feedbackDiscussionMeta}><strong>{item.authorLabel}</strong><time dateTime={item.createdAt}>{formatFeedbackDate(item.createdAt)}</time></footer></article>)}

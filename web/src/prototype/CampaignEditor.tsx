@@ -301,6 +301,8 @@ function EditorForm(props: Props) {
     setPriceDemand(current => current.productId === productId && current.ids.join(',') === ids.join(',') ? current : { productId, ids });
   }, []);
   const [previewPriceRefresh, setPreviewPriceRefresh] = useState(0);
+  const refreshExpiredPrices = useRef<() => void>();
+  const onOfferExpiry = useCallback(() => refreshExpiredPrices.current?.(), []);
   const [mainPricing, setPreviewPricing] = useState<PreviewPricingState>({ state: 'loading' });
   const [previewTranslations, setPreviewTranslations] = useState<StorefrontTranslations>({});
   const [orderAnnouncement, setOrderAnnouncement] = useState("");
@@ -330,11 +332,15 @@ function EditorForm(props: Props) {
 
   const previewMarket = markets.data?.markets.find((market) => market.id === previewMarketId);
   const previewCountry = previewCountryChoice?.marketId === previewMarketId && previewMarket?.regionCodes.includes(previewCountryChoice.code) ? previewCountryChoice.code : previewMarket?.regionCodes[0] ?? '';
-  const previewLocale = normalizeStorefrontLocale(previewMarket?.defaultLocale) ?? 'en';
+  const requestedLocale = previewMarket?.defaultLocale ?? '';
+  const previewCopyLocale = normalizeStorefrontLocale(requestedLocale) ??
+    (/^[a-z]{2,3}(?:-[a-z0-9]{2,8}){1,3}$/i.test(requestedLocale) ? requestedLocale : 'en');
+  const previewLocale = normalizeStorefrontLocale(previewCopyLocale) ??
+    normalizeStorefrontLocale(previewCopyLocale.split('-')[0]) ?? 'en';
   const offerCurrencyCode = previewCurrency(previewMarket, previewCountry, shopCurrencyCode);
   const contextKey = JSON.stringify([previewSessionKey, previewProduct?.id, previewMarketId, previewCountry, offerCurrencyCode]);
   const primaryPricing = previewMarket?.primary === true && offerCurrencyCode === shopCurrencyCode;
-  const offerPreviewContext = { primary: primaryPricing, sessionKey: previewSessionKey, marketId: previewMarketId,
+  const offerPreviewContext = { onOfferExpiry, primary: primaryPricing, sessionKey: previewSessionKey, marketId: previewMarketId,
     currencyCode: offerCurrencyCode, countryCode: previewCountry, locale: previewLocale };
   const previewPricing: PreviewPricingState = {
     ...(mainPricing.contextKey === contextKey ? mainPricing : { state: 'loading' as const }),
@@ -374,14 +380,14 @@ function EditorForm(props: Props) {
   const invalidOfferKind = giftDraftError ? 'gifts' : bundleDraftError ? 'bundles' : /^(?:Unknown )?gifts(?=[. ]|$)/.test(rawOfferValidation) ? 'gifts' : 'bundles';
 
   useEffect(() => {
-    if (!previewLocale) return;
+    if (!previewMarket) return;
     let active = true;
     setPreviewTranslations({});
-    readTranslations(previewLocale, fetcher)
+    readTranslations(previewCopyLocale, fetcher, true)
       .then((translations) => { if (active) setPreviewTranslations(translations); })
       .catch(() => { if (active) setPreviewTranslations({}); });
     return () => { active = false; };
-  }, [previewLocale, fetcher]);
+  }, [previewCopyLocale, previewMarket, fetcher]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -394,19 +400,35 @@ function EditorForm(props: Props) {
     const unavailableVariantIds: string[] = [];
     let currencyCode: string | undefined;
     let remaining = variantIds.length;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let refreshing = false;
+    const refreshIfStale = () => {
+      if (refreshing || remaining || document.visibilityState === 'hidden') return;
+      if (!variantIds.some(id => priceClient.expired(id, previewCountry, offerCurrencyCode))) return;
+      refreshing = true;
+      setPreviewPriceRefresh(n => n + 1);
+    };
+    refreshExpiredPrices.current = refreshIfStale;
+    document.addEventListener('visibilitychange', refreshIfStale);
     const publish = () => {
       if (controller.signal.aborted) return;
+      if (!remaining) timer = setTimeout(refreshIfStale, 5 * 60_000);
       setPreviewPricing({ contextKey, state: currencyCode ? 'ready' : remaining ? 'loading' : 'unavailable', amountsByVariant: { ...amountsByVariant }, unavailableVariantIds: [...unavailableVariantIds], currencyCode });
     };
     setPreviewPricing({ contextKey, state: 'loading' });
     for (const variantId of variantIds) {
-      priceClient.load(variantId, previewCountry, controller.signal).then(price => {
+      priceClient.load(variantId, previewCountry, controller.signal, offerCurrencyCode).then(price => {
         if ((offerCurrencyCode && offerCurrencyCode !== price.currencyCode) || (currencyCode && currencyCode !== price.currencyCode)) { unavailableVariantIds.push(variantId); return; }
         currencyCode = price.currencyCode;
         amountsByVariant[variantId] = price.amountMinor;
       }).catch(() => { unavailableVariantIds.push(variantId); }).finally(() => { remaining--; publish(); });
     }
-    return () => controller.abort();
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', refreshIfStale);
+      refreshExpiredPrices.current = undefined;
+    };
   }, [priceClient, contextKey, offerCurrencyCode, previewProduct?.id, priceDemand, previewCountry, previewMarket, shopCurrencyCode, previewPriceRefresh]);
 
   const quantities = tiers.map((tier) => tier.quantity);

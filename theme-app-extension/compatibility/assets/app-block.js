@@ -1475,6 +1475,13 @@ return exports; })();
   // A boundary can pass while the response is in flight. Only retry reads,
   // and bound the work even if the server clock is behind the storefront.
   const boundaryBackoff = [200, 800];
+  const retryableCampaignRead = error => !error?.status || error.status >= 500 ||
+    error.status === 429 || (error.status === 409 && error.code === 'STALE_REVISION');
+  function campaignRetryDelay(header) {
+    const value = header?.trim() || '';
+    const ms = /^\d+$/.test(value) ? Number(value) * 1000 : Date.parse(value) - Date.now();
+    return Number.isFinite(ms) ? Math.max(1000, ms) : 60000;
+  }
   const missedBoundary = data => Date.parse(data?.nextChangeAt) <= Date.now()
     || Date.parse(data?.campaign?.endsAt) <= Date.now();
 
@@ -1520,14 +1527,15 @@ return exports; })();
     const doc = block.ownerDocument;
     // Even a page opened before a campaign starts needs a way to recover on return.
     // Keep the native catalog, but dispose the old UI and never poll a hidden page.
-    const waitForCampaign = (nextStart, retry = false) => {
-      if (retry) nextStart = attempt < boundaryBackoff.length ? Date.now() + boundaryBackoff[attempt] : NaN;
+    const waitForCampaign = (nextStart, retry = false, cooldown = 0) => {
+      const retryAfter = Date.now() + cooldown;
+      if (retry) nextStart = attempt < boundaryBackoff.length ? Math.max(retryAfter, Date.now() + boundaryBackoff[attempt]) : NaN;
       let timer;
       if (!current()) return;
       lifecycle.cleanup?.();
       hideBlock();
       const resume = event => {
-        if (!current() || !block.isConnected || saved.transaction || doc.visibilityState === 'hidden'
+        if (!current() || !block.isConnected || saved.transaction || doc.visibilityState === 'hidden' || (cooldown && Date.now() < retryAfter)
           || (event?.type === 'pageshow' && !event.persisted)) return;
         lifecycle.cleanup?.();
         void mountBlock(block,fetcher,lifecycle,undefined,!event && retry ? attempt + 1 : 0);
@@ -1592,7 +1600,14 @@ return exports; })();
               try { return {nextChangeAt:(await response.json())?.nextChangeAt}; }
               catch { return null; }
             }
-            if (!response.ok) throw Object.assign(Error('Campaign unavailable'), {status:response.status});
+            if (!response.ok) {
+              const error = Object.assign(Error('Campaign unavailable'), { status: response.status });
+              if (response.status === 409) {
+                try { error.code = (await response.json())?.code; } catch { /* Unknown conflicts stay hidden. */ }
+              }
+              if (response.status === 429) error.cooldown = campaignRetryDelay(response.headers?.get('Retry-After'));
+              throw error;
+            }
             const data = await response.json();
             if (!Array.isArray(data?.campaign?.tiers) || !data.campaign.tiers.length) throw Error('Invalid campaign');
             return data;
@@ -1609,7 +1624,7 @@ return exports; })();
       if (missedBoundary(envelope)) { waitForCampaign(undefined,true); return; }
       if (!campaign) { waitForCampaign(Date.parse(envelope?.nextChangeAt)); return; }
     } catch (error) {
-      waitForCampaign(undefined, !error?.status || error.status >= 500);
+      waitForCampaign(undefined, retryableCampaignRead(error), error?.cooldown);
       return;
     }
     if (lifecycle.disposed) return;
@@ -2135,7 +2150,7 @@ return exports; })();
           await mountBlock(block, fetcher, lifecycle, latest);
         } catch (error) {
           if (current() && boundary && !saved.transaction) {
-            waitForCampaign(undefined, !error?.status || error.status >= 500);
+            waitForCampaign(undefined, retryableCampaignRead(error), error?.cooldown);
           } else if (current()) {
             saved.cartResult = {status:transaction ? 'failed' : 'unavailable'};
             render();

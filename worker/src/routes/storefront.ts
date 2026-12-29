@@ -93,6 +93,7 @@ export function registerStorefrontRoutes(app: App): void {
     c.header('Cache-Control', 'no-store');
     c.header('Access-Control-Allow-Origin', '*');
     await next();
+    if (c.res.status === 429) c.header('Access-Control-Expose-Headers', 'Retry-After');
   });
   app.on(['GET', 'POST'], '/public/quantity-breaks/campaign', bodyLimit({ maxSize: 128 * 1024 }), async (c) => {
     let params: URLSearchParams;

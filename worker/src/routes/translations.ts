@@ -11,7 +11,13 @@ export function registerTranslationRoutes(app: Hono<{ Bindings: Env; Variables: 
     if (session instanceof Response) return session;
     c.set('auth', session);
     try {
-      return c.json({ translations: await new D1TranslationRepository(c.env.DB).read(session.handle, c.req.param('locale')) });
+      const repository = new D1TranslationRepository(c.env.DB);
+      const locale = c.req.param('locale');
+      // The translation editor needs the exact record for optimistic writes.
+      const translations = c.req.query('view') === 'storefront'
+        ? await repository.readStorefront(session.handle, locale)
+        : await repository.read(session.handle, locale);
+      return c.json({ translations });
     } catch {
       return c.json({ error: 'Translation data is unavailable.', requestId: crypto.randomUUID() }, 502);
     }

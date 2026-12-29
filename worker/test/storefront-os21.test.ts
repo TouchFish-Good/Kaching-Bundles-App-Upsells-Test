@@ -141,3 +141,12 @@ it('OS2.1 uses eligible exclusions first and keeps excluded products eligible fo
   await publish('direct', { kind: 'products', productIds: ['product-1'], excludedProductIds: [] });
   expect(await (await request()).json()).toMatchObject({ campaign: { id: 'direct' } });
 });
+
+it('allows storefront JS to read the campaign retry interval when limited', async () => {
+  const key = 'unknown:/public/quantity-breaks/campaign:' + shop;
+  await testEnv.DB.prepare('INSERT OR REPLACE INTO public_rate_limits (rate_limit_key, window_started_at, request_count, expires_at) VALUES (?, ?, 600, ?)').bind(key,clock,clock+60000).run();
+  const limited = await request();
+  expect(limited.status).toBe(429);
+  expect(limited.headers.get('Retry-After')).toBe('60');
+  expect(limited.headers.get('Access-Control-Expose-Headers')).toMatch(/Retry-After/i);
+});

@@ -42,6 +42,7 @@ export type OfferPreviewState = {
 };
 export type OfferModulePreviewState = { gifts: OfferPreviewState; bundles: OfferPreviewState };
 export type OfferPreviewContext = {
+  onOfferExpiry?: () => void;
   primary?: boolean;
   sessionKey?: string;
   marketId?: string;
@@ -254,8 +255,13 @@ export function useOfferPreview(
         timer = setTimeout(run, session.retryUntil - Date.now());
         return;
       }
-      for (const [id, entry] of activeCache.products)
-        if (entry.expiresAt <= Date.now()) activeCache.products.delete(id);
+      let expired = false;
+      for (const [id, entry] of activeCache.products) {
+        if (entry.expiresAt > Date.now()) continue;
+        activeCache.products.delete(id);
+        if (requested.has(id)) expired = true;
+      }
+      if (expired) context.onOfferExpiry?.();
       const cachedAtStart = new Map(activeCache.products);
       // Non-primary prices are serialized upstream. Leave room for network
       // latency in the worker deadline, and publish each batch as it finishes.
@@ -389,7 +395,7 @@ export function useOfferPreview(
       controller.abort();
       clearTimeout(timer);
     };
-  }, [key, fetcher, kind, attempt, context.primary, session, activeCache]);
+  }, [key, fetcher, kind, attempt, context.primary, context.onOfferExpiry, session, activeCache]);
   return result.key === key && result.fetcher === fetcher
     ? {
         ...result.value,

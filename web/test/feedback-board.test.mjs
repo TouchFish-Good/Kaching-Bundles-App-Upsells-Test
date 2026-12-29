@@ -579,7 +579,7 @@ test('feedback board switches back to all statuses when my suggestions is select
   }
 });
 
-test('a late vote result cannot update the next suggestion dialog', async () => {
+for (const source of ['list','detail']) test('late '+source+' vote updates only the matching dialog', async () => {
   const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
   const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/quantity-breaks/feedback' });
   const previous = { window: globalThis.window, document: globalThis.document, HTMLElement: globalThis.HTMLElement, IS_REACT_ACT_ENVIRONMENT: globalThis.IS_REACT_ACT_ENVIRONMENT };
@@ -598,12 +598,20 @@ test('a late vote result cannot update the next suggestion dialog', async () => 
     await act(async () => root.render(React.createElement(FeedbackBoard, {fetcher, notify:()=>{}})));
     await act(async () => { await new Promise(resolve => setTimeout(resolve,25)); });
     const open = async title => act(async () => [...document.querySelectorAll('h3')].find(h=>h.textContent===title).click());
-    await open('one');
-    await act(async () => document.querySelector('[role=dialog] button[aria-pressed]').click());
-    await act(async () => document.querySelector('[role=dialog] header button').click());
-    await open('two');
+    const dialogVote = () => document.querySelector('[role=dialog] button[aria-pressed]');
+    if (source === 'list') {
+      await act(async () => document.querySelector('article button[aria-pressed]').click());
+      await open('one');
+      assert.ok(dialogVote().disabled);
+    } else {
+      await open('one');
+      await act(async () => dialogVote().click());
+      await act(async () => document.querySelector('[role=dialog] header button').click());
+      await open('two');
+    }
     await act(async () => release(Response.json({data:{vote:{voted:true,voteCount:1}}})));
-    assert.equal(document.querySelector('[role=dialog] button[aria-pressed]').getAttribute('aria-pressed'),'false');
+    assert.equal(dialogVote().getAttribute('aria-pressed'),String(source === 'list'));
+    assert.equal(dialogVote().disabled,false);
   } finally {
     await act(async () => root.unmount());
     Object.assign(globalThis, previous);

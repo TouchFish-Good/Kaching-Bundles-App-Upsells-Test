@@ -227,3 +227,26 @@ test('a missing catalog price cannot produce a free translation preview or overr
     }
   } finally { await vite.close(); }
 });
+
+test('changing one automatic slot reallocates only untouched slots and honors explicit shortages', async () => {
+  const vite = await createServer({server:{middlewareMode:true},appType:'custom'});
+  const dom = new JSDOM('<div id="root"></div>', {url:'http://localhost'});
+  const previous = Object.fromEntries(['window','document','HTMLElement','ResizeObserver','IS_REACT_ACT_ENVIRONMENT'].map(k=>[k,globalThis[k]]));
+  Object.assign(globalThis, {window:dom.window,document:dom.window.document,HTMLElement:dom.window.HTMLElement,ResizeObserver:class {observe(){} disconnect(){}},IS_REACT_ACT_ENVIRONMENT:true});
+  const root = createRoot(document.getElementById('root'));
+  try {
+    const {StorefrontWidget} = await vite.ssrLoadModule('/src/prototype/StorefrontWidget.tsx');
+    const campaignProduct = {...product, variants:product.variants.map(v => ({...v,available:true,inventory:1,inventoryTracker:true,inventoryPolicy:'deny'}))};
+    const render = id => act(async()=>root.render(React.createElement(StorefrontWidget, {...props,campaignProduct:{...campaignProduct,id},tiers:[{...props.tiers[0],quantity:2}]})));
+    const selects = () => [...document.querySelectorAll('select')];
+    const pick = (i,value) => act(async()=>{ const select=selects()[i]; select.value=value; select.dispatchEvent(new window.Event('change',{bubbles:true})); });
+    await render('first');
+    await pick(0,'L');
+    assert.deepEqual(selects().map(s=>s.value),['L','S']);
+    assert.equal(document.querySelector('button[class*="addBundle"]').disabled,false);
+    await pick(1,'L');
+    assert.equal(document.querySelector('button[class*="addBundle"]').disabled,true);
+    await render('second');
+    assert.deepEqual(selects().map(s=>s.value),['S','L']);
+  } finally {await act(()=>root.unmount());Object.assign(globalThis,previous);dom.window.close();await vite.close();}
+});

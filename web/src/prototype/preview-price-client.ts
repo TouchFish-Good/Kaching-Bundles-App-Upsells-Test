@@ -3,16 +3,20 @@ export type PreviewPrice = { countryCode: string; amountMinor: number; currencyC
 type Entry = { controller: AbortController; promise: Promise<PreviewPrice>; consumers: number };
 
 export function createPreviewPriceClient(fetcher: typeof fetch, options: { now?: () => number; interval?: number } = {}) {
-  const now = options.now ?? Date.now;
+  const now = options.now ?? (() => Date.now());
   const interval = options.interval ?? 500;
   const cache = new Map<string, { price: PreviewPrice; expiresAt: number }>();
   const pending = new Map<string, Entry>();
   let tail: Promise<unknown> = Promise.resolve();
   let nextAt = 0;
+  const priceKey = (variantId: string, country: string, currency?: string) => JSON.stringify([variantId, country, currency]);
   return {
-    load(variantId: string, country: string, signal?: AbortSignal): Promise<PreviewPrice> {
+    expired(variantId: string, country: string, currency?: string) {
+      return (cache.get(priceKey(variantId, country, currency))?.expiresAt ?? 0) <= now();
+    },
+    load(variantId: string, country: string, signal?: AbortSignal, expectedCurrency?: string): Promise<PreviewPrice> {
       if (signal?.aborted) return Promise.reject(signal.reason);
-      const key = `${variantId}:${country}`;
+      const key = priceKey(variantId, country, expectedCurrency);
       const cached = cache.get(key);
       if (cached && cached.expiresAt > now()) return Promise.resolve(cached.price);
       cache.delete(key);
@@ -40,7 +44,7 @@ export function createPreviewPriceClient(fetcher: typeof fetch, options: { now?:
           if (!response.ok) throw new Error('Market price unavailable');
           const data = await response.json() as { prices?: PreviewPrice[] };
           const price = data.prices?.find(item => item.countryCode === country && Number.isSafeInteger(item.amountMinor) && item.amountMinor >= 0 && /^[A-Z]{3}$/.test(item.currencyCode));
-          if (!price) throw new Error('Market price unavailable');
+          if (!price || (expectedCurrency && price.currencyCode !== expectedCurrency)) throw new Error('Market price unavailable');
           controller.signal.throwIfAborted();
           cache.set(key, { price, expiresAt: now() + 60_000 });
           if (cache.size > 200) cache.delete(cache.keys().next().value!);

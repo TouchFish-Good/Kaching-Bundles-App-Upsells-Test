@@ -31,7 +31,7 @@ test('campaign preview uses the selected market for storefront copy and market p
       const parsed = new URL(url, 'http://localhost');
       if (parsed.pathname === '/api/quantity-breaks/markets') return { ok: true, json: async () => ({ shopCurrencyCode: 'USD', markets: [
         { id: 'us', name: 'United States', enabled: true, primary: true, currencyCode: 'USD', regionCurrencyCodes: ['USD'], regionCodes: ['US', 'CA'], defaultLocale: 'en', specifiedAmountSupported: true },
-        { id: 'jp', name: 'Japan', enabled: true, primary: false, currencyCode: 'JPY', regionCurrencyCodes: ['JPY'], regionCodes: ['JP'], defaultLocale: 'ja', specifiedAmountSupported: true },
+        { id: 'jp', name: 'Japan', enabled: true, primary: false, currencyCode: 'JPY', regionCurrencyCodes: ['JPY'], regionCodes: ['JP'], defaultLocale: 'ja-JP', specifiedAmountSupported: true },
       ] }) };
       if (/\/variants\/variant-\d+\/market-prices$/.test(parsed.pathname)) {
         priceRequests.push(parsed.pathname + parsed.search);
@@ -39,7 +39,7 @@ test('campaign preview uses the selected market for storefront copy and market p
         return { ok: true, json: async () => ({ prices: parsed.searchParams.get('country_codes').split(',').map(countryCode => ({ countryCode, amountMinor: countryCode === 'JP' ? 906687400 : 5739000, currencyCode: countryCode === 'JP' ? 'JPY' : 'USD' })) }) };
       }
       if (parsed.pathname.startsWith('/api/quantity-breaks/translations/')) {
-        return { ok: true, json: async () => ({ translations: parsed.pathname.endsWith('/ja') ? { 'widget.add_to_cart': 'カートに追加 {quantity} - {price}' } : {} }) };
+        return { ok: true, json: async () => ({ translations: parsed.pathname.endsWith('/ja-JP') && parsed.searchParams.get('view') === 'storefront' ? { 'widget.add_to_cart': 'カートに追加 {quantity} - {price}' } : {} }) };
       }
       if (parsed.pathname === '/api/quantity-breaks/products' && parsed.searchParams.get('ids')) return { ok: true, json: async () => ({ products: [], missingIds: [] }) };
       if (parsed.pathname === '/api/quantity-breaks/products') return { ok: true, json: async () => ({ products: [{ id: 'product-1', title: 'Preview product', imageUrl: null, optionNames: ['Style'], variants: Array.from({ length: 100 }, (_, index) => ({ id: `variant-${index + 1}`, title: `Style ${index + 1}`, price: 10, compareAtPrice: 10, inventory: 100, available: true, imageUrl: null, options: [{ name: 'Style', value: `Style ${index + 1}` }] })) }], nextPageInfo: null }) };
@@ -89,7 +89,19 @@ test('campaign preview uses the selected market for storefront copy and market p
     assert.match(document.body.textContent, /￥906,687,400/);
     assert.doesNotMatch(document.body.textContent, /999,999,999/, 'a stale response cannot overwrite the new selection');
     assert.equal(priceRequests.length, 4);
-    await act(async () => root.unmount());
+    const originalNow = Date.now;
+    const originalVisibility = Object.getOwnPropertyDescriptor(document, 'visibilityState');
+    try {
+      Date.now = () => originalNow() + 310000;
+      Object.defineProperty(document, 'visibilityState', {value:'visible',configurable:true});
+      await act(async () => document.dispatchEvent(new dom.window.Event('visibilitychange')));
+      assert.equal(priceRequests.length, 5, 'returning to the editor refreshes only the selected stale SKU');
+    } finally {
+      Date.now = originalNow;
+      if (originalVisibility) Object.defineProperty(document,'visibilityState',originalVisibility);
+      else delete document.visibilityState;
+      await act(async () => root.unmount());
+    }
   } finally {
     Object.assign(globalThis, previous);
     dom.window.close();

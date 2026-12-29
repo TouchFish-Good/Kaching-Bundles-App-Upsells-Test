@@ -82,3 +82,17 @@ test('market price 429 pauses queued variants and permits cancellation during co
     assert.equal(hits.length, 1);
   } finally { await vite.close(); }
 });
+
+test('a mismatched market currency does not prevent a retry for the same country and variant', async () => {
+  const vite = await createServer({server:{middlewareMode:true},appType:'custom'});
+  try {
+    const { createPreviewPriceClient } = await vite.ssrLoadModule('/src/prototype/preview-price-client.ts');
+    let reads = 0;
+    const client = createPreviewPriceClient(async () => Response.json({prices:[
+      {countryCode:'CA',currencyCode:++reads === 1 ? 'USD' : 'CAD',amountMinor:1000},
+    ]}), {interval:0});
+    await assert.rejects(client.load('v','CA',undefined,'CAD'), /unavailable/i);
+    assert.equal((await client.load('v','CA',undefined,'CAD')).currencyCode,'CAD');
+    assert.equal(reads,2);
+  } finally {await vite.close();}
+});
