@@ -49,6 +49,17 @@ describe('storefront current product collection membership', () => {
     });
   });
 
+  it('announces a relevant future start with and without a current campaign', async () => {
+    const startsAt = new Date(Date.now() + 60000).toISOString();
+    await publish('scheduled', { kind: 'products', productIds: ['product-1'] }, { startsAt });
+    await publish('other', { kind: 'products', productIds: ['product-2'] }, { startsAt: new Date(Date.now()+30000).toISOString() });
+    const empty = await request([]);
+    expect(empty.status).toBe(404);
+    expect(await empty.json()).toMatchObject({ nextChangeAt: startsAt });
+    await publish('all', { kind: 'all' });
+    expect(await (await request([])).json()).toMatchObject({ campaign: { id: 'all' }, nextChangeAt: startsAt });
+  });
+
   it('filters exclusions per campaign and chooses newest eligible exclusion before all products', async () => {
     await publish('all', { kind: 'all' });
     await publish('skip', { kind: 'all', excludedProductIds: ['product-1'] });

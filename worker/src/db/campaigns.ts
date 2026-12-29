@@ -112,7 +112,7 @@ export class D1CampaignRepository {
     };
   }
 
-  async listPublished(shopHandle: string, now: number): Promise<Array<{campaign: Campaign; discountId: string | null}>> {
+  async listPublished(shopHandle: string, now: number, includeScheduled = false): Promise<Array<{campaign: Campaign; discountId: string | null}>> {
     const result = await this.database.prepare(`SELECT c.campaign_json, c.revision, c.updated_at, p.discount_id
       FROM quantity_breaks_campaigns c JOIN quantity_breaks_publications p
         ON p.shop_handle = c.shop_handle AND p.campaign_id = c.id
@@ -120,7 +120,8 @@ export class D1CampaignRepository {
       .bind(shopHandle).all<Row & { discount_id: string | null }>();
     return result.results.flatMap(row => {
       const campaign = this.decode(row);
-      if (!isCampaignLive(campaign, now)) return [];
+      const start = Date.parse(campaign.startsAt ?? '');
+      if (!isCampaignLive(campaign, now) && !(includeScheduled && start > now && isCampaignLive(campaign, start))) return [];
       return [{ campaign, discountId: row.discount_id }];
     });
   }

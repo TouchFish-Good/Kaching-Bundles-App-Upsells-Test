@@ -69,7 +69,8 @@ test('replacement requires confirmation and retains its own expiry timer',async(
   const fetcher=async url=>{
     if(url==='/cart/add'){writes++;return Response.json({items:[]});}
     if(url.includes('ajax-cart'))return Response.json({items:[]});
-    if(++reads>1){
+    if(++reads>2) return new Response(null,{status:404});
+    if(reads===2){
       campaign.revision++;
       campaign.endsAt=new Date(Date.now()+150).toISOString();
     }
@@ -156,3 +157,21 @@ test('replacement campaign with manual selection drops previous automatic defaul
   assert.equal(h.block.querySelector('[data-product-row]'), null);
   assert.equal(h.block.querySelector('.qb-add').disabled,true);
 });
+
+for (const transition of ['expired', 'scheduled', 'higher priority']) {
+  test('refreshes a visible product once at the next boundary: '+transition, async () => {
+    const campaign=offerCampaign();
+    campaign.gifts.enabled=campaign.bundles.enabled=false;
+    let reads=0;
+    const h=setupOffers({campaign,fetcher:async()=>{
+      if (++reads>1) return Response.json({campaign:{...campaign,id:'next',copy:{'widget.title':'Next promotion'}}});
+      const nextChangeAt=new Date(Date.now()+120).toISOString();
+      if (transition==='scheduled') return Response.json({nextChangeAt},{status:404});
+      return transition==='expired' ? Response.json({campaign:{...campaign,endsAt:nextChangeAt}}) : Response.json({campaign,nextChangeAt});
+    }});
+    await h.theme.mountBlock(h.block);
+    await new Promise(resolve=>setTimeout(resolve,260));
+    assert.equal(reads,2);
+    assert.equal(h.block.querySelector('.qb-heading')?.textContent,'Next promotion');
+  });
+}

@@ -26,6 +26,15 @@ func TestCampaignLocalExclusions(t *testing.T) {
 		if len(result.Discounts) != 0 {
 			t.Fatal("missing collection input awarded an unverified discount")
 		}
+		for _, partial := range []*module.CollectionMembership{
+			{CollectionId: pointer("other"), IsMember: pointer(false)},
+			{CollectionId: pointer("c1")},
+		} {
+			unknown.Merchandise.ProductVariant.Product.InCollections = []*module.CollectionMembership{partial}
+			if len(EvaluateDiscounts(testRequestWithRules([]string{cat, newer, all}, unknown)).Discounts) != 0 {
+				t.Fatal("partial input awarded global pricing")
+			}
+		}
 		unknown.Merchandise.ProductVariant.Product.InCollections = []*module.CollectionMembership{{CollectionId: pointer("c1"), IsMember: pointer(false)}}
 		result = EvaluateDiscounts(testRequestWithRules([]string{cat, newer, all}, unknown))
 		if len(result.Discounts) != 1 || *result.Discounts[0].PriceRuleId != "rule-2" {
@@ -59,4 +68,18 @@ func TestExclusionScopeAlsoOwnsAccessoryQualification(t *testing.T) {
 	fallback = strings.Replace(fallback, `"offer-1"`, `"fallback"`, 1)
 	assertTargets(t, serializedTargets(t, []string{fallback, gift}, testLine("m", "p1", "20.00", "18.00", 2), accessory("g", "ga", "gift", "a", "p1", 1)), map[string]v2Target{"g": {1, "10.00", "shop", false}})
 	assertTargets(t, serializedTargets(t, []string{fallback, gift}, testLine("m", "p2", "20.00", "18.00", 2), accessory("g", "ga", "gift", "a", "p2", 1)), map[string]v2Target{})
+}
+
+func TestRepricePriorCampaignMainWithoutTransferringGiftEligibility(t *testing.T) {
+	rule := strings.ReplaceAll(v2Rule(testOfferModule("all_eligible", offerItem("a", "ga", 2, 1, "fixed_price", 0)), ""), `"discountType":"none"`, `"discountType":"percentage","discountValue":1000`)
+	old := accessory("old", "p1", "main", "", "p1", 2)
+	setProperty(old, "_qb_campaign", "old-campaign")
+	pastGift := accessory("previous-gift", "ga", "gift", "a", "p1", 1)
+	setProperty(pastGift, "_qb_campaign", "old-campaign")
+	currentGift := accessory("new-gift", "ga", "gift", "a", "p1", 1)
+	assertTargets(t, serializedTargets(t, []string{rule}, old, pastGift, currentGift), map[string]v2Target{"old": {2, "2.00", "shop", false}})
+	ordinary := testLine("cart", "p1", "10.00", "9.00", 1)
+	assertTargets(t, serializedTargets(t, []string{rule}, old, ordinary, currentGift), map[string]v2Target{"old": {2, "2.00", "shop", false}, "cart": {1, "1.00", "shop", false}})
+	setProperty(old, "_qb_source_product", "p2")
+	assertTargets(t, serializedTargets(t, []string{rule}, old, ordinary, currentGift), map[string]v2Target{})
 }

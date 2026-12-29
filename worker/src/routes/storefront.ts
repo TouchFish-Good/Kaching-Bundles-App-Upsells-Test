@@ -137,7 +137,17 @@ export function registerStorefrontRoutes(app: App): void {
       const now = v2 ? (c.env.now?.() ?? Date.now()) : Date.now();
       const repository = new D1CampaignRepository(c.env.DB);
       // Main eligibility follows campaign scope; accessory identity is per cart line.
-      const published = (await repository.listPublished(shop, now)).map(row => row.campaign);
+      const scheduled = (await repository.listPublished(shop, now, true)).map(row => row.campaign);
+      const published = scheduled.filter(campaign => isCampaignLive(campaign, now));
+      // OS 2.1 resolves live category membership at the boundary. Avoid an
+      // Admin lookup now or sending future offer details to the storefront.
+      const future = scheduled.filter(({ startsAt, scope }) =>
+        Date.parse(startsAt ?? '') > now && !scope.excludedProductIds.includes(productId) &&
+        ((os21 && scope.kind === 'collections') || includesProduct(scope, productId, collections)));
+      const nextStart = (priority = -1) => {
+        const start = Math.min(...future.filter(item => scopePriority(item.scope) >= priority).map(item => Date.parse(item.startsAt!)));
+        return Number.isFinite(start) ? { nextChangeAt: new Date(start).toISOString() } : {};
+      };
       // Legacy published rules have generated accessory exclusions. Keep their
       // public behavior until the new Function and rules have been verified.
       if (c.env.SHOPLINE_MAIN_LINE_ELIGIBILITY_ENABLED !== 'true' && published.some(campaign => offerSelections(campaign).some(selection => selection.productId === productId))) {
@@ -158,7 +168,7 @@ export function registerStorefrontRoutes(app: App): void {
         if (!includesProduct(campaign.scope, productId, collections)) continue;
         matches.push(campaign);
       }
-      if (!matches.length) return c.json({ error: 'No published campaign for this product.' }, 404);
+      if (!matches.length) return c.json({ ...nextStart(), error: 'No published campaign for this product.' }, 404);
       const priority = Math.max(...matches.map((campaign) => scopePriority(campaign.scope)));
       const preferred = matches.filter((campaign) => scopePriority(campaign.scope) === priority);
       // Same ordering as productRuleMatch in the Function. Never use updatedAt.
@@ -179,7 +189,7 @@ export function registerStorefrontRoutes(app: App): void {
       const currentNow = v2 ? (c.env.now?.() ?? Date.now()) : Date.now();
       if (!isCampaignLive(latest, currentNow) || (await repository.getPublication(shop, selected.id)).state !== 'active' || (await sessions.installationScope(shop))?.cacheKey !== installed.cacheKey || !hasSubscriptionAccess(await new D1SubscriptionRepository(c.env.DB).readEntitlement(c.env.SHOPLINE_APP_KEY, shop))) return c.json({ error: 'No published campaign for this product.' }, 404);
       if (digest) {
-        return c.json({ version: 2, clientFeatures: 'gift-bundles-v1', campaign: { ...publicCampaign(selected), shopHandle:shop, ...(marketId ? { marketId } : {}), widgetTitle: copy['widget.title']?.trim() ?? '', copy,
+        return c.json({ ...nextStart(priority), version: 2, clientFeatures: 'gift-bundles-v1', campaign: { ...publicCampaign(selected), shopHandle:shop, ...(marketId ? { marketId } : {}), widgetTitle: copy['widget.title']?.trim() ?? '', copy,
           ...(selected.gifts?.enabled ? { gifts: publicOfferModule(selected.gifts) } : {}), ...(selected.bundles?.enabled ? { bundles: publicOfferModule(selected.bundles) } : {}),
           offerModuleOrder: offerModuleOrder(selected.gifts, selected.bundles),
           offerTitles: { gifts: copy['widget.gifts.title'] ?? '🎁 Free gifts with your order', bundles: copy['widget.bundles.title'] ?? 'Frequently Bought Together' },
@@ -187,7 +197,7 @@ export function registerStorefrontRoutes(app: App): void {
           offerCapability: { protocol: 'gift-bundles-v1', functionVerified: supportedOfferFunction(shop, c.env) },
         } });
       }
-      return c.json({ campaign: { ...publicCampaign(preferred[0]), shopHandle:shop, ...(marketId ? { marketId } : {}), widgetTitle: copy['widget.title']?.trim() ?? '', copy } });
+      return c.json({ ...nextStart(priority), campaign: { ...publicCampaign(preferred[0]), shopHandle:shop, ...(marketId ? { marketId } : {}), widgetTitle: copy['widget.title']?.trim() ?? '', copy } });
     } catch { return c.json({ error: 'Campaign data is unavailable.' }, 503); }
   });
   for (const path of ['/api/quantity-breaks/offer-preview', '/api/quantity-breaks/gifts/preview', '/api/quantity-breaks/bundles/preview']) app.post(path, bodyLimit({ maxSize: 64 * 1024 }), async c => {

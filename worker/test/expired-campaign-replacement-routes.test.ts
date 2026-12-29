@@ -108,6 +108,26 @@ describe('expired campaign replacement routes', () => {
     });
   });
 
+  it('marks overlapping pending coverage unverified without blocking exclusions', async () => {
+    const shop = 'replacement-shop';
+    const repo = new D1CampaignRepository(testEnv.DB);
+    await repo.save(shop, {
+      id: 'pending', name: 'Pending', status: 'draft', startsAt: '2026-10-27T00:00:00.000Z',
+      scope: { kind: 'all', excludedProductIds: [] },
+      tiers: [{ tierId: 't', displayOrder: 0, quantity: 1, discountType: 'none' }],
+      combinesWith: { orderDiscounts: false, productDiscounts: false, shippingDiscounts: false },
+    }, 0);
+    const lease = await repo.beginPublication(shop, 'pending', 1, 'publish');
+    await repo.markPublicationFailure(shop, 'pending', true, 'publish', lease.owner, 'pending-a');
+    for (const excludedProductIds of [[], ['p1']]) {
+      const response = await campaignApp().fetch(new Request('https://example.com/api/quantity-breaks/campaigns/coverage', {
+        method: 'POST', headers: { Authorization: `Bearer ${await jwt()}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ campaign: { id: 'b', scope: { kind: 'all', excludedProductIds } } }),
+      }), testEnv, createExecutionContext());
+      expect(await response.json()).toEqual({ state: excludedProductIds.length ? 'clear' : 'unverified', conflicts: [] });
+    }
+  });
+
   it.each(['', '/list-ended'])('returns the SHOPLINE end time through the verified list/detail path %s', async (suffix) => {
     await pausedCampaign('list-ended', 'Ended offer');
     vi.stubGlobal('fetch', vi.fn(async () => Response.json({ discount_apps: [{ app_discount_id: 'list-ended-expired', status: 'expired', ends_at: '2026-10-29T10:00:00+08:00' }] })));

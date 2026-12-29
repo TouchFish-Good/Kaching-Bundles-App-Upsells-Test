@@ -51,6 +51,8 @@ export function CampaignProductPicker({ fetcher, selectedIds, productsOverride, 
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const [pageIndex, setPageIndex] = useState(0);
   const [retry, setRetry] = useState(0);
+  const hiddenKey = JSON.stringify(hiddenIds);
+  const terminalPage = useRef<{ search: string; hiddenKey: string; cursor: string | null; products: Product[] }>();
   const [pageProducts, setProducts] = useState<Product[]>([]);
   const products = useMemo(() => {
     if (!hiddenIds.length) return pageProducts;
@@ -91,6 +93,7 @@ export function CampaignProductPicker({ fetcher, selectedIds, productsOverride, 
     return () => controller.abort();
   }, [copy.unavailable, fetcher, selectedIds.join(','), selectedRetry, active, preloadSelection, selectedProducts, productsOverride, showSelectedItems]);
 
+  useEffect(() => { terminalPage.current = undefined; }, [fetcher, search, hiddenKey, pageSize, active, retry]);
   useEffect(() => {
     if (!active) return;
     if (productsOverride !== undefined) {
@@ -105,13 +108,43 @@ export function CampaignProductPicker({ fetcher, selectedIds, productsOverride, 
     const url = new URL('/api/quantity-breaks/products', window.location.origin);
     if (search) url.searchParams.set('title', search);
     url.searchParams.set('limit', String(pageSize));
-    if (cursors[pageIndex]) url.searchParams.set('page_info', cursors[pageIndex]);
-    void fetcher(`${url.pathname}${url.search}`, { signal: controller.signal, credentials: 'same-origin' })
-      .then(async (response) => { if (!response.ok) throw new Error('Product search failed'); return response.json() as Promise<{ products: Product[]; nextPageInfo: string | null }>; })
-      .then((page) => { if (!controller.signal.aborted) { setProducts(page.products.slice(0, pageSize)); setNextPageInfo(page.nextPageInfo); setState('ready'); } })
-      .catch(() => { if (!controller.signal.aborted) setState('error'); });
+    // A logical page can span several fully excluded SHOPLINE pages. Only
+    // visible pages belong in the back/forward navigation history.
+    const hidden = new Set<string>(JSON.parse(hiddenKey));
+    const load = async () => {
+      let cursor = cursors[pageIndex];
+      const seen = new Set(cursors.slice(0, pageIndex + 1));
+      const last = terminalPage.current;
+      if (last && last.search === search && last.hiddenKey === hiddenKey && last.cursor === cursor) {
+        return { products: last.products, nextPageInfo: null };
+      }
+      while (!controller.signal.aborted) {
+        if (cursor) url.searchParams.set('page_info', cursor);
+        const response = await fetcher(`${url.pathname}${url.search}`, { signal: controller.signal, credentials: 'same-origin' });
+        if (!response.ok) throw new Error('Product search failed');
+        const page: { products: Product[]; nextPageInfo?: string | null } = await response.json();
+        const visible = page.products.slice(0, pageSize).filter(item => !hidden.has(item.id));
+        const next = page.nextPageInfo ?? null;
+        if (next !== null && (typeof next !== 'string' || !next || seen.has(next))) throw new Error('Invalid product pagination');
+        if (visible.length || !next || !hidden.size) return { products: visible, nextPageInfo: next };
+        seen.add(next);
+        cursor = next;
+      }
+    };
+    void load().then(page => {
+      if (!page || controller.signal.aborted) return;
+      if (hidden.size && !page.products.length && pageIndex > 0 && pageProducts.length) {
+        // The remaining pages were all excluded. Stay on the last visible page.
+        terminalPage.current = { search, hiddenKey, cursor: cursors[pageIndex - 1], products: pageProducts };
+        setPageIndex(pageIndex - 1);
+        return;
+      }
+      setProducts(page.products);
+      setNextPageInfo(page.nextPageInfo);
+      setState('ready');
+    }).catch(() => { if (!controller.signal.aborted) setState('error'); });
     return () => controller.abort();
-  }, [fetcher, search, pageIndex, cursors, retry, pageSize, active, productsOverride]);
+  }, [fetcher, search, pageIndex, cursors, retry, pageSize, active, productsOverride, hiddenKey]);
 
   useEffect(() => {
     if (autoPreviewFirst && !selectedIds.length && products[0]) {

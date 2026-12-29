@@ -136,21 +136,37 @@ func evaluateDiscounts(req *module.ProductDiscountCustomizationFunctionRequest, 
 	trace("quantity-breaks: evaluate parsed nodes")
 	productMatches := map[string]productRuleMatch{}
 	missingMembership := map[string]bool{}
+	// Each line carries the same classification input across all rule nodes.
+	memberships := make([]map[string]bool, len(req.Cart.Lines))
 	for _, entry := range validNodes {
 		seen := map[string]bool{}
-		for _, line := range req.Cart.Lines {
+		for index, line := range req.Cart.Lines {
 			if line == nil || line.Merchandise == nil || line.Merchandise.ProductVariant == nil || line.Merchandise.ProductVariant.Product == nil || line.Merchandise.ProductVariant.Product.Id == nil {
 				continue
 			}
 			product := line.Merchandise.ProductVariant.Product
 			id := *product.Id
-			if entry.rule.Scope.Kind == "collections" && len(product.InCollections) == 0 && !entry.rule.Scope.excludes(id) {
-				if len(missingMembership) == 0 {
-					trace("quantity-breaks: collection membership missing; check Function input variables")
+			scope := entry.rule.Scope
+			matched := false
+			if scope.Kind == "collections" {
+				if scope.excludes(id) {
+					continue
 				}
-				missingMembership[id] = true
+				if memberships[index] == nil {
+					memberships[index] = indexMemberships(product.InCollections)
+				}
+				var complete bool
+				matched, complete = collectionDecision(scope.CollectionIDs, memberships[index])
+				if !complete {
+					if len(missingMembership) == 0 {
+						trace("quantity-breaks: collection membership missing; check Function input variables")
+					}
+					missingMembership[id] = true
+				}
+			} else {
+				matched = appliesToProduct(scope, id, product.InCollections)
 			}
-			if !seen[id] && appliesToProduct(entry.rule.Scope, id, product.InCollections) {
+			if !seen[id] && matched {
 				seen[id] = true
 				productMatches[id] = productMatches[id].include(entry.rule)
 			}
@@ -253,6 +269,32 @@ func (scope ruleScope) excludes(productID string) bool {
 		}
 	}
 	return false
+}
+
+func indexMemberships(memberships []*module.CollectionMembership) map[string]bool {
+	known := make(map[string]bool, len(memberships))
+	for _, m := range memberships {
+		if m != nil && m.CollectionId != nil && m.IsMember != nil {
+			known[*m.CollectionId] = known[*m.CollectionId] || *m.IsMember
+		}
+	}
+	return known
+}
+
+// A single positive membership suffices. Falling through to global
+// pricing requires an explicit negative for every relevant collection.
+func collectionDecision(ids []string, known map[string]bool) (matches, complete bool) {
+	complete = true
+	for _, id := range ids {
+		member, present := known[id]
+		if member {
+			return true, true
+		}
+		if !present {
+			complete = false
+		}
+	}
+	return false, complete
 }
 
 func appliesToProduct(scope ruleScope, productID string, memberships []*module.CollectionMembership) bool {

@@ -252,11 +252,16 @@ function coverageCandidate(value: unknown): CampaignDraft {
   };
 }
 
-async function describeCoverageDetails(repository: D1CampaignRepository, session: AuthContext, candidate: CampaignDraft): Promise<CoverageDetail[]> {
+async function describeCoverageDetails(repository: D1CampaignRepository, session: AuthContext, candidate: CampaignDraft) {
   const details: CoverageDetail[] = [];
-  for (const other of await repository.list(session.handle)) {
-    if (other.id === candidate.id || !campaignsConflict(candidate, other)) continue;
-    if ((await repository.getPublication(session.handle, other.id)).state !== 'active') continue;
+  let pending = false;
+  for (const { campaign: other, publication } of await repository.listProjections(session.handle)) {
+    if (other.id === candidate.id) continue;
+    if (publication.state === 'needs_reconciliation' && publication.stateReason === 'creation_confirmation_pending') {
+      pending ||= campaignsConflict(candidate, pendingCoverage(other));
+      continue;
+    }
+    if (publication.state !== 'active' || !campaignsConflict(candidate, other)) continue;
     if (candidate.scope.kind === 'all') {
       details.push({ campaignId: other.id, campaignName: other.name, discountName: other.discountName?.trim() || other.name, type: 'all', itemId: 'all', itemName: 'all' });
       continue;
@@ -274,7 +279,11 @@ async function describeCoverageDetails(repository: D1CampaignRepository, session
     const type: CoverageDetail['type'] = collectionConflict ? 'collections' : 'products';
     details.push(...ids.map((itemId) => ({ campaignId: other.id, campaignName: other.name, discountName: other.discountName?.trim() || other.name, itemId, itemName: names.get(itemId) ?? itemId, type })));
   }
-  return details;
+  return { state: details.length ? 'conflict' : pending ? 'unverified' : 'clear', conflicts: details };
+}
+
+function pendingCoverage(other: Campaign): CampaignDraft {
+  return { ...other, status: 'active', endsAt: undefined, neverExpires: true };
 }
 
 async function describeCoverageConflict(repository: D1CampaignRepository, session: AuthContext, campaign: Campaign): Promise<CoverageConflict | null> {
@@ -285,7 +294,7 @@ async function describeCoverageConflict(repository: D1CampaignRepository, sessio
     const awaitingCreation = publication.state === 'needs_reconciliation' && publication.stateReason === 'creation_confirmation_pending';
     // An accepted first publication is still stored as a draft until confirmed.
     // Reserve the same scope and schedule sent to SHOPLINE while it is pending.
-    const enabled = awaitingCreation ? { ...other, status: 'active' as const, endsAt: undefined, neverExpires: true } : other;
+    const enabled = awaitingCreation ? pendingCoverage(other) : other;
     if (!campaignsConflict(candidate, enabled) || (publication.state !== 'active' && !awaitingCreation)) continue;
     if (candidate.scope.kind === 'all') {
       return { campaignId: campaign.id, campaignName: campaign.name, conflictingCampaignId: other.id,
@@ -599,8 +608,7 @@ export function registerCampaignRoutes(app: App): void {
     if (session instanceof Response) return session;
     try {
       const candidate = coverageCandidate((await body(c)).campaign);
-      const conflicts = await describeCoverageDetails(campaignRepository(c.env), session, candidate);
-      return c.json({ state: conflicts.length ? 'conflict' : 'clear', conflicts });
+      return c.json(await describeCoverageDetails(campaignRepository(c.env), session, candidate));
     } catch (error) { return errorResponse(error); }
   });
 

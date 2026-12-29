@@ -167,7 +167,7 @@ func protocol(line *module.CartLineInput) lineProtocol {
 		return p
 	}
 	p.valid = p.valid && p.values["_qb_protocol"] == "gift-bundles-v1" && safeID(p.values["_qb_campaign"]) && safeID(p.values["_qb_context"]) && safeID(p.values["_qb_source_product"])
-	p.main = p.valid && p.values["_qb_role"] == "main" && p.values["_qb_rule"] == ""
+	p.main = p.valid && p.values["_qb_role"] == "main" && p.values["_qb_rule"] == "" && p.values["_qb_source_product"] == actualProduct(line)
 	return p
 }
 func actualProduct(l *module.CartLineInput) string {
@@ -382,6 +382,9 @@ func evaluateOffersV2(req *module.ProductDiscountCustomizationFunctionRequest, n
 		}
 		groups := map[string][]*module.CartLineInput{}
 		quantities := map[string]int64{}
+		// Reprice genuine main lines under the winning campaign. Only ordinary
+		// and current-campaign units can unlock this campaign's accessories.
+		qualifying := map[string]int64{}
 		invalid := false
 		for _, l := range lines {
 			id := actualProduct(l)
@@ -389,14 +392,14 @@ func evaluateOffersV2(req *module.ProductDiscountCustomizationFunctionRequest, n
 			if id == "" || !p.main || !matches[id].owns(r) || !appliesToProduct(r.Scope, id, l.Merchandise.ProductVariant.Product.InCollections) {
 				continue
 			}
-			if p.marked && (p.values["_qb_campaign"] != r.CampaignID || p.values["_qb_source_product"] != id) {
-				continue
-			}
 			if l.Id == nil || *l.Id == "" || ids[*l.Id] != 1 || l.Quantity == nil || *l.Quantity <= 0 || *l.Quantity > maxSafeInteger || quantities[id] > maxSafeInteger-*l.Quantity {
 				invalid = true
 				break
 			}
 			quantities[id] += *l.Quantity
+			if !p.marked || p.values["_qb_campaign"] == r.CampaignID {
+				qualifying[id] += *l.Quantity
+			}
 			groups[id] = append(groups[id], l)
 		}
 		if invalid {
@@ -493,7 +496,7 @@ func evaluateOffersV2(req *module.ProductDiscountCustomizationFunctionRequest, n
 				sources := map[string]bool{}
 				sourceMoney := map[string]offerMoney{}
 				remainingByMoney := map[string]int64{}
-				for productID, quantity := range quantities {
+				for productID, quantity := range qualifying {
 					if productID != item.ProductID && eligible(item, r.Tiers, quantity) {
 						sources[productID] = true
 						money := moneyFor(r, item.DiscountValue, item.MarketOverrides, market)

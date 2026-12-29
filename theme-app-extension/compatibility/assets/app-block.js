@@ -1443,7 +1443,7 @@ return exports; })();
       ? Object.fromEntries(Object.keys(item).sort().map(key => [key,item[key]])) : item);
   }
   function purchaseRules(envelope) {
-    const {campaign, ...protocol} = envelope;
+    const {campaign, nextChangeAt, ...protocol} = envelope;
     const {copy, widgetTitle, offerTitles, widget, revision, tiers, gifts, bundles, offerModuleOrder, ...identity} = campaign;
     const moduleRules = module => {
       if (!module) return module;
@@ -1499,7 +1499,9 @@ return exports; })();
     const doc = block.ownerDocument;
     // Even a page opened before a campaign starts needs a way to recover on return.
     // Keep the native catalog, but dispose the old UI and never poll a hidden page.
-    const waitForCampaign = () => {
+    // Wake at a known start only. Hidden pages resume via visibilitychange.
+    const waitForCampaign = nextStart => {
+      let timer;
       if (!current()) return;
       lifecycle.cleanup?.();
       hideBlock();
@@ -1513,12 +1515,20 @@ return exports; })();
         doc.addEventListener?.('visibilitychange',resume);
         scope.addEventListener?.('pageshow',resume);
       };
+      const wake = () => {
+        if (!current() || !Number.isFinite(nextStart)) return;
+        const delay = nextStart - Date.now();
+        if (delay <= 0) resume();
+        else if (typeof setTimeout === 'function') timer = setTimeout(wake, Math.min(2147483647,delay));
+      };
       lifecycle.cleanup = saved.cleanup = () => {
+        if (timer !== undefined) clearTimeout(timer);
         doc.removeEventListener?.('visibilitychange',resume);
         scope.removeEventListener?.('pageshow',resume);
       };
       lifecycle.resume = () => { listen(); resume(); };
       listen();
+      if (nextStart > Date.now()) wake();
     };
     let campaign, envelope, readCampaign;
     try {
@@ -1550,7 +1560,11 @@ return exports; })();
         if (!pending) {
           pending = boundedCartRequest(async signal => {
             const response = await fetcher(url.href, signal ? {...init,signal} : init);
-            if (response.status === 404) return null;
+            if (response.status === 404) {
+              // Accept older empty 404 bodies. Never take a campaign from a 404.
+              try { return {nextChangeAt:(await response.json())?.nextChangeAt}; }
+              catch { return null; }
+            }
             if (!response.ok) throw Error('Campaign unavailable');
             const data = await response.json();
             if (!Array.isArray(data?.campaign?.tiers) || !data.campaign.tiers.length) throw Error('Invalid campaign');
@@ -1565,7 +1579,7 @@ return exports; })();
       envelope = refreshed || await readCampaign();
       if (!current()) return;
       campaign = envelope?.campaign;
-      if (!campaign || !Array.isArray(campaign.tiers) || !campaign.tiers.length) { waitForCampaign(); return; }
+      if (!campaign || !Array.isArray(campaign.tiers) || !campaign.tiers.length || Date.parse(campaign.endsAt) <= Date.now()) { waitForCampaign(Date.parse(envelope?.nextChangeAt)); return; }
     } catch (_) { waitForCampaign(); return; }
     if (lifecycle.disposed) return;
     saved.cleanup?.();
@@ -2048,15 +2062,16 @@ return exports; })();
     saved.render=render;
     // Keep an immutable comparison even if the theme shares its initial request
     // between blocks. Legacy responses without a revision still include tiers.
-    const snapshot = stableData(envelope);
+    const snapshot = stableData({...envelope,nextChangeAt:undefined});
+    let nextStart = Date.parse(envelope.nextChangeAt);
     const rules = purchaseRules(envelope);
     const presentation = stableData({...campaign,revision:undefined});
     let nextPresentation;
     const expires = Date.parse(campaign.endsAt);
     let expiryTimer, verifying;
     const expired = () => Number.isFinite(expires) && Date.now() >= expires;
-    const retire = () => {
-      waitForCampaign();
+    const retire = next => {
+      waitForCampaign(next);
       // Old listeners and late transaction renders must not revive expired UI.
       saved.render = saved.scheduleExpiry = undefined;
     };
@@ -2066,15 +2081,19 @@ return exports; })();
         try {
           const latest = await readCampaign();
           if (!current() || !block.isConnected || (saved.transaction ?? null) !== transaction) return false;
-          if (!latest || Date.parse(latest.campaign.endsAt) <= Date.now()) {
-            retire();
+          if (!latest?.campaign || Date.parse(latest.campaign.endsAt) <= Date.now()) {
+            retire(Date.parse(latest?.nextChangeAt));
             return false;
           }
           if (saved.cartResult?.status==='unavailable') {
             saved.cartResult=null;
             render();
           }
-          if (stableData(latest) === snapshot) return true;
+          if (stableData({...latest,nextChangeAt:undefined}) === snapshot) {
+            nextStart = Date.parse(latest.nextChangeAt);
+            scheduleExpiry();
+            return true;
+          }
           // A bare revision change remains conservative. Cosmetic edits do not
           // change cart identity, markets, eligibility, quantities or prices.
           if (purchaseRules(latest) === rules && stableData({...latest.campaign,revision:undefined}) !== presentation) {
@@ -2104,13 +2123,26 @@ return exports; })();
     };
     const scheduleExpiry = () => {
       if (expiryTimer !== undefined) clearTimeout(expiryTimer);
-      if (!Number.isFinite(expires) || !current()) return;
+      if (!current()) return;
+      const now = Date.now();
+      // During a cart write, settleCart rearms the timer after confirmation.
       if (expired()) {
-        // A pending write must keep its read-only recovery action available.
-        if (!saved.transaction) retire();
+        if (saved.transaction) return;
+        retire();
+        if (doc.visibilityState !== 'hidden' && block.isConnected) void mountBlock(block,fetcher,lifecycle);
         return;
       }
-      if (typeof setTimeout === 'function') expiryTimer = setTimeout(scheduleExpiry,Math.min(2147483647,expires-Date.now()));
+      const boundary = Math.min(Number.isFinite(expires) ? expires : Infinity,
+        nextStart > now ? nextStart : Infinity);
+      if (!Number.isFinite(boundary) || typeof setTimeout !== 'function') return;
+      expiryTimer = setTimeout(() => {
+        if (!current()) return;
+        if (!expired() && Date.now() >= nextStart && !saved.transaction) {
+          nextStart = NaN;
+          onReturn();
+        }
+        scheduleExpiry();
+      },Math.min(2147483647,boundary-now));
     };
     saved.scheduleExpiry = scheduleExpiry;
     const watchCampaign = () => {

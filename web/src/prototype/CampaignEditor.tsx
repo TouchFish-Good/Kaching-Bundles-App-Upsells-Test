@@ -25,7 +25,7 @@ import { defaultCampaignWidgetConfig, normalizeCampaignWidgetConfig, type Campai
 import { campaignText, type CampaignEditorMessageKey } from './campaign-editor-messages';
 import { browserStorage } from './browser-storage';
 import { recoveryCopy, editorButtons } from './recovery-copy';
-import { campaignRecovery } from './campaign-recovery';
+import { campaignRecovery, editorSnapshot as snapshotOf } from './campaign-recovery';
 import { editorActionFor, editorActionMessage, type EditorAction } from './editor-status';
 import { workspaceText } from './admin-workspace-messages';
 import { Button, StatusPill, Toggle } from "./ui";
@@ -168,7 +168,7 @@ export function CampaignEditor(props: Props) {
       <Button type="button" variant="secondary" onClick={() => { recovery.clear(); setConflict(undefined); }}>{latest}</Button>
       <Button type="button" onClick={() => {
         // Only an explicit choice may rebase local fields onto the detail read.
-        recovery.write(conflict.values, JSON.stringify({ ...editorFields(props), giftDraftError: '', bundleDraftError: '' }));
+        recovery.write(conflict.values, snapshotOf({ ...editorFields(props), giftDraftError: '', bundleDraftError: '' }));
         setConflict(undefined);
       }}>{restore}</Button>
     </div>
@@ -464,7 +464,7 @@ function EditorForm(props: Props) {
   const fields = { name, discountName, scope, selectedProductIds, selectedCollectionIds, excludedProductIds, tiers,
     startsAt, endsAt, neverExpires, timeZone, combineOrder, combineProduct, combineShipping,
     widget, gifts, bundles, amountDrafts, amountErrors, marketAmountDrafts, marketAmountErrors };
-  const editorSnapshot = JSON.stringify({ ...fields, giftDraftError, bundleDraftError });
+  const editorSnapshot = snapshotOf({ ...fields, giftDraftError, bundleDraftError });
   if (initialSnapshotRef.current === null) initialSnapshotRef.current = editorSnapshot;
   const dirty = initialSnapshotRef.current !== editorSnapshot;
   useEffect(() => {

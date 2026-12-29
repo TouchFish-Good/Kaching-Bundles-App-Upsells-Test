@@ -250,3 +250,53 @@ test('product and collection pagination keep controls visible while loading', as
   assert.match(collection, /state === 'ready' \|\| state === 'loading'/);
   assert.match(collection, /disabled=\{state === 'loading' \|\| pageIndex === 0\}/);
 });
+
+test('preview skips excluded pages, keeps visible navigation and filters search results', async () => {
+  const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
+  const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost' });
+  const old = Object.fromEntries(['window','document','HTMLElement','IS_REACT_ACT_ENVIRONMENT'].map(k => [k,globalThis[k]]));
+  Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true });
+  const root = createRoot(document.getElementById('root'));
+  try {
+    const { CampaignProductPicker } = await vite.ssrLoadModule('/src/prototype/CampaignProductPicker.tsx');
+    const fetcher = async url => {
+      const params = new URL(url,'http://localhost').searchParams;
+      const i = Number(params.get('page_info'));
+      const ids = params.get('title') ? ['hide1', 'hide2'] : ['hide1','hide2','visibleA','hide3','visibleB','hide4'];
+      return Response.json({ products: [{ id: ids[i], title: ids[i] }], nextPageInfo: i + 1 < ids.length ? String(i+1) : null });
+    };
+    const render = () => root.render(React.createElement(CampaignProductPicker, {
+      fetcher, selectedIds: [], hiddenIds: ['hide1','hide2','hide3','hide4'], locale:'en', onChange() {}
+    }));
+    const button = name => [...document.querySelectorAll('button')].find(item => item.textContent === name);
+    await act(async () => render());
+    assert.match(document.body.textContent, /visibleA/);
+    assert.ok(button('Previous').disabled);
+    await act(async () => button('Next').click());
+    assert.match(document.body.textContent, /visibleB/);
+    await act(async () => button('Next').click());
+    assert.match(document.body.textContent, /visibleB/);
+    assert.ok(button('Next').disabled);
+    await act(async () => button('Previous').click());
+    assert.match(document.body.textContent, /visibleA/);
+    await act(async () => {
+      Simulate.change(document.querySelector('input[type="search"]'),{target:{value:'hide'}});
+      await new Promise(resolve => setTimeout(resolve,350));
+    });
+    assert.doesNotMatch(document.body.textContent, /visible|hide[0-9]/);
+    assert.ok(button('Next').disabled);
+  } finally { await act(async () => root.unmount()); Object.assign(globalThis, old); dom.window.close(); await vite.close(); }
+});
+
+test('editor snapshot compares only selections submitted by the active scope', async () => {
+  const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
+  try {
+    const { editorSnapshot } = await vite.ssrLoadModule('/src/prototype/campaign-recovery.ts');
+    const all = { scope: 'All products', selectedProductIds: [], selectedCollectionIds: [], excludedProductIds: [] };
+    const switched = { ...all, selectedProductIds: ['p'], selectedCollectionIds: ['c'], excludedProductIds: ['p'] };
+    assert.equal(editorSnapshot(all), editorSnapshot(switched));
+    for (const scope of ['Exclude specific products','Product collections','Specific products']) {
+      assert.notEqual(editorSnapshot({...all,scope}), editorSnapshot({...switched,scope}));
+    }
+  } finally { await vite.close(); }
+});

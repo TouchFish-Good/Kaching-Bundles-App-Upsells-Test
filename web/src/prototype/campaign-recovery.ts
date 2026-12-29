@@ -12,6 +12,17 @@ export type Fields = {
   amountDrafts: Record<string, string>; amountErrors: Record<string, string>;
   marketAmountDrafts: Record<string, string>; marketAmountErrors: Record<string, string>;
 };
+// Keep the inactive picker drafts for switching back, but never prompt to
+// save selections the active scope will not submit.
+export function editorSnapshot(fields: Fields & { giftDraftError: string; bundleDraftError: string }) {
+  return JSON.stringify({
+    ...fields,
+    selectedProductIds: fields.scope === 'Specific products' ? fields.selectedProductIds : [],
+    selectedCollectionIds: fields.scope === 'Product collections' ? fields.selectedCollectionIds : [],
+    excludedProductIds: fields.scope === 'Exclude specific products' ? fields.excludedProductIds ?? [] : [],
+  });
+}
+
 type Snapshot = { values: Fields; initial: string; creationId?: string };
 
 // Never copy a server revision from storage into a write. A newer detail read
