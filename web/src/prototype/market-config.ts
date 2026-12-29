@@ -6,6 +6,8 @@ export type StoreMarket = {
   enabled: boolean;
   currencyCode: string | null;
   regionCurrencyCodes: string[];
+  countryCurrencies?: Record<string, string>;
+  baseCurrencyCode?: string;
   specifiedAmountSupported: boolean;
   primary: boolean;
   defaultLocale: string | null;

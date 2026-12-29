@@ -70,3 +70,18 @@ test('mixed preview tier resolution keeps each fixed amount and market independe
     }
   } finally { await vite.close(); }
 });
+
+test('preview currency follows the buyer, and a fixed base rate cannot price a different regional currency', async () => {
+  const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
+  try {
+    const { previewCurrency, previewExchangeRate } = await vite.ssrLoadModule('/src/prototype/market-preview.ts');
+    const market = { primary: false, currencyCode: null, baseCurrencyCode: 'EUR', countryCurrencies: { DE: 'EUR', GB: 'GBP' }, exchangeRate: 0.6 };
+    assert.equal(previewCurrency(market, 'GB', 'CAD'), 'GBP');
+    assert.equal(previewCurrency(market, 'DE', 'CAD'), 'EUR');
+    assert.equal(previewCurrency({ primary: true }, 'CA', 'CAD'), 'CAD');
+    assert.equal(previewCurrency(undefined, undefined, 'NZD'), 'NZD');
+    assert.equal(previewCurrency(undefined, undefined), undefined);
+    assert.equal(previewExchangeRate(market, 'GBP'), null);
+    assert.equal(previewExchangeRate(market, 'EUR'), 0.6);
+  } finally { await vite.close(); }
+});

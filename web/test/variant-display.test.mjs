@@ -188,6 +188,7 @@ test("shows only the selected variant price in a bundle slot header", async () =
   try {
     const { StorefrontWidget } = await vite.ssrLoadModule("/src/prototype/StorefrontWidget.tsx");
     const html = renderToStaticMarkup(React.createElement(StorefrontWidget, {
+      offerCurrencyCode: 'USD',
       device: "desktop", accent: "#171717", locale: "en", notify: () => {},
       config: { allowMixed: true, showSelectors: true, selectorStyle: "Dropdown", imageTileSize: 48, imageTileRadius: 6, showImageColorValue: true, widgetFontSize: 14, showStock: true, showPricing: true },
     }));

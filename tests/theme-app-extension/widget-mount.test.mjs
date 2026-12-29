@@ -8,12 +8,12 @@ import { createServer } from 'vite';
 
 const source = readFileSync(new URL('../../theme-app-extension/public/app-block.js', import.meta.url), 'utf8');
 const css = readFileSync(new URL('../../theme-app-extension/public/app-block.css', import.meta.url), 'utf8');
-const markup = `<div data-qb-test-block data-shop="shop-a" data-product-id="product-1" hidden>
+const markup = `<div data-qb-test-block data-shop="shop-a" data-product-id="product-1" data-shop-currency="USD" hidden>
   <span data-product-option="Color"></span><span data-product-option="Size"></span>
   <span data-variant-id="black-s" data-option1="Black" data-option2="S" data-price="10000" data-available="true" data-inventory-quantity="2"></span>
   <span data-variant-id="white-l" data-option1="White" data-option2="L" data-price="11600" data-available="true" data-inventory-policy="continue" data-inventory-quantity="3"></span>
   <span data-variant-id="black-m" data-option1="Black" data-option2="M" data-price="9800" data-available="false" data-inventory-tracker="true" data-inventory-quantity="0"></span>
-  <span data-qb-test-catalog data-shop="shop-a" data-product-id="product-1" hidden></span>
+  <span data-qb-test-catalog data-shop="shop-a" data-product-id="product-1" data-shop-currency="USD" hidden></span>
 </div>`;
 const badgeProperties = [{name:'_quantity_breaks_badge',value:'{"version":1,"campaignId":"offer-a","productId":"product-1"}',type:'text',roleVisibility:'none'},{name:'Discount Source',value:'Bundle & save',type:'text',roleVisibility:'merchant'}];
 const campaign = { id: 'offer-a', name: 'Bundle & save', tiers: [
@@ -672,7 +672,7 @@ test('applies published activity typography and image settings to its own block'
   assert.equal(block.style.getPropertyValue('--qb-desktop-image-size'), '24px');
   assert.equal(block.style.getPropertyValue('--qb-desktop-image-radius'), '3px');
   assert.equal(block.querySelector('.qb-layout-grid') !== null, true);
-  assert.equal(block.querySelector('.qb-value-image').textContent, '');
+  assert.equal(block.querySelector('.qb-value-image').textContent, 'Black');
   assert.equal(block.querySelector('.qb-value-image img'), null);
 });
 
@@ -984,4 +984,23 @@ test('cross-device partial choices reserve constrained sizes before flexible col
   media.matches=true;resize();
   assert.equal(block.querySelector('.qb-add').disabled,false);
   assert.equal(block.querySelectorAll('[data-product-row]').length,2);
+});
+
+test('uses the actual shop currency when buyer currency is absent and never invents a currency', async () => {
+  for (const currency of ['JPY', '']) {
+    const { theme, block } = setup(async () => ({ ok: true, json: async () => ({ campaign }) }));
+    for (const node of [block, block.querySelector('[data-qb-test-catalog]')]) node.dataset.shopCurrency = currency;
+    block.querySelector('[data-variant-id="black-s"]').dataset.inventoryQuantity = '3';
+    await theme.mountBlock(block);
+    assert.equal(block.querySelector('[data-tier-id="trio"] .qb-tier-price').textContent, currency ? '¥240' : '…');
+    assert.doesNotMatch(block.textContent, /[$]/);
+  }
+});
+
+test('first option uses the product image when no variant has an image', async () => {
+  const styled = { ...campaign, widget: { variants: { selectorStyle: 'image', showImageColorValue: false } } };
+  const { theme, block } = setup(async () => ({ ok: true, json: async () => ({ campaign: styled }) }));
+  block.dataset.productImage = '/main.jpg';
+  await theme.mountBlock(block);
+  assert.ok(block.querySelector('.qb-value-image img[src="/main.jpg"]'));
 });

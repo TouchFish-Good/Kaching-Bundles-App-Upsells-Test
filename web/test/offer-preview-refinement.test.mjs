@@ -591,7 +591,7 @@ test('temporary module request failure offers an independent retry', () => harne
   const fetcher=async(_,opts)=>++calls===1 ? new Response('{}',{status:503}) : Response.json({...JSON.parse(opts.body),version:2,products});
   function Probe(){
     const preview=useOfferPreview(gifts,undefined,{locale:'en'},fetcher);
-    return React.createElement(StorefrontWidget,{...base,gifts,offerPreview:preview});
+    return React.createElement(StorefrontWidget,{...base,gifts,offerCurrencyCode:'USD',offerPreview:preview});
   }
   await render(Probe,{});
   const retry=document.querySelector('[data-offer-retry="gifts"]');
@@ -683,4 +683,56 @@ test('only a completed verified preview can hide all removed variants',()=>harne
   assert.equal(selection.groups.length,1);
   await render(Probe,{state:'ready'});
   assert.equal(selection.groups.length,0);
+}));
+
+test('JPY offers remain priced while main slots are empty, and a failed bundle does not remove gift details',()=>harness(async({vite,render,click})=>{
+  const {StorefrontWidget}=await vite.ssrLoadModule('/src/prototype/StorefrontWidget.tsx');
+  const gifts=moduleFor('gifts',[rule('a')]);
+  const bundles=moduleFor('bundles',[{...rule('b'),discountType:'percentage',discountValue:1000}]);
+  const quoted=products.map(p=>({...p,variants:p.variants.map(v=>({...v,availability:'available',price:{amountMinor:1500,currencyCode:'JPY',currencyDecimals:0}}))}));
+  const {defaultCampaignWidgetConfig}=await vite.ssrLoadModule('/src/prototype/widget-config.ts');
+  const campaignConfig=defaultCampaignWidgetConfig();
+  campaignConfig.variants.defaultSelection='none';
+  campaignConfig.showCartVariantDetails=true;
+  const props={...base,gifts,bundles,offerPreview:{state:'ready',products:quoted},
+    previewPricing:{state:'loading'},previewMarketId:'jp',offerCurrencyCode:'JPY',
+    campaignConfig,config:{...base.config,showSelectors:true}};
+  await render(StorefrontWidget,props);
+  assert.equal(document.querySelector('[data-offer-discounted]')?.textContent,'¥1,350');
+  const input=document.querySelector('[data-rule-id="b"] input');
+  await click(input ?? document.querySelector('[data-rule-id="b"]'));
+  const broken=quoted.map(p=>p.id==='b'?{...p,variants:p.variants.map(v=>({...v,price:null,available:false}))}:p);
+  await render(StorefrontWidget,{...props,offerPreview:{state:'ready',products:broken}});
+  assert.ok(document.querySelector('[data-offer-receipt-kind="gifts"]'));
+  assert.equal(document.querySelector('[data-offer-receipt-kind="bundles"]'),null);
+}));
+
+test('bundle default prefers a priced available variant, retaining explicit choices',()=>harness(async({vite,render})=>{
+  const {useOfferSelection}=await vite.ssrLoadModule('/src/prototype/offer-selection.ts');
+  const bundles=moduleFor('bundles',[rule('a')]);
+  const product={...products[0],variants:[{...products[0].variants[0],available:false,availability:'available',price:null},products[0].variants[1]]};
+  let state;
+  function Probe(){
+    state=useOfferSelection({bundles,preview:{state:'ready',products:[product]},tiers:base.tiers,mainQuantity:2,currencyCode:'USD'});
+    return null;
+  }
+  await render(Probe,{});
+  assert.equal(state.groups[0].cards[0].selected[0].id,'al');
+  await act(()=>state.selectVariant('bundles','a',0,'as'));
+  assert.equal(state.groups[0].cards[0].selected[0].id,'as');
+  assert.equal(state.groups[0].cards[0].ready,false);
+}));
+
+test('original option images prefer the first actual sibling image before the product fallback',()=>harness(async({vite,render,click})=>{
+  const {StorefrontWidget}=await vite.ssrLoadModule('/src/prototype/StorefrontWidget.tsx');
+  const campaignProduct={id:'main',title:'Shirt',imageUrl:'/main.jpg',optionNames:['Color','Size'],variants:['Blue S','Blue L','Red S','Red L','Grey S'].map((v,i)=>({
+    id:String(i),price:10,inventory:50,available:true,imageUrl:[0,1,3].includes(i)?'/'+i+'.jpg':null,
+    options:v.split(' ').map((value,i)=>({name:i?'Size':'Color',value}))
+  }))};
+  await render(StorefrontWidget,{...base,campaignProduct,offerCurrencyCode:'EUR',config:{...base.config,showSelectors:true,selectorStyle:'Original variant images'}});
+  const image=label=>document.querySelector('button[aria-label="'+label+'"] img')?.getAttribute('src');
+  assert.equal(image('Red'),'/3.jpg');
+  assert.equal(image('Grey'),'/main.jpg');
+  await click(document.querySelector('button[aria-label="L"]'));
+  assert.equal(image('Blue'),'/0.jpg');
 }));

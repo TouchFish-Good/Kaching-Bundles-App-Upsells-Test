@@ -142,8 +142,8 @@
         available: node.dataset.available === 'true',
         suggestedUnits: unitLimit(node.dataset),
         // SLine prices use hundredths even for JPY; the pricing helpers take major units.
-        price: Number(node.dataset.price) / (block.dataset.themeVersion === '2.1' ? 10 ** currencyFractionDigits(block.dataset.currency || block.dataset.shopCurrency || 'USD') : 100),
-        compareAtPrice: node.dataset.compareAtPrice === '' || node.dataset.compareAtPrice == null ? null : Number(node.dataset.compareAtPrice) / (block.dataset.themeVersion === '2.1' ? 10 ** currencyFractionDigits(block.dataset.currency || block.dataset.shopCurrency || 'USD') : 100),
+        price: Number(node.dataset.price) / (block.dataset.themeVersion === '2.1' ? 10 ** currencyFractionDigits(block.dataset.currency || block.dataset.shopCurrency) : 100),
+        compareAtPrice: node.dataset.compareAtPrice === '' || node.dataset.compareAtPrice == null ? null : Number(node.dataset.compareAtPrice) / (block.dataset.themeVersion === '2.1' ? 10 ** currencyFractionDigits(block.dataset.currency || block.dataset.shopCurrency) : 100),
         image: node.dataset.image || '',
       };
     }).filter((variant) => variant.id && Number.isFinite(variant.price) && variant.price >= 0);
@@ -172,6 +172,7 @@
   }
 
   function money(value, currency, locale) {
+    if (!currency) return '…';
     try { return new Intl.NumberFormat(locale || 'en', { style: 'currency', currency }).format(value); }
     catch (_) { return `${currency} ${value.toFixed(2)}`; }
   }
@@ -194,7 +195,7 @@
     return value || 'en';
   }
 
-  function normalizePriceMinor(value, currency = 'USD') {
+  function normalizePriceMinor(value, currency) {
     const number = Number(value);
     return Number.isFinite(number) && number >= 0 ? Math.round(number * (10 ** currencyFractionDigits(currency))) : 0;
   }
@@ -287,7 +288,7 @@
     return allocated;
   }
 
-  function calculateDisplayPricing(tier, selections, variants, marketOverride, currency = 'USD') {
+  function calculateDisplayPricing(tier, selections, variants, marketOverride, currency) {
     const catalog = new Map(variants.map((variant) => [String(variant.id), variant]));
     const chosen = selections.map((id) => catalog.get(String(id))).filter(Boolean);
     if (chosen.length !== selections.length) return null;
@@ -309,7 +310,7 @@
     return { originalMinor, discountedMinor, savingsMinor: Math.max(0, originalMinor - discountedMinor), lineDiscountedMinor };
   }
 
-  function calculateSummary(tier, selections, variants, marketOverride, currency = 'USD') {
+  function calculateSummary(tier, selections, variants, marketOverride, currency) {
     const pricing = calculateDisplayPricing(tier, selections, variants, marketOverride, currency);
     if (!pricing) return null;
     return {
@@ -801,7 +802,7 @@ exports.offerVariantName = offerVariantName;
 function offerReceiptParts(template, productTitle, variantName) {
   const trailing = /[\s·•|,，、:：–—-]*\{variant_name\}\s*$/;
   if (trailing.test(template)) {
-    const prefix = template.replace(trailing, '');
+    const prefix = variantName ? template.slice(0, template.lastIndexOf('{variant_name}')) : template.replace(trailing, '');
     if (prefix.includes('{product_title}') && !prefix.includes('{variant_name}')) {
       return { title: formatOfferReceiptName(prefix, productTitle, ''), detail: variantName };
     }
@@ -810,9 +811,22 @@ function offerReceiptParts(template, productTitle, variantName) {
     .replace(/^\s*\{variant_name\}[\s·•|,，、:：–—-]*/, '')
     .replace(/\s*[(（]\s*\{variant_name\}\s*[)）]/g, '')
     .replace(trailing, '');
-  return { title: formatOfferReceiptName(text, productTitle, variantName).trim(), detail: '' };
+  return { title: formatOfferReceiptName(text, productTitle, variantName), detail: '' };
 }
 exports.offerReceiptParts = offerReceiptParts;
+
+// Group only displayed rows. Selection, totals and cart payload remain per unit.
+function receiptUnits(units) {
+  const rows = new Map();
+  for (const unit of units) {
+    const key = JSON.stringify([unit.role, unit.ruleId, unit.id]);
+    const row = rows.get(key);
+    if (row) row.quantity++;
+    else rows.set(key, { ...unit, quantity: 1 });
+  }
+  return [...rows.values()];
+}
+exports.receiptUnits = receiptUnits;
 
 // Preserve token identity for safe rendering: only price variables are struck.
 // Merchant text and translations stay literal, never nested templates or HTML.
@@ -1522,7 +1536,7 @@ return exports; })();
     if (lifecycle.disposed) return;
     saved.cleanup?.();
     const firstAvailable = catalog.variants.find(isSellableVariant) || catalog.variants[0];
-    const currency = block.dataset.currency || block.dataset.shopCurrency || 'USD';
+    const currency = block.dataset.currency || block.dataset.shopCurrency;
     const shopCurrency = block.dataset.shopCurrency || currency;
     const desktopConfig = mergeWidgetConfig(campaign.widget);
     const mobileConfig = mergeWidgetConfig(desktopConfig.mobile, desktopConfig);
@@ -1775,9 +1789,11 @@ return exports; })();
       } else {
         const valuesRow = element(doc, 'div', 'qb-values');
         for (const value of values) {
-          const image = usesImages ? catalog.variants.find((variant) => variant.options[name] === value && variant.image)?.image : null;
+          const image = usesImages
+            ? catalog.variants.find(variant => variant.options[name] === value && variant.image)?.image || block.dataset.productImage
+            : null;
           const hideCaption = usesImages
-            ? !image || config.variants?.showImageColorValue === false
+            ? Boolean(image) && config.variants?.showImageColorValue === false
             : selectorStyle === 'swatch' && config.variants?.showImageColorValue === false;
           const valueStyle = usesImages ? 'image' : selectorStyle === 'swatch' ? 'swatch' : 'text';
           const choice = element(doc, 'button', `qb-value qb-value-${valueStyle}`, hideCaption ? '' : value);
@@ -1917,12 +1933,12 @@ return exports; })();
       const deferred = preview?.total === null && [preview.original + accessory.original, quantity + accessory.quantity].every(safeAmount);
       const accessoryActive = accessory.safe && !unavailable && !tooLarge && (incomplete || deferred || safeComposite);
       if (!incomplete && !accessoryActive && accessory.quantity > 0) accessory = offers.invalidate();
-      for(const line of accessoryActive?accessory.lines:[]) {
+      for(const line of accessoryActive ? OfferCore.receiptUnits(accessory.lines) : []) {
         const row=element(doc,'div','qb-summary-row qb-offer-receipt');row.dataset.offerRole=line.role;
         const roleLabel=copy(line.role==='gift'?'widget.gifts.cart_label':'widget.bundles.cart_label',line.role==='gift'?'🎁 {product_title} {variant_name}':OfferCore.bundleCartLabel(locale));
         const { title, detail } = OfferCore.offerReceiptParts(roleLabel, line.title, line.variantTitle);
-        const suffix = line.role === 'gift' ? '' : ` × ${line.quantity}`;
-        const label = element(doc, 'span', 'qb-receipt-label', title + (detail ? ' ' : suffix));
+        const suffix = line.role === 'gift' && line.quantity === 1 ? '' : ` × ${line.quantity}`;
+        const label = element(doc, 'span', 'qb-receipt-label', title + (detail ? '' : suffix));
         if (detail) {
           const variant = element(doc, 'span', 'qb-receipt-variant', detail + suffix);
           variant.dataset.receiptVariant = '';

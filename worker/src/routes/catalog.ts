@@ -1,3 +1,4 @@
+import { parsePageCursor } from '../services/market-pages';
 import { requestWithSession } from '../services/shopline-egress';
 import type { Context, Hono } from 'hono';
 
@@ -15,13 +16,6 @@ import { D1SessionStore } from '../db/sessions';
 type App = Hono<{ Bindings: Env; Variables: { auth: AuthContext } }>;
 const VERSION = 'v20260901';
 
-type PageCursorResult = {
-  cursor: string | null;
-  reason: 'missing_link' | 'missing_next_relation' | 'missing_next_url' | 'invalid_url' | 'missing_page_info' | 'invalid_page_info' | null;
-  nextSegmentFound: boolean;
-  linkedUrlFound: boolean;
-};
-
 function linkEncoding(link: string | null): 'standard_angle_brackets' | 'backslash_escaped_angles' | 'html_escaped_angles' | 'html_line_break_prefix' | 'other' | null {
   if (!link) return null;
   if (/&(?:lt|gt);/i.test(link)) return 'html_escaped_angles';
@@ -29,27 +23,6 @@ function linkEncoding(link: string | null): 'standard_angle_brackets' | 'backsla
   if (/<br\b/i.test(link)) return 'html_line_break_prefix';
   if (/<[^>]+>/.test(link)) return 'standard_angle_brackets';
   return 'other';
-}
-
-function parsePageCursor(link: string | null): PageCursorResult {
-  if (!link) return { cursor: null, reason: 'missing_link', nextSegmentFound: false, linkedUrlFound: false };
-  const nextRelationPresent = /rel\s*=\s*["']?next["']?/i.test(link);
-  if (!nextRelationPresent) return { cursor: null, reason: 'missing_next_relation', nextSegmentFound: false, linkedUrlFound: false };
-  const linkedUrl = /<([^>]+)>[^<]*?rel\s*=\s*["']?next["']?/i.exec(link)?.[1] ?? null;
-  if (!linkedUrl) return { cursor: null, reason: 'missing_next_url', nextSegmentFound: true, linkedUrlFound: false };
-  const href = linkedUrl
-    .replace(/^\\+/, '')
-    .replace(/\\+$/, '')
-    .replace(/&amp;/gi, '&');
-  if (!href) return { cursor: null, reason: 'missing_next_url', nextSegmentFound: true, linkedUrlFound: true };
-  try {
-    const cursor = new URL(href, 'https://pagination.invalid').searchParams.get('page_info');
-    if (!cursor) return { cursor: null, reason: 'missing_page_info', nextSegmentFound: true, linkedUrlFound: true };
-    if (/\s/.test(cursor)) return { cursor: null, reason: 'invalid_page_info', nextSegmentFound: true, linkedUrlFound: true };
-    return { cursor, reason: null, nextSegmentFound: true, linkedUrlFound: true };
-  } catch {
-    return { cursor: null, reason: 'invalid_url', nextSegmentFound: true, linkedUrlFound: true };
-  }
 }
 
 function pageCursor(link: string | null): string | null { return parsePageCursor(link).cursor; }
@@ -160,7 +133,11 @@ function market(raw: unknown): Record<string, unknown> {
   const specifiedAmountSupported = source.specified_amount_supported === true || (regionCurrencyCodes.length === 1 && regionCurrencyCodes[0] === baseCurrency);
   const webPresence = record(source.web_presence) ? source.web_presence : {};
   const defaultLocale = typeof webPresence.default_locale === 'string' && webPresence.default_locale.trim() ? webPresence.default_locale.trim() : null;
-  return { id, name, enabled: source.enabled === true, currencyCode: specifiedAmountSupported ? baseCurrency : null, regionCurrencyCodes, specifiedAmountSupported, primary: source.primary === true, defaultLocale, regionCodes: uniqueRegions.map((region) => region.code), autoExchangeRate, exchangeRate };
+  // Fixed-amount eligibility is independent of a buyer's display currency.
+  const countryCurrencies = Object.fromEntries(uniqueRegions.flatMap(region =>
+    region.currency ? [[region.code, region.currency]] : []));
+  const regional = !specifiedAmountSupported || uniqueRegions.some(r => r.currency && r.currency !== baseCurrency);
+  return { ...(regional ? { countryCurrencies, baseCurrencyCode: baseCurrency } : {}), id, name, enabled: source.enabled === true, currencyCode: specifiedAmountSupported ? baseCurrency : null, regionCurrencyCodes, specifiedAmountSupported, primary: source.primary === true, defaultLocale, regionCodes: uniqueRegions.map((region) => region.code), autoExchangeRate, exchangeRate };
 }
 
 export function registerCatalogRoutes(app: App): void {

@@ -28,7 +28,7 @@ import { OfferStyleEditor } from "./OfferStyleEditor";
 import { offerText, unpublishedProductLabel, isUnpublishedProductStatus } from "./offer-messages";
 import { offerLockText } from "./offer-lock-messages";
 import { offerRefinementText, offerGiftLabelVariables, offerBundleLabelVariables, offerBundleDiscountTypeTitle } from "./offer-ui-copy";
-import { formatMoneyInput, parseMoney } from "./money";
+import { formatMoneyInput, parseMoney, parsePercentage } from "./money";
 import { campaignText } from "./campaign-editor-messages";
 import type { MarketsResponse } from "./market-config";
 import styles from "./offers.module.css";
@@ -248,7 +248,7 @@ export function OfferModulePanel({
     try {
       const n =
         rule.discountType === "percentage"
-          ? parseMoney(input, "USD", "Percentage")
+          ? parsePercentage(input)
           : parseMoney(input, currencyCode, "Amount");
       if (rule.discountType === "percentage" && n > 10000)
         throw Error(text("invalid"));
@@ -487,19 +487,14 @@ export function OfferModulePanel({
                         {text(rule.discountType)}
                         {rule.discountType === "percentage"
                           ? " (%)"
-                          : ` (${currencyCode})`}
+                          : ` (${currencyCode || ct("currencyUnavailable")})`}
                         <input
                           type="text"
                           inputMode="decimal"
-                          value={
-                            amounts[rule.ruleId] ??
-                            formatMoneyInput(
-                              rule.discountValue,
-                              rule.discountType === "percentage"
-                                ? "USD"
-                                : currencyCode,
-                            )
-                          }
+                          disabled={rule.discountType !== "percentage" && !currencyCode}
+                          value={amounts[rule.ruleId] ?? (rule.discountType === "percentage"
+                            ? (rule.discountValue / 100).toFixed(2)
+                            : currencyCode ? formatMoneyInput(rule.discountValue, currencyCode) : "")}
                           aria-invalid={!!errors[rule.ruleId]}
                           onChange={(e) => amount(rule, e.target.value)}
                         />

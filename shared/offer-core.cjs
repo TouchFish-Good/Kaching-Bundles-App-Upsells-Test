@@ -236,7 +236,7 @@ exports.offerVariantName = offerVariantName;
 function offerReceiptParts(template, productTitle, variantName) {
   const trailing = /[\s·•|,，、:：–—-]*\{variant_name\}\s*$/;
   if (trailing.test(template)) {
-    const prefix = template.replace(trailing, '');
+    const prefix = variantName ? template.slice(0, template.lastIndexOf('{variant_name}')) : template.replace(trailing, '');
     if (prefix.includes('{product_title}') && !prefix.includes('{variant_name}')) {
       return { title: formatOfferReceiptName(prefix, productTitle, ''), detail: variantName };
     }
@@ -245,9 +245,22 @@ function offerReceiptParts(template, productTitle, variantName) {
     .replace(/^\s*\{variant_name\}[\s·•|,，、:：–—-]*/, '')
     .replace(/\s*[(（]\s*\{variant_name\}\s*[)）]/g, '')
     .replace(trailing, '');
-  return { title: formatOfferReceiptName(text, productTitle, variantName).trim(), detail: '' };
+  return { title: formatOfferReceiptName(text, productTitle, variantName), detail: '' };
 }
 exports.offerReceiptParts = offerReceiptParts;
+
+// Group only displayed rows. Selection, totals and cart payload remain per unit.
+function receiptUnits(units) {
+  const rows = new Map();
+  for (const unit of units) {
+    const key = JSON.stringify([unit.role, unit.ruleId, unit.id]);
+    const row = rows.get(key);
+    if (row) row.quantity++;
+    else rows.set(key, { ...unit, quantity: 1 });
+  }
+  return [...rows.values()];
+}
+exports.receiptUnits = receiptUnits;
 
 // Preserve token identity for safe rendering: only price variables are struck.
 // Merchant text and translations stay literal, never nested templates or HTML.

@@ -1,3 +1,4 @@
+import { parsePageCursor } from './market-pages';
 import { requestWithSession } from './shopline-egress';
 import { requestMarketPrice } from './market-price-request';
 import type { AuthContext } from '../auth/session';
@@ -29,30 +30,44 @@ async function resolvePriceContext(session: AuthContext, context: Context, signa
     signal?.throwIfAborted();
     const currency = await fetchShopCurrency(session, signal); trustedCurrencyDecimals(currency);
     signal?.throwIfAborted();
-    const response = await requestWithSession(session, `https://${session.handle}.myshopline.com/admin/openapi/v20260901/markets.json?limit=100`, { headers: shoplineAdminHeaders(session.accessToken), signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(8_000)]) : AbortSignal.timeout(8_000) });
-    if (response.status === 429) { await response.body?.cancel(); return { reason: 'rate_limited', retryAfter: shoplineAdminRetryAfter(response.headers.get('Retry-After')) }; }
-    if (!response.ok) { await response.body?.cancel(); return { reason: 'price_context_unavailable' }; }
-    const payload: unknown = await response.json();
-    if (response.headers.get('Link') || !object(payload) || !Array.isArray(payload.markets)) return { reason: 'price_context_unavailable' };
-    const matches = payload.markets.filter(item => object(item) && (item.market_id ?? item.id) === context.marketId && item.enabled === true);
-    if (matches.length !== 1 || !object(matches[0])) return { reason: 'unsupported_market' };
-    const market = matches[0];
+    const seen = new Set<string>();
+    let cursor: string | null = null;
+    let market: Record<string, unknown> | undefined;
+    do {
+      const suffix: string = cursor ? '&page_info=' + encodeURIComponent(cursor) : '';
+      const response = await requestWithSession(session, `https://${session.handle}.myshopline.com/admin/openapi/v20260901/markets.json?limit=100${suffix}`, {
+        headers: shoplineAdminHeaders(session.accessToken),
+        signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(8_000)]) : AbortSignal.timeout(8_000),
+      });
+      if (response.status === 429) {
+        await response.body?.cancel();
+        return { reason: 'rate_limited', retryAfter: shoplineAdminRetryAfter(response.headers.get('Retry-After')) ?? 1 };
+      }
+      if (!response.ok) { await response.body?.cancel(); return { reason: 'price_context_unavailable' }; }
+      const payload: unknown = await response.json();
+      if (!object(payload) || !Array.isArray(payload.markets)) return { reason: 'price_context_unavailable' };
+      const matches = payload.markets.filter(object).filter(item =>
+        String(item.market_id ?? item.id ?? '') === context.marketId && item.enabled === true);
+      if (matches.length > 1) return { reason: 'unsupported_market' };
+      if (matches.length) { market = matches[0]; break; }
+      const page = parsePageCursor(response.headers.get('Link'));
+      cursor = page.cursor;
+      if (page.nextSegmentFound && (!cursor || seen.has(cursor))) return { reason: 'price_context_unavailable' };
+      if (cursor) seen.add(cursor);
+    } while (cursor);
+    if (!market) return { reason: 'unsupported_market' };
     const regions = Array.isArray(market.regions) ? market.regions.filter(object) : [];
-    if (context.countryCode && !regions.some(region => region.code === context.countryCode)) return { reason: 'unsupported_country' };
-    if (market.primary === true) {
-      if (context.currencyCode !== currency) return { reason: 'unsupported_currency' };
-      return { currency };
-    }
-    if (!context.countryCode) return { reason: 'unsupported_country' };
+    const region = regions.find(item => item.code === context.countryCode);
+    if (context.countryCode && !region) return { reason: 'unsupported_country' };
     const settings = object(market.currency_settings) ? market.currency_settings : undefined;
     const base = settings && object(settings.base_currency) ? settings.base_currency : undefined;
-    const region = regions.find(region => region.code === context.countryCode);
-    const regionCurrency = region && object(region.currency) ? region.currency.currency_code : undefined;
-    const marketCurrency = base?.currency_code ?? market.currency_code ?? regionCurrency;
-    if (context.currencyCode !== marketCurrency || typeof marketCurrency !== 'string') return { reason: 'unsupported_currency' };
-    trustedCurrencyDecimals(marketCurrency);
-    return { currency: marketCurrency, countryCode: context.countryCode };
-
+    const local = region && object(region.currency) ? region.currency.currency_code : undefined;
+    const code = local ?? (market.primary === true ? currency : base?.currency_code ?? market.currency_code);
+    if (typeof code !== 'string' || (context.currencyCode && context.currencyCode !== code)) return { reason: 'unsupported_currency' };
+    trustedCurrencyDecimals(code);
+    if (market.primary === true && code === currency) return { currency };
+    if (!context.countryCode) return { reason: 'unsupported_country' };
+    return { currency: code, countryCode: context.countryCode };
   } catch (failure) {
     return failure instanceof ShoplineAdminApiError && failure.status === 429
       ? { reason: 'rate_limited', retryAfter: failure.retryAfter ?? 1 }

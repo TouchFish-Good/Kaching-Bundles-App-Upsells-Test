@@ -665,3 +665,19 @@ test('a removed SKU cannot keep an insufficient gift or sold-out bundle visible'
   assert.equal(h.block.querySelectorAll('[data-offer-rule="a"],[data-offer-rule="c"]').length,0);
   assert.ok(h.block.querySelector('[data-offer-rule="b"]'));
 });
+
+test('receipts preserve merchant separators and combine identical gifts without changing cart units',async()=>{
+  const campaign=offerCampaign();
+  campaign.gifts.items=[rule('a',2,2)];
+  campaign.copy={'widget.gifts.cart_label':'Gift {product_title} — {variant_name}','widget.bundles.cart_label':'{product_title}\n{variant_name}'};
+  const h=setupOffers({campaign});
+  await h.theme.mountBlock(h.block);
+  changeOfferSelection(h,'c');
+  const gifts=h.block.querySelectorAll('.qb-offer-receipt[data-offer-role="gift"]');
+  assert.equal(gifts.length,1);
+  assert.equal(gifts[0].textContent,'Gift Product a — S × 2');
+  assert.equal(h.block.querySelector('.qb-offer-receipt[data-offer-role="bundle"] .qb-receipt-label').textContent,'Product c\nS × 1');
+  h.block.querySelector('[data-add-bundle]').click();await flushCart();
+  const items=JSON.parse(h.calls.find(c=>c.url==='/cart/add').init.body).items;
+  assert.equal(items.filter(i=>i.id==='v-a').reduce((n,i)=>n+i.quantity,0),2);
+});

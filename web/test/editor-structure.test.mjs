@@ -353,6 +353,7 @@ test("horizontal and grid tiers only expand selectors for the selected tier", as
     const { StorefrontWidget } = await vite.ssrLoadModule("/src/prototype/StorefrontWidget.tsx");
     const { defaultCampaignWidgetConfig } = await vite.ssrLoadModule("/src/prototype/widget-config.ts");
     const props = {
+      offerCurrencyCode: 'USD',
       device: "desktop", accent: "#171717", locale: "en", compact: true, previewOnly: true, notify: () => {},
       config: { allowMixed: true, showSelectors: true, selectorStyle: "Dropdown", imageTileSize: 48, imageTileRadius: 6, showImageColorValue: true, widgetFontSize: 14, showStock: true, showPricing: true },
       tiers: [{ quantity: 1, label: "Single", subtitle: "One item", discountPercent: 0, tag: "Default" }, { quantity: 2, label: "Duo", subtitle: "Two items", discountPercent: 10 }],

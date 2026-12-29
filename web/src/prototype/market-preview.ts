@@ -12,6 +12,19 @@ export function selectPreviewMarket(markets: StoreMarket[]): StoreMarket | undef
 
 type PreviewMarket = Pick<StoreMarket, 'primary' | 'autoExchangeRate' | 'exchangeRate'> & { shopCurrencyCode?: string; marketCurrencyCode?: string };
 
+// The buyer's currency can differ from the market's fixed-amount currency.
+export function previewCurrency(market: StoreMarket | undefined, country: string | undefined, shopCurrency?: string) {
+  if (!market) return shopCurrency || undefined;
+  const regional = country ? market.countryCurrencies?.[country] : undefined;
+  return regional || (market.primary && shopCurrency) || market.currencyCode || market.baseCurrencyCode;
+}
+
+// SHOPLINE reports the rate for the market base currency only.
+export function previewExchangeRate(market: StoreMarket | undefined, currency?: string) {
+  if (!market || !currency || currency !== (market.baseCurrencyCode ?? market.currencyCode)) return null;
+  return market.exchangeRate;
+}
+
 function fixedRateAmount(amountMinor: number, market: PreviewMarket): number | null {
   if (market.autoExchangeRate || !Number.isFinite(market.exchangeRate) || (market.exchangeRate ?? 0) <= 0 || !market.shopCurrencyCode || !market.marketCurrencyCode) return null;
   try {

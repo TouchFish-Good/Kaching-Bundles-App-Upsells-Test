@@ -51,7 +51,7 @@ test('sold-out preview selection shows its selling price without a discount or s
   const root = createRoot(document.getElementById('root'));
   try {
     const { StorefrontWidget } = await vite.ssrLoadModule('/src/prototype/StorefrontWidget.tsx');
-    const render = (extra = {}) => act(() => root.render(React.createElement(StorefrontWidget, { ...props, ...extra })));
+    const render = (extra = {}) => act(() => root.render(React.createElement(StorefrontWidget, { ...props, offerCurrencyCode: 'USD', ...extra })));
     const select = async value => act(() => {
       const dropdown = document.querySelector('select');
       dropdown.value = value;

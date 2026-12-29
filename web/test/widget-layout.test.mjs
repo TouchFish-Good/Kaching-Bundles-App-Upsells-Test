@@ -75,6 +75,7 @@ test('tier savings badges are opt-in, localized, and omitted when a tier has no 
     const campaignConfig = defaultCampaignWidgetConfig();
     campaignConfig.showTierSavingsBadge = false;
     const props = {
+      offerCurrencyCode: 'USD',
       device: 'desktop', accent: '#171717', locale: 'en', compact: true, previewOnly: true, notify: () => {},
       config: { allowMixed: true, showSelectors: true, selectorStyle: 'Dropdown', imageTileSize: 48, imageTileRadius: 6, showImageColorValue: true, widgetFontSize: 14, showStock: false, showPricing: true },
       tiers: [
@@ -410,6 +411,7 @@ test('a product with only its default variant shows tier totals without variant 
     const { StorefrontWidget } = await vite.ssrLoadModule('/src/prototype/StorefrontWidget.tsx');
     const { defaultCampaignWidgetConfig } = await vite.ssrLoadModule('/src/prototype/widget-config.ts');
     const html = renderToStaticMarkup(React.createElement(StorefrontWidget, {
+      offerCurrencyCode: 'USD',
       device: 'desktop', accent: '#171717', locale: 'en', compact: true, previewOnly: true, notify: () => {},
       campaignConfig: { ...defaultCampaignWidgetConfig(), showCartVariantDetails: true },
       campaignProduct: {

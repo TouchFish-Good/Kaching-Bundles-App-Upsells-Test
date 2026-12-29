@@ -35,6 +35,7 @@ export function effectiveOfferColumns(width: number, layout: OfferLayout): 1 | 2
 
 export function formatOfferReceiptName(template: string, productTitle: string, variantName: string): string;
 export function offerVariantName(title: string | undefined, values: string[], id: string): string;
+export function receiptUnits<T extends { id: string; role?: string; ruleId?: string }>(units: T[]): Array<T & { quantity: number }>;
 export function offerReceiptParts(template: string, productTitle: string, variantName: string): {title: string; detail: string};
 
 /** Fixed tiers choose the bundle amount source; null means a required market amount is absent. */

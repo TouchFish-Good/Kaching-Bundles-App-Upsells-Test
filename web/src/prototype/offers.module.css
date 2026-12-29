@@ -333,11 +333,10 @@
   gap: 12px;
 }
 .receipt [data-receipt-variant] {
-  display: block;
-  margin-top: 2px;
-  opacity: .85;
+  display: inline;
 }
 .receipt > div > span {
+  white-space: pre-wrap;
   flex: 1 1 8em;
   min-width: 0;
   overflow-wrap: anywhere;

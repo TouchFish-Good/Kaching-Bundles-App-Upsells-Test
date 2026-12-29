@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { defaultOfferModule, type OfferModuleConfig, type OfferModuleKind } from '../../../shared/offer-core.mjs';
 import type { Product } from './CampaignProductPicker';
 import { useOfferModulePreview } from './offer-preview-client';
-import { selectPreviewMarket } from './market-preview';
+import { previewCurrency, selectPreviewMarket } from './market-preview';
 import type { MarketsResponse } from './market-config';
 
 export function sampleTranslationOffers(products: Product[], random = Math.random, excludedId?: string, limit = 4): Product[] {
@@ -59,8 +59,9 @@ export function useTranslationOffersPreview(shopId: string | null, fetcher: type
   const gifts = useMemo(() => translationOfferModule('gifts', current?.products.filter(p => p.id !== mainProductId).slice(0, 2) ?? []), [current, mainProductId]);
   const bundles = useMemo(() => translationOfferModule('bundles', current?.products.filter(p => p.id !== mainProductId).slice(2, 4) ?? []), [current, mainProductId]);
   const market = current && selectPreviewMarket(current.markets.markets);
-  const context = { primary: market?.primary, sessionKey: shopId ?? undefined, marketId: market?.id, currencyCode: market?.currencyCode ?? undefined, countryCode: market?.regionCodes[0], locale: market?.defaultLocale ?? 'en' };
+  const currencyCode = previewCurrency(market, market?.regionCodes[0], current?.markets.shopCurrencyCode);
+  const context = { primary: market?.primary === true && currencyCode === current?.markets.shopCurrencyCode, sessionKey: shopId ?? undefined, marketId: market?.id, currencyCode, countryCode: market?.regionCodes[0], locale: market?.defaultLocale ?? 'en' };
   const giftPreview = useOfferModulePreview('gifts', gifts, context, fetcher);
   const bundlePreview = useOfferModulePreview('bundles', bundles, context, fetcher);
-  return { gifts, bundles, preview: { gifts: giftPreview, bundles: bundlePreview }, currencyCode: market?.currencyCode ?? undefined, marketId: market?.id, error, retry: () => setRetry(n => n + 1) };
+  return { gifts, bundles, preview: { gifts: giftPreview, bundles: bundlePreview }, currencyCode, marketId: market?.id, error, retry: () => setRetry(n => n + 1) };
 }

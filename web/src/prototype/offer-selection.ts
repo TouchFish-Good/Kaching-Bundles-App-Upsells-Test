@@ -39,7 +39,7 @@ export function trustedOfferVariant(
     !Number.isSafeInteger(v.price.amountMinor) ||
     v.price.amountMinor < 0 ||
     !/^[A-Z]{3}$/.test(v.price.currencyCode) ||
-    (currency && v.price.currencyCode !== currency)
+    (currency !== undefined && v.price.currencyCode !== currency)
   )
     return false;
   try {
@@ -120,8 +120,13 @@ export function useOfferSelection({
         const available = options.filter(v => v.availability === "available" || (v.available === true && v.availability !== "unknown"));
         const requested = countPreviewable
           ? Array.from({ length: count }, (_, index) => variants[`${key}:${index}`]) : [];
+        // Default to usable prices without changing dropdown order or overriding
+        // an explicit selection when a price is still being fetched.
+        const priced = available.filter(v => trustedOfferVariant(v, currencyCode));
+        const candidates = priced.length === available.length ? available :
+          [...priced, ...available.filter(v => !trustedOfferVariant(v, currencyCode))];
         const allocated = countPreviewable
-          ? allocateOfferUnits(available, count, requested, Number(variants[`${key}:latest`])) : [];
+          ? allocateOfferUnits(candidates, count, requested, Number(variants[`${key}:latest`])) : [];
         const complete = allowed.length === rule.allowedVariantIds.length ||
           (modulePreview?.state === "ready" && !!product && !product.stale);
         const insufficient = countPreviewable && allocated.length < count && complete &&
@@ -199,6 +204,7 @@ export function useOfferSelection({
           chosen: kind === "gifts" ? eligible : choices.includes(rule.ruleId) && eligible,
           checked: kind === "bundles" && eligible && choices.includes(rule.ruleId),
           ready: ready && discountReady && safeMoney,
+          conversionUnavailable: ready && !discountReady,
           options,
           selected,
           count,

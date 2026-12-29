@@ -157,3 +157,29 @@ export function offerBundleDiscountTypeTitle(locale: string): string {
  const language = lower.startsWith('zh-hant') || lower === 'zh-tw' ? 'zh-hant' : lower.startsWith('zh') ? 'zh-hans' : lower.startsWith('pt') ? 'pt-br' : lower.split('-')[0];
  return bundleDiscountTypeTitles[language] ?? bundleDiscountTypeTitles.en;
 }
+
+
+// Keep help in the app language while the preview uses the buyer's locale.
+const previewHelp: Record<string, { variant: string; conversion: string; price: string }> = {
+  "en": {"variant": "Add {variant_name} to show the selected variant.", "conversion": "The fixed discount cannot be converted for this market.", "price": "The selected variant has no price for this country."},
+  "zh-hans": {"variant": "加入 {variant_name} 才会显示所选规格。", "conversion": "当前市场无法换算固定优惠金额。", "price": "所选款式在当前国家或地区暂无可用价格。"},
+  "zh-hant": {"variant": "加入 {variant_name} 才會顯示所選規格。", "conversion": "目前市場無法換算固定優惠金額。", "price": "所選款式在目前國家或地區暫無可用價格。"},
+  "ja": {"variant": "選択したバリエーションを表示するには {variant_name} を追加してください。", "conversion": "このマーケットでは定額割引を換算できません。", "price": "選択したバリエーションには、この国・地域の価格がありません。"},
+  "de": {"variant": "Füge {variant_name} hinzu, um die gewählte Variante anzuzeigen.", "conversion": "Der feste Rabatt lässt sich für diesen Markt nicht umrechnen.", "price": "Für diese Variante liegt kein Preis für dieses Land vor."},
+  "es": {"variant": "Añade {variant_name} para mostrar la variante elegida.", "conversion": "No se puede convertir el descuento fijo para este mercado.", "price": "La variante elegida no tiene precio en este país."},
+  "fr": {"variant": "Ajoutez {variant_name} pour afficher la variante choisie.", "conversion": "Impossible de convertir la remise fixe pour ce marché.", "price": "Aucun prix pour cette variante dans ce pays."},
+  "it": {"variant": "Aggiungi {variant_name} per mostrare la variante selezionata.", "conversion": "Impossibile convertire lo sconto fisso per questo mercato.", "price": "Nessun prezzo per questa variante in questo paese."},
+  "nl": {"variant": "Voeg {variant_name} toe om de gekozen variant te tonen.", "conversion": "De vaste korting kan voor deze markt niet worden omgerekend.", "price": "Deze variant heeft geen prijs voor dit land."},
+  "pt-br": {"variant": "Adicione {variant_name} para mostrar a variante escolhida.", "conversion": "Não foi possível converter o desconto fixo para este mercado.", "price": "A variante escolhida não tem preço neste país."},
+  "sv": {"variant": "Lägg till {variant_name} för att visa vald variant.", "conversion": "Den fasta rabatten kan inte räknas om för den här marknaden.", "price": "Vald variant saknar pris för det här landet."},
+  "tr": {"variant": "Seçilen varyantı göstermek için {variant_name} ekleyin.", "conversion": "Bu pazar için sabit indirim dönüştürülemiyor.", "price": "Seçilen varyantın bu ülke için fiyatı yok."},
+  "vi": {"variant": "Thêm {variant_name} để hiển thị phân loại đã chọn.", "conversion": "Không thể quy đổi mức giảm cố định cho thị trường này.", "price": "Phân loại đã chọn chưa có giá tại quốc gia này."},
+  "th": {"variant": "เพิ่ม {variant_name} เพื่อแสดงตัวเลือกที่เลือกไว้", "conversion": "ไม่สามารถแปลงส่วนลดคงที่สำหรับตลาดนี้ได้", "price": "ตัวเลือกที่เลือกไม่มีราคาสำหรับประเทศนี้"},
+  "ms": {"variant": "Tambah {variant_name} untuk memaparkan varian yang dipilih.", "conversion": "Diskaun tetap tidak dapat ditukar untuk pasaran ini.", "price": "Varian yang dipilih tiada harga untuk negara ini."},
+  "id": {"variant": "Tambahkan {variant_name} untuk menampilkan varian yang dipilih.", "conversion": "Diskon tetap tidak dapat dikonversi untuk pasar ini.", "price": "Varian yang dipilih tidak memiliki harga untuk negara ini."},
+};
+export function offerPreviewHelp(locale: string, key: keyof typeof previewHelp.en) {
+  const lower = locale.toLowerCase();
+  const language = lower.startsWith('zh-hant') || lower === 'zh-tw' ? 'zh-hant' : lower.startsWith('zh') ? 'zh-hans' : lower.startsWith('pt') ? 'pt-br' : lower.split('-')[0];
+  return (previewHelp[language] ?? previewHelp.en)[key];
+}

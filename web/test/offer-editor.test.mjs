@@ -56,6 +56,7 @@ const products = ["a", "b", "c"].map((id) => ({
   })),
 }));
 const base = {
+  offerCurrencyCode: 'USD',
   device: "desktop",
   accent: "#171717",
   locale: "en",

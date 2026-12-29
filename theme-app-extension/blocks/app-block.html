@@ -13,6 +13,7 @@
   data-product-available="{{ product.available }}"
   data-product-handle="{{ product.handle }}"
   data-product-title="{{ product.title }}"
+  data-product-image="{{ product.featured_image | image_url(width=100, height=100) }}"
   data-country-code="{{ localization.country.iso_code }}"
   data-currency="{{ localization.country.currency.iso_code }}"
   data-shop-currency="{{ shop.currency.iso_code }}"

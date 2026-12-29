@@ -8,7 +8,14 @@ export function minorUnits(currencyCode: string): number {
 }
 
 export function parseMoney(input: string, currencyCode: string, field: string): number {
-  const precision = minorUnits(currencyCode);
+  return parseScaledAmount(input, minorUnits(currencyCode), field);
+}
+
+export function parsePercentage(input: string): number {
+  return parseScaledAmount(input, 2, "Percentage");
+}
+
+function parseScaledAmount(input: string, precision: number, field: string) {
   const value = input.trim();
   if (!value) throw new Error(`${field} is required.`);
   if (value.startsWith("-")) throw new Error(`${field} must be zero or greater.`);

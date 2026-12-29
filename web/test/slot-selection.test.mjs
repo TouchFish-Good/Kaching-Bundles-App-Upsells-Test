@@ -81,6 +81,7 @@ test("a six-item tier renders six independent variant positions", async () => {
   try {
     const { StorefrontWidget } = await vite.ssrLoadModule("/src/prototype/StorefrontWidget.tsx");
     const html = renderToStaticMarkup(React.createElement(StorefrontWidget, {
+      offerCurrencyCode: 'USD',
       device: "desktop",
       accent: "#171717",
       locale: "en",
@@ -158,6 +159,7 @@ test("each inactive tier prices only its own quantity of selected slots", async 
   try {
     const { StorefrontWidget } = await vite.ssrLoadModule("/src/prototype/StorefrontWidget.tsx");
     const html = renderToStaticMarkup(React.createElement(StorefrontWidget, {
+      offerCurrencyCode: 'USD',
       device: "desktop", accent: "#171717", locale: "en", notify: () => {},
       tiers: [{ quantity: 1, label: "Single", discountPercent: 0 }, { quantity: 3, label: "Three", discountPercent: 20, recommended: true }],
       config: { allowMixed: true, showSelectors: true, selectorStyle: "Dropdown", imageTileSize: 64, imageTileRadius: 8, showImageColorValue: true, widgetFontSize: 14, showStock: true, showPricing: true },

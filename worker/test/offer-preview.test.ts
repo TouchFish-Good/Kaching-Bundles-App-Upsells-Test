@@ -261,3 +261,21 @@ it('previews only verified remaining variants without weakening publication chec
   expect(gone.products[0].variants).toEqual([]);
   expect(fetcher.mock.calls.filter(([url]) => String(url).includes('/admin/graph/'))).toHaveLength(1);
 });
+
+it('paginates market metadata and prices in the selected country currency, even with numeric IDs', async () => {
+  const fallback = upstream();
+  const calls: string[] = [];
+  vi.stubGlobal('fetch', async (url:RequestInfo|URL,init?:RequestInit)=>{
+    const u = new URL(String(url));
+    if (u.pathname.endsWith('/markets.json')) {
+      calls.push(u.searchParams.get('page_info') ?? 'first');
+      if (!u.searchParams.has('page_info')) return Response.json({markets:[]},{headers:{Link:'<https://demo.myshopline.com/admin/openapi/v20260901/markets.json?page_info=second>; rel="next"'}});
+      return Response.json({markets:[{id:12,enabled:true,currency_code:'EUR',regions:[{code:'JP',currency:{currency_code:'JPY'}}]}]});
+    }
+    if (u.pathname.endsWith('/price.json')) return Response.json({market_prices:[{country_code:'JP',market_price:{amount:'1850',currency_code:'JPY'}}]});
+    return fallback(url,init);
+  });
+  const result = await resolveOfferPreview(session,selection,{marketId:'12',countryCode:'JP',currencyCode:'JPY'});
+  expect(calls).toEqual(['first','second']);
+  expect(result.products[0].variants[0].price).toEqual({amountMinor:1850,currencyCode:'JPY',currencyDecimals:0});
+});

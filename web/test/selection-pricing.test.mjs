@@ -34,6 +34,7 @@ test('preview matches tier units and item allocations', async () => {
       showCartVariantDetails: true,
     };
     const base = {
+      offerCurrencyCode: 'USD',
       device: 'desktop',
       accent: '#111',
       locale: 'en',

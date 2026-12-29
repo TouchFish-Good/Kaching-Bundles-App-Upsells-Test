@@ -1,3 +1,4 @@
+import { offerPreviewHelp } from './offer-ui-copy';
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { SaveBar, SaveBarAction } from "@shoplineos/app-bridge";
@@ -243,6 +244,9 @@ export function Translations({ shopId, notify, fetcher, languageControl }: Props
         {copyState === "loading" && <p className={styles.translationStatus} role="status">{wt('loadingTranslation')}</p>}
         {copyState === "error" && <div className={styles.translationLoadError} role="alert"><p>{wt('copyReadError')}</p><button type="button" onClick={() => setCopyRetry(count => count + 1)}>{t('retry')}</button></div>}
         {groups.map((group) => <section key={group} className={styles.translationGroup}><h3>{t(groupKey[group])}</h3><div className={styles.translationGroupRows}>{translationCopy.filter((entry) => entry.location === group).map((entry) => <div key={entry.key} className={styles.translationRow}><div className={styles.translationOriginalValue}>{translationEditorLabelLines(i18n.language, entry.key, entry.source).map((line, index) => <span key={`${entry.key}-${index}`}>{line}</span>)}</div><div className={styles.translationValueField}><textarea rows={1} ref={resizeTranslation} onFocus={() => setShowSelectionProgress(entry.key === 'widget.select_options_progress' || entry.key === 'widget.choose_option')} onInput={(event) => resizeTranslation(event.currentTarget)} value={draft[entry.key] ?? ""} disabled={copyState !== "ready" || load.status !== "ready"} onChange={(event) => update(entry.key, event.target.value)} placeholder={entry.source} aria-label={`${t('translationMerchant')}: ${entry.source}`} aria-describedby={conflicts.includes(entry.key) ? `translation-conflict-${entry.key}` : undefined} />
+          {copyState === "ready" && (entry.key === "widget.gifts.cart_label" || entry.key === "widget.bundles.cart_label") &&
+            !(draft[entry.key] ?? entry.source).includes("{variant_name}") &&
+            <small role="status">{offerPreviewHelp(i18n.language, "variant")}</small>}
           {copyState === "ready" && conflicts.includes(entry.key) && (
             <div className={styles.translationLoadError} id={`translation-conflict-${entry.key}`} role="alert" style={{ flexWrap: 'wrap', gap: 8 }}>
               <p style={{ width: '100%', overflowWrap: 'anywhere' }}>{wt('translationConflict')} <q style={{ whiteSpace: 'pre-wrap' }}>{draftState.saved[entry.key]}</q></p>

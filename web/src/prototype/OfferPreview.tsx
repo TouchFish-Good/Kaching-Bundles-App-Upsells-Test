@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import {
   effectiveOfferColumns,
   offerReceiptParts,
+  receiptUnits,
   offerVariantName,
   formatGiftLabelParts,
   formatBundleLabel,
@@ -23,7 +24,7 @@ import { offerText } from "./offer-messages";
 import { formatMinorMoney } from "./money";
 import styles from "./offers.module.css";
 import tierStyles from "../pages/quantity-breaks.module.css";
-import { offerUiText } from "./offer-ui-copy";
+import { offerPreviewHelp, offerUiText } from "./offer-ui-copy";
 export function OfferPreview({
   selection,
   device,
@@ -423,7 +424,15 @@ const OfferCard = memo(function OfferCard({card, group, inline, selection, colum
                 )}
                 {bundle && columns === 1 && priceRow}
                 {!card.ready ? (
-                  <span className={styles.availability} role="status">{preview?.state === "loading" ? offerText(adminLocale, "loading") : preview?.state === "unavailable" ? offerUiText(adminLocale, "failed") : card.product?.unavailableReason?.startsWith("unsupported_") || card.product?.reason === "unsupported_market" ? offerUiText(adminLocale, "unsupportedMarket") : card.selected.some(v => v?.availability === "unknown") ? offerUiText(adminLocale, "unknownStock") : offerUiText(adminLocale, "unknownPrice")}</span>
+                  <span className={styles.availability} role="status">{
+                    card.conversionUnavailable ? offerPreviewHelp(adminLocale, "conversion")
+                    : preview?.state === "loading" ? offerText(adminLocale, "loading")
+                    : card.product?.unavailableReason?.startsWith("unsupported_") || card.product?.reason === "unsupported_market" ? offerUiText(adminLocale, "unsupportedMarket")
+                    : card.selected.some(v => v?.unavailableReason === "price_unavailable") ? offerPreviewHelp(adminLocale, "price")
+                    : card.selected.some(v => v?.availability === "unknown") ? offerUiText(adminLocale, "unknownStock")
+                    : preview?.state === "unavailable" ? offerUiText(adminLocale, "failed")
+                    : offerUiText(adminLocale, "unknownPrice")
+                  }</span>
                 ) : null}
                 {card.options.length > 0 && (card.options.length === 1
                   ? <span className={styles.variantValue} data-offer-variant-value>{offerVariantName(card.options[0].title, card.options[0].options?.map(option => option.value) ?? [], card.options[0].id)}</span>
@@ -484,30 +493,18 @@ export function OfferReceipt({
       {selection.groups.flatMap((group) =>
         group.cards
           .filter((card) => card.included)
-          .map((card) => {
-            const variants = new Map<
-              string,
-              { title: string; quantity: number }
-            >();
-            for (const variant of card.selected) {
-              if (!variant) continue;
-              const line = variants.get(variant.id);
-              variants.set(variant.id, {
-                title: offerVariantName(variant.title, variant.options?.map(option => option.value) ?? [], variant.id),
-                quantity: (line?.quantity ?? 0) + 1,
-              });
-            }
-            const selected = [...variants.values()];
+          .flatMap((card) => receiptUnits(card.selected.filter(v => v !== undefined)).map(variant => {
+            const name = offerVariantName(variant.title, variant.options?.map(option => option.value) ?? [], variant.id);
             const { title, detail } = offerReceiptParts(
               renderStorefrontCopy(`widget.${group.kind}.cart_label`, translations),
               card.product?.title ?? '',
-              selected.map(v => v.title).filter(Boolean).join(' · '),
+              name,
             );
-            const suffix = group.kind === 'bundles' ? ` × ${selected.reduce((sum, v) => sum + v.quantity, 0)}` : '';
+            const suffix = group.kind === 'bundles' || variant.quantity > 1 ? ` × ${variant.quantity}` : '';
             return (
-              <div key={`${group.kind}:${card.rule.ruleId}`} data-offer-receipt-kind={group.kind}>
+              <div key={`${group.kind}:${card.rule.ruleId}:${variant.id}`} data-offer-receipt-kind={group.kind}>
                 <span>
-                  {title}{detail ? <> <span data-receipt-variant>{detail}{suffix}</span></> : suffix}
+                  {title}{detail ? <span data-receipt-variant>{detail}{suffix}</span> : suffix}
                 </span>
                 {group.kind === 'bundles' ? <b className={styles.receiptPrices} data-offer-receipt-amount>
                   <strong data-offer-receipt-sale className={tierStyles.summarySalePrice} style={{ color: group.module.style[device].colors?.price ?? group.module.style[device].colors?.text ?? '#171717', fontSize: `${group.module.style[device].typography?.price?.sizePx ?? 14}px`, fontWeight: group.module.style[device].typography?.price?.weight ?? 600 }}>{formatMinorMoney(card.original - card.savings, currencyCode, locale)}</strong>
@@ -515,7 +512,7 @@ export function OfferReceipt({
                 </b> : null}
               </div>
             );
-          }),
+          })),
       )}
     </div>
   );
