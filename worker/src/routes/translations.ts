@@ -9,6 +9,7 @@ export function registerTranslationRoutes(app: Hono<{ Bindings: Env; Variables: 
   app.get('/api/quantity-breaks/translations/:locale', async (c) => {
     const session = await requireShoplineSession(c.req.raw, c.env);
     if (session instanceof Response) return session;
+    c.set('auth', session);
     try {
       return c.json({ translations: await new D1TranslationRepository(c.env.DB).read(session.handle, c.req.param('locale')) });
     } catch {
@@ -18,6 +19,7 @@ export function registerTranslationRoutes(app: Hono<{ Bindings: Env; Variables: 
   app.put('/api/quantity-breaks/translations/:locale', async (c) => {
     const session = await requireShoplineSession(c.req.raw, c.env);
     if (session instanceof Response) return session;
+    c.set('auth', session);
     const denied = await requireSubscriptionAccess(c.env.DB, c.env.SHOPLINE_APP_KEY, session.handle);
     if (denied) return denied;
     try {

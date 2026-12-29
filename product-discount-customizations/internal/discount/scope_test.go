@@ -83,3 +83,29 @@ func TestRepricePriorCampaignMainWithoutTransferringGiftEligibility(t *testing.T
 	setProperty(old, "_qb_source_product", "p2")
 	assertTargets(t, serializedTargets(t, []string{rule}, old, ordinary, currentGift), map[string]v2Target{})
 }
+
+func TestUnknownCollectionOnlyBlocksLowerRankedPrices(t *testing.T) {
+	base := testRule(`[{"tierId":"one","quantity":1,"discountType":"percentage","discountValue":1000}]`)
+	old := strings.Replace(base, `"kind":"products","productIds":["p1"]`, `"kind":"collections","collectionIds":["c1"]`, 1)
+	newer := strings.Replace(strings.Replace(strings.Replace(old, `"c1"`, `"c2"`, 1), `"offer-1"`, `"offer-2"`, 1), `"schemaVersion":1`, `"schemaVersion":1,"createdAtMs":200`, 1)
+	for _, tc := range []struct {
+		name  string
+		rules []string
+		known string
+		want  string
+	}{
+		{"unknown newer", []string{old, newer}, "c1", ""},
+		{"reverse order", []string{newer, old}, "c1", ""},
+		{"unknown older", []string{old, newer}, "c2", "rule-2"},
+		{"explicit still wins", []string{old, newer, base}, "c1", "rule-3"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			line := testLine("main", "p1", "10.00", "9.00", 1)
+			line.Merchandise.ProductVariant.Product.InCollections = []*module.CollectionMembership{{CollectionId: pointer(tc.known), IsMember: pointer(true)}}
+			r := EvaluateDiscounts(testRequestWithRules(tc.rules, line))
+			if tc.want == "" && len(r.Discounts) != 0 || tc.want != "" && (len(r.Discounts) != 1 || *r.Discounts[0].PriceRuleId != tc.want) {
+				t.Fatalf("expected winner %q, got %v", tc.want, r.Discounts)
+			}
+		})
+	}
+}

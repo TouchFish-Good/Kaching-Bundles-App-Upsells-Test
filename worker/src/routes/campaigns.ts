@@ -283,7 +283,8 @@ async function describeCoverageDetails(repository: D1CampaignRepository, session
 }
 
 function pendingCoverage(other: Campaign): CampaignDraft {
-  return { ...other, status: 'active', endsAt: undefined, neverExpires: true };
+  // Use the same schedule as beginPublication, including a first draft's finite end.
+  return { ...campaignForActivation(other), status: 'active' };
 }
 
 async function describeCoverageConflict(repository: D1CampaignRepository, session: AuthContext, campaign: Campaign): Promise<CoverageConflict | null> {

@@ -81,12 +81,18 @@ func newestWins(priority int) bool {
 	return priority == collectionPriority || priority == exclusionPriority
 }
 
+// Category matches and unresolved memberships must use the same tie-breaker.
+func (m productRuleMatch) outranks(other productRuleMatch) bool {
+	return m.priority > other.priority || (m.priority == other.priority && newestWins(m.priority) &&
+		(m.createdAtMs > other.createdAtMs || (m.createdAtMs == other.createdAtMs && m.campaignID > other.campaignID)))
+}
+
 // Never let an edit or a different node order change the selected campaign.
 func (m productRuleMatch) include(rule discountRule) productRuleMatch {
 	p := scopePriority(rule.Scope)
-	if m.count == 0 || p > m.priority || (newestWins(p) && m.priority == p && (rule.CreatedAtMs > m.createdAtMs ||
-		(rule.CreatedAtMs == m.createdAtMs && rule.CampaignID > m.campaignID))) {
-		return productRuleMatch{priority: p, count: 1, campaignID: rule.CampaignID, createdAtMs: rule.CreatedAtMs}
+	candidate := productRuleMatch{priority: p, count: 1, campaignID: rule.CampaignID, createdAtMs: rule.CreatedAtMs}
+	if m.count == 0 || candidate.outranks(m) {
+		return candidate
 	}
 	if p == m.priority && (!newestWins(p) || (m.createdAtMs == rule.CreatedAtMs && m.campaignID == rule.CampaignID)) {
 		m.count++
@@ -135,7 +141,7 @@ func evaluateDiscounts(req *module.ProductDiscountCustomizationFunctionRequest, 
 	}
 	trace("quantity-breaks: evaluate parsed nodes")
 	productMatches := map[string]productRuleMatch{}
-	missingMembership := map[string]bool{}
+	missingMembership := map[string]productRuleMatch{}
 	// Each line carries the same classification input across all rule nodes.
 	memberships := make([]map[string]bool, len(req.Cart.Lines))
 	for _, entry := range validNodes {
@@ -161,7 +167,7 @@ func evaluateDiscounts(req *module.ProductDiscountCustomizationFunctionRequest, 
 					if len(missingMembership) == 0 {
 						trace("quantity-breaks: collection membership missing; check Function input variables")
 					}
-					missingMembership[id] = true
+					missingMembership[id] = missingMembership[id].include(entry.rule)
 				}
 			} else {
 				matched = appliesToProduct(scope, id, product.InCollections)
@@ -173,8 +179,8 @@ func evaluateDiscounts(req *module.ProductDiscountCustomizationFunctionRequest, 
 		}
 	}
 	// Missing category data must not silently grant a lower-priority price.
-	for id := range missingMembership {
-		if productMatches[id].priority < collectionPriority {
+	for id, unknown := range missingMembership {
+		if unknown.outranks(productMatches[id]) {
 			delete(productMatches, id)
 		}
 	}

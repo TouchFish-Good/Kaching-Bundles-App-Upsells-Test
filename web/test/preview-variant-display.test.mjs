@@ -51,7 +51,12 @@ test('sold-out preview selection shows its selling price without a discount or s
   const root = createRoot(document.getElementById('root'));
   try {
     const { StorefrontWidget } = await vite.ssrLoadModule('/src/prototype/StorefrontWidget.tsx');
-    const render = (extra = {}) => act(() => root.render(React.createElement(StorefrontWidget, { ...props, offerCurrencyCode: 'USD', ...extra })));
+    const { defaultCampaignWidgetConfig } = await vite.ssrLoadModule('/src/prototype/widget-config.ts');
+    const campaignConfig = { ...defaultCampaignWidgetConfig(), showTierSavingsBadge: true, showCartVariantDetails: true };
+    const tiers = [{ ...props.tiers[0], tag: '{discount_text}|{saving_amount}|{discount_value}' }];
+    const render = (extra = {}) => act(() => root.render(React.createElement(StorefrontWidget, {
+      ...props, offerCurrencyCode: 'USD', campaignConfig, tiers, translations: { 'widget.tier_discount_text': 'Deal' }, ...extra,
+    })));
     const select = async value => act(() => {
       const dropdown = document.querySelector('select');
       dropdown.value = value;
@@ -61,7 +66,13 @@ test('sold-out preview selection shows its selling price without a discount or s
     const cart = () => document.querySelector('button[class*="addBundle"]');
     await render();
     assert.equal(price().querySelector('b').textContent, '$16.00', 'available variant still receives the tier discount');
+    const tag = () => document.querySelector('[class*="tierTag"]')?.textContent;
+    assert.equal(tag(), 'Deal|$4.00|20%');
+    assert.equal(document.querySelector('[class*="summaryOriginalPrice"]').textContent, '$20.00');
     await select('L');
+    assert.equal(tag(), undefined);
+    assert.equal(document.querySelector('[class*="tierSavingsBadge"], [class*="tierAmount"]'), null);
+    assert.match(document.querySelector('[class*="bundleSummary"]').textContent, /L \(Sold out\)/);
     assert.equal(price().textContent, '$42.00');
     assert.equal(price().querySelector('del'), null);
     assert.doesNotMatch(price().className, /soldOut/);
@@ -76,7 +87,13 @@ test('sold-out preview selection shows its selling price without a discount or s
     await render({ previewPricing: market });
     await select('S');
     assert.equal(price().querySelector('b').textContent, '$24.00');
+    assert.equal(tag(), 'Deal|$6.00|20%');
     assert.equal(cart().disabled, false, 'available selection restores cart');
+    await select('L');
+    await render({ device: 'mobile', config: { ...props.config, showSelectors: false } });
+    assert.equal(document.querySelector('select').value, 'L', 'unavailable choices remain editable after a device switch');
+    await select('S');
+    assert.equal(cart().disabled, false);
   } finally {
     await act(() => root.unmount());
     Object.assign(globalThis, previous);
@@ -171,4 +188,23 @@ test('fully sold-out merchant previews default to the first variant and retain t
     dom.window.close();
     await vite.close();
   }
+});
+
+test('automatic tier over stock is unavailable without advertising savings', async () => {
+  const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
+  try {
+    const { StorefrontWidget } = await vite.ssrLoadModule('/src/prototype/StorefrontWidget.tsx');
+    const html = renderToStaticMarkup(React.createElement(StorefrontWidget, {
+      ...props, offerCurrencyCode: 'USD',
+      campaignProduct: { ...product, variants: product.variants.map(v => ({ ...v, inventoryTracker: true, inventoryPolicy: 'deny' })) },
+      tiers: [{...props.tiers[0], quantity:11, tag:'Deal {saving_amount}'}],
+    }));
+    const dom = new JSDOM(html);
+    const doc = dom.window.document;
+    assert.equal(doc.querySelector('[class*="tierTag"], [class*="tierAmount"]'), null);
+    assert.match(doc.querySelector('[class*="bundleSummary"]').textContent, /S \(Sold out\) × 11/);
+    assert.match(doc.querySelector('[data-cart-feedback]').textContent, /Not enough/);
+    assert.equal(doc.querySelector('button[class*="addBundle"]').textContent, 'Sold out');
+    dom.window.close();
+  } finally { await vite.close(); }
 });

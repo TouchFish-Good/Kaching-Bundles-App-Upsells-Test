@@ -113,18 +113,24 @@ describe('expired campaign replacement routes', () => {
     const repo = new D1CampaignRepository(testEnv.DB);
     await repo.save(shop, {
       id: 'pending', name: 'Pending', status: 'draft', startsAt: '2026-10-27T00:00:00.000Z',
+      endsAt: '2026-10-27T01:00:00.000Z', neverExpires: false,
       scope: { kind: 'all', excludedProductIds: [] },
       tiers: [{ tierId: 't', displayOrder: 0, quantity: 1, discountType: 'none' }],
       combinesWith: { orderDiscounts: false, productDiscounts: false, shippingDiscounts: false },
     }, 0);
     const lease = await repo.beginPublication(shop, 'pending', 1, 'publish');
     await repo.markPublicationFailure(shop, 'pending', true, 'publish', lease.owner, 'pending-a');
-    for (const excludedProductIds of [[], ['p1']]) {
+    for (const [excludedProductIds, startsAt, state] of [
+      [[], '2026-10-27T00:59:59.000Z', 'unverified'],
+      [['p1'], '2026-10-27T00:30:00.000Z', 'clear'],
+      [[], '2026-10-27T01:00:00.000Z', 'clear'],
+      [[], '2026-10-28T00:00:00.000Z', 'clear'],
+    ] as const) {
       const response = await campaignApp().fetch(new Request('https://example.com/api/quantity-breaks/campaigns/coverage', {
         method: 'POST', headers: { Authorization: `Bearer ${await jwt()}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ campaign: { id: 'b', scope: { kind: 'all', excludedProductIds } } }),
+        body: JSON.stringify({ campaign: { id: 'b', startsAt, scope: { kind: 'all', excludedProductIds } } }),
       }), testEnv, createExecutionContext());
-      expect(await response.json()).toEqual({ state: excludedProductIds.length ? 'clear' : 'unverified', conflicts: [] });
+      expect(await response.json()).toEqual({ state, conflicts: [] });
     }
   });
 

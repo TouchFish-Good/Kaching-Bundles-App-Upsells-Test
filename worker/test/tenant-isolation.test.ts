@@ -1,4 +1,4 @@
-import { env, createExecutionContext } from 'cloudflare:test';
+import { env, createExecutionContext, waitOnExecutionContext } from 'cloudflare:test';
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import worker from '../src';
 import { applyMigrations } from '../src/db/migrate';
@@ -329,4 +329,21 @@ it('scheduled maintenance removes expired counters and stale token locks only', 
   for (const table of tables) {
     expect((await bindings.DB.prepare(`SELECT expires_at FROM ${table}`).all()).results).toEqual([{ expires_at: now + 60000 }]);
   }
+});
+
+it('attributes translation request diagnostics to each authenticated shop even with opposite query handles', async () => {
+  await Promise.all(shops.map(setup));
+  await Promise.all(shops.map(async (shop, i) => {
+    for (const method of ['GET', 'PUT']) {
+      const ctx = createExecutionContext();
+      const response = await worker.fetch(new Request('https://example.test/api/quantity-breaks/translations/fr?shop=' + shops[1 - i], {
+        method, headers: { Authorization: await sign(shop), 'Content-Type': 'application/json' },
+        body: method === 'PUT' ? JSON.stringify({ 'widget.title': shop }) : undefined,
+      }), bindings, ctx);
+      await waitOnExecutionContext(ctx);
+      expect(response.status).toBe(200);
+    }
+  }));
+  const rows = await bindings.DB.prepare("SELECT shop_handle, store_id, method FROM application_request_events WHERE route = '/api/quantity-breaks/translations/fr' ORDER BY shop_handle, method").all();
+  expect(rows.results).toEqual(shops.flatMap((shop, i) => ['GET','PUT'].map(method => ({ shop_handle: shop, store_id: String(100+i), method }))));
 });

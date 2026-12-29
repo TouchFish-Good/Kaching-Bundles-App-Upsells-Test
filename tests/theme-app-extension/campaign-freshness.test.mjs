@@ -175,3 +175,40 @@ for (const transition of ['expired', 'scheduled', 'higher priority']) {
     assert.equal(h.block.querySelector('.qb-heading')?.textContent,'Next promotion');
   });
 }
+
+for (const scenario of ['late 404', 'expired response', 'late priority change', '503 at expiry', '503 at priority change']) {
+  test('recovers without a visibility change: ' + scenario, async () => {
+    const campaign = offerCampaign();
+    let reads = 0;
+    const h = setupOffers({campaign, fetcher: async url => {
+      assert.match(url, /quantity-breaks\/campaign/);
+      reads++;
+      if (reads === 1) {
+        const boundary = new Date(Date.now() + (scenario.startsWith('503') ? 50 : -100)).toISOString();
+        if (scenario === 'late 404') return Response.json({nextChangeAt: boundary}, {status: 404});
+        if (scenario.includes('priority')) return Response.json({campaign, nextChangeAt: boundary});
+        return Response.json({campaign: {...campaign, endsAt: boundary}});
+      }
+      if (reads === 2 && scenario.startsWith('503')) return new Response(null, {status: 503});
+      return Response.json({campaign: {...campaign, id: 'new', copy: {'widget.title': 'Recovered'}}});
+    }});
+    await h.theme.mountBlock(h.block);
+    await new Promise(resolve => setTimeout(resolve, 550));
+    assert.equal(h.block.querySelector('.qb-heading')?.textContent, 'Recovered');
+    assert.equal(reads, scenario.startsWith('503') ? 3 : 2);
+  });
+}
+
+test('bounds stale responses and leaves ordinary 404 and permanent errors idle', async () => {
+  const reads = [0, 0, 0, 0];
+  await Promise.all([404, 400, 404, 200].map(async (status, index) => {
+    const campaign = offerCampaign();
+    const h = setupOffers({campaign, fetcher: async () => {
+      reads[index]++;
+      return Response.json({campaign, nextChangeAt: index >= 2 ? '2000-01-01T00:00:00Z' : undefined}, {status});
+    }});
+    await h.theme.mountBlock(h.block);
+  }));
+  await new Promise(resolve => setTimeout(resolve, 1500));
+  assert.deepEqual(reads, [1, 1, 3, 3]);
+});

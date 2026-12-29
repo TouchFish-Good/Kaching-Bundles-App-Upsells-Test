@@ -4,7 +4,7 @@ import { normalizeImageTileSize, normalizeWidgetFontSize } from "./variant-displ
 import type { SlotSelection, Tier, Variant } from "./model";
 import type { ProductVariant } from './CampaignProductPicker';
 import { Button } from "./ui";
-import { allocateTierPrices, calculateTierPricing, validateTierPricing } from "./tier-pricing";
+import { allocateTierPrices, calculateTierPricing, validateTierQuote } from "./tier-pricing";
 import { minorUnits, formatMinorMoney } from './money';
 import { resolveMarketPreviewTier } from './market-preview';
 import { chooseManualOptions, chooseAvailableVariant, extendSlotsWithInventory, hasPurchasableOption, isVariantSoldOut } from "./slot-selection";
@@ -27,6 +27,10 @@ const firstSlots: SlotSelection[] = [
 const slotCapacity = 10000;
 const slotCount = (quantity: number) => Number.isSafeInteger(quantity) && quantity > 0 && quantity <= slotCapacity ? quantity : 0;
 const selectedVariant = (slot: SlotSelection | null, catalog: Variant[]) => slot && catalog.find((variant) => Object.keys(variant.options).length === Object.keys(slot).length && Object.entries(variant.options).every(([name, value]) => slot[name] === value));
+function exceedsStock(variant: Variant, count: number) {
+  return isVariantSoldOut(variant) || (variant.inventoryTracker !== false && variant.inventoryPolicy !== 'continue' && count > variant.inventory);
+}
+
 function normalizeSlots(current: (SlotSelection | null)[], quantity: number, catalog: Variant[], previewFallback?: Variant) {
   if (!slotCount(quantity)) return [];
   const selections = extendSlotsWithInventory(
@@ -34,9 +38,11 @@ function normalizeSlots(current: (SlotSelection | null)[], quantity: number, cat
     quantity,
     catalog,
   );
-  return previewFallback
-    ? selections.map(slot => slot ?? { ...previewFallback.options })
-    : selections;
+  // As in the app-block, keep over-limit automatic slots editable. The
+  // aggregate stock guard disables checkout until the selection is valid.
+  const fallback = previewFallback ?? catalog.find(variant =>
+    variant.inventoryTracker === true && variant.inventoryPolicy === 'deny' && !isVariantSoldOut(variant));
+  return fallback ? selections.map(slot => slot ?? { ...fallback.options }) : selections;
 }
 
 function selectedTier(tiers: Tier[], quantity: number) {
@@ -45,7 +51,7 @@ function selectedTier(tiers: Tier[], quantity: number) {
 
 function calculatePreviewPricing(variantPrices: number[], tier?: Tier) {
   const original = variantPrices.reduce((sum, price) => sum + price, 0);
-  if (!tier || validateTierPricing(tier, variantPrices)) return { original, discounted: original, savings: 0 };
+  if (!tier || validateTierQuote(tier)) return { original, discounted: original, savings: 0 };
   return calculateTierPricing(variantPrices, tier);
 }
 
@@ -150,8 +156,7 @@ export function StorefrontWidget({ device, accent, locale, config, notify, tiers
   const autoSelectPreview = previewOnly && autoSelectPreviewVariant;
   const manualRequested = campaignConfig?.variants.defaultSelection === 'none' && !previewFallback && !autoSelectPreview;
   const multiple = catalog.filter(item => !isVariantSoldOut(item)).length > 1;
-  const showSelectors = hasVariantChoices && (config.showSelectors || (manualRequested && multiple));
-  const manuallySelectSlots = manualRequested && (multiple || showSelectors);
+  const manuallySelectSlots = manualRequested && (multiple || (hasVariantChoices && config.showSelectors));
   const previousManualSelection = useRef(manuallySelectSlots);
   const slotsProductId = useRef(campaignProduct?.id);
   const recommended = activeTiers.find(option => option.recommended);
@@ -191,7 +196,9 @@ export function StorefrontWidget({ device, accent, locale, config, notify, tiers
   }, [campaignProduct?.id, priceDemandKey, onPreviewPriceDemand]);
   const partialStockIssue = visibleSlots.some(slot => slot && !selectedVariant(slot, catalog) &&
     !catalog.some(v => !isVariantSoldOut(v) && Object.entries(slot).every(([key, value]) => v.options[key] === value)));
-  const stockIssue = partialStockIssue || Object.values(grouped).find(({ variant, quantity: count }) => isVariantSoldOut(variant) || (variant.inventoryTracker !== false && variant.inventoryPolicy !== 'continue' && count > variant.inventory));
+  const insufficient = Object.values(grouped).some(({ variant, quantity: count }) => !isVariantSoldOut(variant) && exceedsStock(variant, count));
+  const stockIssue = partialStockIssue || insufficient || selected.some(isVariantSoldOut);
+  const showSelectors = hasVariantChoices && (config.showSelectors || manuallySelectSlots || stockIssue);
   const marketCurrencyReady = previewPricing?.state === 'ready' && /^[A-Z]{3}$/.test(previewPricing.currencyCode ?? '');
   const marketPriceFor = (variant: Variant | null | undefined) => {
     const amountMinor = variant ? previewPricing?.amountsByVariant?.[variant.id] : undefined;
@@ -213,7 +220,8 @@ export function StorefrontWidget({ device, accent, locale, config, notify, tiers
   const linePrices = allocateTierPrices(tierPrices, pricedTier, pricing.discounted);
   const totalsByVariant = new Map<string, number>();
   selected.forEach(({ id }, index) => totalsByVariant.set(id, (totalsByVariant.get(id) ?? 0) + linePrices[index]));
-  const original = marketPriceReady ? pricing.original : selected.reduce((sum, variant) => sum + Math.round((variant.compareAtPrice ?? variant.price) * previewScale), 0);
+  // Tier savings are relative to the normal selling price, as in the theme.
+  const original = pricing.original;
   const discounted = pricing.discounted;
   const previewBlocked = Boolean(previewPricing && (!marketPriceReady || previewTier.status === 'unavailable'));
   const offers = useOfferSelection({ gifts, bundles, showEmptyOfferHeadings, preview: offerPreview, tiers: activeTiers, mainProductId: campaignProduct?.id ?? '__simulated_main', mainQuantity: quantity, currencyCode: previewCurrency ?? '', marketId: previewMarketId, pricingContext: previewPricing ? previewMarket : undefined });
@@ -430,21 +438,25 @@ export function StorefrontWidget({ device, accent, locale, config, notify, tiers
             <legend className={styles.srOnly}>Quantity tier</legend>
             {activeTiers.map((option, index) => {
               const isSelectedTier = quantity === option.quantity && activeTiers.findIndex((candidate) => candidate.quantity === quantity) === index;
-              const tierSlots = slotsForTier(option.quantity);
-              const tierIncomplete = option.quantity > slotCapacity || manuallySelectSlots && (tierSlots.length < option.quantity || tierSlots.some(slot => !selectedVariant(slot, catalog)));
-              const optionPriceReady = !previewPricing || (marketCurrencyReady && tierSlots.every(slot => { const variant = selectedVariant(slot, catalog); return !variant || marketPriceFor(variant) !== undefined; }));
-              const optionPriceFailed = tierSlots.some(slot => { const variant = selectedVariant(slot, catalog); return variant && previewPricing?.unavailableVariantIds?.includes(variant.id); });
-              const optionTier = marketCurrencyReady && previewMarketId ? resolveMarketPreviewTier(option, previewMarketId, previewMarket) : { status: 'ready' as const, tier: option };
-              const optionPrices = tierSlots.map((slot) => {
-                const variant = selectedVariant(slot, catalog);
-                return previewPricing ? marketPriceFor(variant) ?? 0 : Math.round((variant?.price ?? 0) * previewScale);
+              const tierVariants = (isSelectedTier ? visibleSlots : slotsForTier(option.quantity)).map(slot => selectedVariant(slot, catalog));
+              const counts = new Map<string, number>();
+              const tierIncomplete = tierVariants.length < option.quantity || tierVariants.some(variant => {
+                if (!variant) return true;
+                const count = (counts.get(variant.id) ?? 0) + 1;
+                counts.set(variant.id, count);
+                return exceedsStock(variant, count);
               });
+              const optionPriceReady = !previewPricing || (marketCurrencyReady && tierVariants.every(variant => !variant || marketPriceFor(variant) !== undefined));
+              const optionPriceFailed = tierVariants.some(variant => variant && previewPricing?.unavailableVariantIds?.includes(variant.id));
+              const optionTier = marketCurrencyReady && previewMarketId ? resolveMarketPreviewTier(option, previewMarketId, previewMarket) : { status: 'ready' as const, tier: option };
+              const optionPrices = tierVariants.map(variant => previewPricing
+                ? marketPriceFor(variant) ?? 0 : Math.round((variant?.price ?? 0) * previewScale));
               const optionPricing = calculatePreviewPricing(optionPrices, tierIncomplete || optionTier.status === 'unavailable' ? undefined : optionTier.tier);
               const displayedOriginal = isSelectedTier ? original : optionPricing.original;
               const displayedDiscounted = isSelectedTier ? discounted : optionPricing.discounted;
               const percentageTier = optionTier.tier.discountType === 'percentage' || (!optionTier.tier.discountType && optionTier.tier.discountPercent > 0);
               const discountValue = percentageTier
-                ? `${optionTier.tier.discountValue ?? optionTier.tier.discountPercent}%`
+                ? new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 2 }).format((optionTier.tier.discountValue ?? optionTier.tier.discountPercent) / 100)
                 : optionTier.tier.discountValue !== undefined ? moneyFor(optionTier.tier.discountValue) : '';
               const tierTag = option.tag ? formatBundleLabel(option.tag, copy('widget.tier_discount_text'),
                 !tierIncomplete && optionPriceReady && optionTier.status !== 'unavailable' ? moneyFor(optionPricing.savings) : undefined,
@@ -457,7 +469,7 @@ export function StorefrontWidget({ device, accent, locale, config, notify, tiers
                 </button>
                 {showSelectors && isSelectedTier && (
                   <VariantBundleComposer
-                    slots={isSelectedTier ? visibleSlots : tierSlots}
+                    slots={visibleSlots}
                     linePrices={pricedTier ? linePrices : undefined}
                     locale={locale}
                     showComparison={showOriginalPrices && !missingSelection && !stockIssue}
@@ -482,10 +494,10 @@ export function StorefrontWidget({ device, accent, locale, config, notify, tiers
           {(showDetails || showTotals || showCheckoutNote) && <div className={styles.bundleSummary}>
             {showDetails && Object.values(grouped).map(({ variant, quantity: count }) => {
               const itemName = Object.values(variant.options).join(' / ') || campaignProduct?.title || '';
-              const itemSoldOut = isVariantSoldOut(variant) || (variant.inventoryTracker !== false && variant.inventoryPolicy !== 'continue' && count > variant.inventory);
+              const itemSoldOut = exceedsStock(variant, count);
               const priceKnown = !previewPricing || (marketCurrencyReady && marketPriceFor(variant) !== undefined);
               const itemBasePrice = marketPriceFor(variant) ?? Math.round(variant.price * previewScale);
-              const itemOriginal = marketCurrencyReady ? itemBasePrice * count : Math.round((variant.compareAtPrice ?? variant.price) * previewScale) * count;
+              const itemOriginal = itemBasePrice * count;
               const showDiscount = summaryReady && !stockIssue;
               const itemDiscounted = showDiscount ? totalsByVariant.get(variant.id)! : itemBasePrice * count;
               return <div key={variant.id}><span>{itemName}{itemSoldOut ? ` (${copy('widget.sold_out')})` : ''} × {count}</span>
@@ -501,7 +513,7 @@ export function StorefrontWidget({ device, accent, locale, config, notify, tiers
             {showCheckoutNote && <p className={styles.checkoutNote}>{calculatedAtCheckout}</p>}
           </div>}
           <Button onClick={addBundle} disabled={!combinedSafe || previewBlocked || adding || Boolean(combinedStockIssue) || missingSelection} aria-busy={adding} aria-label={cartButtonLabel} className={styles.addBundle}><span hidden={adding}>{cartButtonLabel}</span>{adding && <div className={styles.cartLoadingRotator}><svg aria-hidden="true" focusable="false" className="icon" width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M18.3332 9.99935C18.3332 14.6017 14.6022 18.3327 9.99984 18.3327C5.39746 18.3327 1.6665 14.6017 1.6665 9.99935C1.6665 5.39698 5.39746 1.66602 9.99984 1.66602" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" /></svg></div>}</Button>
-          <p className={styles.cartFeedback} data-cart-feedback role="status" aria-live="polite">{!choosing && cartFeedback && copy(cartFeedbackKeys[cartFeedback.outcome], cartFeedback)}</p>
+          <p className={styles.cartFeedback} data-cart-feedback role="status" aria-live="polite">{insufficient ? copy('widget.no_stock') : !stockIssue && !choosing && cartFeedback && copy(cartFeedbackKeys[cartFeedback.outcome], cartFeedback)}</p>
           {!previewOnly && <label className={styles.failureToggle}><input type="checkbox" checked={cartFailure} onChange={(event) => setCartFailure(event.target.checked)} /> Preview cart failure feedback</label>}
           {!previewOnly && <p className={styles.checkoutNote}>{copy("widget.checkout_note")}</p>}
         </div>
@@ -543,7 +555,7 @@ function VariantSlot({ index, slot, discounted, showComparison, config, onChange
   const slotBasePrice = priceOverrideMinor ?? (variant ? Math.round(variant.price * 100) : 0);
   const soldOut = variant ? isVariantSoldOut(variant) : false;
   const slotPrice = !soldOut && discounted !== undefined ? discounted : slotBasePrice;
-  const slotOriginal = priceOverrideMinor ?? Math.round((variant?.compareAtPrice ?? variant?.price ?? 0) * 100);
+  const slotOriginal = slotBasePrice;
   const slotHeader = <><legend>#{index + 1}</legend>{slot && variant && <span className={styles.stockState}>{pricePending ? <span>…</span> : <><b>{formatMoney(slotPrice)}</b>{!soldOut && showComparison && slotOriginal > slotPrice && <del className={styles.variantOriginalPrice}>{formatMoney(slotOriginal)}</del>}</>}</span>}</>;
   const slotClassName = `${styles.variantSlot} ${config.selectorStyle === "Text values" ? styles.textValues : ""}`;
   return <fieldset className={slotClassName}>{slotHeader}<div className={styles.slotControls}>{optionLabels.map((option, optionIndex) => {

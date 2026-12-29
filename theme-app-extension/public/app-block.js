@@ -1457,7 +1457,13 @@ return exports; })();
       gifts:moduleRules(gifts),bundles:moduleRules(bundles)});
   }
 
-  async function mountBlock(block, fetcher = scope.fetch, lifecycle = {}, refreshed) {
+  // A boundary can pass while the response is in flight. Only retry reads,
+  // and bound the work even if the server clock is behind the storefront.
+  const boundaryBackoff = [200, 800];
+  const missedBoundary = data => Date.parse(data?.nextChangeAt) <= Date.now()
+    || Date.parse(data?.campaign?.endsAt) <= Date.now();
+
+  async function mountBlock(block, fetcher = scope.fetch, lifecycle = {}, refreshed, attempt = 0) {
     if (!block.matches(blockSelector)) return;
     const hideBlock = () => { if (lifecycle.disposed) return; block.replaceChildren(); block.setAttribute('hidden', ''); };
     if (block.dataset.productAvailable === 'false') { hideBlock(); return; }
@@ -1499,8 +1505,8 @@ return exports; })();
     const doc = block.ownerDocument;
     // Even a page opened before a campaign starts needs a way to recover on return.
     // Keep the native catalog, but dispose the old UI and never poll a hidden page.
-    // Wake at a known start only. Hidden pages resume via visibilitychange.
-    const waitForCampaign = nextStart => {
+    const waitForCampaign = (nextStart, retry = false) => {
+      if (retry) nextStart = attempt < boundaryBackoff.length ? Date.now() + boundaryBackoff[attempt] : NaN;
       let timer;
       if (!current()) return;
       lifecycle.cleanup?.();
@@ -1509,7 +1515,7 @@ return exports; })();
         if (!current() || !block.isConnected || saved.transaction || doc.visibilityState === 'hidden'
           || (event?.type === 'pageshow' && !event.persisted)) return;
         lifecycle.cleanup?.();
-        void mountBlock(block,fetcher,lifecycle);
+        void mountBlock(block,fetcher,lifecycle,undefined,!event && retry ? attempt + 1 : 0);
       };
       const listen = () => {
         doc.addEventListener?.('visibilitychange',resume);
@@ -1527,8 +1533,14 @@ return exports; })();
         scope.removeEventListener?.('pageshow',resume);
       };
       lifecycle.resume = () => { listen(); resume(); };
+      saved.render = undefined;
+      // Verification can retire a campaign during a cart operation.
+      saved.scheduleExpiry = () => {
+        if (timer !== undefined) clearTimeout(timer);
+        wake();
+      };
       listen();
-      if (nextStart > Date.now()) wake();
+      wake();
     };
     let campaign, envelope, readCampaign;
     try {
@@ -1565,7 +1577,7 @@ return exports; })();
               try { return {nextChangeAt:(await response.json())?.nextChangeAt}; }
               catch { return null; }
             }
-            if (!response.ok) throw Error('Campaign unavailable');
+            if (!response.ok) throw Object.assign(Error('Campaign unavailable'), {status:response.status});
             const data = await response.json();
             if (!Array.isArray(data?.campaign?.tiers) || !data.campaign.tiers.length) throw Error('Invalid campaign');
             return data;
@@ -1579,8 +1591,12 @@ return exports; })();
       envelope = refreshed || await readCampaign();
       if (!current()) return;
       campaign = envelope?.campaign;
-      if (!campaign || !Array.isArray(campaign.tiers) || !campaign.tiers.length || Date.parse(campaign.endsAt) <= Date.now()) { waitForCampaign(Date.parse(envelope?.nextChangeAt)); return; }
-    } catch (_) { waitForCampaign(); return; }
+      if (missedBoundary(envelope)) { waitForCampaign(undefined,true); return; }
+      if (!campaign) { waitForCampaign(Date.parse(envelope?.nextChangeAt)); return; }
+    } catch (error) {
+      waitForCampaign(undefined, !error?.status || error.status >= 500);
+      return;
+    }
     if (lifecycle.disposed) return;
     saved.cleanup?.();
     const firstAvailable = catalog.variants.find(isSellableVariant) || catalog.variants[0];
@@ -1913,7 +1929,7 @@ return exports; })();
         const tierPricing = tierPreview?.total == null ? null : calculateSummary(tier, tierSelections, catalog.variants, tierMarketOverride, currency);
         const tierDiscountText = copy('widget.tier_discount_text', staticCopy['widget.bundles.discount_text'] || 'Save');
         const tierDiscountValue = tier.discountType === 'percentage'
-          ? `${((tier.discountValue || 0) / 100).toFixed(2).replace(/\.00$/, '')}%`
+          ? new Intl.NumberFormat(locale, {style:'percent', maximumFractionDigits:2}).format((tier.discountValue || 0) / 10000)
           : tier.discountValue !== undefined ? moneyMinor(tierMarketOverride?.mode === 'specified_amount' ? tierMarketOverride.amountMinor : tier.discountValue, currency, locale) : '';
         const tierSavingAmount = tierPricing ? moneyMinor(tierPricing.savings, currency, locale) : undefined;
         const tierTag = tier.tag ? OfferCore.formatBundleLabel(tier.tag, tierDiscountText, tierSavingAmount, tier.discountType === 'percentage' || tierPricing ? tierDiscountValue : undefined) : '';
@@ -1975,7 +1991,7 @@ return exports; })();
         const row = element(doc, 'div', 'qb-summary-row qb-product-row');
         row.dataset.productRow = id;
         const label = Object.values(variant.options || {}).filter(Boolean).join(' / ') || variant.title;
-        const rowUnavailable = !isSellableVariant(variant);
+        const rowUnavailable = !isSellableVariant(variant) || quantityForId > variant.suggestedUnits;
         const originalMinor = normalizePriceMinor(variant.price, currency) * quantityForId;
         const selectedIndexes = visible.reduce((indexes, selectedId, index) => {
           if (String(selectedId) === id) indexes.push(index);
@@ -2070,19 +2086,14 @@ return exports; })();
     const expires = Date.parse(campaign.endsAt);
     let expiryTimer, verifying;
     const expired = () => Number.isFinite(expires) && Date.now() >= expires;
-    const retire = next => {
-      waitForCampaign(next);
-      // Old listeners and late transaction renders must not revive expired UI.
-      saved.render = saved.scheduleExpiry = undefined;
-    };
-    const verify = (transaction = null) => {
+    const verify = (transaction = null, boundary = false) => {
       if (verifying) return verifying;
       verifying = (async () => {
         try {
           const latest = await readCampaign();
           if (!current() || !block.isConnected || (saved.transaction ?? null) !== transaction) return false;
-          if (!latest?.campaign || Date.parse(latest.campaign.endsAt) <= Date.now()) {
-            retire(Date.parse(latest?.nextChangeAt));
+          if (!latest?.campaign || missedBoundary(latest)) {
+            waitForCampaign(Date.parse(latest?.nextChangeAt), missedBoundary(latest));
             return false;
           }
           if (saved.cartResult?.status==='unavailable') {
@@ -2107,8 +2118,10 @@ return exports; })();
           saved.tierId = undefined;
           saved.cartResult = null;
           await mountBlock(block, fetcher, lifecycle, latest);
-        } catch {
-          if (current()) {
+        } catch (error) {
+          if (current() && boundary && !saved.transaction) {
+            waitForCampaign(undefined, !error?.status || error.status >= 500);
+          } else if (current()) {
             saved.cartResult = {status:transaction ? 'failed' : 'unavailable'};
             render();
           }
@@ -2128,18 +2141,18 @@ return exports; })();
       // During a cart write, settleCart rearms the timer after confirmation.
       if (expired()) {
         if (saved.transaction) return;
-        retire();
+        waitForCampaign();
         if (doc.visibilityState !== 'hidden' && block.isConnected) void mountBlock(block,fetcher,lifecycle);
         return;
       }
       const boundary = Math.min(Number.isFinite(expires) ? expires : Infinity,
-        nextStart > now ? nextStart : Infinity);
+        Number.isFinite(nextStart) && !saved.transaction ? Math.max(now, nextStart) : Infinity);
       if (!Number.isFinite(boundary) || typeof setTimeout !== 'function') return;
       expiryTimer = setTimeout(() => {
         if (!current()) return;
         if (!expired() && Date.now() >= nextStart && !saved.transaction) {
           nextStart = NaN;
-          onReturn();
+          if (block.isConnected && doc.visibilityState !== 'hidden') void verify(null, true);
         }
         scheduleExpiry();
       },Math.min(2147483647,boundary-now));

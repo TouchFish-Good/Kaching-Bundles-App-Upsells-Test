@@ -1004,3 +1004,28 @@ test('first option uses the product image when no variant has an image', async (
   await theme.mountBlock(block);
   assert.ok(block.querySelector('.qb-value-image img[src="/main.jpg"]'));
 });
+
+test('fractional tier discounts, unavailable SKUs and stock overcommit use consistent amounts', async () => {
+  const trio = { ...campaign.tiers[1], tag: '{discount_text}|{saving_amount}|{discount_value}', discountValue: 1250 };
+  const published = { ...campaign, tiers: [trio], copy: { 'widget.tier_discount_text': 'Deal' }, widget: { showTierSavingsBadge: true } };
+  const {theme, block, window} = setup(async () => Response.json({campaign:published}));
+  Object.assign(block.querySelector('[data-variant-id="black-s"]').dataset, {inventoryTracker:'true', inventoryPolicy:'deny'});
+  await theme.mountBlock(block);
+  const choose = (index, name, value) => {
+    const field = block.querySelector('select[data-slot-index="' + index + '"][data-option-name="' + name + '"]');
+    field.querySelector('option[value="' + value + '"]').selected = true;
+    field.dispatchEvent(new window.Event('change', {bubbles:true}));
+  };
+  assert.equal(block.querySelector('.qb-badge').textContent, 'Deal|$39.50|12.5%');
+  choose(0, 'Size', 'M');
+  assert.equal(block.querySelector('.qb-slot .qb-variant-price').textContent, '$98.00');
+  assert.equal(block.querySelector('.qb-badge, .qb-tier-savings-badge, .qb-tier-price'), null);
+  assert.equal(block.querySelector('.qb-add').disabled, true);
+  choose(0, 'Size', 'S');
+  assert.equal(block.querySelector('.qb-badge').textContent, 'Deal|$39.50|12.5%');
+  // Pin the second slot too, otherwise the allocator can move it to White.
+  choose(1, 'Size', 'S');
+  choose(2, 'Color', 'Black');
+  assert.match(block.querySelector('[data-product-row="black-s"]').textContent, /Sold out/);
+  assert.equal(block.querySelector('.qb-add').disabled, true);
+});
