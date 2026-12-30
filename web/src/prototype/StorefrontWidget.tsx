@@ -714,10 +714,14 @@ function ScratchReveal({ tierCount = 1, style, onReveal, title, hint, revealedTi
     if (typeof requestAnimationFrame === 'function') requestAnimationFrame(clear); else celebrateAndReveal(true);
   };
   const moveScratch = (event: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!scratchingRef.current || event.buttons === 0 || revealing) return;
+    if (!scratchingRef.current || revealing) return;
     const rect = event.currentTarget.getBoundingClientRect();
-    movedRef.current = true;
-    eraseBetween(event.clientX - rect.left, event.clientY - rect.top);
+    const nativeEvent = event.nativeEvent;
+    const coalesced = typeof nativeEvent.getCoalescedEvents === 'function' ? nativeEvent.getCoalescedEvents() : [nativeEvent];
+    for (const point of coalesced) {
+      movedRef.current = true;
+      eraseBetween(point.clientX - rect.left, point.clientY - rect.top);
+    }
     if (scratchCoverage() >= 0.6) reveal();
   };
   const startScratch = (event: React.PointerEvent<HTMLCanvasElement>) => {
@@ -752,7 +756,7 @@ function ScratchReveal({ tierCount = 1, style, onReveal, title, hint, revealedTi
   return <div className={styles.scratchReveal} data-revealing={revealing ? 'true' : 'false'} style={{ '--scratch-radius': `${resolved.radiusPx}px`, '--scratch-text-color': resolved.textColor, '--scratch-font-size': `${resolved.fontSize}px`, '--scratch-font-weight': resolved.fontWeight } as React.CSSProperties}>
     <div className={styles.scratchRevealUnderlying}>{children}</div>
     <canvas ref={canvasRef} role="button" tabIndex={0} className={styles.scratchRevealCanvas} aria-label={ariaLabel} onClick={clickToReveal} onPointerDown={startScratch} onPointerMove={moveScratch} onPointerUp={endScratch} onPointerCancel={endScratch} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); reveal(); } }} />
-    <svg viewBox="0 0 361 163" fill="none" aria-hidden="true" className={styles.scratchRevealHint}><path className={styles.scratchRevealHintPath} pathLength="1" d="M16 98C38 38 67 37 88 91C110 148 136 139 145 83C153 35 177 23 194 70C211 118 235 131 251 84C267 37 291 30 307 76C319 108 334 116 345 78" strokeDasharray="1" strokeDashoffset="1"><animate attributeName="stroke-dashoffset" values="1;0;0;1" keyTimes="0;0.72;0.84;1" dur="2.8s" repeatCount="indefinite" /></path><circle className={styles.scratchRevealBrush} r="5"><animateMotion dur="2.8s" repeatCount="indefinite" path="M16 98C38 38 67 37 88 91C110 148 136 139 145 83C153 35 177 23 194 70C211 118 235 131 251 84C267 37 291 30 307 76C319 108 334 116 345 78" /></circle></svg>
+    <svg viewBox="0 0 361 163" fill="none" aria-hidden="true" className={styles.scratchRevealHint}><path className={styles.scratchRevealHintPath} pathLength="1" d="M16 98C38 38 67 37 88 91C110 148 136 139 145 83C153 35 177 23 194 70C211 118 235 131 251 84C267 37 291 30 307 76C319 108 334 116 345 78" strokeDasharray="1" strokeDashoffset="1"><animate attributeName="stroke-dashoffset" values="1;0;0;1" keyTimes="0;0.72;0.84;1" dur="2.8s" repeatCount="indefinite" /></path></svg>
     <div aria-hidden="true" className={styles.scratchRevealTitle}><strong>{title}</strong><span className={styles.srOnly}>{hint} {revealedTitle}</span></div>
     {celebrating && <div className={styles.scratchConfetti} aria-hidden="true">{confetti}</div>}
   </div>;

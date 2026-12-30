@@ -217,15 +217,7 @@
     trailAnimation.setAttribute('dur', '2.8s');
     trailAnimation.setAttribute('repeatCount', 'indefinite');
     hintPath.appendChild(trailAnimation);
-    const brush = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-    brush.setAttribute('r', '5');
-    brush.setAttribute('fill', resolved.textColor || '#4f3a12');
-    const motion = document.createElementNS('http://www.w3.org/2000/svg', 'animateMotion');
-    motion.setAttribute('dur', '2.4s');
-    motion.setAttribute('repeatCount', 'indefinite');
-    motion.setAttribute('path', 'M16 98C38 38 67 37 88 91C110 148 136 139 145 83C153 35 177 23 194 70C211 118 235 131 251 84C267 37 291 30 307 76C319 108 334 116 345 78');
-    brush.appendChild(motion);
-    hintNode.append(hintPath, brush);
+    hintNode.append(hintPath);
     const titleNode = element(document, 'div', 'qb-scratch-title', title || 'Scratch more special offers');
     const revealedNode = element(document, 'span', 'qb-scratch-revealed-copy', revealedTitle || title || 'Offer revealed');
     const confetti = element(document, 'div', 'qb-scratch-confetti');
@@ -349,10 +341,13 @@
       eraseAt(x, y);
     });
     canvas.addEventListener('pointermove', event => {
-      if (!scratching || !event.buttons || revealed) return;
-      scratchMoved = true;
+      if (!scratching || revealed) return;
       const rect = canvas.getBoundingClientRect();
-      eraseBetween(event.clientX - rect.left, event.clientY - rect.top);
+      const points = typeof event.getCoalescedEvents === 'function' ? event.getCoalescedEvents() : [event];
+      for (const point of points) {
+        scratchMoved = true;
+        eraseBetween(point.clientX - rect.left, point.clientY - rect.top);
+      }
       if (scratchCoverage() >= 0.6) reveal();
     });
     const endScratch = event => {
