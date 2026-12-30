@@ -190,7 +190,6 @@
     wrapper.style.setProperty('--qb-scratch-radius', `${Number(resolved.radiusPx) >= 0 ? Number(resolved.radiusPx) : 10}px`);
     wrapper.style.setProperty('--qb-scratch-size', `${Number(resolved.fontSize) > 0 ? Number(resolved.fontSize) : 14}px`);
     wrapper.style.setProperty('--qb-scratch-weight', String(Number(resolved.fontWeight) >= 100 ? Number(resolved.fontWeight) : 700));
-    wrapper.style.setProperty('--qb-scratch-confetti-height', '140px');
     const canvas = document.createElement('canvas');
     canvas.className = 'qb-scratch-canvas';
     canvas.setAttribute('role', 'button');
