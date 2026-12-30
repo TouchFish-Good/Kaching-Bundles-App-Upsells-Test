@@ -202,14 +202,21 @@
     hintNode.className.baseVal = 'qb-scratch-hint';
     const hintPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
     hintPath.setAttribute('d', 'M16 98C38 38 67 37 88 91C110 148 136 139 145 83C153 35 177 23 194 70C211 118 235 131 251 84C267 37 291 30 307 76C319 108 334 116 345 78');
-    hintPath.setAttribute('stroke', 'white');
-    hintPath.setAttribute('stroke-opacity', '0.7');
-    hintPath.setAttribute('stroke-width', '42');
+    hintPath.setAttribute('stroke', 'currentColor');
+    hintPath.setAttribute('stroke-opacity', '0.42');
+    hintPath.setAttribute('stroke-width', '8');
     hintPath.setAttribute('stroke-linecap', 'round');
     hintPath.setAttribute('stroke-linejoin', 'round');
-    hintNode.appendChild(hintPath);
+    const brush = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    brush.setAttribute('r', '4');
+    brush.setAttribute('fill', 'currentColor');
+    const motion = document.createElementNS('http://www.w3.org/2000/svg', 'animateMotion');
+    motion.setAttribute('dur', '2.4s');
+    motion.setAttribute('repeatCount', 'indefinite');
+    motion.setAttribute('path', 'M16 98C38 38 67 37 88 91C110 148 136 139 145 83C153 35 177 23 194 70C211 118 235 131 251 84C267 37 291 30 307 76C319 108 334 116 345 78');
+    brush.appendChild(motion);
+    hintNode.append(hintPath, brush);
     const titleNode = element(document, 'div', 'qb-scratch-title', title || 'Scratch more special offers');
-    const hintLabelNode = element(document, 'div', 'qb-scratch-hint-label', hint || 'Scratch to reveal');
     const revealedNode = element(document, 'span', 'qb-scratch-revealed-copy', revealedTitle || title || 'Offer revealed');
     const confetti = element(document, 'div', 'qb-scratch-confetti');
     confetti.setAttribute('aria-hidden', 'true');
@@ -227,12 +234,13 @@
     revealedNode.hidden = true;
     const underlying = element(document, 'div', 'qb-scratch-underlying');
     underlyingNodes.forEach(node => underlying.append(node));
-    wrapper.append(underlying, canvas, hintNode, titleNode, hintLabelNode, revealedNode, confetti);
+    wrapper.append(underlying, canvas, hintNode, titleNode, revealedNode, confetti);
     let revealed = false;
     let revealTimer;
     let scratching = false;
     let scratchMoved = false;
     let suppressClick = false;
+    let fallbackNotified = false;
     const draw = () => {
       if (!canvas.isConnected) return;
       const width = Math.max(1, wrapper.clientWidth || 375);
@@ -241,18 +249,21 @@
       canvas.width = Math.round(width * ratio); canvas.height = Math.round(height * ratio);
       canvas.setAttribute('width', String(Math.round(width * ratio))); canvas.setAttribute('height', String(Math.round(height * ratio)));
       canvas.style.height = `${height}px`;
-      const context = canvas.getContext('2d'); if (!context) return;
+      const context = canvas.getContext('2d');
+      if (!context) {
+        if (!fallbackNotified) { fallbackNotified = true; onReveal(); }
+        return;
+      }
+      fallbackNotified = false;
       context.setTransform(ratio, 0, 0, ratio, 0, 0);
-      const gradient = context.createLinearGradient(0, 0, width, height);
-      gradient.addColorStop(0, '#f8e6a8'); gradient.addColorStop(.5, resolved.backgroundColor || '#d9b765'); gradient.addColorStop(1, '#a57b2a');
-      context.fillStyle = gradient; context.fillRect(0, 0, width, height);
-      const noise = context.createImageData(Math.ceil(width), Math.ceil(height));
-      for (let index = 0; index < noise.data.length; index += 4) { const value = 140 + Math.floor(Math.random() * 95); noise.data[index] = value; noise.data[index + 1] = Math.max(0, value - 12); noise.data[index + 2] = Math.max(0, value - 38); noise.data[index + 3] = 22; }
-      context.putImageData(noise, 0, 0);
+      context.fillStyle = resolved.backgroundColor || '#d9b765';
+      context.fillRect(0, 0, width, height);
+      context.fillStyle = 'rgba(255,255,255,.08)';
+      context.fillRect(0, 0, width, height);
     };
     const celebrateAndReveal = (immediate = false) => {
       confetti.hidden = false;
-      const finish = () => { titleNode.textContent = revealedTitle || title; revealedNode.hidden = false; onReveal(); };
+      const finish = () => { revealedNode.hidden = true; onReveal(); };
       if (immediate) finish(); else revealTimer = setTimeout(finish, 850);
     };
     const eraseAt = (x, y) => {
@@ -260,6 +271,11 @@
       try { context = canvas.getContext('2d'); } catch { context = null; }
       if (!context) return;
       context.save(); context.globalCompositeOperation = 'destination-out';
+      const brush = context.createRadialGradient(x, y, 0, x, y, 28);
+      brush.addColorStop(0, 'rgba(0,0,0,1)');
+      brush.addColorStop(.72, 'rgba(0,0,0,.92)');
+      brush.addColorStop(1, 'rgba(0,0,0,0)');
+      context.fillStyle = brush;
       context.beginPath(); context.arc(x, y, 28, 0, Math.PI * 2); context.fill(); context.restore();
     };
     const scratchCoverage = () => {
@@ -283,6 +299,7 @@
     const reveal = () => {
       if (revealed) return;
       revealed = true;
+      wrapper.dataset.revealing = 'true';
       let context;
       try { context = canvas.getContext('2d'); } catch { context = null; }
       const width = canvas.clientWidth || wrapper.clientWidth || 375;
@@ -312,7 +329,7 @@
       scratchMoved = true;
       const rect = canvas.getBoundingClientRect();
       eraseAt(event.clientX - rect.left, event.clientY - rect.top);
-      if (scratchCoverage() >= 0.52) reveal();
+      if (scratchCoverage() >= 0.6) reveal();
     });
     const endScratch = event => {
       const shouldFinish = scratchMoved && !revealed;
@@ -1967,13 +1984,24 @@ return exports; })();
       const minutes = Math.floor((totalSeconds % 3600) / 60);
       const seconds = totalSeconds % 60;
       const time = `${days}d ${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
-      const countdown = element(doc, 'div', 'qb-tier-countdown', copy('widget.countdown_label', 'Offer ends in {time}', { time }));
+      const countdownTemplate = copy('widget.countdown_label', 'Offer ends in {time}', { time: '__QB_COUNTDOWN_TIME__' });
+      const countdownRendered = countdownTemplate.replace('__QB_COUNTDOWN_TIME__', time);
+      const countdownIndex = countdownRendered.indexOf(time);
+      const countdownTitle = countdownIndex >= 0 ? countdownRendered.slice(0, countdownIndex).trim() : countdownRendered;
+      const countdownTime = countdownIndex >= 0 ? countdownRendered.slice(countdownIndex, countdownIndex + time.length) : time;
+      const countdown = element(doc, 'div', 'qb-tier-countdown');
+      countdown.append(element(doc, 'span', 'qb-tier-countdown-title', countdownTitle), element(doc, 'strong', 'qb-tier-countdown-time', countdownTime));
       const countdownStyle = countdownTier.countdown.style?.[mediaQuery.matches ? 'mobile' : 'desktop'] || {};
       countdown.style.setProperty('--qb-engagement-bg', countdownStyle.backgroundColor || '#f1f5f3');
-      countdown.style.setProperty('--qb-engagement-text', countdownStyle.textColor || '#171717');
       countdown.style.setProperty('--qb-engagement-radius', `${Number(countdownStyle.radiusPx) >= 0 ? Number(countdownStyle.radiusPx) : 8}px`);
-      countdown.style.setProperty('--qb-engagement-size', `${Number(countdownStyle.fontSize) > 0 ? Number(countdownStyle.fontSize) : 13}px`);
-      countdown.style.setProperty('--qb-engagement-weight', String(Number(countdownStyle.fontWeight) >= 100 ? Number(countdownStyle.fontWeight) : 700));
+      const countdownTitleStyle = countdownStyle.title || { color: countdownStyle.textColor || '#171717', fontSize: 13, fontWeight: 600 };
+      const countdownTimeStyle = countdownStyle.time || { color: countdownStyle.textColor || '#171717', fontSize: 16, fontWeight: 700 };
+      countdown.style.setProperty('--qb-engagement-title', countdownTitleStyle.color || countdownStyle.textColor || '#171717');
+      countdown.style.setProperty('--qb-engagement-title-size', `${Number(countdownTitleStyle.fontSize) > 0 ? Number(countdownTitleStyle.fontSize) : 13}px`);
+      countdown.style.setProperty('--qb-engagement-title-weight', String(Number(countdownTitleStyle.fontWeight) >= 100 ? Number(countdownTitleStyle.fontWeight) : 600));
+      countdown.style.setProperty('--qb-engagement-time', countdownTimeStyle.color || countdownStyle.textColor || '#171717');
+      countdown.style.setProperty('--qb-engagement-time-size', `${Number(countdownTimeStyle.fontSize) > 0 ? Number(countdownTimeStyle.fontSize) : 16}px`);
+      countdown.style.setProperty('--qb-engagement-time-weight', String(Number(countdownTimeStyle.fontWeight) >= 100 ? Number(countdownTimeStyle.fontWeight) : 700));
       block.append(countdown);
     }
     const selectionChanged = () => { saved.cartResult=null; render(); };

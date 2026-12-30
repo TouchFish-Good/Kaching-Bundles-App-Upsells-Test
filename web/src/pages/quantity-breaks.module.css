@@ -1359,20 +1359,23 @@ label:has(:global(input#schedule-never-expires)) input { cursor:pointer; }
 .engagementTierChoices>b { font-size:12px; color:#41514c; }
 .engagementTierChoices label { display:flex; align-items:center; gap:7px; min-height:28px; color:#41514c; font-size:12px; }
 .tierEngagementPanel .panelHeader small { color:#687872; font-size:11px; }
-.engagementPanelDescription { display:block; margin:12px 0 0; color:#687872; font-size:11px; }
 .tierEngagementPanel .field { display:grid; gap:4px; margin-top:8px; font-size:12px; }
 .tierEngagementPanel .field input { min-height:32px; }
 .engagementStyleFields { margin-top:10px; }
 .engagementStyleFields label { display:grid; gap:4px; min-width:0; color:#53635d; font-size:11px; }
 .engagementStyleFields input { width:100%; min-width:0; min-height:30px; box-sizing:border-box; }
 .engagementStyleFields input[type="color"] { padding:2px; }
-.tierCountdown { margin:0 12px 8px; padding:7px 10px; border-radius:var(--engagement-radius,8px); background:var(--engagement-bg,#f1f5f3); color:var(--engagement-text,#171717); font-size:var(--engagement-size,13px); font-weight:var(--engagement-weight,700); text-align:center; }
-.scratchReveal { position:relative; width:100%; margin:0 0 10px; overflow:hidden; box-sizing:border-box; border-radius:var(--scratch-radius,10px); isolation:isolate; }
-.scratchRevealUnderlying { position:relative; z-index:0; display:grid; gap:8px; padding:8px; min-height:96px; }
+.tierCountdown { display:flex; align-items:baseline; justify-content:center; gap:6px; margin:0 12px 8px; padding:7px 10px; border-radius:var(--engagement-radius,8px); background:var(--engagement-bg,#f1f5f3); text-align:center; }
+.tierCountdownTitle { color:var(--engagement-title,#171717); font-size:var(--engagement-title-size,13px); font-weight:var(--engagement-title-weight,600); }
+.tierCountdownTime { color:var(--engagement-time,#171717); font-size:var(--engagement-time-size,16px); font-weight:var(--engagement-time-weight,700); }
+.scratchReveal { position:relative; width:100%; height:auto; min-height:0; margin:0 0 10px; overflow:hidden; box-sizing:border-box; border-radius:var(--scratch-radius,10px); isolation:isolate; }
+.scratchRevealUnderlying { position:relative; z-index:0; display:grid; gap:8px; padding:8px; min-height:0; }
 .scratchUnderlyingCard { pointer-events:none; user-select:none; }
-.scratchRevealCanvas { position:absolute; inset:0; z-index:2; display:block; width:100%; height:100%; cursor:crosshair; touch-action:none; }
-.scratchRevealHint { position:absolute; inset:20% 10% 26%; z-index:3; width:80%; height:54%; overflow:visible; transform:rotate(-5deg); pointer-events:none; animation:scratchHintSweep 2.4s ease-in-out infinite; }
-.scratchRevealHintPath { fill:none; stroke:rgba(255,255,255,.76); stroke-width:42; stroke-linecap:round; stroke-linejoin:round; }
+.scratchRevealCanvas { position:absolute; inset:0; z-index:2; display:block; width:100%; height:100%; cursor:crosshair; touch-action:none; transition:opacity 320ms ease; }
+.scratchReveal[data-revealing="true"] .scratchRevealCanvas { opacity:0; }
+.scratchRevealHint { position:absolute; inset:20% 10% 26%; z-index:3; width:80%; height:54%; overflow:visible; color:var(--scratch-text-color,#4f3a12); pointer-events:none; }
+.scratchRevealHintPath { fill:none; stroke:currentColor; stroke-width:8; stroke-linecap:round; stroke-linejoin:round; opacity:.42; }
+.scratchRevealBrush { fill:currentColor; opacity:.9; }
 .scratchRevealTitle { position:absolute; inset:0; z-index:3; display:grid; align-content:center; justify-items:center; gap:8px; min-height:42px; color:var(--scratch-text-color,#4f3a12); font-size:var(--scratch-font-size,14px); font-weight:var(--scratch-font-weight,700); text-align:center; pointer-events:none; }
 .scratchConfetti { position:absolute; inset:0; z-index:4; overflow:hidden; pointer-events:none; }
 .scratchConfetti i { position:absolute; left:var(--confetti-x); top:42%; width:7px; height:13px; border-radius:2px; background:var(--confetti-color); transform:rotate(var(--confetti-rotate)); animation:scratchConfettiBurst 720ms cubic-bezier(.15,.8,.3,1) var(--confetti-delay) both; }

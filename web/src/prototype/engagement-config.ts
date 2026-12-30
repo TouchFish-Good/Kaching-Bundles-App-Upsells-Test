@@ -4,6 +4,14 @@ export type EngagementDeviceStyle = {
   fontSize: number;
   fontWeight: number;
   radiusPx: number;
+  title?: EngagementTextStyle;
+  time?: EngagementTextStyle;
+};
+
+export type EngagementTextStyle = {
+  color: string;
+  fontSize: number;
+  fontWeight: number;
 };
 
 export type CountdownConfig = {
@@ -23,6 +31,8 @@ const defaultDeviceStyle = (backgroundColor: string, textColor: string): Engagem
   fontSize: 14,
   fontWeight: 700,
   radiusPx: 10,
+  title: { color: textColor, fontSize: 13, fontWeight: 600 },
+  time: { color: textColor, fontSize: 16, fontWeight: 700 },
 });
 
 export function defaultCountdownConfig(): CountdownConfig {
@@ -34,12 +44,21 @@ export function defaultScratchCardConfig(): ScratchCardConfig {
 }
 
 function normalizeDeviceStyle(value: Partial<EngagementDeviceStyle> | undefined, fallback: EngagementDeviceStyle): EngagementDeviceStyle {
+  const normalizeText = (candidate: Partial<EngagementTextStyle> | undefined, fallbackText: EngagementTextStyle): EngagementTextStyle => ({
+    color: typeof candidate?.color === 'string' ? candidate.color : fallbackText.color,
+    fontSize: Number.isFinite(candidate?.fontSize) && Number(candidate?.fontSize) > 0 ? Number(candidate?.fontSize) : fallbackText.fontSize,
+    fontWeight: Number.isFinite(candidate?.fontWeight) && Number(candidate?.fontWeight) >= 100 ? Number(candidate?.fontWeight) : fallbackText.fontWeight,
+  });
+  const fallbackTitle = fallback.title ?? { color: fallback.textColor, fontSize: 13, fontWeight: 600 };
+  const fallbackTime = fallback.time ?? { color: fallback.textColor, fontSize: 16, fontWeight: 700 };
   return {
     backgroundColor: typeof value?.backgroundColor === 'string' ? value.backgroundColor : fallback.backgroundColor,
     textColor: typeof value?.textColor === 'string' ? value.textColor : fallback.textColor,
     fontSize: Number.isFinite(value?.fontSize) && Number(value?.fontSize) > 0 ? Number(value?.fontSize) : fallback.fontSize,
     fontWeight: Number.isFinite(value?.fontWeight) && Number(value?.fontWeight) >= 100 ? Number(value?.fontWeight) : fallback.fontWeight,
     radiusPx: Number.isFinite(value?.radiusPx) && Number(value?.radiusPx) >= 0 ? Number(value?.radiusPx) : fallback.radiusPx,
+    title: normalizeText(value?.title, fallbackTitle),
+    time: normalizeText(value?.time, fallbackTime),
   };
 }
 

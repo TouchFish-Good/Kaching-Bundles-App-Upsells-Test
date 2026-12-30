@@ -23,3 +23,23 @@
 - `cd web && node --test test/engagement-config.test.mjs test/translation-key-contract.test.mjs test/date-time-input.test.mjs` (14 tests passed; existing jsdom canvas warning remains)
 
 This work is limited to the test repository. Production has not been changed or deployed.
+
+## Current engagement polish
+
+- Disabled countdown and scratch-card panels keep their end-time, trigger and style controls editable.
+- Scratch-card typography is labeled `Typography`, countdown typography is split into title and time controls, and the panel descriptions are removed.
+- Preview and OS 2.1 / OS 3.0 scratch surfaces use a DPR-aware canvas, soft destination-out brush, 60% sampled reveal threshold, pointer and touch input, keyboard reveal, fallback reveal when Canvas is unavailable, and an animated brand-colored brush guide.
+- Scratch overlays use the configured background and text colors, keep one centered visible sentence, fade the mask before confetti, and size themselves from the attached tier content.
+
+## Latest verification
+
+- `npm run theme:sync` and `npm run theme:check` passed.
+- `cd web && npx tsc --noEmit` passed.
+- `cd web && npm run build` passed.
+- `npm run test:theme` passed. The combined editor test command completed its assertions with existing React SSR `useLayoutEffect` warnings. The root `npm run build` remains blocked by an existing `.superpowers` workspace import of a missing `theme-app-extension/i18n/cs.json`, while the real `web` build passes.
+
+## Editor stability follow-up
+
+- Engagement panels now mirror gift and bundle panels with Settings / Style tabs. The PC / Mobile device toggle remains beside the enable switch whenever a panel is expanded.
+- Expired countdowns hide the live storefront widget only. Editor and translation previews remain visible for expired campaigns so opening a detail page does not blank the preview.
+- Countdown style reads tolerate legacy records without a mobile/desktop style object and fall back to safe defaults instead of throwing during render.
