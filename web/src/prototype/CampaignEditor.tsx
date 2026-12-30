@@ -877,6 +877,7 @@ function EditorForm(props: Props) {
         <label>{ct('styleWeight')}<select value={textStyle.fontWeight} onChange={event => updateStyle(kind, `${prefix}.fontWeight`, Number(event.target.value))}>{[100,200,300,400,500,600,700,800,900].map(weight => <option key={weight} value={weight}>{weight}</option>)}</select></label>
       </div>;
       return <div className={styles.engagementStyleFields}>
+        <fieldset className={styles.styleGroup}><legend>{ct('scratchCardRadius')}</legend><div className={styles.styleFieldGrid}><label className={styles.field}><span>{ct('scratchCardRadius')} <output>{style.radiusPx}px</output></span><input type="range" min="0" max="64" value={style.radiusPx} aria-label={ct('scratchCardRadius')} onChange={event => updateStyle(kind, 'radiusPx', Number(event.target.value))} /></label></div></fieldset>
         <fieldset className={styles.styleGroup}><legend>{ct('styleColors')}</legend><div className={styles.styleColorGrid}>
           <OfferColorPicker name={ct('scratchCardBackground')} value={style.backgroundColor} fallback="#f1f5f3" locale={i18n.language ?? 'en'} open={engagementOpenColor === `${colorKey}:background`} onOpen={open => setEngagementOpenColor(open ? `${colorKey}:background` : null)} onChange={value => updateStyle(kind, 'backgroundColor', value)} />
           {kind === 'countdown' ? <>
@@ -886,7 +887,6 @@ function EditorForm(props: Props) {
         </div></fieldset>
         <fieldset className={styles.styleGroup}><legend>{ct('engagementTypography')}</legend><div className={styles.styleTypeGrid}>
           {kind === 'countdown' ? <>{textRow(ct('countdownTitle'), titleStyle, 'title')}{textRow(ct('countdownTime'), timeStyle, 'time')}</> : <div className={styles.styleTypeRow}><span>{ct('scratchCardText')}</span><label>{ct('styleSize')}<input type="number" min="10" max="48" value={style.fontSize} onChange={event => updateStyle(kind, 'fontSize', Number(event.target.value))} /></label><label>{ct('styleWeight')}<select value={style.fontWeight} onChange={event => updateStyle(kind, 'fontWeight', Number(event.target.value))}>{[100,200,300,400,500,600,700,800,900].map(weight => <option key={weight} value={weight}>{weight}</option>)}</select></label></div>}
-          <label className={styles.field}>{ct('scratchCardRadius')}<input type="number" min="0" max="64" value={style.radiusPx} onChange={event => updateStyle(kind, 'radiusPx', Number(event.target.value))} /></label>
         </div></fieldset>
       </div>;
     };
@@ -996,7 +996,7 @@ function EditorForm(props: Props) {
         <div role="group" aria-labelledby="store-discount-combination-title" className={styles.combinationControls}><label><span>{ct('otherProductDiscounts')}</span><Toggle checked={combineProduct} onChange={() => setCombineProduct(!combineProduct)} label={ct('otherProductDiscounts')} /></label><label><span>{ct('orderDiscounts')}</span><Toggle checked={combineOrder} onChange={() => setCombineOrder(!combineOrder)} label={ct('orderDiscounts')} /></label><label><span>{ct('shippingDiscounts')}</span><Toggle checked={combineShipping} onChange={() => setCombineShipping(!combineShipping)} label={ct('shippingDiscounts')} /></label></div>
       </EditorPanel>
 
-      <EditorPanel title={ct('style')} icon={Paintbrush} panelRef={styleRef} headerAction={<div className={styles.styleDeviceToggle} role="group" aria-label={ct('style')}><button type="button" aria-pressed={activeStyleDevice === 'desktop'} onClick={() => selectStyleDevice('desktop')}>PC</button><button type="button" aria-pressed={activeStyleDevice === 'mobile'} onClick={() => selectStyleDevice('mobile')}>{t('mobile', { defaultValue: 'Mobile' })}</button></div>}>
+      <EditorPanel title={ct('style')} icon={Paintbrush} panelRef={styleRef} headerAction={<div className={styles.styleDeviceToggle} role="group" aria-label={ct('style')}><button type="button" aria-pressed={activeStyleDevice === 'desktop'} onClick={() => selectStyleDevice('desktop')}>PC</button><button type="button" aria-pressed={activeStyleDevice === 'mobile'} onClick={() => selectStyleDevice('mobile')}>Mobile</button></div>}>
         <CampaignStyleEditor device={activeStyleDevice} value={activeStyle} onChange={changeActiveStyle} autoOpenColor={submitted ? invalidActiveColorKey : undefined} />
       </EditorPanel>
 

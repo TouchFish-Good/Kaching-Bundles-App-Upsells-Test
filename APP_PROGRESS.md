@@ -43,3 +43,10 @@ This work is limited to the test repository. Production has not been changed or 
 - Engagement panels now mirror gift and bundle panels with Settings / Style tabs. The PC / Mobile device toggle remains beside the enable switch whenever a panel is expanded.
 - Expired countdowns hide the live storefront widget only. Editor and translation previews remain visible for expired campaigns so opening a detail page does not blank the preview.
 - Countdown style reads tolerate legacy records without a mobile/desktop style object and fall back to safe defaults instead of throwing during render.
+
+## Scratch interaction refinement
+
+- All device toggles use the fixed `PC` / `Mobile` labels.
+- Engagement radius uses the same range-slider treatment as gift and bundle styles and is placed before the shared color picker.
+- Scratch masks now contain the actual tier title, subtitle, tag and computed amount instead of placeholder tier copies. Re-enabling or remounting a scratch group resets its revealed state.
+- The guide stroke is progressively drawn from start to finish with an animated brush tip, leaving unwritten portions transparent.

@@ -394,7 +394,7 @@
 .qb-scratch-canvas{position:absolute;inset:0;z-index:2;display:block;width:100%;height:100%;cursor:crosshair;touch-action:none;transition:opacity 320ms ease}
 .qb-scratch-reveal[data-revealing="true"] .qb-scratch-canvas{opacity:0}
 .qb-scratch-hint{position:absolute;inset:25% 10% 25%;z-index:3;width:80%;height:50%;overflow:visible;color:var(--qb-scratch-text,#4f3a12);pointer-events:none}
-.qb-scratch-hint path{fill:none;stroke:currentColor;stroke-width:8;stroke-linecap:round;stroke-linejoin:round;opacity:.42}
+.qb-scratch-hint path{fill:none;stroke:currentColor;stroke-width:12;stroke-linecap:round;stroke-linejoin:round;opacity:.42}
 .qb-scratch-hint circle{fill:currentColor;opacity:.9}
 .qb-scratch-title{position:absolute;inset:0;z-index:3;display:grid;place-content:center;min-height:0;color:var(--qb-scratch-text,#4f3a12);font-size:var(--qb-scratch-size,14px);font-weight:var(--qb-scratch-weight,700);text-align:center;pointer-events:none}.qb-scratch-title strong{display:block}
 .qb-scratch-confetti{position:absolute;inset:0;z-index:4;overflow:hidden;pointer-events:none}.qb-scratch-confetti i{position:absolute;left:var(--confetti-x);top:42%;width:7px;height:13px;border-radius:2px;background:var(--confetti-color);transform:rotate(var(--confetti-rotate));animation:qbScratchConfettiBurst 720ms cubic-bezier(.15,.8,.3,1) var(--confetti-delay) both}@keyframes qbScratchConfettiBurst{0%{opacity:0;transform:translate3d(0,0,0) rotate(0deg) scale(.6)}18%{opacity:1}100%{opacity:0;transform:translate3d(calc((var(--confetti-x) - 50%) * 1.5),calc(-100px - (var(--confetti-x) * .8)),0) rotate(540deg) scale(1)}}

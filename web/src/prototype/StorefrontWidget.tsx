@@ -222,6 +222,11 @@ export function StorefrontWidget({ device, accent, locale, config, notify, tiers
     });
     return groups;
   }, [activeTiers]);
+  useEffect(() => {
+    // Starting a scratch-card configuration again always restores its mask.
+    // A revealed group stays revealed only while the same group is mounted.
+    setRevealedScratchGroups([]);
+  }, [scratchGroups.map(group => group.join('|')).join('||')]);
   const hiddenScratchTierIds = new Set(scratchGroups.filter(group => !revealedScratchGroups.includes(group.join('|'))).flat());
   const cartTimer = useRef<number>();
   useEffect(() => {
@@ -513,8 +518,15 @@ export function StorefrontWidget({ device, accent, locale, config, notify, tiers
                   {scratchGroup.map(groupTierKey => {
                     const groupOption = activeTiers.find(candidate => (candidate.tierId ?? '') === groupTierKey);
                     if (!groupOption) return null;
+                    const groupTierIndex = activeTiers.findIndex(candidate => (candidate.tierId ?? '') === groupTierKey);
+                    const groupTierPrice = groupTierIndex >= 0 ? (() => {
+                      const candidate = activeTiers[groupTierIndex];
+                      const candidateVariants = (groupTierIndex === activeTiers.findIndex(item => item.quantity === quantity) ? visibleSlots : slotsForTier(candidate.quantity)).map(slot => selectedVariant(slot, catalog));
+                      const candidatePrices = candidateVariants.map(variant => previewPricing ? marketPriceFor(variant) ?? 0 : Math.round((variant?.price ?? 0) * previewScale));
+                      return calculatePreviewPricing(candidatePrices, candidate).discounted;
+                    })() : 0;
                     return <div key={groupTierKey} className={`${styles.tierChoice} ${styles.scratchUnderlyingCard}`} data-tier-selected="false" aria-hidden="true">
-                      <div className={styles.tierOption}><span className={styles.tierHeader}><span className={styles.tierTitleRow}><strong>{groupOption.label || copy('widget.tier_items', { quantity: groupOption.quantity })}</strong></span>{tierDescription(groupOption) && <small className={styles.tierSubtitle}>{tierDescription(groupOption)}</small>}</span></div>
+                      <div className={styles.tierOption}><span className={styles.tierHeader}><span className={styles.tierTitleRow}><strong>{groupOption.label || copy('widget.tier_items', { quantity: groupOption.quantity })}</strong></span>{tierDescription(groupOption) && <small className={styles.tierSubtitle}>{tierDescription(groupOption)}</small>}{groupOption.tag && <em className={styles.tierTag}>{formatBundleLabel(groupOption.tag, copy('widget.tier_discount_text'), undefined, undefined)}</em>}</span><span className={styles.tierAmount}><b>{moneyFor(groupTierPrice)}</b></span></div>
                     </div>;
                   })}
                 </ScratchReveal>}
@@ -719,7 +731,7 @@ function ScratchReveal({ tierCount = 1, style, onReveal, title, hint, revealedTi
   return <div className={styles.scratchReveal} data-revealing={revealing ? 'true' : 'false'} style={{ '--scratch-radius': `${resolved.radiusPx}px`, '--scratch-text-color': resolved.textColor, '--scratch-font-size': `${resolved.fontSize}px`, '--scratch-font-weight': resolved.fontWeight } as React.CSSProperties}>
     <div className={styles.scratchRevealUnderlying}>{children}</div>
     <canvas ref={canvasRef} role="button" tabIndex={0} className={styles.scratchRevealCanvas} aria-label={ariaLabel} onClick={clickToReveal} onPointerDown={startScratch} onPointerMove={moveScratch} onPointerUp={endScratch} onPointerCancel={endScratch} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); reveal(); } }} />
-    <svg viewBox="0 0 361 163" fill="none" aria-hidden="true" className={styles.scratchRevealHint}><path className={styles.scratchRevealHintPath} d="M16 98C38 38 67 37 88 91C110 148 136 139 145 83C153 35 177 23 194 70C211 118 235 131 251 84C267 37 291 30 307 76C319 108 334 116 345 78" /><circle className={styles.scratchRevealBrush} r="4"><animateMotion dur="2.4s" repeatCount="indefinite" path="M16 98C38 38 67 37 88 91C110 148 136 139 145 83C153 35 177 23 194 70C211 118 235 131 251 84C267 37 291 30 307 76C319 108 334 116 345 78" /></circle></svg>
+    <svg viewBox="0 0 361 163" fill="none" aria-hidden="true" className={styles.scratchRevealHint}><path className={styles.scratchRevealHintPath} pathLength="1" d="M16 98C38 38 67 37 88 91C110 148 136 139 145 83C153 35 177 23 194 70C211 118 235 131 251 84C267 37 291 30 307 76C319 108 334 116 345 78" strokeDasharray="1" strokeDashoffset="1"><animate attributeName="stroke-dashoffset" values="1;0;0;1" keyTimes="0;0.72;0.84;1" dur="2.8s" repeatCount="indefinite" /></path><circle className={styles.scratchRevealBrush} r="5"><animateMotion dur="2.8s" repeatCount="indefinite" path="M16 98C38 38 67 37 88 91C110 148 136 139 145 83C153 35 177 23 194 70C211 118 235 131 251 84C267 37 291 30 307 76C319 108 334 116 345 78" /></circle></svg>
     <div aria-hidden="true" className={styles.scratchRevealTitle}><strong>{title}</strong><span className={styles.srOnly}>{hint} {revealedTitle}</span></div>
     {celebrating && <div className={styles.scratchConfetti} aria-hidden="true">{confetti}</div>}
   </div>;

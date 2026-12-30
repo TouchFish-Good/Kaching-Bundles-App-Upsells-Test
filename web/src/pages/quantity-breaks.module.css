@@ -1374,7 +1374,7 @@ label:has(:global(input#schedule-never-expires)) input { cursor:pointer; }
 .scratchRevealCanvas { position:absolute; inset:0; z-index:2; display:block; width:100%; height:100%; cursor:crosshair; touch-action:none; transition:opacity 320ms ease; }
 .scratchReveal[data-revealing="true"] .scratchRevealCanvas { opacity:0; }
 .scratchRevealHint { position:absolute; inset:20% 10% 26%; z-index:3; width:80%; height:54%; overflow:visible; color:var(--scratch-text-color,#4f3a12); pointer-events:none; }
-.scratchRevealHintPath { fill:none; stroke:currentColor; stroke-width:8; stroke-linecap:round; stroke-linejoin:round; opacity:.42; }
+.scratchRevealHintPath { fill:none; stroke:currentColor; stroke-width:12; stroke-linecap:round; stroke-linejoin:round; opacity:.42; }
 .scratchRevealBrush { fill:currentColor; opacity:.9; }
 .scratchRevealTitle { position:absolute; inset:0; z-index:3; display:grid; align-content:center; justify-items:center; gap:8px; min-height:42px; color:var(--scratch-text-color,#4f3a12); font-size:var(--scratch-font-size,14px); font-weight:var(--scratch-font-weight,700); text-align:center; pointer-events:none; }
 .scratchConfetti { position:absolute; inset:0; z-index:4; overflow:hidden; pointer-events:none; }
