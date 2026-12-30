@@ -269,6 +269,20 @@ export function isCampaignLive(campaign: CampaignDraft, now: number): boolean {
     && (!campaign.endsAt || Date.parse(campaign.endsAt) > now);
 }
 
+/**
+ * Engagement countdowns are storefront presentation boundaries. Once any
+ * configured countdown expires, the campaign's complete storefront widget is
+ * hidden. Exposing this separately lets storefront priority resolution skip an
+ * expired presentation campaign and fall through to another eligible campaign.
+ */
+export function hasExpiredStorefrontCountdown(campaign: CampaignDraft, now: number): boolean {
+  return campaign.tiers.some(tier =>
+    tier.countdown?.enabled === true &&
+    typeof tier.countdown.endsAt === 'string' &&
+    Number.isFinite(Date.parse(tier.countdown.endsAt)) &&
+    Date.parse(tier.countdown.endsAt) <= now);
+}
+
 
 function hasExactHandleSnapshot(value: unknown, ids: string[] | undefined): boolean {
   if (!value || typeof value !== 'object' || Array.isArray(value) || !ids?.length) return false;

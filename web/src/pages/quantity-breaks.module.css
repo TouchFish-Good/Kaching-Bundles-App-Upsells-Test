@@ -1354,14 +1354,12 @@ label:has(:global(input#schedule-never-expires)) input { cursor:pointer; }
 .selectionDialogFooter>[data-picker-today]:disabled { opacity:.5; cursor:not-allowed; }
 
 .tierEngagementControls { display:grid; gap:10px; margin-top:14px; }
-.tierEngagementPanel { padding:12px; border:1px solid #e1e8e4; border-radius:8px; background:#fff; }
-.tierEngagementPanel .panelHeader { display:flex; align-items:center; justify-content:space-between; gap:12px; }
-.tierEngagementPanel .panelHeader>div { display:grid; gap:3px; }
-.tierEngagementPanel .panelHeader strong { display:flex; align-items:center; gap:6px; font-size:13px; }
+.tierEngagementPanel { --offer-border:#e1e8e4; }
 .engagementTierChoices { display:grid; gap:6px; margin:10px 0; padding:10px; border:1px solid #e1e8e4; border-radius:6px; background:#f8fbf9; }
 .engagementTierChoices>b { font-size:12px; color:#41514c; }
 .engagementTierChoices label { display:flex; align-items:center; gap:7px; min-height:28px; color:#41514c; font-size:12px; }
 .tierEngagementPanel .panelHeader small { color:#687872; font-size:11px; }
+.engagementPanelDescription { display:block; margin:12px 0 0; color:#687872; font-size:11px; }
 .tierEngagementPanel .field { display:grid; gap:4px; margin-top:8px; font-size:12px; }
 .tierEngagementPanel .field input { min-height:32px; }
 .engagementStyleFields { margin-top:10px; }

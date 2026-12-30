@@ -10,6 +10,8 @@
 - Consecutive scratch-card tiers are revealed as one group, with keyboard activation and pointer drag scratching.
 - Scratch reveal uses a project-owned canvas treatment and confetti animation. It does not copy third-party SVG artwork.
 - Adding, copying, deleting and selecting tiers keeps countdown and scratch-card configuration scoped to the intended tier IDs.
+- Countdown and scratch-card panels now use the same collapsible header, device-toggle placement and enable switch layout as gifts and bundles.
+- The test storefront campaign currently used for verification has an expired countdown end time (`2026-12-30T08:18:00.000Z`). The storefront contract intentionally hides the entire app-block after that time.
 
 ## Verification
 

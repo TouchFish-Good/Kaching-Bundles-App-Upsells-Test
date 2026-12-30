@@ -12,7 +12,7 @@ import { MarketCombinationNotice } from './MarketCombinationNotice';
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { SaveBar } from "@shoplineos/app-bridge";
-import { Check, ChevronDown, Copy, GripVertical, Tag, Settings2, Paintbrush, Trash2, Clock3, Sparkles } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Copy, GripVertical, Tag, Settings2, Paintbrush, Trash2, Clock3, Sparkles } from "lucide-react";
 import { DndContext, PointerSensor, closestCenter, useSensor, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -304,6 +304,7 @@ function EditorForm(props: Props) {
   const [activeStyleDevice, setActiveStyleDevice] = useState<'desktop' | 'mobile'>('desktop');
   const [engagementDevice, setEngagementDevice] = useState<'desktop' | 'mobile'>('desktop');
   const [engagementOpenColor, setEngagementOpenColor] = useState<string | null>(null);
+  const [engagementExpanded, setEngagementExpanded] = useState<{ countdown: boolean; scratchCard: boolean }>({ countdown: false, scratchCard: false });
   const [previewMarketId, setPreviewMarketId] = useState('');
   const [previewCountryChoice, setPreviewCountryChoice] = useState<{ marketId: string; code: string }>();
   const [priceDemand, setPriceDemand] = useState<{ productId: string; ids: string[] }>({ productId: '', ids: [] });
@@ -879,18 +880,36 @@ function EditorForm(props: Props) {
       setScratchTierIds(nextIds);
       applyScratch(scratchCard, nextIds);
     };
+    const panelHeader = (kind: 'countdown' | 'scratchCard', title: string, Icon: typeof Clock3, enabled: boolean, onToggle: () => void) => {
+      const expanded = engagementExpanded[kind];
+      const panelId = `engagement-config-${kind}`;
+      return <header className={offerStyles.panelHeader}>
+        <button type="button" className={offerStyles.expand} aria-expanded={expanded} aria-controls={panelId} onClick={() => setEngagementExpanded(current => ({ ...current, [kind]: !current[kind] }))}>
+          <ChevronRight size={16} className={expanded ? offerStyles.rotated : ''} aria-hidden="true" />
+          <Icon size={16} aria-hidden="true" />
+          <span>{title}</span>
+        </button>
+        {expanded && <div className={styles.styleDeviceToggle} role="group" aria-label={title}>
+          <button type="button" aria-pressed={engagementDevice === 'desktop'} onClick={() => setEngagementDevice('desktop')}>{ct('engagementDeviceDesktop')}</button>
+          <button type="button" aria-pressed={engagementDevice === 'mobile'} onClick={() => setEngagementDevice('mobile')}>{ct('engagementDeviceMobile')}</button>
+        </div>}
+        <Toggle label={title} checked={enabled} onChange={onToggle} />
+      </header>;
+    };
     return <div id="tier-engagement" className={styles.tierEngagementControls}>
       <section className={`${offerStyles.panel} ${styles.tierEngagementPanel}`} data-engagement-panel="countdown">
-        <header className={offerStyles.panelHeader}><div><strong><Clock3 size={15} aria-hidden="true" />{ct('countdown')}</strong><small>{ct('countdownDescription')}</small></div><Toggle checked={countdown.enabled} onChange={() => applyCountdown({ ...countdown, enabled: !countdown.enabled })} label={ct('countdown')} /></header>
-        <div className={offerStyles.panelBody}>
-        {countdown.enabled && <><div className={styles.styleDeviceToggle} role="group" aria-label={ct('countdown')}><button type="button" aria-pressed={engagementDevice === 'desktop'} onClick={() => setEngagementDevice('desktop')}>{ct('engagementDeviceDesktop')}</button><button type="button" aria-pressed={engagementDevice === 'mobile'} onClick={() => setEngagementDevice('mobile')}>{ct('engagementDeviceMobile')}</button></div><label className={styles.field}>{ct('countdownEndsAt')}<DateTimeInput id="countdown-ends-at" field="endsAt" required value={countdown.endsAt ? toDateTimeInput(countdown.endsAt) : ''} timeZone={timeZone} locale={i18n.language ?? 'en'} onValueChange={value => applyCountdown({ ...countdown, endsAt: fromDateTimeInput(value, countdown.endsAt, timeZone) })} /></label>{styleFields('countdown', countdown)}</>}
-        </div>
+        {panelHeader('countdown', ct('countdown'), Clock3, countdown.enabled, () => { const enabled = !countdown.enabled; setEngagementExpanded(current => ({ ...current, countdown: true })); applyCountdown({ ...countdown, enabled }); })}
+        {engagementExpanded.countdown && <div id="engagement-config-countdown" className={offerStyles.panelBody}>
+          <small className={styles.engagementPanelDescription}>{ct('countdownDescription')}</small>
+          {countdown.enabled && <><label className={styles.field}>{ct('countdownEndsAt')}<DateTimeInput id="countdown-ends-at" field="endsAt" required value={countdown.endsAt ? toDateTimeInput(countdown.endsAt) : ''} timeZone={timeZone} locale={i18n.language ?? 'en'} onValueChange={value => applyCountdown({ ...countdown, endsAt: fromDateTimeInput(value, countdown.endsAt, timeZone) })} /></label>{styleFields('countdown', countdown)}</>}
+        </div>}
       </section>
       <section className={`${offerStyles.panel} ${styles.tierEngagementPanel}`} data-engagement-panel="scratch-card">
-        <header className={offerStyles.panelHeader}><div><strong><Sparkles size={15} aria-hidden="true" />{ct('scratchCard')}</strong><small>{ct('scratchCardDescription')}</small></div><Toggle checked={scratchCard.enabled} onChange={() => { const enabled = !scratchCard.enabled; const ids = scratchTierIds.length ? scratchTierIds : tiers.map(tier => tier.tierId); setScratchTierIds(ids); applyScratch({ ...scratchCard, enabled }, ids); }} label={ct('scratchCard')} /></header>
-        <div className={offerStyles.panelBody}>
-        {scratchCard.enabled && <><div className={styles.styleDeviceToggle} role="group" aria-label={ct('scratchCard')}><button type="button" aria-pressed={engagementDevice === 'desktop'} onClick={() => setEngagementDevice('desktop')}>{ct('engagementDeviceDesktop')}</button><button type="button" aria-pressed={engagementDevice === 'mobile'} onClick={() => setEngagementDevice('mobile')}>{ct('engagementDeviceMobile')}</button></div><OfferTriggerEditor value={{ type: 'tiers', tierIds: scratchTierIds }} onChange={trigger => { if (trigger.type !== 'tiers') return; setScratchTierIds(trigger.tierIds); applyScratch(scratchCard, trigger.tierIds); }} tiers={tiers} locale={i18n.language ?? 'en'} fullWidthTiers />{styleFields('scratchCard', scratchCard)}</>}
-        </div>
+        {panelHeader('scratchCard', ct('scratchCard'), Sparkles, scratchCard.enabled, () => { const enabled = !scratchCard.enabled; const ids = scratchTierIds.length ? scratchTierIds : tiers.map(tier => tier.tierId); setScratchTierIds(ids); setEngagementExpanded(current => ({ ...current, scratchCard: true })); applyScratch({ ...scratchCard, enabled }, ids); })}
+        {engagementExpanded.scratchCard && <div id="engagement-config-scratchCard" className={offerStyles.panelBody}>
+          <small className={styles.engagementPanelDescription}>{ct('scratchCardDescription')}</small>
+          {scratchCard.enabled && <><OfferTriggerEditor value={{ type: 'tiers', tierIds: scratchTierIds }} onChange={trigger => { if (trigger.type !== 'tiers') return; setScratchTierIds(trigger.tierIds); applyScratch(scratchCard, trigger.tierIds); }} tiers={tiers} locale={i18n.language ?? 'en'} fullWidthTiers />{styleFields('scratchCard', scratchCard)}</>}
+        </div>}
       </section>
     </div>;
   };
