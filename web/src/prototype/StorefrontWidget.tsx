@@ -601,6 +601,7 @@ function ScratchReveal({ tierCount = 1, style, onReveal, title, hint, revealedTi
   const scratchingRef = useRef(false);
   const movedRef = useRef(false);
   const suppressClickRef = useRef(false);
+  const lastPointRef = useRef<{ x: number; y: number } | null>(null);
   const resolved = style ?? { backgroundColor: '#d9b765', textColor: '#4f3a12', fontSize: 14, fontWeight: 700, radiusPx: 10 };
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -656,6 +657,21 @@ function ScratchReveal({ tierCount = 1, style, onReveal, title, hint, revealedTi
     context.beginPath(); context.arc(x, y, 28, 0, Math.PI * 2); context.fill();
     context.restore();
   };
+  const eraseBetween = (x: number, y: number) => {
+    const previous = lastPointRef.current;
+    if (!previous) {
+      eraseAt(x, y);
+      lastPointRef.current = { x, y };
+      return;
+    }
+    const distance = Math.hypot(x - previous.x, y - previous.y);
+    const steps = Math.max(1, Math.ceil(distance / 10));
+    for (let step = 1; step <= steps; step += 1) {
+      const progress = step / steps;
+      eraseAt(previous.x + (x - previous.x) * progress, previous.y + (y - previous.y) * progress);
+    }
+    lastPointRef.current = { x, y };
+  };
   const scratchCoverage = () => {
     const canvas = canvasRef.current;
     let context: CanvasRenderingContext2D | null = null;
@@ -700,7 +716,7 @@ function ScratchReveal({ tierCount = 1, style, onReveal, title, hint, revealedTi
     if (!scratchingRef.current || event.buttons === 0 || revealing) return;
     const rect = event.currentTarget.getBoundingClientRect();
     movedRef.current = true;
-    eraseAt(event.clientX - rect.left, event.clientY - rect.top);
+    eraseBetween(event.clientX - rect.left, event.clientY - rect.top);
     if (scratchCoverage() >= 0.6) reveal();
   };
   const startScratch = (event: React.PointerEvent<HTMLCanvasElement>) => {
@@ -710,11 +726,15 @@ function ScratchReveal({ tierCount = 1, style, onReveal, title, hint, revealedTi
     suppressClickRef.current = false;
     event.currentTarget.setPointerCapture?.(event.pointerId);
     const rect = event.currentTarget.getBoundingClientRect();
-    eraseAt(event.clientX - rect.left, event.clientY - rect.top);
+    const x = event.clientX - rect.left;
+    const y = event.clientY - rect.top;
+    lastPointRef.current = { x, y };
+    eraseAt(x, y);
   };
   const endScratch = (event: React.PointerEvent<HTMLCanvasElement>) => {
     const shouldFinish = movedRef.current && !revealing;
     scratchingRef.current = false;
+    lastPointRef.current = null;
     suppressClickRef.current = movedRef.current;
     try { event.currentTarget.releasePointerCapture?.(event.pointerId); } catch { /* pointer capture may already be released */ }
     if (shouldFinish) reveal();
@@ -728,7 +748,7 @@ function ScratchReveal({ tierCount = 1, style, onReveal, title, hint, revealedTi
     reveal();
   };
   const confetti = Array.from({ length: 26 }, (_, index) => <i key={index} style={{ '--confetti-x': `${(index * 37) % 100}%`, '--confetti-delay': `${(index % 7) * 35}ms`, '--confetti-rotate': `${(index * 53) % 360}deg`, '--confetti-color': ['#f59e0b', '#ef4444', '#22c55e', '#3b82f6', '#a855f7'][index % 5] } as React.CSSProperties} />);
-  return <div className={styles.scratchReveal} data-revealing={revealing ? 'true' : 'false'} style={{ '--scratch-radius': `${resolved.radiusPx}px`, '--scratch-text-color': resolved.textColor, '--scratch-font-size': `${resolved.fontSize}px`, '--scratch-font-weight': resolved.fontWeight } as React.CSSProperties}>
+  return <div className={styles.scratchReveal} data-revealing={revealing ? 'true' : 'false'} style={{ '--scratch-radius': `${resolved.radiusPx}px`, '--scratch-text-color': resolved.textColor, '--scratch-font-size': `${resolved.fontSize}px`, '--scratch-font-weight': resolved.fontWeight, '--scratch-confetti-height': '140px' } as React.CSSProperties}>
     <div className={styles.scratchRevealUnderlying}>{children}</div>
     <canvas ref={canvasRef} role="button" tabIndex={0} className={styles.scratchRevealCanvas} aria-label={ariaLabel} onClick={clickToReveal} onPointerDown={startScratch} onPointerMove={moveScratch} onPointerUp={endScratch} onPointerCancel={endScratch} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); reveal(); } }} />
     <svg viewBox="0 0 361 163" fill="none" aria-hidden="true" className={styles.scratchRevealHint}><path className={styles.scratchRevealHintPath} pathLength="1" d="M16 98C38 38 67 37 88 91C110 148 136 139 145 83C153 35 177 23 194 70C211 118 235 131 251 84C267 37 291 30 307 76C319 108 334 116 345 78" strokeDasharray="1" strokeDashoffset="1"><animate attributeName="stroke-dashoffset" values="1;0;0;1" keyTimes="0;0.72;0.84;1" dur="2.8s" repeatCount="indefinite" /></path><circle className={styles.scratchRevealBrush} r="5"><animateMotion dur="2.8s" repeatCount="indefinite" path="M16 98C38 38 67 37 88 91C110 148 136 139 145 83C153 35 177 23 194 70C211 118 235 131 251 84C267 37 291 30 307 76C319 108 334 116 345 78" /></circle></svg>

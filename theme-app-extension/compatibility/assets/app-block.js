@@ -190,6 +190,7 @@
     wrapper.style.setProperty('--qb-scratch-radius', `${Number(resolved.radiusPx) >= 0 ? Number(resolved.radiusPx) : 10}px`);
     wrapper.style.setProperty('--qb-scratch-size', `${Number(resolved.fontSize) > 0 ? Number(resolved.fontSize) : 14}px`);
     wrapper.style.setProperty('--qb-scratch-weight', String(Number(resolved.fontWeight) >= 100 ? Number(resolved.fontWeight) : 700));
+    wrapper.style.setProperty('--qb-scratch-confetti-height', '140px');
     const canvas = document.createElement('canvas');
     canvas.className = 'qb-scratch-canvas';
     canvas.setAttribute('role', 'button');
@@ -250,6 +251,7 @@
     let scratching = false;
     let scratchMoved = false;
     let suppressClick = false;
+    let lastPoint = null;
     let fallbackNotified = false;
     const draw = () => {
       if (!canvas.isConnected) return;
@@ -287,6 +289,16 @@
       brush.addColorStop(1, 'rgba(0,0,0,0)');
       context.fillStyle = brush;
       context.beginPath(); context.arc(x, y, 28, 0, Math.PI * 2); context.fill(); context.restore();
+    };
+    const eraseBetween = (x, y) => {
+      if (!lastPoint) { eraseAt(x, y); lastPoint = { x, y }; return; }
+      const distance = Math.hypot(x - lastPoint.x, y - lastPoint.y);
+      const steps = Math.max(1, Math.ceil(distance / 10));
+      for (let step = 1; step <= steps; step += 1) {
+        const progress = step / steps;
+        eraseAt(lastPoint.x + (x - lastPoint.x) * progress, lastPoint.y + (y - lastPoint.y) * progress);
+      }
+      lastPoint = { x, y };
     };
     const scratchCoverage = () => {
       let context;
@@ -332,18 +344,22 @@
       suppressClick = false;
       canvas.setPointerCapture?.(event.pointerId);
       const rect = canvas.getBoundingClientRect();
-      eraseAt(event.clientX - rect.left, event.clientY - rect.top);
+      const x = event.clientX - rect.left;
+      const y = event.clientY - rect.top;
+      lastPoint = { x, y };
+      eraseAt(x, y);
     });
     canvas.addEventListener('pointermove', event => {
       if (!scratching || !event.buttons || revealed) return;
       scratchMoved = true;
       const rect = canvas.getBoundingClientRect();
-      eraseAt(event.clientX - rect.left, event.clientY - rect.top);
+      eraseBetween(event.clientX - rect.left, event.clientY - rect.top);
       if (scratchCoverage() >= 0.6) reveal();
     });
     const endScratch = event => {
       const shouldFinish = scratchMoved && !revealed;
       scratching = false;
+      lastPoint = null;
       suppressClick = scratchMoved;
       try { canvas.releasePointerCapture?.(event.pointerId); } catch (_) { /* pointer capture may already be released */ }
       if (shouldFinish) reveal();

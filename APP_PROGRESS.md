@@ -50,3 +50,10 @@ This work is limited to the test repository. Production has not been changed or 
 - Engagement radius uses the same range-slider treatment as gift and bundle styles and is placed before the shared color picker.
 - Scratch masks now contain the actual tier title, subtitle, tag and computed amount instead of placeholder tier copies. Re-enabling or remounting a scratch group resets its revealed state.
 - The guide stroke is progressively drawn from start to finish with an animated brush tip, leaving unwritten portions transparent.
+
+## Scratch continuity and layout follow-up
+
+- Pointer and touch scratches interpolate between sampled points so fast movement does not leave gaps in the erased mask.
+- Confetti rise is controlled by `--scratch-confetti-height` in preview and `--qb-scratch-confetti-height` in app-block, with a 140px default.
+- Tier and composer containers now enforce full-width, zero-minimum-width sizing across stacked, grid and horizontal layouts.
+- Scratch content continues to use the actual tier title, subtitle, tag and computed amount as the masked content. No generated placeholder tier data is used.
