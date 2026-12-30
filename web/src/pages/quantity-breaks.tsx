@@ -1,10 +1,11 @@
+import { batchCopy, offerIssueMessage } from '../prototype/campaign-batch-feedback';
 import { advanceSchedule, nextBoundary, scheduleAt } from '../prototype/schedule-boundary';
 import { collectionScopeText, type CampaignSaveContext } from '../prototype/collection-scope-feedback';
 import { campaignSaveErrorMessage } from '../prototype/offer-money-conflict-details';
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { Search, RefreshCw } from "lucide-react";
-import { waitForCampaignOperationBatch, deleteCampaigns, readCampaign, readCampaignByPlatformDiscount, readCampaigns, saveCampaign as persistCampaign, deleteCampaign as removeCampaign, changeCampaignStatus, changeCampaignStatuses, readCampaignProductTitles } from "../prototype/campaign-api";
+import { type OfferIssue, waitForCampaignOperationBatch, deleteCampaigns, readCampaign, readCampaignByPlatformDiscount, readCampaigns, saveCampaign as persistCampaign, deleteCampaign as removeCampaign, changeCampaignStatus, changeCampaignStatuses, readCampaignProductTitles } from "../prototype/campaign-api";
 import { campaignProductsLabel, endedCampaignsLabel, formatCampaignDateTime, formatTierSummary, formatTierRows, toAdminCampaign, toCampaignDraft, type ServerCampaign } from "../prototype/campaign-adapter";
 import type { Campaign, CampaignStatus, Tier, Toast, WorkspacePage } from "../prototype/model";
 import { campaignRecovery } from '../prototype/campaign-recovery';
@@ -71,7 +72,7 @@ function StoreWorkspace({ app, fetcher }: { app: ReturnType<typeof useAppBridge>
   const confirmationPolling = useRef<{ storeId: string; until: number } | null>(null);
   const [activationConfirmations, setActivationConfirmations] = useState<{ storeId: string; ids: string[] } | null>(null);
   const deletedCampaignIds = useRef(new Map<string, Set<string>>());
-  const deletionRead = useRef<AbortController | null>(null);
+  const batchRead = useRef<AbortController | null>(null);
   const keepCampaign = (storeId: string, id: string) => !deletedCampaignIds.current.get(storeId)?.has(id);
   const forgetDeletedCampaigns = (storeId: string, ids: string[]) => {
     if (verifiedStoreId.current !== storeId || !ids.length) return;
@@ -92,7 +93,7 @@ function StoreWorkspace({ app, fetcher }: { app: ReturnType<typeof useAppBridge>
   const editorReadId = page === 'editor' && !editing ? listedEditing?.id : undefined;
   const [toast, setToast] = useState<Toast>(null);
   const [shop, setShop] = useState<ShopIdentity | null>(null);
-  useEffect(() => () => { deletionRead.current?.abort(); }, [shop?.storeId]);
+  useEffect(() => () => { batchRead.current?.abort(); }, [shop?.storeId]);
   const [shopTimeZone, setShopTimeZone] = useState<{ storeId: string; value: string | null; attemptedAt: typeof location } | null>(null);
   const [shopStatus, setShopStatus] = useState<"loading" | "ready" | "error">("loading");
   const [subscriptionStatus, setSubscriptionStatus] = useState<'loading' | 'ready' | 'denied' | 'error'>('loading');
@@ -543,61 +544,88 @@ function StoreWorkspace({ app, fetcher }: { app: ReturnType<typeof useAppBridge>
     } catch (error) { notify(wt('campaignDeleteFailed', { error: (error as Error).message }), "error"); }
   };
   const batchCampaignAction = async (ids: string[], action: 'activate' | 'pause' | 'delete') => {
-    const selected = ids.map((id) => serverCampaigns.find((campaign) => campaign.id === id)).filter((campaign): campaign is ServerCampaign => Boolean(campaign));
+    const selected = ids.map(id => serverCampaigns.find(item => item.id === id)).filter((item): item is ServerCampaign => Boolean(item));
     if (!selected.length) return;
+    const storeId = shop!.storeId;
+    const controller = new AbortController();
+    batchRead.current?.abort();
+    batchRead.current = controller;
+    const current = () => !controller.signal.aborted && verifiedStoreId.current === storeId;
+    const messages: string[] = [];
+    const failures: string[] = [];
+    const copy = batchCopy(i18n.language);
+    let succeeded = 0, skipped = 0, pending = false, requiresPause = false;
+    const failed = (id: string, message?: string, issue?: OfferIssue) => {
+      const name = selected.find(item => item.id === id)?.name || id;
+      const reason = issue ? offerIssueMessage(i18n.language, issue)
+        : message === 'Configured variant ownership is unverified.' ? copy.missing
+        : !message || /revision has changed|already active|temporarily unavailable/i.test(message) ? copy.refresh
+        : message;
+      failures.push(name + ' · ' + reason);
+    };
     try {
-      if (action !== 'delete') {
-        const storeId = shop!.storeId;
-        const results = await changeCampaignStatuses(action === 'activate' ? 'active' : 'paused', selected.map((campaign) => ({ id: campaign.id, revision: campaign.revision })), fetcher);
-        if (verifiedStoreId.current !== storeId) return;
-        const succeeded = results.filter((result) => action === 'activate' ? ['activated', 'already_active'].includes(result.outcome) : ['paused', 'already_paused'].includes(result.outcome));
-        const pending = results.filter((result) => result.outcome === (action === 'pause' ? 'pausing' : 'activation_pending'));
-        const failed = results.filter((result) => !succeeded.includes(result) && !pending.includes(result));
-        const updates = [...succeeded, ...pending].flatMap((result) => result.campaign ? [result.campaign] : []);
-        if (updates.length) {
-          // Use returned records immediately, including a new ID when an ended
-          // campaign is republished. The ordinary read still verifies the result.
-          setServerCampaigns((current) => [...new Map([...current, ...updates].map((item) => [item.id, item])).values()]);
-          setCampaigns((current) => [...new Map([...current, ...updates.map((item) => toAdminCampaign(item))].map((item) => [item.id, item])).values()]);
+      // The list offers 50 rows. Each API call accepts at most 35. Keep
+      // revisions from the confirmed selection and never replay a lost write.
+      const limit = 35;
+      for (let start = 0; start < selected.length && current(); start += limit) {
+        const items = selected.slice(start, start + limit).map(({ id, revision }) => ({ id, revision }));
+        if (action !== 'delete') {
+          const results = await changeCampaignStatuses(action === 'activate' ? 'active' : 'paused', items, fetcher);
+          if (!current()) return;
+          const updates: ServerCampaign[] = [], confirming: string[] = [];
+          for (const { id } of items) {
+            const result = results.find(item => item.id === id);
+            if (!result) { failed(id); continue; }
+            if (result.outcome === (action === 'activate' ? 'activated' : 'paused')) succeeded++;
+            else if (result.outcome === (action === 'activate' ? 'already_active' : 'already_paused')) skipped++;
+            else if (result.outcome === (action === 'activate' ? 'activation_pending' : 'pausing')) {
+              pending = true;
+              if (action === 'activate' && result.campaign) confirming.push(result.campaign.id);
+            } else { failed(id, result.message, result.offerIssue); continue; }
+            if (result.campaign && !result.outcome.startsWith('already_')) updates.push(result.campaign);
+          }
+          if (updates.length) {
+            // An expired campaign can return a new ID. The subsequent list
+            // read also resolves whether the old record was retained.
+            setServerCampaigns(previous => [...new Map([...previous, ...updates].map(item => [item.id, item])).values()]);
+            setCampaigns(previous => [...new Map([...previous, ...updates.map(item => toAdminCampaign(item))].map(item => [item.id, item])).values()]);
+          }
+          if (confirming.length) setActivationConfirmations(previous => ({
+            storeId, ids: [...new Set([...(previous?.storeId === storeId ? previous.ids : []), ...confirming])],
+          }));
+          continue;
         }
-        if (action === 'activate' && pending.length) setActivationConfirmations((current) => ({ storeId, ids: [...new Set([...(current?.storeId === storeId ? current.ids : []), ...pending.flatMap((result) => result.campaign ? [result.campaign.id] : [])])] }));
-        refreshCampaignsAfterWrite(pending.length > 0);
-        const messages = [
-          ...(succeeded.length ? [wt(action === 'pause' ? 'batchPaused' : 'batchEnabled', { count: succeeded.length })] : []),
-          ...(pending.length ? [wt(action === 'pause' ? 'pausePending' : 'activationPending')] : []),
-          ...(failed.length ? [wt('batchFailed', { error: failed.map((result) => result.message || result.id).join(' · ') })] : []),
-        ];
-        if (messages.length) notify(messages.join(' '), failed.length ? 'error' : pending.length ? 'notice' : 'success');
-        return;
-      }
-      const storeId = shop!.storeId;
-      const controller = new AbortController();
-      deletionRead.current?.abort();
-      deletionRead.current = controller;
-      const deletion = await deleteCampaigns(selected.map((campaign) => ({ id: campaign.id, revision: campaign.revision })), fetcher);
-      if (controller.signal.aborted || verifiedStoreId.current !== storeId) return;
-      const requiresPause = deletion.results.filter((result) => result.outcome === 'requires_pause');
-      const failed = deletion.results.filter((result) => ['failed', 'unverified'].includes(result.outcome));
-      if (requiresPause.length) notify(wt('activeCampaignCannotDelete'), 'error');
-      if (failed.length) notify(wt('batchFailed', { error: failed.map((result) => result.message || result.id).join(' · ') }), 'error');
-      if (deletion.batch) {
-        const batch = await waitForCampaignOperationBatch(deletion.batch.id, fetcher, { signal: controller.signal });
-        if (controller.signal.aborted || verifiedStoreId.current !== storeId) return;
-        const queued = new Set(deletion.results.filter((result) => result.outcome === 'queued').map((result) => result.id));
-        const operations = batch?.operations.filter((operation) => queued.has(operation.campaignId)) ?? [];
-        const succeeded = operations.filter((operation) => operation.state === 'succeeded');
-        forgetDeletedCampaigns(storeId, succeeded.map((operation) => operation.campaignId));
-        setCampaignRefresh((value) => value + 1);
-        if (succeeded.length) notify(wt('batchDeleted', { count: succeeded.length }), 'success');
-        if (operations.some((operation) => operation.state === 'requires_pause')) notify(wt('activeCampaignCannotDelete'), 'error');
-        const taskFailures = operations.filter((operation) => operation.state === 'failed');
-        if (taskFailures.length) notify(wt('batchFailed', { error: taskFailures.map((operation) => operation.lastError || selected.find((item) => item.id === operation.campaignId)?.name || operation.campaignId).join(' · ') }), 'error');
-        if (operations.length < queued.size || operations.some((operation) => ['queued', 'running', 'retrying'].includes(operation.state))) notify(wt('batchDeletePending'), 'notice');
+        const deletion = await deleteCampaigns(items, fetcher);
+        if (!current()) return;
+        const batch = deletion.batch && await waitForCampaignOperationBatch(deletion.batch.id, fetcher, { signal: controller.signal });
+        if (!current()) return;
+        const removed: string[] = [];
+        for (const { id } of items) {
+          const result = deletion.results.find(item => item.id === id);
+          if (result?.outcome === 'requires_pause') { requiresPause = true; continue; }
+          if (result?.outcome !== 'queued') { failed(id, result?.message); continue; }
+          const operation = batch?.operations.find(item => item.campaignId === id);
+          if (operation?.state === 'succeeded') removed.push(id);
+          else if (operation?.state === 'requires_pause') requiresPause = true;
+          else if (operation?.state === 'failed') failed(id, operation.lastError ?? undefined);
+          else pending = true;
+        }
+        succeeded += removed.length;
+        if (removed.length) forgetDeletedCampaigns(storeId, removed);
       }
     } catch (error) {
-      if ((error as Error).name === 'AbortError') return;
-      notify(wt('batchFailed', { error: (error as Error).message }), 'error');
+      if (!current()) return;
+      failures.push(error instanceof Error ? error.message : copy.refresh);
     }
+    if (!current()) return;
+    if (action === 'delete') setCampaignRefresh(value => value + 1);
+    else refreshCampaignsAfterWrite(pending);
+    if (succeeded) messages.push(wt(action === 'delete' ? 'batchDeleted' : action === 'pause' ? 'batchPaused' : 'batchEnabled', { count: succeeded }));
+    if (skipped) messages.push(copy.skipped(skipped));
+    if (pending) messages.push(wt(action === 'delete' ? 'batchDeletePending' : action === 'pause' ? 'pausePending' : 'activationPending'));
+    if (requiresPause) messages.push(wt('activeCampaignCannotDelete'));
+    if (failures.length) messages.push(wt('batchFailed', { error: failures.join(' · ') }));
+    if (messages.length) notify(messages.join(' '), failures.length || requiresPause ? 'error' : pending ? 'notice' : 'success');
   };
   const isHome = page === "dashboard" || page === "campaigns";
   // The list timer is stopped in the editor. Revalidate on return, including

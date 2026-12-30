@@ -6,7 +6,7 @@ import type { CampaignDraft } from '../domain/campaign';
 import type { Env } from '../env';
 import { D1SessionStore } from '../db/sessions';
 import { fetchShopCurrency } from '../services/collection-publication';
-import { createAutomaticDiscount, deleteAutomaticDiscount, deletePausedDiscount, DiscountRejectedError, DiscountUncertainError } from '../services/discounts';
+import { createAutomaticDiscount, deletePausedDiscount, DiscountRejectedError, DiscountUncertainError } from '../services/discounts';
 import { refreshScopeHandleSnapshots } from '../services/scope-handle-snapshots';
 
 const MAX_OPERATIONS = 35;
@@ -36,8 +36,8 @@ function expiredDiscountCleanup(operation: CampaignOperation): { discountId: str
 async function deleteOperation(operation: CampaignOperation, env: Env, session: NonNullable<Awaited<ReturnType<D1SessionStore['get']>>>, assertCurrent: () => Promise<void>): Promise<'requires_pause' | 'succeeded'> {
   const expired = expiredDiscountCleanup(operation);
   if (expired) {
-    await deleteAutomaticDiscount(session, expired.discountId, env, expired.nodeId, assertCurrent);
-    return 'succeeded';
+    return await deletePausedDiscount(session, expired.discountId, env, expired.nodeId, assertCurrent)
+      ? 'succeeded' : 'requires_pause';
   }
   const campaigns = campaignRepository(env);
   const current = await campaigns.get(operation.handle, operation.campaignId);
@@ -81,7 +81,9 @@ async function replaceOperation(operation: CampaignOperation, env: Env, session:
   if (publication.discountId) {
     const lease = await campaigns.beginPlatformDeletion(operation.handle, operation.campaignId, revision);
     try {
-      await deleteAutomaticDiscount(session, publication.discountId, env, publication.nodeId, assertCurrent);
+      if (!await deletePausedDiscount(session, publication.discountId, env, publication.nodeId, assertCurrent)) {
+        throw new CampaignConflictError('Campaign is already active. Refresh and retry.');
+      }
       await assertCurrent();
       const removed = await campaigns.finishPlatformDeletion(operation.handle, operation.campaignId, revision, lease.owner);
       revision = removed.revision;

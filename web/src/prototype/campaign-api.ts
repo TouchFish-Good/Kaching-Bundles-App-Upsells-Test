@@ -4,15 +4,16 @@ import type { ServerCampaign } from './campaign-adapter';
 
 type Fetcher = typeof fetch;
 export type CampaignCatalogProduct = { id: string; title: string; imageUrl: string | null };
+export type OfferIssue = { productId: string; productTitle?: string; variantIds: string[]; kind: 'gifts' | 'bundles' };
 export class CampaignApiError extends Error {
-  constructor(readonly status: number, message: string, readonly traceId?: string, readonly moneyConflicts?: OfferMoneyConflict[]) { super(message); }
+  constructor(readonly status: number, message: string, readonly traceId?: string, readonly moneyConflicts?: OfferMoneyConflict[], readonly offerIssue?: OfferIssue) { super(message); }
 }
 
 async function request<T>(url: string, options: RequestInit, fetcher: Fetcher): Promise<T> {
   const response = await fetcher(url, { credentials: 'same-origin', ...options });
-  const body = await response.json().catch(() => null) as (T & { error?: string; code?: string; moneyConflicts?: OfferMoneyConflict[] }) | null;
+  const body = await response.json().catch(() => null) as (T & { error?: string; code?: string; offerIssue?: OfferIssue; moneyConflicts?: OfferMoneyConflict[] }) | null;
   const traceId = response.headers?.get('X-Trace-Id') ?? undefined;
-  if (!response.ok) throw new CampaignApiError(response.status, body?.error || `Campaign request failed (${response.status}).`, traceId, body?.code === 'OFFER_MONEY_CONFLICT' && Array.isArray(body.moneyConflicts) ? body.moneyConflicts : undefined);
+  if (!response.ok) throw new CampaignApiError(response.status, body?.error || `Campaign request failed (${response.status}).`, traceId, body?.code === 'OFFER_MONEY_CONFLICT' && Array.isArray(body.moneyConflicts) ? body.moneyConflicts : undefined, body?.offerIssue);
   if (!body) throw new CampaignApiError(502, 'Campaign response was invalid.', traceId);
   return body;
 }
@@ -147,6 +148,7 @@ export type CampaignStatusOutcome = 'activated' | 'activation_pending' | 'alread
 export type CampaignStatusResult = {
   id: string;
   outcome: CampaignStatusOutcome;
+  offerIssue?: OfferIssue;
   campaign?: ServerCampaign;
   message?: string;
   conflict?: {

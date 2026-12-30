@@ -247,12 +247,16 @@ export class D1CampaignRepository {
     snapshots?: CampaignPublicationProjection[],
   ): Promise<Set<string>> {
     const skipped = new Set<string>();
-    if (!states.length) return skipped;
+    // A rejected replacement can leave a saved activity without a platform
+    // ID. Its catalog repair still belongs to this shop's next list read.
+    const detached = snapshots?.filter(({ publication }) =>
+      !publication.discountId && publication.stateReason === 'offer_index_pending') ?? [];
+    if (!states.length && !detached.length) return skipped;
     const projections = snapshots ?? await this.listProjections(shopHandle);
     const byCampaign = new Map(projections.map((projection) => [projection.campaign.id, projection]));
     const now = nowIso(this.clock);
     const statements: D1PreparedStatement[] = [];
-    const repairs: string[] = [];
+    const repairs = detached.map(({ campaign }) => campaign.id);
     const changes: Array<{ index: number; id: string; before: number; after: number }> = [];
     for (const state of states) {
       const projection = byCampaign.get(state.campaignId);
@@ -274,10 +278,12 @@ export class D1CampaignRepository {
       const confirmed = state.state === 'paused' ? campaignWithConfirmedEnd(campaign, now, state.endsAt) : campaign;
       const changedCampaign = campaign.status !== nextStatus || (campaign.pauseReason ?? null) !== null || campaign.endsAt !== confirmed.endsAt || campaign.neverExpires !== confirmed.neverExpires;
       const next: Campaign = { ...confirmed, status: nextStatus, pauseReason: undefined, revision: campaign.revision + Number(changedCampaign), updatedAt: now };
-      if (this.syncOfferIndex && nextPublication === 'active' && (publication.stateReason === 'offer_index_pending'
-        || (publication.state === 'needs_reconciliation' && !nextReason && publication.stateReason !== 'creation_confirmation_pending'))) {
+      const retryIndex = publication.stateReason === 'offer_index_pending';
+      const resumed = nextPublication === 'active' && (publication.state === 'paused'
+        || (publication.state === 'needs_reconciliation' && !nextReason && publication.stateReason !== 'creation_confirmation_pending'));
+      if (this.syncOfferIndex && (retryIndex || resumed)) {
         const attempted = (await this.getStagedUpdate(shopHandle, campaign.id))?.candidate;
-        if (hasEnabledOffers(next) || (attempted && hasEnabledOffers(attempted))) {
+        if (retryIndex || hasEnabledOffers(next) || (attempted && hasEnabledOffers(attempted))) {
           // Persist the retry marker in the same compare-and-swap as the platform observation.
           nextReason = 'offer_index_pending';
           repairs.push(campaign.id);
@@ -315,7 +321,7 @@ export class D1CampaignRepository {
       await this.syncOfferIndex(this, shopHandle, [], null, owner);
       await this.assertShopLease(shopHandle, owner);
       await this.database.prepare(`UPDATE quantity_breaks_publications SET state_reason = NULL
-        WHERE shop_handle = ? AND state = 'active' AND state_reason = 'offer_index_pending'
+        WHERE shop_handle = ? AND state_reason = 'offer_index_pending' AND owner IS NULL
         AND EXISTS (SELECT 1 FROM quantity_breaks_shop_locks WHERE shop_handle = ? AND owner = ? AND expires_at > ?)`)
         .bind(shopHandle, shopHandle, owner, this.clock()).run();
       return true;
@@ -655,6 +661,13 @@ export class D1CampaignRepository {
     const now = nowIso(this.clock);
     const keepNew = Boolean(result.created) || result.uncertain;
     const keepOld = !result.deleted || !keepNew;
+    // Staging published the candidate catalog under the same shop lease.
+    // On definitive failure, remove that overlay before releasing the lease.
+    let retryIndex = false;
+    if (!keepNew && (hasEnabledOffers(replacement) || hasEnabledOffers(current))) {
+      retryIndex = !await this.restoreOfferIndex(shopHandle, current, owner, replacement);
+      await this.assertShopLease(shopHandle, owner);
+    }
     const statements: D1PreparedStatement[] = [];
     // A definitive rejection leaves the saved configuration untouched. A subsequent
     // retry must still compare against that revision, including after a successful DELETE.
@@ -666,7 +679,7 @@ export class D1CampaignRepository {
         this.database.prepare(`UPDATE quantity_breaks_publications SET state = ?, discount_id = ?, platform_node_id = ?, owner = NULL,
           state_reason = ?, last_verified_at = ?, updated_at = ? WHERE shop_handle = ? AND campaign_id = ? AND owner = ?`)
           .bind(result.deleted ? 'removed' : 'paused', result.deleted ? null : publication.discountId,
-            result.deleted ? null : publication.nodeId, keepNew ? 'parallel_replacement_old' : null, now, now, shopHandle, id, owner),
+            result.deleted ? null : publication.nodeId, keepNew ? 'parallel_replacement_old' : retryIndex ? 'offer_index_pending' : null, now, now, shopHandle, id, owner),
       );
     } else {
       statements.push(this.database.prepare('DELETE FROM quantity_breaks_campaigns WHERE shop_handle = ? AND id = ? AND revision = ?')

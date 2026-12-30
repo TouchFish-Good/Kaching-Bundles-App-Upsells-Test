@@ -242,3 +242,17 @@ it('retains a retry marker across a failed rebuild and a new Worker instance', a
   expect((await fresh.getPublication('demo', draft.id)).stateReason).toBeUndefined();
   expect(stored.value).toEqual(before);
 });
+
+it('keeps only owned references when an older campaign shares the candidate product', async () => {
+  const current = offerDraft();
+  const previous = { ...offerDraft(), id: 'previous' };
+  previous.gifts!.items[0].allowedVariantIds.push('no-longer-present');
+  vi.stubGlobal('fetch', upstream());
+  const index = await buildOfferIndex(session, [previous], current);
+  expect(index.entries).toHaveLength(2);
+  for (const entry of index.entries) expect(entry.products[0].variantIds).toEqual(['900719925474099312345']);
+  expect(previous.gifts!.items[0].allowedVariantIds).toContain('no-longer-present');
+  await expect(buildOfferIndex(session, [current], previous)).rejects.toMatchObject({
+    issue: { kind: 'gifts', productId: 'gift-product', variantIds: ['no-longer-present'] },
+  });
+});

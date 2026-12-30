@@ -1,4 +1,4 @@
-import { campaignRepository } from '../services/offer-index';
+import { campaignRepository, OfferSelectionError, type OfferIssue } from '../services/offer-index';
 import type { Context, Hono } from 'hono';
 import { normalizeOfferModules } from '../../../shared/offer-core.mjs';
 import { validateCampaign, campaignForActivation, campaignsConflict, type Campaign, type CampaignDraft } from '../domain/campaign';
@@ -7,7 +7,7 @@ import { D1CampaignDiagnostics } from '../db/campaign-diagnostics';
 import { D1CampaignOperationRepository } from '../db/campaign-operations';
 import { requireShoplineSession, type AuthContext } from '../auth/session';
 import type { Env } from '../env';
-import { PAUSE_DELAY_MS, createAutomaticDiscount, deleteAutomaticDiscount, deletePausedDiscount, OfferMoneyConflictError, DiscountCreationPendingError, DiscountRejectedError, DiscountUncertainError, listAutomaticDiscountStates, pauseAutomaticDiscount, readAutomaticDiscountState, updateAutomaticDiscount, updateAutomaticDiscountSchedule, type AutomaticDiscountState } from '../services/discounts';
+import { PAUSE_DELAY_MS, createAutomaticDiscount, prepareAutomaticDiscount, prepareExpiredDeletion, stoppingRule, hasEnabledOffers, deleteAutomaticDiscount, deletePausedDiscount, OfferMoneyConflictError, DiscountCreationPendingError, DiscountRejectedError, DiscountUncertainError, listAutomaticDiscountStates, pauseAutomaticDiscount, readAutomaticDiscountState, updateAutomaticDiscount, updateAutomaticDiscountSchedule, type AutomaticDiscountState } from '../services/discounts';
 import { assertPublishedCollectionScopeUnchanged, fetchCollectionTitles, fetchShopCurrency, fetchStoreId, resolveCollectionMembers, writeCollectionVariables } from '../services/collection-publication';
 import { getCampaignProducts } from '../services/shopline-admin';
 import { refreshScopeHandleSnapshots } from '../services/scope-handle-snapshots';
@@ -19,6 +19,7 @@ type App = Hono<{ Bindings: Env; Variables: Variables }>;
 type BackgroundExecution = { waitUntil(promise: Promise<unknown>): void };
 
 function errorResponse(error: unknown): Response {
+  if (error instanceof OfferSelectionError) return Response.json({ error: error.message, offerIssue: error.issue }, { status: 400 });
   if (error instanceof OfferMoneyConflictError) return Response.json({ error: error.message, code: error.code, moneyConflicts: error.moneyConflicts }, { status: 400 });
   const message = error instanceof Error ? error.message : 'Campaign request failed.';
   const status = error instanceof SyntaxError || error instanceof CampaignValidationError ? 400 : error instanceof CampaignConflictError || error instanceof DiscountUncertainError ? 409 : error instanceof DiscountRejectedError ? 502 : 500;
@@ -134,7 +135,10 @@ async function reconcileCampaignList(repository: D1CampaignRepository, session: 
   const relevant = projections.filter((item) => Boolean(item.publication.discountId)
     || ['needs_reconciliation', 'publishing'].includes(item.publication.state));
   const results = new Map<string, PlatformStatus>();
-  if (!relevant.length) return results;
+  if (!relevant.length) {
+    await repository.reconcilePlatformStates(session.handle, [], revisionChanges, projections);
+    return results;
+  }
   try {
     if (await repository.hasLiveShopLock(session.handle)) {
       for (const { campaign } of relevant) results.set(campaign.id, 'unverified');
@@ -157,7 +161,7 @@ async function reconcileCampaignList(repository: D1CampaignRepository, session: 
       direct.push({ campaignId: campaign.id, state: state.state, nodeId: state.nodeId, endsAt: state.endsAt });
       results.set(campaign.id, state.state);
     }
-    const skipped = await repository.reconcilePlatformStates(session.handle, direct, revisionChanges, relevant);
+    const skipped = await repository.reconcilePlatformStates(session.handle, direct, revisionChanges, projections);
     for (const id of skipped) results.set(id, 'unverified');
   } catch (error) {
     for (const { campaign } of relevant) {
@@ -189,7 +193,7 @@ type CoverageConflict = {
   conflictingCampaignName: string;
   overlap: { type: 'products' | 'collections' | 'all'; ids: string[]; names: string[] };
 };
-type BatchResult = { id: string; outcome: 'activated' | 'activation_pending' | 'already_active' | 'paused' | 'pausing' | 'already_paused' | 'conflict' | 'unverified' | 'failed'; campaign?: unknown; message?: string; conflict?: CoverageConflict };
+type BatchResult = { id: string; outcome: 'activated' | 'activation_pending' | 'already_active' | 'paused' | 'pausing' | 'already_paused' | 'conflict' | 'unverified' | 'failed'; campaign?: unknown; message?: string; conflict?: CoverageConflict; offerIssue?: OfferIssue };
 
 function overlappingIds(left: string[] | undefined, right: string[] | undefined): string[] {
   const rightIds = new Set(right ?? []);
@@ -347,7 +351,8 @@ async function replaceExpiredCampaign(
     throw new CampaignConflictError('Collection membership verification found no current products.');
   }
   const lease = await repository.beginExpiredReplacement(session.handle, candidate, expectedRevision, resolved, now);
-  let currency: string;
+  let create: Awaited<ReturnType<typeof prepareAutomaticDiscount>>;
+  let remove: Awaited<ReturnType<typeof prepareExpiredDeletion>>;
   try {
     if (lease.campaign.scope.kind === 'collections') {
       const collectionIds = [...new Set([
@@ -356,7 +361,10 @@ async function replaceExpiredCampaign(
       ])];
       await writeCollectionVariables(session, await fetchStoreId(session), collectionIds);
     }
-    currency = await fetchShopCurrency(session);
+    create = await prepareAutomaticDiscount(session, lease.campaign, env, await fetchShopCurrency(session));
+    remove = await prepareExpiredDeletion(session, lease.previousDiscountId, env, lease.previousNodeId);
+    await repository.assertShopLease(session.handle, lease.owner);
+    if (!remove) throw new CampaignConflictError('Campaign is already active. Refresh and retry.');
   } catch (error) {
     await repository.settleExpiredReplacement(session.handle, candidate.id, expectedRevision, lease.owner, { deleted: false, uncertain: false });
     throw error;
@@ -364,8 +372,7 @@ async function replaceExpiredCampaign(
   // Both calls start now; neither waits for the other's success. Persist their
   // outcomes independently so an expired entity cannot hide a new active one.
   const [deletion, creation] = await Promise.allSettled([
-    deleteAutomaticDiscount(session, lease.previousDiscountId, env, lease.previousNodeId),
-    createAutomaticDiscount(session, lease.campaign, env, currency),
+    remove(), create(),
   ]);
   const published = await repository.settleExpiredReplacement(session.handle, candidate.id, expectedRevision, lease.owner, {
     deleted: deletion.status === 'fulfilled',
@@ -431,7 +438,7 @@ export async function changeCampaignStatus(repository: D1CampaignRepository, ses
     } catch (error) {
       if (lease) await repository.markUpdateFailure(session.handle, id, !(error instanceof DiscountRejectedError), lease.owner);
       await recordCampaignOperationDiagnostic(env, session, id, 'resume', publication.discountId, error);
-      return { id, outcome: error instanceof DiscountUncertainError ? 'unverified' : error instanceof CampaignConflictError ? 'conflict' : 'failed', message: error instanceof Error ? error.message : 'Campaign request failed.' };
+      return { id, outcome: error instanceof DiscountUncertainError ? 'unverified' : error instanceof CampaignConflictError ? 'conflict' : 'failed', message: error instanceof Error ? error.message : 'Campaign request failed.', ...(error instanceof OfferSelectionError ? { offerIssue: error.issue } : {}) };
     }
   }
   if (requested === 'paused' && isScheduled && publication.discountId) {
@@ -507,6 +514,7 @@ export async function changeCampaignStatus(repository: D1CampaignRepository, ses
       throw error;
     }
   } catch (error) {
+    if (error instanceof OfferSelectionError) return { id, outcome: 'failed', message: error.message, offerIssue: error.issue };
     const message = error instanceof Error ? error.message : 'Campaign request failed.';
     return { id, outcome: error instanceof DiscountUncertainError ? 'unverified' : error instanceof CampaignConflictError ? 'conflict' : 'failed', message };
   }
@@ -538,10 +546,7 @@ async function submitDisable(
   try {
     // SHOPLINE needs a future end. A cancelled schedule must never briefly
     // grant its tiers or gifts during the short stop window.
-    const stopping: CampaignDraft = scheduled ? {
-      ...current, gifts: undefined, bundles: undefined,
-      tiers: [{ tierId: current.tiers[0].tierId, quantity: 1, displayOrder: 0, discountType: 'none' }],
-    } : current;
+    const stopping = scheduled || hasEnabledOffers(current) ? stoppingRule(current) : current;
     const deadline = (env.now?.() ?? Date.now()) + PAUSE_DELAY_MS;
     const endsAt = new Date(current.endsAt ? Math.min(Date.parse(current.endsAt), deadline) : deadline).toISOString();
     await updateAutomaticDiscountSchedule(session, discountId, stopping, env, currency, { startsAt, endsAt });
@@ -812,7 +817,7 @@ export function registerCampaignRoutes(app: App): void {
       const expectedRevision = input.expectedRevision;
       if (!Number.isInteger(expectedRevision) || (status !== 'active' && status !== 'paused')) throw new CampaignValidationError('Campaign ID, expectedRevision, and active or paused status are required.');
       const result = await changeCampaignStatus(campaignRepository(c.env), session, c.env, c.req.param('id'), status, expectedRevision as number, undefined, c.executionCtx);
-      if (!result.campaign) return c.json({ error: result.message ?? 'Campaign status was not changed.' }, result.outcome === 'failed' ? 500 : 409);
+      if (!result.campaign) return c.json({ error: result.message ?? 'Campaign status was not changed.', offerIssue: result.offerIssue }, result.offerIssue ? 400 : result.outcome === 'failed' ? 500 : 409);
       return c.json({ campaign: result.campaign });
     } catch (error) { return errorResponse(error); }
   });

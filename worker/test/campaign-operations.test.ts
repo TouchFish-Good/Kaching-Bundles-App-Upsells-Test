@@ -155,7 +155,7 @@ describe('merchant campaign operations', () => {
     expect(methods).toEqual(['GET', 'DELETE', 'GET']);
   });
 
-  it('cleans an expired replacement ID without consulting the newly active campaign mapping', async () => {
+  it.each(['expired', 'active'])('rechecks the old replacement ID before cleanup (%s)', async status => {
     await new D1SessionStore(database, encryptionKey).upsert({
       handle: 'demo', accessToken: 'access', refreshToken: 'refresh', scope: 'write_discounts', expiresAt: '2030-01-01T00:00:00.000Z', installed: true,
     });
@@ -171,7 +171,7 @@ describe('merchant campaign operations', () => {
       if (url.includes('/sales/discount_app.json')) {
         calls.push('list');
         return Response.json({ discount_apps: calls.filter((call) => call === 'list').length === 1
-          ? [{ app_discount_id: 'expired-discount', status: 'expired', node_id: 'gid://shopline/DiscountAutomaticNode/expired' }]
+          ? [{ app_discount_id: 'expired-discount', status, node_id: 'gid://shopline/DiscountAutomaticNode/expired' }]
           : [] });
       }
       if (url.includes('/admin/openapi/v20261201/sales/discount_apps/') && init?.method === 'DELETE') {
@@ -183,6 +183,11 @@ describe('merchant campaign operations', () => {
     }));
 
     await expect(processCampaignOperations(testEnv, 1_000)).resolves.toEqual({ processed: 1, failed: 0 });
+    if (status === 'active') {
+      expect(calls).toEqual(['list']);
+      expect((await repository.readBatch('demo', batch.id))?.operations[0].state).toBe('requires_pause');
+      return;
+    }
     await expect(repository.readBatch('demo', batch.id)).resolves.toMatchObject({ state: 'completed', operations: [{ state: 'succeeded' }] });
     expect(calls).toEqual(['list', 'delete', 'list']);
   });

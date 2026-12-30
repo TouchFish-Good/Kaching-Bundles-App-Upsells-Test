@@ -779,3 +779,50 @@ test('a seamless renewal keeps the dashboard open and schedules the next check',
     assert.equal(window.location.pathname, '/quantity-breaks');
   });
 });
+
+for (const action of ['Enable', 'Disable', 'Delete']) {
+  test(`batch list splits 50 rows and separates skipped results for ${action}`, async () => {
+    const rows = Array.from({ length: 50 }, (_, i) => ({ ...deletableOffer, id: 'row-' + i, name: 'Campaign ' + i }));
+    const groups = [];
+    await workspace('/quantity-breaks', (url, init) => {
+      if (url.split('?')[0].endsWith('/campaigns')) return Response.json({ campaigns: rows });
+      if (url.includes('/campaigns/batch-')) {
+        const { campaigns } = JSON.parse(init.body);
+        groups.push(campaigns.map(c => c.id));
+        if (action === 'Delete') return Response.json({ batch: { id: 'del-' + groups.length }, results: campaigns.map(({ id }) => ({ id, outcome: 'queued' })) });
+        const state = action === 'Enable' ? ['already_active', 'activated'] : ['already_paused', 'paused'];
+        return Response.json({ results: campaigns.map(({ id }) => ({ id, outcome: state[Number(id === 'row-0')] })) });
+      }
+      if (url.includes('/campaign-operations/del-')) return Response.json({batch:{state:'completed',operations:groups.at(-1).map(campaignId=>({campaignId,state:'succeeded'}))}});
+      return null;
+    }, async ({ document, window, flush }) => {
+      const size = document.querySelector('select:has(option[value="50"])');
+      await act(async () => { size.value = '50'; size.dispatchEvent(new window.Event('change', { bubbles: true })); });
+      await act(async () => document.querySelector('input[aria-label="Select all campaigns on this page"]').click());
+      for (const role of ['toolbar','dialog']) await act(async () => [...document.querySelectorAll('[role="' + role + '"] button')].find(b => b.textContent === action).click());
+      await flush();
+      assert.deepEqual(groups.map(g=>g.length), [35,15]);
+      assert.equal(new Set(groups.flat()).size, 50);
+      if (action === 'Delete') assert.match(document.body.textContent, /50 campaigns deleted/i);
+      else {
+        assert.match(document.body.textContent, /49.*skipped/i);
+        assert.match(document.body.textContent, /1 campaigns (enabled|disabled)/i);
+      }
+    });
+  });
+}
+
+test('batch error identifies the affected campaign and gift instead of exposing the technical message',async()=>{
+  await workspace('/quantity-breaks',url=>{
+    if(url.split('?')[0].endsWith('/campaigns'))return Response.json({campaigns:[deletableOffer]});
+    if(url.endsWith('/campaigns/batch-status'))return Response.json({results:[{id:deletableOffer.id,outcome:'failed',message:'Configured variant ownership is unverified.',offerIssue:{kind:'gifts',productTitle:'Alpine coat',productId:'p',variantIds:['v-4']}}]});
+    return null;
+  },async({document,flush})=>{
+    await act(async()=>document.querySelector('input[aria-label="Select all campaigns on this page"]').click());
+    for(const role of ['toolbar','dialog']) await act(async()=>[...document.querySelectorAll('[role="'+role+'"] button')].find(b=>b.textContent==='Enable').click());
+    await flush();
+    const error=document.querySelector('[role="alert"]').textContent;
+    assert.match(error,/Delete this offer.*Gift.*Alpine coat.*variant/i);
+    assert.doesNotMatch(error,/ownership/);
+  });
+});

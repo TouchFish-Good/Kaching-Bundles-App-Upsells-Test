@@ -1,3 +1,4 @@
+import { offerIssueMessage } from './campaign-batch-feedback';
 import { collectionScopeText } from './collection-scope-feedback';
 import type { OfferMoneyConflict, OfferMoneyRuleReference } from '../../../shared/offer-money-conflicts.mjs';
 import { APP_LOCALES } from './admin-locale';
@@ -52,6 +53,7 @@ function validConflicts(value: unknown): value is OfferMoneyConflict[] {
 
 /** Resolve labels only after a structured validation failure; never retry a write. */
 export async function campaignSaveErrorMessage(error: unknown, locale: string, fetcher: typeof fetch): Promise<string> {
+  if (error instanceof CampaignApiError && error.offerIssue) return offerIssueMessage(locale, error.offerIssue);
   if (error instanceof Error && /Collection membership verification found no current products\./i.test(error.message)) return collectionScopeText(locale, 'activateBlocked');
   const fallback = offerValidationMessage(error instanceof Error ? error.message : String(error), locale);
   if (!(error instanceof CampaignApiError) || !validConflicts(error.moneyConflicts)) return fallback;

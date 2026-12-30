@@ -15,6 +15,12 @@ export type OfferIndexEntry = { campaignId: string; digest: string; scope: Retur
 export type OfferIndex = { version: 1; entries: OfferIndexEntry[] };
 const object = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value);
 export class OfferIndexError extends Error { constructor(message: string, readonly retryAfter?: number) { super(message); } }
+export type OfferIssue = {
+  productId: string; productTitle?: string; variantIds: string[]; kind: 'gifts' | 'bundles';
+};
+export class OfferSelectionError extends OfferIndexError {
+  constructor(readonly issue: OfferIssue) { super('Configured variant ownership is unverified.'); }
+}
 async function request(session: AuthContext, path: string, init: RequestInit = {}): Promise<unknown> {
   if (!/^[a-z0-9][a-z0-9-]{0,127}$/i.test(session.handle) || !session.accessToken) throw new OfferIndexError('Authenticated shop required.');
   const response = await requestWithSession(session, `https://${session.handle}.myshopline.com/admin/openapi/v20260901${path}`, { ...init, headers: shoplineAdminHeaders(session.accessToken), signal: init.signal ? AbortSignal.any([init.signal, AbortSignal.timeout(8_000)]) : AbortSignal.timeout(8_000) });
@@ -30,7 +36,7 @@ type VerifiedOfferRef = OfferProductRef & {
   status?: string; title: string; imageUrl: string | null; optionNames: string[];
   variants: Array<{ catalogPosition: number; catalogCompareAtPrice?: unknown; stockAvailable?: boolean; inventoryLimit?: number; id: string; status?: string; title: string; imageUrl: string | null; options: Array<{ name: string; value: string }> }>;
 };
-export async function verifiedOfferReferences(session: AuthContext, selections: OfferSelection[], signal?: AbortSignal, mode: 'strict' | 'preview' = 'strict'): Promise<VerifiedOfferRef[]> {
+export async function verifiedOfferReferences(session: AuthContext, selections: OfferSelection[], signal?: AbortSignal, mode: 'strict' | 'preview' | 'index' = 'strict'): Promise<VerifiedOfferRef[]> {
   const refs = new Map<string, VerifiedOfferRef>();
   for (let start = 0; start < selections.length; start += 50) {
     signal?.throwIfAborted();
@@ -39,7 +45,7 @@ export async function verifiedOfferReferences(session: AuthContext, selections: 
     const query = new URLSearchParams({ ids: batch.map(item => item.productId).join(','), limit: String(batch.length), fields: 'id,handle,title,status,image,options,variants' });
     const raw = await request(session, `/products/products.json?${query}`, { signal });
     const products = object(raw) ? raw.products : undefined;
-    if (!Array.isArray(products) || products.length !== batch.length) throw new OfferIndexError('Configured Product identity is unverified.');
+    if (!Array.isArray(products) || products.length > batch.length || (mode !== 'index' && products.length !== batch.length)) throw new OfferIndexError('Configured Product identity is unverified.');
     for (const product of products) {
       if (!object(product) || typeof product.id !== 'string' || refs.has(product.id)) throw new OfferIndexError('Configured Product identity is invalid.');
       const selected = batch.find(item => item.productId === product.id);
@@ -49,8 +55,8 @@ export async function verifiedOfferReferences(session: AuthContext, selections: 
         if (!object(variant) || typeof variant.id !== 'string' || !variant.id || variants.has(variant.id) || (variant.product_id !== undefined && variant.product_id !== product.id)) throw new OfferIndexError('Configured variant identity is unverified.');
         variants.set(variant.id, variants.size);
       }
-      // Only preview can omit deleted variants. Never fetch or return a
-      // variant outside this product, and require full ownership on writes.
+      // The aggregate verifies the candidate separately, after the union is
+      // split back into individual whitelists. Never infer product ownership.
       const variantIds = selected.variantIds.filter(id => variants.has(id));
       if (mode === 'strict' && variantIds.length !== selected.variantIds.length) throw new OfferIndexError('Configured variant ownership is unverified.');
       const productVariants = product.variants;
@@ -72,15 +78,42 @@ export async function verifiedOfferReferences(session: AuthContext, selections: 
       });
     }
   }
-  return selections.map(selection => refs.get(selection.productId)!);
+  return selections.flatMap(selection => refs.get(selection.productId) ?? []);
+}
+
+export function ensureOfferSelection(campaign: CampaignDraft, refs: VerifiedOfferRef[]): void {
+  for (const kind of ['gifts', 'bundles'] as const) {
+    const module = campaign[kind];
+    if (!module?.enabled) continue;
+    for (const rule of module.items) {
+      const ref = refs.find(item => item.id === rule.productId);
+      const missing = rule.allowedVariantIds.filter(id => !ref?.variantIds.includes(id));
+      if (missing.length) throw new OfferSelectionError({
+        kind, productId: rule.productId, productTitle: ref?.title, variantIds: missing,
+      });
+    }
+  }
 }
 export async function buildOfferIndex(session: AuthContext, published: CampaignDraft[], candidate: CampaignDraft | null, removeIds: string[] = []): Promise<OfferIndex> {
   const entries: OfferIndexEntry[] = [];
   const campaigns = [...published.filter(item => item.id !== candidate?.id && !removeIds.includes(item.id)), ...(candidate ? [candidate] : [])].filter(item => ['active', 'scheduled'].includes(item.status) && hasEnabledOffers(item)).sort((a, b) => a.id.localeCompare(b.id));
   const selections = new Map<string, Set<string>>();
   for (const campaign of campaigns) for (const selected of offerSelections(campaign)) { const ids = selections.get(selected.productId) ?? new Set<string>(); selected.variantIds.forEach(id => ids.add(id)); selections.set(selected.productId, ids); }
-  const refs = await verifiedOfferReferences(session, [...selections].map(([productId, ids]) => ({ productId, variantIds: [...ids].sort() })));
-  for (const campaign of campaigns) entries.push({ campaignId: campaign.id, digest: await offerConfigDigest(campaign), scope: catalogScope(campaign), startsAt: campaign.startsAt ?? null, endsAt: campaign.endsAt ?? null, products: offerSelections(campaign).map(item => ({ id: item.productId, handle: refs.find(ref => ref.id === item.productId)!.handle, variantIds: item.variantIds })) });
+  const refs = await verifiedOfferReferences(session, [...selections].map(([productId, ids]) =>
+    ({ productId, variantIds: [...ids].sort() })), undefined, 'index');
+  if (candidate && campaigns.includes(candidate)) ensureOfferSelection(candidate, refs);
+  // A deleted SKU in another publication cannot block this write. Retain
+  // only verified IDs, never widen a rule or modify the saved selection.
+  for (const campaign of campaigns) {
+    const products = offerSelections(campaign).flatMap(item => {
+      const ref = refs.find(product => product.id === item.productId);
+      if (!ref) return [];
+      const variantIds = item.variantIds.filter(id => ref.variantIds.includes(id));
+      return variantIds.length ? [{ id: item.productId, handle: ref.handle, variantIds }] : [];
+    });
+    entries.push({ campaignId: campaign.id, digest: await offerConfigDigest(campaign), scope: catalogScope(campaign),
+      startsAt: campaign.startsAt ?? null, endsAt: campaign.endsAt ?? null, products });
+  }
   return { version: 1, entries };
 }
 function metafield(raw: unknown): raw is Record<string, unknown> {

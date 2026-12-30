@@ -1817,3 +1817,15 @@ test('preloaded exclusion selections respect the catalog limit without opening t
   assert.deepEqual(batches.map(ids => ids.length), [500, 1]);
   assert.deepEqual(batches.flat(), selectedIds);
 }));
+
+test('missing saved SKU is removable without changing the valid or sold-out selections',()=>harness(async({vite,render,click})=>{
+  const {OfferVariantPicker}=await vite.ssrLoadModule('/src/prototype/OfferVariantPicker.tsx');
+  const variants=[{id:'available',title:'Size S',available:true},{id:'sold',title:'Size M',available:false}];
+  let saved;
+  await render(OfferVariantPicker,{product:{id:'p',title:'Product',variants},selected:['available','deleted','sold'],onChange:ids=>{saved=ids},locale:'zh-Hans'});
+  const alert=document.querySelector('[role="alert"]');
+  assert.match(alert.textContent,/deleted/);
+  assert.equal(saved,undefined);
+  await click(alert.querySelector('button'));
+  assert.deepEqual(saved,['available','sold']);
+}));

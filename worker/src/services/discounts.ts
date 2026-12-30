@@ -6,7 +6,7 @@ import { resolvedDiscountName, validateCampaign, type CampaignDraft } from '../d
 import { diagnosticResponseBody } from '../observability/diagnostic-response';
 import { shoplineAdminHeaders } from './shopline-admin-request-headers';
 import { hasEnabledOffers, offerSelections, trustedCurrencyDecimals } from './offer-config';
-import { verifiedOfferReferences } from './offer-index';
+import { ensureOfferSelection, verifiedOfferReferences } from './offer-index';
 export { hasEnabledOffers, offerSelections } from './offer-config';
 import { normalizeOfferModules } from '../../../shared/offer-core.mjs';
 import type { OfferModuleConfig } from '../../../shared/offer-core.mjs';
@@ -80,7 +80,7 @@ async function assertOfferPublication(session: AuthContext, campaign: CampaignDr
   if (!supportedOfferFunction(session.handle, env)) throw new Error('Verified gift/bundle Function capability is required for publication.');
   // Validate the complete projection before any upstream mutation.
   buildDiscountRule(campaign, currency);
-  await verifiedOfferReferences(session, offerSelections(campaign));
+  ensureOfferSelection(campaign, await verifiedOfferReferences(session, offerSelections(campaign), undefined, 'index'));
 }
 
 function compactOffer(module: OfferModuleConfig): Record<string, unknown> {
@@ -412,9 +412,20 @@ export async function deactivateAutomaticDiscount(session: AuthContext, discount
 }
 
 export async function createAutomaticDiscount(session: AuthContext, campaign: CampaignDraft, env: Env, shopCurrencyCode = env.SHOPLINE_STORE_CURRENCY_CODE): Promise<PublishedAutomaticDiscount> {
+  const create = await prepareAutomaticDiscount(session, campaign, env, shopCurrencyCode);
+  return create();
+}
+
+// Complete all local and catalog checks before the old discount can be removed.
+export async function prepareAutomaticDiscount(session: AuthContext, campaign: CampaignDraft, env: Env, shopCurrencyCode?: string) {
   if (!shopCurrencyCode) throw new Error('Shop currency is unavailable. Publication is unavailable.');
   await assertOfferPublication(session, campaign, env, shopCurrencyCode);
-  const { data } = await request(session, env, ADMIN_VERSION, 'POST', '/sales/discount_automatic_app.json', discountInput(campaign, env, shopCurrencyCode));
+  const input = discountInput(campaign, env, shopCurrencyCode);
+  return () => publishPreparedDiscount(session, env, input);
+}
+
+async function publishPreparedDiscount(session: AuthContext, env: Env, input: Record<string, unknown>): Promise<PublishedAutomaticDiscount> {
+  const { data } = await request(session, env, ADMIN_VERSION, 'POST', '/sales/discount_automatic_app.json', input);
   const id = data.app_discount_id;
   if (typeof id !== 'string' || !id.trim()) throw new Error('SHOPLINE did not return a valid discount ID. Publication is uncertain.');
   // The create is never retried. A list can briefly lag behind the accepted write.
@@ -503,6 +514,13 @@ export type PauseAutomaticDiscountResult = { state: 'paused' | 'pausing'; discou
 
 export const PAUSE_DELAY_MS = 10_000;
 
+// Send the full schedule update without re-publishing offers that may
+// reference removed variants. D1 keeps the original configuration.
+export function stoppingRule(campaign: CampaignDraft): CampaignDraft {
+  return { ...campaign, gifts: undefined, bundles: undefined,
+    tiers: [{ tierId: campaign.tiers[0].tierId, quantity: 1, displayOrder: 0, discountType: 'none' }] };
+}
+
 export async function pauseAutomaticDiscount(
   session: AuthContext,
   discountId: string,
@@ -512,7 +530,7 @@ export async function pauseAutomaticDiscount(
 ): Promise<PauseAutomaticDiscountResult> {
   const deadline = (env.now?.() ?? Date.now()) + PAUSE_DELAY_MS;
   const endsAt = new Date(campaign.endsAt ? Math.min(Date.parse(campaign.endsAt), deadline) : deadline).toISOString();
-  await updateAutomaticDiscount(session, discountId, campaign, env, shopCurrencyCode, endsAt);
+  await updateAutomaticDiscount(session, discountId, hasEnabledOffers(campaign) ? stoppingRule(campaign) : campaign, env, shopCurrencyCode, endsAt);
   const verified = await readAutomaticDiscountState(session, discountId, env);
   if (verified.discountId !== discountId) throw new DiscountUncertainError('SHOPLINE pause was not confirmed.', verified.metadata);
   if (verified.state === 'paused') return { state: 'paused', discountId, endsAt };
@@ -565,6 +583,14 @@ async function deleteKnownAutomaticDiscount(session: AuthContext, activityId: st
   const verified = await readAutomaticDiscountState(session, activityId, env, current.nodeId);
   if (verified.state !== 'missing') throw new DiscountUncertainError('SHOPLINE deletion was not confirmed.', verified.metadata);
   return deleted;
+}
+
+// Check immediately before launching both replacement writes. An activity
+// resumed since the initial list read must neither be deleted nor duplicated.
+export async function prepareExpiredDeletion(session: AuthContext, id: string, env: Env, nodeId: string | null) {
+  const current = await readAutomaticDiscountState(session, id, env, nodeId);
+  if (current.state === 'active') return null;
+  return () => deleteKnownAutomaticDiscount(session, id, env, current);
 }
 
 // Merchant deletion must not remove a discount reactivated since the list was read.
