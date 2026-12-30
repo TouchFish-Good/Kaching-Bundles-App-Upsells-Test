@@ -238,6 +238,12 @@ function EditorForm(props: Props) {
   }, [scope, selectedProductIds, selectedCollectionIds, excludedProductIds, campaign?.scope]);
   const { key: previewScopeKey, product: previewProduct, products: previewProducts, chooseProduct: setPreviewProduct, state: previewProductState, emptyReason: previewEmptyReason, retry: retryPreviewProduct } = useCampaignPreviewProduct({ fetcher, scope, productIds: selectedProductIds, collectionIds: selectedCollectionIds, excludedProductIds: currentScope.excludedProductIds, readCollection });
   const [tiers, setTiers] = useState<EditorTier[]>(() => initial.tiers);
+  const initialCountdown = useMemo(() => normalizeCountdownConfig(initial.tiers.find((tier) => tier.countdown)?.countdown), [initial.tiers]);
+  const initialScratchTierIds = useMemo(() => initial.tiers.filter((tier) => tier.scratchCard?.enabled).map((tier) => tier.tierId), [initial.tiers]);
+  const initialScratch = useMemo(() => normalizeScratchCardConfig(initial.tiers.find((tier) => tier.scratchCard)?.scratchCard), [initial.tiers]);
+  const [countdown, setCountdown] = useState(initialCountdown);
+  const [scratchCard, setScratchCard] = useState(initialScratch);
+  const [scratchTierIds, setScratchTierIds] = useState<string[]>(initialScratchTierIds);
   const [amountDrafts, setAmountDrafts] = useState<Record<string, string>>(initial.amountDrafts);
   const [amountErrors, setAmountErrors] = useState<Record<string, string>>(initial.amountErrors);
   const [marketAmountDrafts, setMarketAmountDrafts] = useState<Record<string, string>>(initial.marketAmountDrafts);
@@ -523,12 +529,28 @@ function EditorForm(props: Props) {
     return { typeLabel, value };
   };
 
-  const addTier = () => setTiers((current) => [...current, { tierId: crypto.randomUUID(), quantity: Math.max(0, ...current.map((tier) => tier.quantity)) + 1, label: "New tier", discountPercent: 10 }]);
-  const copyTier = (id: string) => setTiers((current) => copyTierAfter(current, id, crypto.randomUUID()));
+  const addTier = () => {
+    const tierId = crypto.randomUUID();
+    setTiers((current) => [...current, {
+      tierId,
+      quantity: Math.max(0, ...current.map((tier) => tier.quantity)) + 1,
+      label: "New tier",
+      discountPercent: 10,
+      countdown: countdown.enabled || countdown.endsAt ? countdown : undefined,
+      scratchCard: undefined,
+    }]);
+  };
+  const copyTier = (id: string) => {
+    const tierId = crypto.randomUUID();
+    const source = tiers.find((tier) => tier.tierId === id);
+    setTiers((current) => copyTierAfter(current, id, tierId));
+    if (source?.scratchCard?.enabled) setScratchTierIds((current) => current.includes(tierId) ? current : [...current, tierId]);
+  };
   const confirmDeleteTier = () => {
     if (!pendingDeleteId) return;
     const id = pendingDeleteId;
     setTiers((current) => removeTierById(current, id));
+    setScratchTierIds((current) => current.filter((tierId) => tierId !== id));
     setAmountDrafts((current) => Object.fromEntries(Object.entries(current).filter(([key]) => key !== id)));
     setAmountErrors((current) => Object.fromEntries(Object.entries(current).filter(([key]) => key !== id)));
     setMarketAmountDrafts((current) => Object.fromEntries(Object.entries(current).filter(([key]) => !key.startsWith(`${id}:`))));
@@ -818,18 +840,25 @@ function EditorForm(props: Props) {
     }
   }, [app, campaign, dirty, exitFromSaveBar, saveBarFinishText, saving]);
 
-  const renderEngagementControls = (index: number, tier: EditorTier) => {
-    const countdown = normalizeCountdownConfig(tier.countdown);
-    const scratchCard = normalizeScratchCardConfig(tier.scratchCard);
+  const renderEngagementControls = () => {
     const deviceStyle = (config: typeof countdown) => config.style[engagementDevice];
+    const applyCountdown = (next: typeof countdown) => {
+      setCountdown(next);
+      setTiers(current => current.map(tier => ({ ...tier, countdown: next })));
+    };
+    const applyScratch = (next: typeof scratchCard, ids = scratchTierIds) => {
+      setScratchCard(next);
+      setTiers(current => current.map(tier => ({ ...tier, scratchCard: ids.includes(tier.tierId) ? next : { ...next, enabled: false } })));
+    };
     const updateStyle = (kind: 'countdown' | 'scratchCard', key: keyof ReturnType<typeof normalizeCountdownConfig>['style']['desktop'], value: string | number) => {
       const current = kind === 'countdown' ? countdown : scratchCard;
       const next = { ...current, style: { ...current.style, [engagementDevice]: { ...current.style[engagementDevice], [key]: value } } };
-      updateTier(index, { [kind]: next } as Partial<Tier>);
+      if (kind === 'countdown') applyCountdown(next);
+      else applyScratch(next);
     };
     const styleFields = (kind: 'countdown' | 'scratchCard', config: typeof countdown) => {
       const style = deviceStyle(config);
-      return <div className={styles.engagementStyleFields}>
+      return <div className={`${styles.styleFieldGrid} ${styles.engagementStyleFields}`}>
         <label>{ct('scratchCardBackground')}<input type="color" value={style.backgroundColor} onChange={event => updateStyle(kind, 'backgroundColor', event.target.value)} /></label>
         <label>{ct('scratchCardText')}<input type="color" value={style.textColor} onChange={event => updateStyle(kind, 'textColor', event.target.value)} /></label>
         <label>{ct('scratchCardRadius')}<input type="number" min="0" max="64" value={style.radiusPx} onChange={event => updateStyle(kind, 'radiusPx', Number(event.target.value))} /></label>
@@ -837,14 +866,19 @@ function EditorForm(props: Props) {
         <label>{ct('scratchCardFontWeight')}<input type="number" min="100" max="900" step="100" value={style.fontWeight} onChange={event => updateStyle(kind, 'fontWeight', Number(event.target.value))} /></label>
       </div>;
     };
-    return <div id={index === 0 ? 'tier-engagement' : undefined} className={styles.tierEngagementControls}>
-      <section className={styles.tierEngagementPanel}>
-        <div className={styles.panelHeader}><div><strong><Clock3 size={15} aria-hidden="true" />{ct('countdown')}</strong><small>{ct('countdownDescription')}</small></div><Toggle checked={countdown.enabled} onChange={() => updateTier(index, { countdown: { ...countdown, enabled: !countdown.enabled } })} label={ct('countdown')} /></div>
-        {countdown.enabled && <><div className={styles.styleDeviceToggle} role="group" aria-label={ct('countdown')}><button type="button" aria-pressed={engagementDevice === 'desktop'} onClick={() => setEngagementDevice('desktop')}>{ct('engagementDeviceDesktop')}</button><button type="button" aria-pressed={engagementDevice === 'mobile'} onClick={() => setEngagementDevice('mobile')}>{ct('engagementDeviceMobile')}</button></div><label className={styles.field}>{ct('countdownEndsAt')}<input type="datetime-local" value={countdown.endsAt ? toDateTimeInput(countdown.endsAt) : ''} onChange={event => updateTier(index, { countdown: { ...countdown, endsAt: fromDateTimeInput(event.target.value, countdown.endsAt) } })} /></label>{styleFields('countdown', countdown)}</>}
+    const toggleScratchTier = (tierId: string) => {
+      const nextIds = scratchTierIds.includes(tierId) ? scratchTierIds.filter(id => id !== tierId) : [...scratchTierIds, tierId];
+      setScratchTierIds(nextIds);
+      applyScratch(scratchCard, nextIds);
+    };
+    return <div id="tier-engagement" className={styles.tierEngagementControls}>
+      <section className={`${styles.editorPanel} ${styles.tierEngagementPanel}`} data-engagement-panel="countdown">
+        <div className={styles.panelHeader}><div><strong><Clock3 size={15} aria-hidden="true" />{ct('countdown')}</strong><small>{ct('countdownDescription')}</small></div><Toggle checked={countdown.enabled} onChange={() => applyCountdown({ ...countdown, enabled: !countdown.enabled })} label={ct('countdown')} /></div>
+        {countdown.enabled && <><div className={styles.styleDeviceToggle} role="group" aria-label={ct('countdown')}><button type="button" aria-pressed={engagementDevice === 'desktop'} onClick={() => setEngagementDevice('desktop')}>{ct('engagementDeviceDesktop')}</button><button type="button" aria-pressed={engagementDevice === 'mobile'} onClick={() => setEngagementDevice('mobile')}>{ct('engagementDeviceMobile')}</button></div><label className={styles.field}>{ct('countdownEndsAt')}<DateTimeInput id="countdown-ends-at" field="endsAt" required value={countdown.endsAt ? toDateTimeInput(countdown.endsAt) : ''} timeZone={timeZone} locale={i18n.language ?? 'en'} onValueChange={value => applyCountdown({ ...countdown, endsAt: fromDateTimeInput(value, countdown.endsAt, timeZone) })} /></label>{styleFields('countdown', countdown)}</>}
       </section>
-      <section className={styles.tierEngagementPanel}>
-        <div className={styles.panelHeader}><div><strong><Sparkles size={15} aria-hidden="true" />{ct('scratchCard')}</strong><small>{ct('scratchCardDescription')}</small></div><Toggle checked={scratchCard.enabled} onChange={() => updateTier(index, { scratchCard: { ...scratchCard, enabled: !scratchCard.enabled } })} label={ct('scratchCard')} /></div>
-        {scratchCard.enabled && <><div className={styles.styleDeviceToggle} role="group" aria-label={ct('scratchCard')}><button type="button" aria-pressed={engagementDevice === 'desktop'} onClick={() => setEngagementDevice('desktop')}>{ct('engagementDeviceDesktop')}</button><button type="button" aria-pressed={engagementDevice === 'mobile'} onClick={() => setEngagementDevice('mobile')}>{ct('engagementDeviceMobile')}</button></div>{styleFields('scratchCard', scratchCard)}</>}
+      <section className={`${styles.editorPanel} ${styles.tierEngagementPanel}`} data-engagement-panel="scratch-card">
+        <div className={styles.panelHeader}><div><strong><Sparkles size={15} aria-hidden="true" />{ct('scratchCard')}</strong><small>{ct('scratchCardDescription')}</small></div><Toggle checked={scratchCard.enabled} onChange={() => { const enabled = !scratchCard.enabled; const ids = scratchTierIds.length ? scratchTierIds : tiers.map(tier => tier.tierId); setScratchTierIds(ids); applyScratch({ ...scratchCard, enabled }, ids); }} label={ct('scratchCard')} /></div>
+        {scratchCard.enabled && <><div className={styles.styleDeviceToggle} role="group" aria-label={ct('scratchCard')}><button type="button" aria-pressed={engagementDevice === 'desktop'} onClick={() => setEngagementDevice('desktop')}>{ct('engagementDeviceDesktop')}</button><button type="button" aria-pressed={engagementDevice === 'mobile'} onClick={() => setEngagementDevice('mobile')}>{ct('engagementDeviceMobile')}</button></div><div className={styles.engagementTierChoices} role="group" aria-label={ct('scratchCard')}><b>{ct('offerBar')}</b>{tiers.map((tier, index) => <label key={tier.tierId}><input type="checkbox" checked={scratchTierIds.includes(tier.tierId)} onChange={() => toggleScratchTier(tier.tierId)} />{tier.label || `${ct('offerBar')} #${index + 1}`}</label>)}</div>{styleFields('scratchCard', scratchCard)}</>}
       </section>
     </div>;
   };
@@ -919,6 +953,7 @@ function EditorForm(props: Props) {
         setBundles(current => ({...current, displayOrder: order.indexOf('bundles') as 0 | 1}));
       }}>{(kind, sortControl) => kind === 'gifts' ? <OfferModulePanel showCartVariantDetails={activeStyle.showCartVariantDetails} sortControl={sortControl} device={activeStyleDevice} onDeviceChange={setActiveStyleDevice} kind="gifts" moneyConflicts={moneyConflicts} moneyProductTitles={knownMoneyProducts} onMoneyProducts={onMoneyProducts} onLocateMoneyRule={locateMoneyRule} moneyFocus={moneyFocus} value={gifts} onChange={setGifts} tiers={tiers} locale={i18n.language ?? 'en'} fetcher={fetcher} currencyCode={shopCurrencyCode} markets={markets} onRetryMarkets={() => setMarketRefresh(count => count + 1)} onDraftError={onGiftDraftError} /> : <OfferModulePanel showCartVariantDetails={activeStyle.showCartVariantDetails} sortControl={sortControl} device={activeStyleDevice} onDeviceChange={setActiveStyleDevice} kind="bundles" sourceFocus={sourceFocus} moneyConflicts={moneyConflicts} moneyProductTitles={knownMoneyProducts} onMoneyProducts={onMoneyProducts} onLocateMoneyRule={locateMoneyRule} moneyFocus={moneyFocus} combinationTypes={enabledCombinationTypes} value={bundles} onChange={setBundles} tiers={tiers} locale={i18n.language ?? 'en'} fetcher={fetcher} currencyCode={shopCurrencyCode} markets={markets} onRetryMarkets={() => setMarketRefresh(count => count + 1)} onDraftError={onBundleDraftError} />}</OfferModuleSorter>
       {submitted && offerValidation && <p role="alert">{offerValidation}</p>}
+      {renderEngagementControls()}
       <DndContext sensors={[dragSensor]} collisionDetection={closestCenter} onDragEnd={handleTierDragEnd}><SortableContext items={tiers.map((tier) => tier.tierId)} strategy={verticalListSortingStrategy}><div className={styles.offerPanels}>{tiers.map((tier, index) => <SortableTierRow tier={tier} key={tier.tierId} label={tierDragText('reorderTier', tier)} hint={ct('reorderTierHint')} onKeyboardMove={(direction) => { const target = tiers[index + direction]; if (target) moveTier(tier.tierId, target.tierId); }}><div className={styles.tierPanelWithActions}><EditorPanel title={`${ct('offerBar')}#${index + 1}  ${tier.label || ct('untitledCampaign')}`} panelRef={(node) => { tierPanelRefs.current[index] = node; }}>
         <div id={discountSourceId('tier', tier.tierId)} tabIndex={-1} className={`${styles.tierEditRow} ${styles.discountSourceTarget}`}>
           <label>{ct('quantity')}<input id={`tier-quantity-${index}`} type="number" min="1" step="1" value={tier.quantity} onChange={(event) => updateTier(index, { quantity: Number(event.target.value) })} /></label>
@@ -958,7 +993,6 @@ function EditorForm(props: Props) {
             </div>;
           })}
         </div>}
-        {renderEngagementControls(index, tier)}
       </EditorPanel><div className={styles.tierPanelActions}>{tier.recommended && <span className={styles.defaultTierTag}>{ct('defaultSelected')}</span>}<button type="button" aria-label={ct('copyTier')} title={ct('copyTier')} onClick={() => copyTier(tier.tierId)}><Copy size={16} aria-hidden="true" /></button><button type="button" aria-label={ct('deleteTier')} title={ct('deleteTier')} disabled={tiers.length <= 1} onClick={(event) => { deleteTriggerRef.current = event.currentTarget; setPendingDeleteId(tier.tierId); }}><Trash2 size={16} aria-hidden="true" /></button></div></div></SortableTierRow>)}</div></SortableContext></DndContext>
       <span className={styles.srOnly} role="status" aria-live="polite">{orderAnnouncement}</span>
       <div className={styles.addOfferRow}><Button type="button" variant="secondary" onClick={addTier}>{ct('addTier')}</Button></div>

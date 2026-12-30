@@ -113,14 +113,24 @@ export function StorefrontWidget({ device, accent, locale, config, notify, tiers
   const copy = (key: StorefrontCopyKey, variables?: Record<string, string | number>) => renderStorefrontCopy(key, translations, variables);
   const activeTiers = useMemo(() => {
     const source = tiers?.length ? tiers : defaultTiers;
-    // A countdown belongs to its tier. Expired tiers must disappear from the
-    // preview immediately, while tiers without a countdown remain visible.
+    // A countdown controls the whole offer block. Once any enabled countdown
+    // reaches its end, the complete block is removed from the preview.
+    const expired = source.some((option) => {
+      if (!option.countdown?.enabled || !option.countdown.endsAt) return false;
+      const end = Date.parse(option.countdown.endsAt);
+      return Number.isFinite(end) && end <= Date.now();
+    });
+    if (expired) return [];
     return source.filter((option) => {
       if (!option.countdown?.enabled || !option.countdown.endsAt) return true;
       const end = Date.parse(option.countdown.endsAt);
       return !Number.isFinite(end) || end > Date.now();
     });
   }, [tiers, engagementTick]);
+  const overallCountdown = useMemo(() => {
+    const source = tiers?.length ? tiers : defaultTiers;
+    return source.find((option) => option.countdown?.enabled && option.countdown.endsAt)?.countdown;
+  }, [tiers]);
   const catalog = useMemo<Variant[]>(() => {
     if (!campaignProduct) return variants;
     const productVariants = Array.isArray(campaignProduct.variants) ? campaignProduct.variants : [];
@@ -454,6 +464,7 @@ export function StorefrontWidget({ device, accent, locale, config, notify, tiers
         {!previewOnly && <><span className={styles.productEyebrow}>Daily ritual</span><p className={styles.productLead}>A focused formula with three selectable finish-and-size variants.</p></>}
         <div className={styles.widget}>
           {(!previewOnly || label) && <div className={styles.widgetIntro}><div>{label && <strong>{label}</strong>}{!previewOnly && <p>{copy("widget.description")}</p>}</div>{!previewOnly && <span className={styles.widgetRule}>{copy("widget.tier_rule")}</span>}</div>}
+          {overallCountdown?.enabled && overallCountdown.endsAt && <div className={styles.tierCountdown} style={{ '--engagement-bg': overallCountdown.style[device].backgroundColor, '--engagement-text': overallCountdown.style[device].textColor, '--engagement-radius': `${overallCountdown.style[device].radiusPx}px`, '--engagement-size': `${overallCountdown.style[device].fontSize}px`, '--engagement-weight': overallCountdown.style[device].fontWeight } as React.CSSProperties} role="timer">{copy('widget.countdown_label', { time: formatCountdown(Date.parse(overallCountdown.endsAt) - Date.now()) })}</div>}
           {previewBlocked && previewStatus && !choosing && <p className={styles.stockError} role="status">{previewStatus}</p>}
           {Boolean(previewPricing?.unavailableVariantIds?.length) && onRetryPreviewPrices && <button type="button" onClick={onRetryPreviewPrices}>{previewMessages?.retry ?? 'Retry'}</button>}
           <fieldset ref={tierChoicesRef} className={styles.tierChoices} data-layout={campaignConfig?.layout ?? 'stacked'} data-badge-position={campaignConfig?.badgePosition ?? 'corner'}>
@@ -491,7 +502,6 @@ export function StorefrontWidget({ device, accent, locale, config, notify, tiers
               return <div key={index}>
                 {scratchAnchor && scratchGroup && scratchHidden && <ScratchReveal tierCount={scratchGroup.length} style={option.scratchCard?.style?.[device]} title={copy('widget.scratch_card_title')} hint={copy('widget.scratch_card_hint')} revealedTitle={copy('widget.scratch_card_revealed')} ariaLabel={copy('widget.scratch_card_title')} onReveal={() => setRevealedScratchGroups(current => [...current, scratchGroup.join('|')])} />}
                 {!scratchHidden && <div data-tier-selected={isSelectedTier} className={`${styles.tierChoice} ${isSelectedTier ? styles.tierChoiceSelected : ""}`}>
-                  {option.countdown?.enabled && option.countdown.endsAt && <div className={styles.tierCountdown} style={{ '--engagement-bg': option.countdown.style[device].backgroundColor, '--engagement-text': option.countdown.style[device].textColor, '--engagement-radius': `${option.countdown.style[device].radiusPx}px`, '--engagement-size': `${option.countdown.style[device].fontSize}px`, '--engagement-weight': option.countdown.style[device].fontWeight } as React.CSSProperties} role="timer">{copy('widget.countdown_label', { time: formatCountdown(Date.parse(option.countdown.endsAt) - Date.now()) })}</div>}
                 <button type="button" className={styles.tierOption} aria-pressed={isSelectedTier} onClick={() => chooseTier(option.quantity)}>
                   <span className={styles.tierHeader}><span className={styles.tierTitleRow}><strong>{option.label || copy('widget.tier_items', { quantity: option.quantity })}</strong>{optionPriceReady && campaignConfig?.showTierSavingsBadge && optionPricing.savings > 0 && <span className={styles.tierSavingsBadge}>{copy('widget.tier_savings_badge', { saving_amount: moneyFor(optionPricing.savings), discount_text: copy('widget.tier_discount_text'), discount_value: discountValue })}</span>}</span>{subtitle && <small className={styles.tierSubtitle}>{subtitle}</small>}{tierTag && <em className={styles.tierTag}>{tierTag}</em>}</span>
                   {!tierIncomplete && <span className={styles.tierAmount}>{!optionPriceReady ? <small>{optionPriceFailed || previewPricing?.state === 'unavailable' ? previewMessages?.unavailable ?? 'Market prices are unavailable.' : previewMessages?.loading ?? 'Market prices are loading.'}</small> : optionTier.status === 'unavailable' ? <small>{previewMessages?.conversionUnavailable ?? 'Market discount conversion is unavailable.'}</small> : <><b>{moneyFor(displayedDiscounted)}</b>{showOriginalPrices && displayedDiscounted < displayedOriginal && <small>{moneyFor(displayedOriginal)}</small>}{optionTier.status === 'auto_convert' && <small className={styles.tierConversionNotice}>{previewMessages?.conversionUnavailable ?? 'Actual price prevails.'}</small>}</>}</span>}
@@ -557,6 +567,10 @@ type CopyRenderer = (key: StorefrontCopyKey, variables?: Record<string, string |
 function ScratchReveal({ tierCount = 1, style, onReveal, title, hint, revealedTitle, ariaLabel }: { tierCount?: number; style?: EngagementDeviceStyle; onReveal: () => void; title: string; hint: string; revealedTitle: string; ariaLabel: string }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [revealing, setRevealing] = useState(false);
+  const [celebrating, setCelebrating] = useState(false);
+  const scratchingRef = useRef(false);
+  const movedRef = useRef(false);
+  const suppressClickRef = useRef(false);
   const resolved = style ?? { backgroundColor: '#d9b765', textColor: '#4f3a12', fontSize: 14, fontWeight: 700, radiusPx: 10 };
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -564,7 +578,7 @@ function ScratchReveal({ tierCount = 1, style, onReveal, title, hint, revealedTi
     const draw = () => {
       const ratio = window.devicePixelRatio || 1;
       const width = Math.max(1, canvas.clientWidth);
-      const height = Math.max(220, Math.min(420, 208 + Math.max(1, tierCount) * 72));
+      const height = Math.max(1, canvas.parentElement?.clientHeight || canvas.clientHeight);
       canvas.width = Math.round(width * ratio);
       canvas.height = Math.round(height * ratio);
       canvas.setAttribute('width', String(Math.round(width * ratio)));
@@ -588,13 +602,48 @@ function ScratchReveal({ tierCount = 1, style, onReveal, title, hint, revealedTi
     observer.observe(canvas);
     return () => observer.disconnect();
   }, [resolved.backgroundColor, tierCount]);
+  const celebrateAndReveal = (immediate = false) => {
+    setCelebrating(true);
+    if (immediate) onReveal();
+    else window.setTimeout(onReveal, 850);
+  };
+  const eraseAt = (x: number, y: number) => {
+    const canvas = canvasRef.current;
+    let context: CanvasRenderingContext2D | null = null;
+    try { context = canvas?.getContext('2d') ?? null; } catch { context = null; }
+    if (!context) return;
+    context.save(); context.globalCompositeOperation = 'destination-out';
+    context.beginPath(); context.arc(x, y, 28, 0, Math.PI * 2); context.fill();
+    context.restore();
+  };
+  const scratchCoverage = () => {
+    const canvas = canvasRef.current;
+    let context: CanvasRenderingContext2D | null = null;
+    try { context = canvas?.getContext('2d') ?? null; } catch { context = null; }
+    if (!canvas || !context || canvas.width < 1 || canvas.height < 1) return 0;
+    try {
+      const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+      const step = Math.max(8, Math.floor(Math.min(canvas.width, canvas.height) / 36));
+      let sampled = 0;
+      let transparent = 0;
+      for (let y = 0; y < canvas.height; y += step) {
+        for (let x = 0; x < canvas.width; x += step) {
+          sampled += 1;
+          if (pixels[(y * canvas.width + x) * 4 + 3] < 8) transparent += 1;
+        }
+      }
+      return sampled ? transparent / sampled : 0;
+    } catch {
+      return 0;
+    }
+  };
   const reveal = () => {
     if (revealing) return;
     setRevealing(true);
     const canvas = canvasRef.current;
     let context: CanvasRenderingContext2D | null = null;
     try { context = canvas?.getContext('2d') ?? null; } catch { context = null; }
-    if (!canvas || !context) { onReveal(); return; }
+    if (!canvas || !context) { celebrateAndReveal(true); return; }
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
     let frame = 0;
@@ -603,15 +652,45 @@ function ScratchReveal({ tierCount = 1, style, onReveal, title, hint, revealedTi
       for (let index = 0; index < 14; index += 1) { context.beginPath(); context.arc(Math.random() * width, Math.random() * height, 24 + Math.random() * 36, 0, Math.PI * 2); context.fill(); }
       context.restore();
       frame += 1;
-      if (frame < 8 && typeof requestAnimationFrame === 'function') requestAnimationFrame(clear); else { onReveal(); }
+      if (frame < 8 && typeof requestAnimationFrame === 'function') requestAnimationFrame(clear); else celebrateAndReveal();
     };
-    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(clear); else onReveal();
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(clear); else celebrateAndReveal(true);
   };
-  const scratchHeight = Math.max(220, Math.min(420, 208 + Math.max(1, tierCount) * 72));
-  return <div className={styles.scratchReveal} style={{ '--scratch-height': `${scratchHeight}px`, '--scratch-radius': `${resolved.radiusPx}px`, '--scratch-text-color': resolved.textColor, '--scratch-font-size': `${resolved.fontSize}px`, '--scratch-font-weight': resolved.fontWeight } as React.CSSProperties}>
-    <canvas ref={canvasRef} role="button" tabIndex={0} className={styles.scratchRevealCanvas} aria-label={ariaLabel} onClick={reveal} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); reveal(); } }} />
+  const moveScratch = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!scratchingRef.current || event.buttons === 0 || revealing) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    movedRef.current = true;
+    eraseAt(event.clientX - rect.left, event.clientY - rect.top);
+    if (scratchCoverage() >= 0.52) reveal();
+  };
+  const startScratch = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    if (revealing) return;
+    scratchingRef.current = true;
+    movedRef.current = false;
+    suppressClickRef.current = false;
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+    const rect = event.currentTarget.getBoundingClientRect();
+    eraseAt(event.clientX - rect.left, event.clientY - rect.top);
+  };
+  const endScratch = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    scratchingRef.current = false;
+    suppressClickRef.current = movedRef.current;
+    try { event.currentTarget.releasePointerCapture?.(event.pointerId); } catch { /* pointer capture may already be released */ }
+    window.setTimeout(() => { suppressClickRef.current = false; }, 0);
+  };
+  const clickToReveal = () => {
+    if (suppressClickRef.current || movedRef.current) {
+      movedRef.current = false;
+      return;
+    }
+    reveal();
+  };
+  const confetti = Array.from({ length: 26 }, (_, index) => <i key={index} style={{ '--confetti-x': `${(index * 37) % 100}%`, '--confetti-delay': `${(index % 7) * 35}ms`, '--confetti-rotate': `${(index * 53) % 360}deg`, '--confetti-color': ['#f59e0b', '#ef4444', '#22c55e', '#3b82f6', '#a855f7'][index % 5] } as React.CSSProperties} />);
+  return <div className={styles.scratchReveal} style={{ '--scratch-radius': `${resolved.radiusPx}px`, '--scratch-text-color': resolved.textColor, '--scratch-font-size': `${resolved.fontSize}px`, '--scratch-font-weight': resolved.fontWeight } as React.CSSProperties}>
+    <canvas ref={canvasRef} role="button" tabIndex={0} className={styles.scratchRevealCanvas} aria-label={ariaLabel} onClick={clickToReveal} onPointerDown={startScratch} onPointerMove={moveScratch} onPointerUp={endScratch} onPointerCancel={endScratch} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); reveal(); } }} />
     <svg viewBox="0 0 361 163" fill="none" aria-hidden="true" className={styles.scratchRevealHint}><path className={styles.scratchRevealHintPath} d="M16 98C38 38 67 37 88 91C110 148 136 139 145 83C153 35 177 23 194 70C211 118 235 131 251 84C267 37 291 30 307 76C319 108 334 116 345 78" stroke="white" strokeOpacity=".7" strokeWidth="42" strokeLinecap="round" strokeLinejoin="round" /></svg>
     <div aria-hidden="true" className={styles.scratchRevealTitle}><strong>{title}</strong><small>{hint}</small><span className={styles.srOnly}>{revealedTitle}</span></div>
+    {celebrating && <div className={styles.scratchConfetti} aria-hidden="true">{confetti}</div>}
   </div>;
 }
 
