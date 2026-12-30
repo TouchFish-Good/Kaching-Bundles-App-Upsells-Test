@@ -205,7 +205,7 @@
     hintPath.setAttribute('pathLength', '1');
     hintPath.setAttribute('stroke-dasharray', '1');
     hintPath.setAttribute('stroke-dashoffset', '1');
-    hintPath.setAttribute('stroke', 'currentColor');
+    hintPath.setAttribute('stroke', resolved.textColor || '#4f3a12');
     hintPath.setAttribute('stroke-opacity', '0.42');
     hintPath.setAttribute('stroke-width', '8');
     hintPath.setAttribute('stroke-linecap', 'round');
@@ -219,7 +219,7 @@
     hintPath.appendChild(trailAnimation);
     const brush = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
     brush.setAttribute('r', '5');
-    brush.setAttribute('fill', 'currentColor');
+    brush.setAttribute('fill', resolved.textColor || '#4f3a12');
     const motion = document.createElementNS('http://www.w3.org/2000/svg', 'animateMotion');
     motion.setAttribute('dur', '2.4s');
     motion.setAttribute('repeatCount', 'indefinite');

@@ -519,14 +519,15 @@ export function StorefrontWidget({ device, accent, locale, config, notify, tiers
                     const groupOption = activeTiers.find(candidate => (candidate.tierId ?? '') === groupTierKey);
                     if (!groupOption) return null;
                     const groupTierIndex = activeTiers.findIndex(candidate => (candidate.tierId ?? '') === groupTierKey);
-                    const groupTierPrice = groupTierIndex >= 0 ? (() => {
-                      const candidate = activeTiers[groupTierIndex];
-                      const candidateVariants = (groupTierIndex === activeTiers.findIndex(item => item.quantity === quantity) ? visibleSlots : slotsForTier(candidate.quantity)).map(slot => selectedVariant(slot, catalog));
-                      const candidatePrices = candidateVariants.map(variant => previewPricing ? marketPriceFor(variant) ?? 0 : Math.round((variant?.price ?? 0) * previewScale));
-                      return calculatePreviewPricing(candidatePrices, candidate).discounted;
-                    })() : 0;
+                    const candidateSlots = slotsForTier(groupOption.quantity);
+                    const candidateVariants = candidateSlots.map(slot => selectedVariant(slot, catalog));
+                    const candidatePrices = candidateVariants.map(variant => previewPricing ? marketPriceFor(variant) ?? 0 : Math.round((variant?.price ?? 0) * previewScale));
+                    const candidatePricing = calculatePreviewPricing(candidatePrices, groupOption);
+                    const candidateTag = groupOption.tag ? formatBundleLabel(groupOption.tag, copy('widget.tier_discount_text'), moneyFor(candidatePricing.savings), undefined) : '';
                     return <div key={groupTierKey} className={`${styles.tierChoice} ${styles.scratchUnderlyingCard}`} data-tier-selected="false" aria-hidden="true">
-                      <div className={styles.tierOption}><span className={styles.tierHeader}><span className={styles.tierTitleRow}><strong>{groupOption.label || copy('widget.tier_items', { quantity: groupOption.quantity })}</strong></span>{tierDescription(groupOption) && <small className={styles.tierSubtitle}>{tierDescription(groupOption)}</small>}{groupOption.tag && <em className={styles.tierTag}>{formatBundleLabel(groupOption.tag, copy('widget.tier_discount_text'), undefined, undefined)}</em>}</span><span className={styles.tierAmount}><b>{moneyFor(groupTierPrice)}</b></span></div>
+                      <div className={styles.tierOption}><span className={styles.tierHeader}><span className={styles.tierTitleRow}><strong>{groupOption.label || copy('widget.tier_items', { quantity: groupOption.quantity })}</strong></span>{tierDescription(groupOption) && <small className={styles.tierSubtitle}>{tierDescription(groupOption)}</small>}{candidateTag && <em className={styles.tierTag}>{candidateTag}</em>}</span><span className={styles.tierAmount}><b>{moneyFor(candidatePricing.discounted)}</b>{showOriginalPrices && candidatePricing.original > candidatePricing.discounted && <small>{moneyFor(candidatePricing.original)}</small>}</span></div>
+                      {showSelectors && <VariantBundleComposer slots={candidateSlots} linePrices={undefined} locale={locale} showComparison={showOriginalPrices} config={config} onChange={() => {}} copy={copy} catalog={catalog} optionLabels={optionLabels} optionValues={optionValues} priceOverridesByVariant={previewPricing ? previewPricing.amountsByVariant ?? {} : offerCurrencyCode ? Object.fromEntries(catalog.flatMap(v => v.price == null ? [] : [[v.id, Math.round(v.price * previewScale)]])) : undefined} tileImages={tileImages} productImage={campaignProduct?.imageUrl} formatMoney={moneyFor} />}
+                      <OfferPreview selection={offers} tierQuantity={groupOption.quantity} device={device} locale={locale} translations={translations} preview={offerPreview} tiers={activeTiers} onUnlock={() => {}} mainTotal={candidatePricing.discounted} mainReady={!previewBlocked} currencyCode={previewCurrency ?? ''} />
                     </div>;
                   })}
                 </ScratchReveal>}

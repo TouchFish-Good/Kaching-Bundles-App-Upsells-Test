@@ -1368,13 +1368,13 @@ label:has(:global(input#schedule-never-expires)) input { cursor:pointer; }
 .tierCountdownTitle { color:var(--engagement-title,#171717); font-size:var(--engagement-title-size,13px); font-weight:var(--engagement-title-weight,600); }
 .tierCountdownTime { color:var(--engagement-time,#171717); font-size:var(--engagement-time-size,16px); font-weight:var(--engagement-time-weight,700); }
 .scratchReveal { position:relative; width:100%; height:auto; min-height:0; margin:0 0 10px; overflow:hidden; box-sizing:border-box; border-radius:var(--scratch-radius,10px); isolation:isolate; }
-.scratchRevealUnderlying { position:relative; z-index:0; display:grid; gap:8px; padding:8px; min-height:0; }
+.scratchRevealUnderlying { position:relative; z-index:0; display:grid; padding:8px; min-height:0; }
 .scratchUnderlyingCard { pointer-events:none; user-select:none; }
 .scratchRevealCanvas { position:absolute; inset:0; z-index:2; display:block; width:100%; height:100%; cursor:crosshair; touch-action:none; transition:opacity 320ms ease; }
 .scratchReveal[data-revealing="true"] .scratchRevealCanvas { opacity:0; }
 .scratchRevealHint { position:absolute; inset:20% 10% 26%; z-index:3; width:80%; height:54%; overflow:visible; color:var(--scratch-text-color,#4f3a12); pointer-events:none; }
-.scratchRevealHintPath { fill:none; stroke:currentColor; stroke-width:50px; stroke-linecap:round; stroke-linejoin:round; opacity:.42; }
-.scratchRevealBrush { fill:currentColor; opacity:.9; }
+.scratchRevealHintPath { fill:none; stroke:var(--scratch-text-color,#4f3a12); stroke-width:50px; stroke-linecap:round; stroke-linejoin:round; opacity:.42; }
+.scratchRevealBrush { fill:var(--scratch-text-color,#4f3a12); opacity:.9; }
 .scratchRevealTitle { position:absolute; inset:0; z-index:3; display:grid; align-content:center; justify-items:center; gap:8px; min-height:42px; color:var(--scratch-text-color,#4f3a12); font-size:var(--scratch-font-size,14px); font-weight:var(--scratch-font-weight,700); text-align:center; pointer-events:none; }
 .scratchConfetti { position:absolute; inset:0; z-index:4; overflow:hidden; pointer-events:none; }
 .scratchConfetti i { position:absolute; left:var(--confetti-x); top:42%; width:7px; height:13px; border-radius:2px; background:var(--confetti-color); transform:rotate(var(--confetti-rotate)); animation:scratchConfettiBurst 720ms cubic-bezier(.15,.8,.3,1) var(--confetti-delay) both; }
