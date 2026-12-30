@@ -34,19 +34,9 @@
       .app-bootstrap-shell__editor-row, .app-bootstrap-shell__editor-preview span { display: block; min-height: 42px; margin-bottom: 14px; border-radius: 5px; background: #edf0ee; animation: app-bootstrap-pulse 1.2s ease-in-out infinite alternate; }
       .app-bootstrap-shell__editor-preview span:first-child { min-height: 28px; }
       .app-bootstrap-shell__editor-preview span:last-child { min-height: 190px; }
-      .app-bootstrap-shell--feedback { width: min(1180px, 100%); }
-      .app-bootstrap-shell__feedback-header, .app-bootstrap-shell__feedback-toolbar, .app-bootstrap-shell__feedback-card { box-sizing: border-box; border: 1px solid #e5e5e5; border-radius: 8px; background: #fff; }
-      .app-bootstrap-shell__feedback-header { min-height: 112px; padding: 24px; }
-      .app-bootstrap-shell__feedback-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) 150px; gap: 16px; min-height: 54px; margin-top: 20px; padding: 12px; }
-      .app-bootstrap-shell__feedback-card { min-height: 126px; margin-top: 12px; padding: 20px; }
-      .app-bootstrap-shell__feedback-header span, .app-bootstrap-shell__feedback-toolbar span, .app-bootstrap-shell__feedback-card span { display: block; min-height: 16px; margin-bottom: 12px; border-radius: 4px; background: #edf0ee; animation: app-bootstrap-pulse 1.2s ease-in-out infinite alternate; }
-      .app-bootstrap-shell__feedback-header span:first-child { width: 180px; min-height: 28px; }
-      .app-bootstrap-shell__feedback-toolbar span { min-height: 28px; margin: 0; }
-      .app-bootstrap-shell__feedback-card span:first-child { width: 42%; min-height: 20px; }
-      .app-bootstrap-shell__feedback-card span:last-child { width: 28%; margin-bottom: 0; }
       @keyframes app-bootstrap-pulse { from { opacity: .55; } to { opacity: 1; } }
       @media (prefers-reduced-motion: reduce) { .app-bootstrap-shell__frame-header span, .app-bootstrap-shell__frame-cards span { animation: none; } }
-      @media (max-width: 700px) { .app-bootstrap-shell { width: auto; padding: 20px 16px 32px; } .app-bootstrap-shell__frame { padding: 20px; } .app-bootstrap-shell__frame-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } .app-bootstrap-shell__translation-grid, .app-bootstrap-shell__editor-grid { grid-template-columns: 1fr; } .app-bootstrap-shell__translation-editor, .app-bootstrap-shell__translation-preview, .app-bootstrap-shell__editor-form, .app-bootstrap-shell__editor-preview { padding: 20px; } .app-bootstrap-shell__feedback-toolbar { grid-template-columns: 1fr; } }
+      @media (max-width: 700px) { .app-bootstrap-shell { width: auto; padding: 20px 16px 32px; } .app-bootstrap-shell__frame-header { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); } .app-bootstrap-shell__frame-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } .app-bootstrap-shell__translation-grid, .app-bootstrap-shell__editor-grid { grid-template-columns: 1fr; } .app-bootstrap-shell__translation-editor, .app-bootstrap-shell__translation-preview, .app-bootstrap-shell__editor-form, .app-bootstrap-shell__editor-preview { padding: 20px; } }
     </style>
     <script type="module">
       //  https://github.com/vitejs/vite/issues/1984
@@ -95,9 +85,6 @@
           }
           if (path === '/quantity-breaks/new' || /^\/quantity-breaks\/campaigns\/[^/]+\/edit$/.test(path)) {
             root.innerHTML = '<main class="app-bootstrap-shell app-bootstrap-shell--editor" role="status" aria-label="Loading workspace"><div class="app-bootstrap-shell__editor-grid"><section class="app-bootstrap-shell__editor-form"><span class="app-bootstrap-shell__editor-row"></span><span class="app-bootstrap-shell__editor-row"></span><span class="app-bootstrap-shell__editor-row"></span><span class="app-bootstrap-shell__editor-row"></span><span class="app-bootstrap-shell__editor-row"></span></section><section class="app-bootstrap-shell__editor-preview"><span></span><span></span><span></span></section></div></main>';
-          }
-          if (path === '/quantity-breaks/feedback') {
-            root.innerHTML = '<main class="app-bootstrap-shell app-bootstrap-shell--feedback" role="status" aria-label="Loading workspace"><section class="app-bootstrap-shell__feedback-header"><span></span><span></span><span></span></section><section class="app-bootstrap-shell__feedback-toolbar"><span></span><span></span></section><section class="app-bootstrap-shell__feedback-card"><span></span><span></span><span></span></section><section class="app-bootstrap-shell__feedback-card"><span></span><span></span><span></span></section><section class="app-bootstrap-shell__feedback-card"><span></span><span></span><span></span></section></main>';
           }
         }
 

@@ -5,7 +5,7 @@ import { MessageCircle, Plus, RefreshCw, Search, ThumbsUp, X } from 'lucide-reac
 import { FeedbackDetailDialog } from './FeedbackDetailDialog';
 import { FeedbackStatusFilters } from './FeedbackStatusFilters';
 import { feedbackStatusEmojis } from './feedback-messages';
-import { Button } from './ui';
+import { Button, ListLoading } from './ui';
 import { createSuggestion, emptyStatusCounts, formatFeedbackTimestamp, postComment, readFeedback, readFeedbackDetail, voteFeedback, withdrawSuggestion, type FeedbackDetail, type FeedbackStatus, type FeedbackStatusCounts, type FeedbackSummary } from './feedback-api';
 import styles from '../pages/quantity-breaks.module.css';
 
@@ -27,7 +27,8 @@ function feedbackStatusKey(status: FeedbackStatus | 'all'): string {
   return `feedbackStatus${status === 'in_progress' ? 'InProgress' : `${status.charAt(0).toUpperCase()}${status.slice(1)}`}`;
 }
 
-export function FeedbackBoard({ fetcher, notify, initialSuggestionDialogOpen = false, languageControl = null }: {
+export function FeedbackBoard({ fetcher, notify, ready = true, initialSuggestionDialogOpen = false, languageControl = null }: {
+  ready?: boolean;
   fetcher: typeof fetch;
   notify: (message: string, tone?: 'success' | 'error' | 'notice') => void;
   initialSuggestionDialogOpen?: boolean;
@@ -46,7 +47,7 @@ export function FeedbackBoard({ fetcher, notify, initialSuggestionDialogOpen = f
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [total, setTotal] = useState(0);
-  const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [loadState, setLoadState] = useState<'initial' | 'loading' | 'ready' | 'error'>('initial');
   const [suggestionDialogOpen, setSuggestionDialogOpen] = useState(initialSuggestionDialogOpen);
   const [refreshKey, setRefreshKey] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
@@ -67,10 +68,11 @@ export function FeedbackBoard({ fetcher, notify, initialSuggestionDialogOpen = f
   useEffect(() => () => window.clearTimeout(votePulseTimerRef.current), []);
 
   useEffect(() => {
+    if (!ready) return;
     let active = true;
     const timer = window.setTimeout(() => {
       const isFirstPage = page === 1;
-      if (isFirstPage) { if (!manualRefreshRef.current) setLoadState('loading'); }
+      if (isFirstPage) { if (!manualRefreshRef.current) setLoadState(state => state === 'initial' ? state : 'loading'); }
       else {
         loadingMoreRef.current = true;
         setIsLoadingMore(true);
@@ -104,7 +106,7 @@ export function FeedbackBoard({ fetcher, notify, initialSuggestionDialogOpen = f
         });
     }, query ? 350 : 0);
     return () => { active = false; window.clearTimeout(timer); };
-  }, [fetcher, mine, page, query, refreshKey, sort, status]);
+  }, [fetcher, mine, page, query, ready, refreshKey, sort, status]);
 
   const resetPage = () => {
     loadingMoreRef.current = false;
@@ -206,15 +208,18 @@ export function FeedbackBoard({ fetcher, notify, initialSuggestionDialogOpen = f
     notify(t('feedbackReviewNotice'), 'success');
   };
 
+  const loading = loadState === 'initial' || loadState === 'loading';
   return <section className={styles.feedbackPreview}>
-    <header className={styles.feedbackHeader}><div><h1>{t('feedbackTitle')}</h1><p>{t('feedbackShareIntro')}</p><p className={styles.feedbackContact}>{t('feedbackContact')}<a href="mailto:appideasbox@gmail.com">appideasbox@gmail.com</a></p></div><div className={styles.feedbackHeaderActions}>{languageControl}<button type="button" data-refresh-feedback className={styles.translationRefreshButton} disabled={refreshing || loadState === 'loading' || isLoadingMore} aria-busy={refreshing} aria-label={t('translationRefresh')} title={t('translationRefresh')} onClick={() => { manualRefreshRef.current = true; setRefreshing(true); reload(); }}><RefreshCw size={14} aria-hidden="true" /><span>{t(refreshing ? 'translationRefreshing' : 'translationRefresh')}</span></button><Button type="button" onClick={() => setSuggestionDialogOpen(true)}><Plus size={16} aria-hidden="true" />{t('feedbackAddSuggestion')}</Button></div></header>
+    <header className={styles.feedbackHeader}><div><h1>{t('feedbackTitle')}</h1><p>{t('feedbackShareIntro')}</p><p className={styles.feedbackContact}>{t('feedbackContact')}<a href="mailto:appideasbox@gmail.com">appideasbox@gmail.com</a></p></div><div className={styles.feedbackHeaderActions}>{languageControl}<button type="button" data-refresh-feedback className={styles.translationRefreshButton} disabled={refreshing || loading || isLoadingMore} aria-busy={refreshing} aria-label={t('translationRefresh')} title={t('translationRefresh')} onClick={() => { manualRefreshRef.current = true; setRefreshing(true); reload(); }}><RefreshCw size={14} aria-hidden="true" /><span>{t(refreshing ? 'translationRefreshing' : 'translationRefresh')}</span></button><Button type="button" disabled={!ready} onClick={() => setSuggestionDialogOpen(true)}><Plus size={16} aria-hidden="true" />{t('feedbackAddSuggestion')}</Button></div></header>
     <section className={styles.feedbackSurface} aria-label={t('feedbackListLabel')}>
-      <div className={styles.feedbackToolbar}>
-        <label className={styles.feedbackSearch}><span className={styles.srOnly}>{t('feedbackSearchLabel')}</span><Search aria-hidden="true" /><input value={query} onChange={(event) => { setQuery(event.target.value); resetPage(); }} placeholder={t('feedbackSearchPlaceholder')} /></label>
-        <label className={styles.feedbackSort}>{t('feedbackSort')}<select value={sort} onChange={(event) => { setSort(event.target.value as 'newest' | 'votes'); resetPage(); }}><option value="newest">{t('feedbackSortNewest')}</option><option value="votes">{t('feedbackSortVotes')}</option></select></label>
+      <div hidden={loadState === 'initial'}>
+        <div className={styles.feedbackToolbar}>
+          <label className={styles.feedbackSearch}><span className={styles.srOnly}>{t('feedbackSearchLabel')}</span><Search aria-hidden="true" /><input value={query} onChange={(event) => { setQuery(event.target.value); resetPage(); }} placeholder={t('feedbackSearchPlaceholder')} /></label>
+          <label className={styles.feedbackSort}>{t('feedbackSort')}<select value={sort} onChange={(event) => { setSort(event.target.value as 'newest' | 'votes'); resetPage(); }}><option value="newest">{t('feedbackSortNewest')}</option><option value="votes">{t('feedbackSortVotes')}</option></select></label>
+        </div>
+        <FeedbackStatusFilters value={status} counts={counts} mine={mine} mineCount={mineCount} onChange={(next) => { setStatus(next); resetPage(); }} onMineChange={(next) => { setMine(next); if (next || status === 'pending') setStatus('all'); resetPage(); }} />
       </div>
-      <FeedbackStatusFilters value={status} counts={counts} mine={mine} mineCount={mineCount} onChange={(next) => { setStatus(next); resetPage(); }} onMineChange={(next) => { setMine(next); if (next || status === 'pending') setStatus('all'); resetPage(); }} />
-      {loadState === 'loading' && <FeedbackBoardLoading />}
+      {loading && <ListLoading label={t('feedbackLoading')} />}
       {loadState === 'error' && <div className={styles.feedbackEmpty} role="alert"><strong>{t('feedbackLoadErrorTitle')}</strong><p>{t('feedbackLoadErrorBody')}</p><Button type="button" variant="secondary" onClick={reload}>{t('feedbackRetry')}</Button></div>}
       {loadState === 'ready' && <div className={styles.feedbackList}>{items.map((item) => <article className={`${styles.feedbackCard} ${styles[`feedbackCard${item.status}`]}`} key={item.id} onClick={() => void open(item.id)}>
         <button className={styles.feedbackCardOpen} type="button" aria-label={t('feedbackViewSuggestion', { title: item.title })} onClick={(event) => { event.stopPropagation(); void open(item.id); }} />
@@ -238,11 +243,6 @@ export function FeedbackBoard({ fetcher, notify, initialSuggestionDialogOpen = f
 function FeedbackDetailLoadingDialog({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
   return <div className={styles.feedbackDialogBackdrop} role="presentation"><section className={styles.feedbackDetailLoadingDialog} role="dialog" aria-modal="true" aria-busy="true" aria-labelledby="feedback-detail-loading-title"><header><h2 id="feedback-detail-loading-title">{t('feedbackDetailLoading')}</h2><button type="button" className={styles.feedbackCloseButton} aria-label={t('feedbackClose')} title={t('feedbackClose')} onClick={onClose}>×</button></header><div className={styles.feedbackDetailLoadingLines}><span /><span /><span /></div></section></div>;
-}
-
-export function FeedbackBoardLoading() {
-  const { t } = useTranslation();
-  return <div className={styles.feedbackSkeleton} role="status" aria-busy="true" aria-label={t('feedbackLoading')}><span /><span /><span /></div>;
 }
 
 function FeedbackLoadMoreCards() {

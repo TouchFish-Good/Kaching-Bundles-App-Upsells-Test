@@ -628,6 +628,40 @@ test('campaign refresh only reloads the list and retains rows while pending',asy
  });
 });
 
+test('feedback keeps the campaign loading layout through verification and the first list read', async () => {
+  let verify, finish;
+  const shop = new Promise(resolve => { verify = resolve; });
+  const list = new Promise(resolve => { finish = resolve; });
+  await workspace('/quantity-breaks/feedback', url => {
+    if (url.endsWith('/shop')) return shop;
+    if (url.split('?')[0].endsWith('/feedback')) return list;
+    return null;
+  }, async ({ document, calls, flush }) => {
+    const checkLoading = () => {
+      const frames = document.querySelectorAll('main [role="status"]');
+      assert.equal(frames.length, 1);
+      assert.equal(frames[0].querySelectorAll('[class*="loadingFrameCards"] > span').length, 4);
+      assert.equal(frames[0].textContent, 'Loading suggestions');
+      assert.ok(document.querySelector('main input').closest('[hidden]'));
+      assert.ok(document.querySelector('[data-refresh-feedback]').disabled);
+      assert.equal(document.querySelector('main article'), null);
+      return frames[0].parentElement.className;
+    };
+    const container = checkLoading();
+    assert.ok(!calls.some(url => url.includes('/feedback')));
+    verify(Response.json({ shop: { storeId: '42' } }));
+    await flush();
+    await flush(20);
+    assert.equal(calls.filter(url => url.includes('/feedback')).length, 1);
+    assert.equal(checkLoading(), container);
+    finish(Response.json({ data: { items: [], total: 0, page: 1, totalPages: 1 } }));
+    await flush();
+    assert.equal(document.querySelector('main [role="status"]'), null);
+    assert.equal(document.querySelector('[data-refresh-feedback]').disabled, false);
+    assert.equal(document.querySelector('main input').closest('[hidden]'), null);
+  });
+});
+
 test('feedback refresh retains current cards while fetching updated suggestions',async()=>{
  let release,hold=false;const item={id:'one',authorLabel:'merchant',isMine:true,title:'Before refresh',excerpt:'Example',status:'pending',voteCount:0,commentCount:0,voted:false,createdAt:'2026-12-03T00:00:00Z',hasOfficialReply:false};
  await workspace('/quantity-breaks/feedback',url=>url.split('?')[0].endsWith('/feedback')?(hold?new Promise(r=>release=r):Response.json({data:{items:[item],total:1,totalPages:1,page:1}})):null,async({document,flush,calls})=>{

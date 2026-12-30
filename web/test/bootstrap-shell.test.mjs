@@ -48,17 +48,21 @@ test('the static entry selects an editor loading frame from an encoded SHOPLINE 
   dom.window.close();
 });
 
-test('the static entry selects a feedback loading frame from an encoded SHOPLINE path', async () => {
+test('direct and embedded feedback entries reuse the campaign loading frame', async () => {
   const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
-  const dom = new JSDOM(html, {
-    url: 'https://app.vswwy.cn/?path=%2Fquantity-breaks%2Ffeedback',
-    runScripts: 'dangerously',
-  });
-  const root = dom.window.document.getElementById('root');
-
-  assert.ok(root?.querySelector('.app-bootstrap-shell--feedback'));
-  assert.equal(root?.querySelectorAll('.app-bootstrap-shell__feedback-card').length, 3);
-  dom.window.close();
+  const campaign = new JSDOM(html);
+  const frame = campaign.window.document.querySelector('#root [role="status"]').innerHTML;
+  campaign.window.close();
+  for (const path of ['/quantity-breaks/feedback', '/?path=%2Fquantity-breaks%2Ffeedback']) {
+    const dom = new JSDOM(html, { url: 'https://app.vswwy.cn' + path, runScripts: 'dangerously' });
+    try {
+      const statuses = dom.window.document.querySelectorAll('#root [role="status"]');
+      assert.equal(statuses.length, 1);
+      assert.equal(statuses[0].innerHTML, frame);
+    } finally {
+      dom.window.close();
+    }
+  }
 });
 
 test('a repeated document timeout holds the recovery marker until the app mounts', async () => {

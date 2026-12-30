@@ -8,6 +8,13 @@ export function Button({ children, variant = "primary", className = "", ...props
   return <button className={`${styles.button} ${styles[`button${variant}`]} ${className}`} {...props}>{children}</button>;
 }
 
+export function ListLoading({ label }: { label: string }) {
+  return <div className={styles.loadingFrame} role="status" aria-busy="true">
+    <div className={styles.loadingFrameCards} aria-hidden="true"><span /><span /><span /><span /></div>
+    <p>{label}</p>
+  </div>;
+}
+
 export function StatusPill({ status }: { status: CampaignStatus }) {
   const { i18n } = useTranslation();
   const unverifiedLabels: Record<string, string> = {
