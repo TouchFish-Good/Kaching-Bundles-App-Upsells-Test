@@ -182,7 +182,7 @@
 
   // The scratch surface is an original canvas interaction. It intentionally
   // does not reuse Shopify/Kaching markup or implementation details.
-  function createScratchReveal(document, style, title, hint, revealedTitle, onReveal, tierCount) {
+  function createScratchReveal(document, style, title, hint, revealedTitle, onReveal, tierCount, underlyingNodes = []) {
     const resolved = style || {};
     const wrapper = element(document, 'div', 'qb-scratch-reveal');
     wrapper.style.setProperty('--qb-scratch-bg', resolved.backgroundColor || '#d9b765');
@@ -225,7 +225,9 @@
     });
     confetti.hidden = true;
     revealedNode.hidden = true;
-    wrapper.append(canvas, hintNode, titleNode, hintLabelNode, revealedNode, confetti);
+    const underlying = element(document, 'div', 'qb-scratch-underlying');
+    underlyingNodes.forEach(node => underlying.append(node));
+    wrapper.append(underlying, canvas, hintNode, titleNode, hintLabelNode, revealedNode, confetti);
     let revealed = false;
     let revealTimer;
     let scratching = false;
@@ -313,9 +315,11 @@
       if (scratchCoverage() >= 0.52) reveal();
     });
     const endScratch = event => {
+      const shouldFinish = scratchMoved && !revealed;
       scratching = false;
       suppressClick = scratchMoved;
       try { canvas.releasePointerCapture?.(event.pointerId); } catch (_) { /* pointer capture may already be released */ }
+      if (shouldFinish) reveal();
       setTimeout(() => { suppressClick = false; }, 0);
     };
     canvas.addEventListener('pointerup', endScratch);
@@ -2132,7 +2136,16 @@ return exports; })();
       for (const [tierIndex, tier] of campaign.tiers.entries()) {
         const scratchGroup = scratchGroupFor(tierIndex);
         if (scratchGroup && scratchGroup.start === tierIndex && !revealedScratchGroups.has(scratchGroup.key)) {
-          choices.append(createScratchReveal(doc, tier.scratchCard?.style?.[mediaQuery.matches ? 'mobile' : 'desktop'], copy('widget.scratch_card_title', 'Scratch more special offers'), copy('widget.scratch_card_hint', 'Scratch to reveal'), copy('widget.scratch_card_revealed', 'Offer revealed'), () => { revealedScratchGroups.add(scratchGroup.key); render(); }, scratchGroup.end - scratchGroup.start + 1));
+          const underlying = [];
+          for (let hiddenIndex = scratchGroup.start; hiddenIndex <= scratchGroup.end; hiddenIndex += 1) {
+            const hiddenTier = campaign.tiers[hiddenIndex];
+            const hiddenCard = element(doc, 'div', 'qb-tier qb-scratch-underlying-tier');
+            const hiddenHeader = element(doc, 'div', 'qb-tier-header');
+            hiddenHeader.append(element(doc, 'strong', '', hiddenTier.label || copy('widget.tier_items', '{quantity} items', { quantity: hiddenTier.quantity })));
+            hiddenCard.append(hiddenHeader);
+            underlying.push(hiddenCard);
+          }
+          choices.append(createScratchReveal(doc, tier.scratchCard?.style?.[mediaQuery.matches ? 'mobile' : 'desktop'], copy('widget.scratch_card_title', 'Scratch more special offers'), copy('widget.scratch_card_hint', 'Scratch to reveal'), copy('widget.scratch_card_revealed', 'Offer revealed'), () => { revealedScratchGroups.add(scratchGroup.key); render(); }, scratchGroup.end - scratchGroup.start + 1, underlying));
         }
         if (scratchGroup && !revealedScratchGroups.has(scratchGroup.key)) continue;
         const card = element(doc, 'div', `qb-tier${tier.tierId === selectedTier.tierId ? ' qb-tier-selected' : ''}`);

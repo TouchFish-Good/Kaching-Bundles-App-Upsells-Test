@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { defaultTiers, variants } from "./data";
 import { normalizeImageTileSize, normalizeWidgetFontSize } from "./variant-display.js";
 import type { SlotSelection, Tier, Variant } from "./model";
@@ -500,7 +500,15 @@ export function StorefrontWidget({ device, accent, locale, config, notify, tiers
               const scratchAnchor = scratchGroup?.[0] === tierKey;
               const scratchHidden = Boolean(scratchGroup && hiddenScratchTierIds.has(tierKey));
               return <div key={index}>
-                {scratchAnchor && scratchGroup && scratchHidden && <ScratchReveal tierCount={scratchGroup.length} style={option.scratchCard?.style?.[device]} title={copy('widget.scratch_card_title')} hint={copy('widget.scratch_card_hint')} revealedTitle={copy('widget.scratch_card_revealed')} ariaLabel={copy('widget.scratch_card_title')} onReveal={() => setRevealedScratchGroups(current => [...current, scratchGroup.join('|')])} />}
+                {scratchAnchor && scratchGroup && scratchHidden && <ScratchReveal tierCount={scratchGroup.length} style={option.scratchCard?.style?.[device]} title={copy('widget.scratch_card_title')} hint={copy('widget.scratch_card_hint')} revealedTitle={copy('widget.scratch_card_revealed')} ariaLabel={copy('widget.scratch_card_title')} onReveal={() => setRevealedScratchGroups(current => [...current, scratchGroup.join('|')])}>
+                  {scratchGroup.map(groupTierKey => {
+                    const groupOption = activeTiers.find(candidate => (candidate.tierId ?? '') === groupTierKey);
+                    if (!groupOption) return null;
+                    return <div key={groupTierKey} className={`${styles.tierChoice} ${styles.scratchUnderlyingCard}`} data-tier-selected="false" aria-hidden="true">
+                      <div className={styles.tierOption}><span className={styles.tierHeader}><span className={styles.tierTitleRow}><strong>{groupOption.label || copy('widget.tier_items', { quantity: groupOption.quantity })}</strong></span>{tierDescription(groupOption) && <small className={styles.tierSubtitle}>{tierDescription(groupOption)}</small>}</span></div>
+                    </div>;
+                  })}
+                </ScratchReveal>}
                 {!scratchHidden && <div data-tier-selected={isSelectedTier} className={`${styles.tierChoice} ${isSelectedTier ? styles.tierChoiceSelected : ""}`}>
                 <button type="button" className={styles.tierOption} aria-pressed={isSelectedTier} onClick={() => chooseTier(option.quantity)}>
                   <span className={styles.tierHeader}><span className={styles.tierTitleRow}><strong>{option.label || copy('widget.tier_items', { quantity: option.quantity })}</strong>{optionPriceReady && campaignConfig?.showTierSavingsBadge && optionPricing.savings > 0 && <span className={styles.tierSavingsBadge}>{copy('widget.tier_savings_badge', { saving_amount: moneyFor(optionPricing.savings), discount_text: copy('widget.tier_discount_text'), discount_value: discountValue })}</span>}</span>{subtitle && <small className={styles.tierSubtitle}>{subtitle}</small>}{tierTag && <em className={styles.tierTag}>{tierTag}</em>}</span>
@@ -564,7 +572,7 @@ export function StorefrontWidget({ device, accent, locale, config, notify, tiers
 
 type CopyRenderer = (key: StorefrontCopyKey, variables?: Record<string, string | number>) => string;
 
-function ScratchReveal({ tierCount = 1, style, onReveal, title, hint, revealedTitle, ariaLabel }: { tierCount?: number; style?: EngagementDeviceStyle; onReveal: () => void; title: string; hint: string; revealedTitle: string; ariaLabel: string }) {
+function ScratchReveal({ tierCount = 1, style, onReveal, title, hint, revealedTitle, ariaLabel, children }: { tierCount?: number; style?: EngagementDeviceStyle; onReveal: () => void; title: string; hint: string; revealedTitle: string; ariaLabel: string; children?: ReactNode }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [revealing, setRevealing] = useState(false);
   const [celebrating, setCelebrating] = useState(false);
@@ -673,9 +681,11 @@ function ScratchReveal({ tierCount = 1, style, onReveal, title, hint, revealedTi
     eraseAt(event.clientX - rect.left, event.clientY - rect.top);
   };
   const endScratch = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    const shouldFinish = movedRef.current && !revealing;
     scratchingRef.current = false;
     suppressClickRef.current = movedRef.current;
     try { event.currentTarget.releasePointerCapture?.(event.pointerId); } catch { /* pointer capture may already be released */ }
+    if (shouldFinish) reveal();
     window.setTimeout(() => { suppressClickRef.current = false; }, 0);
   };
   const clickToReveal = () => {
@@ -687,6 +697,7 @@ function ScratchReveal({ tierCount = 1, style, onReveal, title, hint, revealedTi
   };
   const confetti = Array.from({ length: 26 }, (_, index) => <i key={index} style={{ '--confetti-x': `${(index * 37) % 100}%`, '--confetti-delay': `${(index % 7) * 35}ms`, '--confetti-rotate': `${(index * 53) % 360}deg`, '--confetti-color': ['#f59e0b', '#ef4444', '#22c55e', '#3b82f6', '#a855f7'][index % 5] } as React.CSSProperties} />);
   return <div className={styles.scratchReveal} style={{ '--scratch-radius': `${resolved.radiusPx}px`, '--scratch-text-color': resolved.textColor, '--scratch-font-size': `${resolved.fontSize}px`, '--scratch-font-weight': resolved.fontWeight } as React.CSSProperties}>
+    <div className={styles.scratchRevealUnderlying}>{children}</div>
     <canvas ref={canvasRef} role="button" tabIndex={0} className={styles.scratchRevealCanvas} aria-label={ariaLabel} onClick={clickToReveal} onPointerDown={startScratch} onPointerMove={moveScratch} onPointerUp={endScratch} onPointerCancel={endScratch} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); reveal(); } }} />
     <svg viewBox="0 0 361 163" fill="none" aria-hidden="true" className={styles.scratchRevealHint}><path className={styles.scratchRevealHintPath} d="M16 98C38 38 67 37 88 91C110 148 136 139 145 83C153 35 177 23 194 70C211 118 235 131 251 84C267 37 291 30 307 76C319 108 334 116 345 78" stroke="white" strokeOpacity=".7" strokeWidth="42" strokeLinecap="round" strokeLinejoin="round" /></svg>
     <div aria-hidden="true" className={styles.scratchRevealTitle}><strong>{title}</strong><small>{hint}</small><span className={styles.srOnly}>{revealedTitle}</span></div>

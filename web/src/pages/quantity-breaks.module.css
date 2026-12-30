@@ -1369,11 +1369,14 @@ label:has(:global(input#schedule-never-expires)) input { cursor:pointer; }
 .engagementStyleFields input { width:100%; min-width:0; min-height:30px; box-sizing:border-box; }
 .engagementStyleFields input[type="color"] { padding:2px; }
 .tierCountdown { margin:0 12px 8px; padding:7px 10px; border-radius:var(--engagement-radius,8px); background:var(--engagement-bg,#f1f5f3); color:var(--engagement-text,#171717); font-size:var(--engagement-size,13px); font-weight:var(--engagement-weight,700); text-align:center; }
-.scratchReveal { position:relative; width:100%; margin:0 0 10px; overflow:hidden; padding:58px 20px 46px; box-sizing:border-box; border-radius:var(--scratch-radius,10px); background:#d9b765; }
-.scratchRevealCanvas { position:absolute; inset:0; display:block; width:100%; height:100%; cursor:crosshair; touch-action:none; }
-.scratchRevealHint { position:absolute; inset:20% 10% 26%; width:80%; height:54%; overflow:visible; transform:rotate(-5deg); pointer-events:none; }
+.scratchReveal { position:relative; width:100%; margin:0 0 10px; overflow:hidden; box-sizing:border-box; border-radius:var(--scratch-radius,10px); isolation:isolate; }
+.scratchRevealUnderlying { position:relative; z-index:0; display:grid; gap:8px; padding:8px; min-height:96px; }
+.scratchUnderlyingCard { pointer-events:none; user-select:none; }
+.scratchRevealCanvas { position:absolute; inset:0; z-index:2; display:block; width:100%; height:100%; cursor:crosshair; touch-action:none; }
+.scratchRevealHint { position:absolute; inset:20% 10% 26%; z-index:3; width:80%; height:54%; overflow:visible; transform:rotate(-5deg); pointer-events:none; animation:scratchHintSweep 2.4s ease-in-out infinite; }
 .scratchRevealHintPath { fill:none; stroke:rgba(255,255,255,.76); stroke-width:42; stroke-linecap:round; stroke-linejoin:round; }
-.scratchRevealTitle { position:relative; z-index:1; display:grid; gap:8px; place-items:center; min-height:42px; color:var(--scratch-text-color,#4f3a12); font-size:var(--scratch-font-size,14px); font-weight:var(--scratch-font-weight,700); text-align:center; pointer-events:none; }
+.scratchRevealTitle { position:absolute; inset:0; z-index:3; display:grid; align-content:center; justify-items:center; gap:8px; min-height:42px; color:var(--scratch-text-color,#4f3a12); font-size:var(--scratch-font-size,14px); font-weight:var(--scratch-font-weight,700); text-align:center; pointer-events:none; }
 .scratchConfetti { position:absolute; inset:0; z-index:4; overflow:hidden; pointer-events:none; }
 .scratchConfetti i { position:absolute; left:var(--confetti-x); top:42%; width:7px; height:13px; border-radius:2px; background:var(--confetti-color); transform:rotate(var(--confetti-rotate)); animation:scratchConfettiBurst 720ms cubic-bezier(.15,.8,.3,1) var(--confetti-delay) both; }
 @keyframes scratchConfettiBurst { 0% { opacity:0; transform:translate3d(0,0,0) rotate(0deg) scale(.6); } 18% { opacity:1; } 100% { opacity:0; transform:translate3d(calc((var(--confetti-x) - 50%) * 1.5),calc(-100px - (var(--confetti-x) * .8)),0) rotate(540deg) scale(1); } }
+@keyframes scratchHintSweep { 0%,18% { transform:translateX(-18%) rotate(-5deg); opacity:.35; } 50% { transform:translateX(0) rotate(-5deg); opacity:1; } 82%,100% { transform:translateX(18%) rotate(-5deg); opacity:.35; } }
