@@ -35,7 +35,11 @@
       "cart_gift_badge": "Подарок",
       "cart_bundle_badge": "Комплект",
       "cart_multi_badge": "Покупка нескольких товаров",
-      "bundle_discount_text": "Сэкономьте"
+      "bundle_discount_text": "Сэкономьте",
+      "countdown_label": "Предложение закончится через {time}",
+      "scratch_card_title": "Сотрите, чтобы открыть новые предложения",
+      "scratch_card_hint": "Сотрите, чтобы открыть",
+      "scratch_card_revealed": "Предложение открыто"
     }
   }
 }

@@ -35,7 +35,11 @@
       "cart_gift_badge": "Cadou",
       "cart_bundle_badge": "Pachet",
       "cart_multi_badge": "Achiziție multiplă",
-      "bundle_discount_text": "Economisiți"
+      "bundle_discount_text": "Economisiți",
+      "countdown_label": "Oferta se încheie în {time}",
+      "scratch_card_title": "Răzuiește pentru mai multe oferte",
+      "scratch_card_hint": "Răzuiește pentru a dezvălui",
+      "scratch_card_revealed": "Oferta a fost dezvăluită"
     }
   }
 }

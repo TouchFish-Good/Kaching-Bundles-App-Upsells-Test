@@ -35,7 +35,11 @@
       "cart_gift_badge": "Dāvana",
       "cart_bundle_badge": "Komplekts",
       "cart_multi_badge": "Vairāku preču pirkums",
-      "bundle_discount_text": "Ietaupiet"
+      "bundle_discount_text": "Ietaupiet",
+      "countdown_label": "Piedāvājums beigsies pēc {time}",
+      "scratch_card_title": "Nokasiet, lai atklātu citus piedāvājumus",
+      "scratch_card_hint": "Nokasiet, lai atklātu",
+      "scratch_card_revealed": "Piedāvājums atklāts"
     }
   }
 }

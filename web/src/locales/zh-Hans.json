@@ -164,5 +164,7 @@
   "translationGroupCartFeedback": "购物车反馈",
   "translationGroupTierSelection": "档位",
   "translationGroupVariantSelection": "规格选择",
-  "translationGroupCheckout": "结账提示"
+  "translationGroupCheckout": "结账提示",
+  "translationGroupCountdown": "倒计时",
+  "translationGroupScratchCard": "刮刮乐"
 }

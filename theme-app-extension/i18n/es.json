@@ -35,7 +35,11 @@
       "cart_gift_badge": "Regalo",
       "cart_bundle_badge": "Paquete",
       "cart_multi_badge": "Compra múltiple",
-      "bundle_discount_text": "Ahorra"
+      "bundle_discount_text": "Ahorra",
+      "countdown_label": "La oferta termina en {time}",
+      "scratch_card_title": "Rasca para descubrir más ofertas",
+      "scratch_card_hint": "Rasca para revelar",
+      "scratch_card_revealed": "Oferta revelada"
     }
   }
 }

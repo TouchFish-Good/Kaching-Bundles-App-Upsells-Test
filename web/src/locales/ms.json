@@ -164,5 +164,7 @@
   "translationGroupCartFeedback": "Maklum balas troli",
   "translationGroupTierSelection": "Peringkat",
   "translationGroupVariantSelection": "Pilihan varian",
-  "translationGroupCheckout": "Nota pembayaran"
+  "translationGroupCheckout": "Nota pembayaran",
+  "translationGroupCountdown": "Countdown",
+  "translationGroupScratchCard": "Scratch card"
 }

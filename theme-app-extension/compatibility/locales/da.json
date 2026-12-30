@@ -35,7 +35,11 @@
       "cart_gift_badge": "Gave",
       "cart_bundle_badge": "Pakke",
       "cart_multi_badge": "Flerkøb",
-      "bundle_discount_text": "Spar"
+      "bundle_discount_text": "Spar",
+      "countdown_label": "Tilbuddet slutter om {time}",
+      "scratch_card_title": "Skrab for at se flere tilbud",
+      "scratch_card_hint": "Skrab for at afsløre",
+      "scratch_card_revealed": "Tilbud afsløret"
     }
   }
 }

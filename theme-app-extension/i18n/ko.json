@@ -35,7 +35,11 @@
       "cart_gift_badge": "사은품",
       "cart_bundle_badge": "묶음 상품",
       "cart_multi_badge": "다량 구매",
-      "bundle_discount_text": "절약"
+      "bundle_discount_text": "절약",
+      "countdown_label": "혜택 종료까지 {time}",
+      "scratch_card_title": "긁어서 특별 혜택 확인",
+      "scratch_card_hint": "긁어서 확인하세요",
+      "scratch_card_revealed": "혜택이 공개되었습니다"
     }
   }
 }

@@ -35,7 +35,11 @@
       "cart_gift_badge": "Prezent",
       "cart_bundle_badge": "Zestaw",
       "cart_multi_badge": "Zakup wielu sztuk",
-      "bundle_discount_text": "Oszczędź"
+      "bundle_discount_text": "Oszczędź",
+      "countdown_label": "Oferta kończy się za {time}",
+      "scratch_card_title": "Zdrap, aby odkryć więcej ofert",
+      "scratch_card_hint": "Zdrap, aby odkryć",
+      "scratch_card_revealed": "Oferta odkryta"
     }
   }
 }

@@ -18,6 +18,7 @@ import { OfferPreview, OfferReceipt } from './OfferPreview';
 import { offerText } from './offer-messages';
 import { initialTranslationDraft, selectionButtonDefaults } from './storefront-translation-defaults';
 import { exceedsUnitLimit, formatBundleLabel } from '../../../shared/offer-core.mjs';
+import type { CountdownConfig, ScratchCardConfig, EngagementDeviceStyle } from './engagement-config';
 
 const firstSlots: SlotSelection[] = [
   { Color: "Black", Size: "M" }, { Color: "White", Size: "L" }, { Color: "Black", Size: "S" }, { Color: "Black", Size: "L" }, { Color: "White", Size: "S" },
@@ -103,15 +104,23 @@ type WidgetProps = {
 };
 
 const safeColor = (value: string, fallback: string) => /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/.test(value) ? value : fallback;
+const formatCountdown = (milliseconds: number) => { const seconds = Math.max(0, Math.floor(milliseconds / 1000)); const days = Math.floor(seconds / 86400); const hours = Math.floor((seconds % 86400) / 3600); const minutes = Math.floor((seconds % 3600) / 60); const remaining = seconds % 60; return `${days}d ${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(remaining).padStart(2, '0')}`; };
 
 export function StorefrontWidget({ device, accent, locale, config, notify, tiers, compact = false, translations: overrides, campaignConfig, previewOnly = false, autoSelectPreviewVariant = false, previewCartOutcome, campaignProduct, previewPricing, previewMarketId, previewMessages, onPreviewPriceDemand, onRetryPreviewPrices, gifts, bundles, offerPreview, offerCurrencyCode, showEmptyOfferHeadings }: WidgetProps) {
   const translations = useMemo(() => initialTranslationDraft(locale, overrides ?? {}), [locale, overrides]);
   const tierChoicesRef = useRef<HTMLFieldSetElement>(null);
+  const [engagementTick, setEngagementTick] = useState(0);
   const copy = (key: StorefrontCopyKey, variables?: Record<string, string | number>) => renderStorefrontCopy(key, translations, variables);
   const activeTiers = useMemo(() => {
     const source = tiers?.length ? tiers : defaultTiers;
-    return source;
-  }, [tiers]);
+    // A countdown belongs to its tier. Expired tiers must disappear from the
+    // preview immediately, while tiers without a countdown remain visible.
+    return source.filter((option) => {
+      if (!option.countdown?.enabled || !option.countdown.endsAt) return true;
+      const end = Date.parse(option.countdown.endsAt);
+      return !Number.isFinite(end) || end > Date.now();
+    });
+  }, [tiers, engagementTick]);
   const catalog = useMemo<Variant[]>(() => {
     if (!campaignProduct) return variants;
     const productVariants = Array.isArray(campaignProduct.variants) ? campaignProduct.variants : [];
@@ -176,6 +185,25 @@ export function StorefrontWidget({ device, accent, locale, config, notify, tiers
   const [adding, setAdding] = useState(false);
   const [cartFailure, setCartFailure] = useState(false);
   const [cartFeedback, setCartFeedback] = useState<{ outcome: CartPreviewOutcome; quantity: number; lines: number } | null>(null);
+  const [revealedScratchGroups, setRevealedScratchGroups] = useState<string[]>([]);
+  useEffect(() => {
+    const timer = window.setInterval(() => setEngagementTick(value => value + 1), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const engagementTiers = activeTiers;
+  const scratchGroups = useMemo(() => {
+    const groups: string[][] = [];
+    activeTiers.forEach((option, index) => {
+      if (!option.scratchCard?.enabled) return;
+      const key = option.tierId ?? `tier-${index}`;
+      const previous = groups.at(-1);
+      const previousIndex = previous ? activeTiers.findIndex(item => (item.tierId ?? `tier-${activeTiers.indexOf(item)}`) === previous.at(-1)) : -2;
+      if (previous && previousIndex + 1 === index) previous.push(key);
+      else groups.push([key]);
+    });
+    return groups;
+  }, [activeTiers]);
+  const hiddenScratchTierIds = new Set(scratchGroups.filter(group => !revealedScratchGroups.includes(group.join('|'))).flat());
   const cartTimer = useRef<number>();
   useEffect(() => {
     window.clearTimeout(cartTimer.current);
@@ -417,6 +445,7 @@ export function StorefrontWidget({ device, accent, locale, config, notify, tiers
     } : {}),
   } as React.CSSProperties;
 
+  if (!engagementTiers.length) return null;
   return <div className={`${styles.storefront} ${compact ? styles.storefrontEditor : ""} ${device === "mobile" ? styles.storefrontMobile : ""}`} style={widgetStyle}>
     {!compact && <div className={styles.storeNav}><strong>Atelier Mora</strong><span>Skin care / Renewal serum</span></div>}
     <div className={styles.productFrame}>
@@ -455,7 +484,14 @@ export function StorefrontWidget({ device, accent, locale, config, notify, tiers
                 !tierIncomplete && optionPriceReady && optionTier.status !== 'unavailable' ? moneyFor(optionPricing.savings) : undefined,
                 percentageTier || (!tierIncomplete && optionPriceReady && optionTier.status !== 'unavailable') ? discountValue : undefined) : '';
               const subtitle = tierDescription(option);
-              return <div key={index} data-tier-selected={isSelectedTier} className={`${styles.tierChoice} ${isSelectedTier ? styles.tierChoiceSelected : ""}`}>
+              const tierKey = option.tierId ?? `tier-${index}`;
+              const scratchGroup = scratchGroups.find(group => group.includes(tierKey));
+              const scratchAnchor = scratchGroup?.[0] === tierKey;
+              const scratchHidden = Boolean(scratchGroup && hiddenScratchTierIds.has(tierKey));
+              return <div key={index}>
+                {scratchAnchor && scratchGroup && scratchHidden && <ScratchReveal tierCount={scratchGroup.length} style={option.scratchCard?.style?.[device]} title={copy('widget.scratch_card_title')} hint={copy('widget.scratch_card_hint')} revealedTitle={copy('widget.scratch_card_revealed')} ariaLabel={copy('widget.scratch_card_title')} onReveal={() => setRevealedScratchGroups(current => [...current, scratchGroup.join('|')])} />}
+                {!scratchHidden && <div data-tier-selected={isSelectedTier} className={`${styles.tierChoice} ${isSelectedTier ? styles.tierChoiceSelected : ""}`}>
+                  {option.countdown?.enabled && option.countdown.endsAt && <div className={styles.tierCountdown} style={{ '--engagement-bg': option.countdown.style[device].backgroundColor, '--engagement-text': option.countdown.style[device].textColor, '--engagement-radius': `${option.countdown.style[device].radiusPx}px`, '--engagement-size': `${option.countdown.style[device].fontSize}px`, '--engagement-weight': option.countdown.style[device].fontWeight } as React.CSSProperties} role="timer">{copy('widget.countdown_label', { time: formatCountdown(Date.parse(option.countdown.endsAt) - Date.now()) })}</div>}
                 <button type="button" className={styles.tierOption} aria-pressed={isSelectedTier} onClick={() => chooseTier(option.quantity)}>
                   <span className={styles.tierHeader}><span className={styles.tierTitleRow}><strong>{option.label || copy('widget.tier_items', { quantity: option.quantity })}</strong>{optionPriceReady && campaignConfig?.showTierSavingsBadge && optionPricing.savings > 0 && <span className={styles.tierSavingsBadge}>{copy('widget.tier_savings_badge', { saving_amount: moneyFor(optionPricing.savings), discount_text: copy('widget.tier_discount_text'), discount_value: discountValue })}</span>}</span>{subtitle && <small className={styles.tierSubtitle}>{subtitle}</small>}{tierTag && <em className={styles.tierTag}>{tierTag}</em>}</span>
                   {!tierIncomplete && <span className={styles.tierAmount}>{!optionPriceReady ? <small>{optionPriceFailed || previewPricing?.state === 'unavailable' ? previewMessages?.unavailable ?? 'Market prices are unavailable.' : previewMessages?.loading ?? 'Market prices are loading.'}</small> : optionTier.status === 'unavailable' ? <small>{previewMessages?.conversionUnavailable ?? 'Market discount conversion is unavailable.'}</small> : <><b>{moneyFor(displayedDiscounted)}</b>{showOriginalPrices && displayedDiscounted < displayedOriginal && <small>{moneyFor(displayedOriginal)}</small>}{optionTier.status === 'auto_convert' && <small className={styles.tierConversionNotice}>{previewMessages?.conversionUnavailable ?? 'Actual price prevails.'}</small>}</>}</span>}
@@ -479,6 +515,7 @@ export function StorefrontWidget({ device, accent, locale, config, notify, tiers
                 )}
                 <OfferPreview selection={offers} tierQuantity={option.quantity} device={device} locale={locale} translations={translations} preview={offerPreview} tiers={activeTiers} onUnlock={chooseTier} mainTotal={displayedDiscounted} mainReady={!previewBlocked && !missingSelection && !stockIssue} currencyCode={previewCurrency ?? ''} />
                 {hasVariantChoices && !showSelectors && isSelectedTier && !previewOnly && <p className={styles.selectorFallback}>Variant selectors are hidden in this widget style.</p>}
+              </div>}
               </div>;
             })}
           </fieldset>
@@ -516,6 +553,67 @@ export function StorefrontWidget({ device, accent, locale, config, notify, tiers
 }
 
 type CopyRenderer = (key: StorefrontCopyKey, variables?: Record<string, string | number>) => string;
+
+function ScratchReveal({ tierCount = 1, style, onReveal, title, hint, revealedTitle, ariaLabel }: { tierCount?: number; style?: EngagementDeviceStyle; onReveal: () => void; title: string; hint: string; revealedTitle: string; ariaLabel: string }) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [revealing, setRevealing] = useState(false);
+  const resolved = style ?? { backgroundColor: '#d9b765', textColor: '#4f3a12', fontSize: 14, fontWeight: 700, radiusPx: 10 };
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const draw = () => {
+      const ratio = window.devicePixelRatio || 1;
+      const width = Math.max(1, canvas.clientWidth);
+      const height = Math.max(220, Math.min(420, 208 + Math.max(1, tierCount) * 72));
+      canvas.width = Math.round(width * ratio);
+      canvas.height = Math.round(height * ratio);
+      canvas.setAttribute('width', String(Math.round(width * ratio)));
+      canvas.setAttribute('height', String(Math.round(height * ratio)));
+      canvas.style.height = `${height}px`;
+      let context: CanvasRenderingContext2D | null = null;
+      try { context = canvas.getContext('2d'); } catch { context = null; }
+      if (!context) return;
+      context.setTransform(ratio, 0, 0, ratio, 0, 0);
+      const gradient = context.createLinearGradient(0, 0, width, height);
+      gradient.addColorStop(0, '#f5d98b'); gradient.addColorStop(.5, resolved.backgroundColor); gradient.addColorStop(1, '#b18c3e');
+      context.fillStyle = gradient; context.fillRect(0, 0, width, height);
+      const noise = context.createImageData(width, height);
+      for (let index = 0; index < noise.data.length; index += 4) { const value = 150 + Math.floor(Math.random() * 80); noise.data[index] = value; noise.data[index + 1] = value - 12; noise.data[index + 2] = value - 35; noise.data[index + 3] = 16; }
+      context.putImageData(noise, 0, 0);
+    };
+    draw();
+    const Observer = typeof ResizeObserver === 'function' ? ResizeObserver : undefined;
+    if (!Observer) return;
+    const observer = new Observer(draw);
+    observer.observe(canvas);
+    return () => observer.disconnect();
+  }, [resolved.backgroundColor, tierCount]);
+  const reveal = () => {
+    if (revealing) return;
+    setRevealing(true);
+    const canvas = canvasRef.current;
+    let context: CanvasRenderingContext2D | null = null;
+    try { context = canvas?.getContext('2d') ?? null; } catch { context = null; }
+    if (!canvas || !context) { onReveal(); return; }
+    const width = canvas.clientWidth;
+    const height = canvas.clientHeight;
+    let frame = 0;
+    const clear = () => {
+      context.save(); context.globalCompositeOperation = 'destination-out';
+      for (let index = 0; index < 14; index += 1) { context.beginPath(); context.arc(Math.random() * width, Math.random() * height, 24 + Math.random() * 36, 0, Math.PI * 2); context.fill(); }
+      context.restore();
+      frame += 1;
+      if (frame < 8 && typeof requestAnimationFrame === 'function') requestAnimationFrame(clear); else { onReveal(); }
+    };
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(clear); else onReveal();
+  };
+  const scratchHeight = Math.max(220, Math.min(420, 208 + Math.max(1, tierCount) * 72));
+  return <div className={styles.scratchReveal} style={{ '--scratch-height': `${scratchHeight}px`, '--scratch-radius': `${resolved.radiusPx}px`, '--scratch-text-color': resolved.textColor, '--scratch-font-size': `${resolved.fontSize}px`, '--scratch-font-weight': resolved.fontWeight } as React.CSSProperties}>
+    <canvas ref={canvasRef} role="button" tabIndex={0} className={styles.scratchRevealCanvas} aria-label={ariaLabel} onClick={reveal} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); reveal(); } }} />
+    <svg viewBox="0 0 361 163" fill="none" aria-hidden="true" className={styles.scratchRevealHint}><path className={styles.scratchRevealHintPath} d="M16 98C38 38 67 37 88 91C110 148 136 139 145 83C153 35 177 23 194 70C211 118 235 131 251 84C267 37 291 30 307 76C319 108 334 116 345 78" stroke="white" strokeOpacity=".7" strokeWidth="42" strokeLinecap="round" strokeLinejoin="round" /></svg>
+    <div aria-hidden="true" className={styles.scratchRevealTitle}><strong>{title}</strong><small>{hint}</small><span className={styles.srOnly}>{revealedTitle}</span></div>
+  </div>;
+}
 
 function VariantBundleComposer({ slots, linePrices, locale, showComparison, config, onChange, copy, catalog, optionLabels, optionValues, priceOverridesByVariant, formatMoney, tileImages, productImage }: { tileImages: Map<string, string[]>; productImage?: string | null; slots: (SlotSelection | null)[]; linePrices?: number[]; locale: string; showComparison: boolean; config: WidgetPreviewConfig; onChange: (index: number, patch: Partial<SlotSelection>) => void; copy: CopyRenderer; catalog: Variant[]; optionLabels: Array<{ name: string; value: string }>; optionValues: string[][]; priceOverridesByVariant?: Record<string, number>; formatMoney: (amountMinor: number) => string }) {
   const [page, setPage] = useState(0);

@@ -180,6 +180,86 @@
     return node;
   }
 
+  // The scratch surface is an original canvas interaction. It intentionally
+  // does not reuse Shopify/Kaching markup or implementation details.
+  function createScratchReveal(document, style, title, hint, revealedTitle, onReveal, tierCount) {
+    const resolved = style || {};
+    const wrapper = element(document, 'div', 'qb-scratch-reveal');
+    wrapper.style.setProperty('--qb-scratch-bg', resolved.backgroundColor || '#d9b765');
+    wrapper.style.setProperty('--qb-scratch-text', resolved.textColor || '#4f3a12');
+    wrapper.style.setProperty('--qb-scratch-radius', `${Number(resolved.radiusPx) >= 0 ? Number(resolved.radiusPx) : 10}px`);
+    wrapper.style.setProperty('--qb-scratch-size', `${Number(resolved.fontSize) > 0 ? Number(resolved.fontSize) : 14}px`);
+    wrapper.style.setProperty('--qb-scratch-weight', String(Number(resolved.fontWeight) >= 100 ? Number(resolved.fontWeight) : 700));
+    wrapper.style.setProperty('--qb-scratch-height', `${Math.max(220, Math.min(420, 208 + Math.max(1, tierCount || 1) * 72))}px`);
+    const canvas = document.createElement('canvas');
+    canvas.className = 'qb-scratch-canvas';
+    canvas.setAttribute('role', 'button');
+    canvas.setAttribute('tabindex', '0');
+    canvas.setAttribute('aria-label', title || 'Scratch more special offers');
+    const hintNode = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    hintNode.setAttribute('viewBox', '0 0 361 163');
+    hintNode.setAttribute('fill', 'none');
+    hintNode.setAttribute('aria-hidden', 'true');
+    hintNode.className.baseVal = 'qb-scratch-hint';
+    const hintPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    hintPath.setAttribute('d', 'M16 98C38 38 67 37 88 91C110 148 136 139 145 83C153 35 177 23 194 70C211 118 235 131 251 84C267 37 291 30 307 76C319 108 334 116 345 78');
+    hintPath.setAttribute('stroke', 'white');
+    hintPath.setAttribute('stroke-opacity', '0.7');
+    hintPath.setAttribute('stroke-width', '42');
+    hintPath.setAttribute('stroke-linecap', 'round');
+    hintPath.setAttribute('stroke-linejoin', 'round');
+    hintNode.appendChild(hintPath);
+    const titleNode = element(document, 'div', 'qb-scratch-title', title || 'Scratch more special offers');
+    const hintLabelNode = element(document, 'div', 'qb-scratch-hint-label', hint || 'Scratch to reveal');
+    const revealedNode = element(document, 'span', 'qb-scratch-revealed-copy', revealedTitle || title || 'Offer revealed');
+    revealedNode.hidden = true;
+    wrapper.append(canvas, hintNode, titleNode, hintLabelNode, revealedNode);
+    let revealed = false;
+    const draw = () => {
+      if (!canvas.isConnected) return;
+      const width = Math.max(1, wrapper.clientWidth || 375);
+      const computed = typeof scope.getComputedStyle === 'function' ? scope.getComputedStyle(wrapper) : null;
+      const height = Math.max(180, wrapper.clientHeight || Number.parseFloat(computed?.getPropertyValue('--qb-scratch-height') || '') || 220);
+      const ratio = Math.max(1, Math.min(3, scope.devicePixelRatio || 1));
+      canvas.width = Math.round(width * ratio); canvas.height = Math.round(height * ratio);
+      canvas.setAttribute('width', String(Math.round(width * ratio))); canvas.setAttribute('height', String(Math.round(height * ratio)));
+      canvas.style.height = `${height}px`;
+      const context = canvas.getContext('2d'); if (!context) return;
+      context.setTransform(ratio, 0, 0, ratio, 0, 0);
+      const gradient = context.createLinearGradient(0, 0, width, height);
+      gradient.addColorStop(0, '#f8e6a8'); gradient.addColorStop(.5, resolved.backgroundColor || '#d9b765'); gradient.addColorStop(1, '#a57b2a');
+      context.fillStyle = gradient; context.fillRect(0, 0, width, height);
+      const noise = context.createImageData(Math.ceil(width), Math.ceil(height));
+      for (let index = 0; index < noise.data.length; index += 4) { const value = 140 + Math.floor(Math.random() * 95); noise.data[index] = value; noise.data[index + 1] = Math.max(0, value - 12); noise.data[index + 2] = Math.max(0, value - 38); noise.data[index + 3] = 22; }
+      context.putImageData(noise, 0, 0);
+    };
+    const reveal = () => {
+      if (revealed) return;
+      revealed = true;
+      const context = canvas.getContext('2d');
+      const width = canvas.clientWidth || wrapper.clientWidth || 375;
+      const height = canvas.clientHeight || wrapper.clientHeight || 220;
+      if (!context || typeof scope.requestAnimationFrame !== 'function') { titleNode.textContent = revealedTitle || title; revealedNode.hidden = false; onReveal(); return; }
+      let frame = 0;
+      const erase = () => {
+        context.save(); context.globalCompositeOperation = 'destination-out';
+        for (let index = 0; index < 18; index += 1) { context.beginPath(); context.arc(Math.random() * width, Math.random() * height, 24 + Math.random() * 34, 0, Math.PI * 2); context.fill(); }
+        context.restore();
+        frame += 1;
+        if (frame < 8) scope.requestAnimationFrame(erase); else { titleNode.textContent = revealedTitle || title; revealedNode.hidden = false; onReveal(); }
+      };
+      scope.requestAnimationFrame(erase);
+    };
+    canvas.addEventListener('click', reveal);
+    canvas.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); reveal(); } });
+    draw();
+    const Observer = typeof scope.ResizeObserver === 'function' ? scope.ResizeObserver : null;
+    const observer = Observer ? new Observer(draw) : null;
+    observer?.observe(wrapper);
+    wrapper.__qbScratchCleanup = () => observer?.disconnect();
+    return wrapper;
+  }
+
   function money(value, currency, locale) {
     if (!currency) return '…';
     try { return new Intl.NumberFormat(locale || 'en', { style: 'currency', currency }).format(value); }
@@ -1650,8 +1730,19 @@ return exports; })();
     // Carry only deliberate choices through a refresh, never old automatic defaults.
     const buyerSlots = saved.buyerSlots;
     let adding = false;
-    campaign.tiers=campaign.tiers.filter(tier=>Number.isSafeInteger(tier.quantity) && tier.quantity>0);
+    campaign.tiers=campaign.tiers.filter(tier=>Number.isSafeInteger(tier.quantity) && tier.quantity>0 &&
+      (!tier.countdown?.enabled || !tier.countdown.endsAt || !Number.isFinite(Date.parse(tier.countdown.endsAt)) || Date.parse(tier.countdown.endsAt)>Date.now()));
     if (!campaign.tiers.length) { hideBlock(); return; }
+    const revealedScratchGroups = new Set();
+    const scratchGroupFor = (index) => {
+      const tier = campaign.tiers[index];
+      if (!tier?.scratchCard?.enabled) return null;
+      let start = index;
+      while (start > 0 && campaign.tiers[start - 1]?.scratchCard?.enabled) start -= 1;
+      let end = index;
+      while (end + 1 < campaign.tiers.length && campaign.tiers[end + 1]?.scratchCard?.enabled) end += 1;
+      return { key: `${campaign.tiers[start]?.tierId || start}|${campaign.tiers[end]?.tierId || end}`, start, end };
+    };
     let selectedTier = campaign.tiers.find(tier=>tier.tierId===saved.tierId) || campaign.tiers.find((tier) => tier.recommended) || campaign.tiers[0];
     // A presentation capacity, not a campaign/checkout quantity cap. Huge tiers
     // stay visible at their exact quantity and unavailable until representable.
@@ -1946,7 +2037,12 @@ return exports; })();
       const preview = validity.reason ? null : discountTotal(selectedTier, visible, catalog.variants, currency, shopCurrency, marketOverride);
       const summaryPricing = preview?.total == null ? null : calculateSummary(selectedTier, visible, catalog.variants, marketOverride, currency);
       activePricing = summaryPricing;
-      for (const tier of campaign.tiers) {
+      for (const [tierIndex, tier] of campaign.tiers.entries()) {
+        const scratchGroup = scratchGroupFor(tierIndex);
+        if (scratchGroup && scratchGroup.start === tierIndex && !revealedScratchGroups.has(scratchGroup.key)) {
+          choices.append(createScratchReveal(doc, tier.scratchCard?.style?.[mediaQuery.matches ? 'mobile' : 'desktop'], copy('widget.scratch_card_title', 'Scratch more special offers'), copy('widget.scratch_card_hint', 'Scratch to reveal'), copy('widget.scratch_card_revealed', 'Offer revealed'), () => { revealedScratchGroups.add(scratchGroup.key); render(); }, scratchGroup.end - scratchGroup.start + 1));
+        }
+        if (scratchGroup && !revealedScratchGroups.has(scratchGroup.key)) continue;
         const card = element(doc, 'div', `qb-tier${tier.tierId === selectedTier.tierId ? ' qb-tier-selected' : ''}`);
         card.dataset.tierId = tier.tierId;
         card.dataset.tierSelected=String(tier.tierId===selectedTier.tierId);
@@ -1969,6 +2065,23 @@ return exports; })();
         header.append(titleRow);
         const subtitle = typeof tier.subtitle === 'string' ? tier.subtitle.trim() : '';
         if (subtitle) header.append(element(doc, 'small', '', subtitle));
+        if (tier.countdown?.enabled && tier.countdown.endsAt) {
+          const remaining = Math.max(0, Date.parse(tier.countdown.endsAt) - Date.now());
+          const totalSeconds = Math.floor(remaining / 1000);
+          const days = Math.floor(totalSeconds / 86400);
+          const hours = Math.floor((totalSeconds % 86400) / 3600);
+          const minutes = Math.floor((totalSeconds % 3600) / 60);
+          const seconds = totalSeconds % 60;
+          const time = `${days}d ${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+          const countdown = element(doc, 'span', 'qb-tier-countdown', copy('widget.countdown_label', 'Offer ends in {time}', { time }));
+          const countdownStyle = tier.countdown.style?.[mediaQuery.matches ? 'mobile' : 'desktop'] || {};
+          countdown.style.setProperty('--qb-engagement-bg', countdownStyle.backgroundColor || '#f1f5f3');
+          countdown.style.setProperty('--qb-engagement-text', countdownStyle.textColor || '#171717');
+          countdown.style.setProperty('--qb-engagement-radius', `${Number(countdownStyle.radiusPx) >= 0 ? Number(countdownStyle.radiusPx) : 8}px`);
+          countdown.style.setProperty('--qb-engagement-size', `${Number(countdownStyle.fontSize) > 0 ? Number(countdownStyle.fontSize) : 13}px`);
+          countdown.style.setProperty('--qb-engagement-weight', String(Number(countdownStyle.fontWeight) >= 100 ? Number(countdownStyle.fontWeight) : 700));
+          card.prepend(countdown);
+        }
         if (tierPricing) {
           const tierPrice = element(doc, 'span', 'qb-tier-original');
           tierPrice.append(element(doc, 'span', 'qb-tier-price', moneyMinor(tierPricing.discounted, currency, locale)));
@@ -2114,7 +2227,7 @@ return exports; })();
     const presentation = stableData({...campaign,revision:undefined});
     let nextPresentation;
     const expires = Date.parse(campaign.endsAt);
-    let expiryTimer, verifying;
+    let expiryTimer, tierExpiryTimer, verifying;
     const expired = () => Number.isFinite(expires) && Date.now() >= expires;
     const verify = (transaction = null, boundary = false) => {
       if (verifying) return verifying;
@@ -2166,6 +2279,7 @@ return exports; })();
     };
     const scheduleExpiry = () => {
       if (expiryTimer !== undefined) clearTimeout(expiryTimer);
+      if (tierExpiryTimer !== undefined) clearTimeout(tierExpiryTimer);
       if (!current()) return;
       const now = Date.now();
       // During a cart write, settleCart rearms the timer after confirmation.
@@ -2176,10 +2290,16 @@ return exports; })();
         return;
       }
       const boundary = Math.min(Number.isFinite(expires) ? expires : Infinity,
-        Number.isFinite(nextStart) && !saved.transaction ? Math.max(now, nextStart) : Infinity);
+        Number.isFinite(nextStart) && !saved.transaction ? Math.max(now, nextStart) : Infinity,
+        ...campaign.tiers.map(tier => tier.countdown?.enabled && tier.countdown.endsAt ? Date.parse(tier.countdown.endsAt) : Infinity));
       if (!Number.isFinite(boundary) || typeof setTimeout !== 'function') return;
       expiryTimer = setTimeout(() => {
         if (!current()) return;
+        const tierBoundaryReached = campaign.tiers.some(tier => tier.countdown?.enabled && tier.countdown.endsAt && Date.parse(tier.countdown.endsAt) <= Date.now());
+        if (tierBoundaryReached && !saved.transaction) {
+          if (block.isConnected && doc.visibilityState !== 'hidden') void mountBlock(block, fetcher, lifecycle);
+          return;
+        }
         if (!expired() && Date.now() >= nextStart && !saved.transaction) {
           nextStart = NaN;
           if (block.isConnected && doc.visibilityState !== 'hidden') void verify(null, true);
@@ -2200,6 +2320,7 @@ return exports; })();
     else if (typeof mediaQuery.addListener === 'function') mediaQuery.addListener(onViewportChange);
     lifecycle.cleanup = () => {
       if (expiryTimer !== undefined) clearTimeout(expiryTimer);
+      if (tierExpiryTimer !== undefined) clearTimeout(tierExpiryTimer);
       doc.removeEventListener?.('visibilitychange',onReturn);
       scope.removeEventListener?.('pageshow',onReturn);
       offers.dispose?.();

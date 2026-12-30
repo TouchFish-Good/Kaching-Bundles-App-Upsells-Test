@@ -1,5 +1,25 @@
 import { validateOfferModule } from '../../../shared/offer-core.mjs';
 import type { OfferModuleConfig } from '../../../shared/offer-core.mjs';
+export type EngagementDeviceStyle = { backgroundColor: string; textColor: string; fontSize: number; fontWeight: number; radiusPx: number };
+export type CountdownConfig = { enabled: boolean; endsAt?: string; style: { desktop: EngagementDeviceStyle; mobile: EngagementDeviceStyle } };
+export type ScratchCardConfig = { enabled: boolean; style: { desktop: EngagementDeviceStyle; mobile: EngagementDeviceStyle } };
+const validEngagementStyle = (value: unknown): value is EngagementDeviceStyle => {
+  if (!value || typeof value !== 'object') return false;
+  const style = value as Record<string, unknown>;
+  return typeof style.backgroundColor === 'string' && /^#[0-9a-f]{6}(?:[0-9a-f]{2})?$/i.test(style.backgroundColor)
+    && typeof style.textColor === 'string' && /^#[0-9a-f]{6}(?:[0-9a-f]{2})?$/i.test(style.textColor)
+    && Number.isFinite(style.fontSize) && Number(style.fontSize) > 0
+    && Number.isFinite(style.fontWeight) && Number(style.fontWeight) >= 100
+    && Number.isFinite(style.radiusPx) && Number(style.radiusPx) >= 0;
+};
+const validEngagementConfig = (value: unknown, kind: 'countdown' | 'scratchCard'): boolean => {
+  if (!value || typeof value !== 'object') return false;
+  const config = value as Record<string, unknown>;
+  if (typeof config.enabled !== 'boolean' || !config.style || typeof config.style !== 'object') return false;
+  const style = config.style as Record<string, unknown>;
+  if (!validEngagementStyle(style.desktop) || !validEngagementStyle(style.mobile)) return false;
+  return kind !== 'countdown' || !config.enabled || (typeof config.endsAt === 'string' && Number.isFinite(Date.parse(config.endsAt)));
+};
 export type { OfferModuleKind, OfferModuleConfig, OfferRule, OfferDeviceStyle, OfferTrigger, OfferMarketOverride, OfferFunctionRule, OfferFunctionModule } from '../../../shared/offer-core.mjs';
 export type WidgetTypography = { sizePx: number; weight: number };
 export type CampaignWidgetConfig = {
@@ -192,6 +212,8 @@ export type CampaignTier = {
   label?: string;
   subtitle?: string;
   tag?: string;
+  countdown?: CountdownConfig;
+  scratchCard?: ScratchCardConfig;
 };
 export type CampaignDraft = {
   /** Server assigned. Legacy records without a creation timestamp sort before dated campaigns. */
@@ -284,7 +306,9 @@ export function validateCampaign(value: CampaignDraft): string[] {
       if (!tier || typeof tier.tierId !== 'string' || !tier.tierId.trim() || tierIds.has(tier.tierId)) errors.push('Tier IDs must be unique.');
       else tierIds.add(tier.tierId);
       if (!Number.isInteger(tier.displayOrder) || tier.displayOrder < 0 || orders.has(tier.displayOrder)) errors.push('displayOrder must be a unique non-negative integer.');
-      else orders.add(tier.displayOrder);
+      if (tier.countdown && !validEngagementConfig(tier.countdown, 'countdown')) errors.push('Countdown configuration is invalid.');
+      if (tier.scratchCard && !validEngagementConfig(tier.scratchCard, 'scratchCard')) errors.push('Scratch card configuration is invalid.');
+      orders.add(tier.displayOrder);
       if (!Number.isInteger(tier.quantity) || tier.quantity < 1) errors.push('Tier quantity must be a positive integer.');
       else if (quantities.has(tier.quantity)) errors.push('Tier quantities must be unique.');
       else quantities.add(tier.quantity);

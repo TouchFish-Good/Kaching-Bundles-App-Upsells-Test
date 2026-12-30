@@ -35,7 +35,11 @@
       "cart_gift_badge": "Kingitus",
       "cart_bundle_badge": "Komplekt",
       "cart_multi_badge": "Mitme toote ost",
-      "bundle_discount_text": "Säästke"
+      "bundle_discount_text": "Säästke",
+      "countdown_label": "Pakkumine lõpeb {time} pärast",
+      "scratch_card_title": "Kraabi, et näha rohkem pakkumisi",
+      "scratch_card_hint": "Kraabi avamiseks",
+      "scratch_card_revealed": "Pakkumine avatud"
     }
   }
 }

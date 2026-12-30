@@ -164,5 +164,7 @@
   "translationGroupCartFeedback": "Sepet geri bildirimi",
   "translationGroupTierSelection": "Kademe",
   "translationGroupVariantSelection": "Varyant seçimi",
-  "translationGroupCheckout": "Ödeme notu"
+  "translationGroupCheckout": "Ödeme notu",
+  "translationGroupCountdown": "Countdown",
+  "translationGroupScratchCard": "Scratch card"
 }

@@ -35,7 +35,11 @@
       "cart_gift_badge": "プレゼント",
       "cart_bundle_badge": "セット商品",
       "cart_multi_badge": "まとめ買い",
-      "bundle_discount_text": "お得"
+      "bundle_discount_text": "お得",
+      "countdown_label": "オファー終了まで {time}",
+      "scratch_card_title": "スクラッチして特典を表示",
+      "scratch_card_hint": "削って表示",
+      "scratch_card_revealed": "特典が表示されました"
     }
   }
 }

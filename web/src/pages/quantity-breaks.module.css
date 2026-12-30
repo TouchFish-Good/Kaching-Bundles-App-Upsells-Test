@@ -1352,3 +1352,26 @@ label:has(:global(input#schedule-never-expires)) input { cursor:pointer; }
 .selectionDialogFooter:has(>[data-picker-today])>button:first-child { justify-self:start; }
 .selectionDialogFooter:has(>[data-picker-today])>button:last-child { justify-self:end; }
 .selectionDialogFooter>[data-picker-today]:disabled { opacity:.5; cursor:not-allowed; }
+
+.tierEngagementControls { display:grid; gap:10px; margin-top:14px; }
+.tierEngagementPanel { padding:12px; border:1px solid #e1e8e4; border-radius:8px; background:#fff; }
+.tierEngagementPanel .panelHeader { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.tierEngagementPanel .panelHeader>div { display:grid; gap:3px; }
+.tierEngagementPanel .panelHeader strong { display:flex; align-items:center; gap:6px; font-size:13px; }
+.tierEngagementPanel .panelHeader small { color:#687872; font-size:11px; }
+.tierEngagementPanel .styleDeviceToggle { display:flex; gap:4px; margin:10px 0; }
+.tierEngagementPanel .styleDeviceToggle button { min-height:28px; padding:4px 10px; border:1px solid #c8d3ce; border-radius:5px; background:#fff; color:#40534c; font-size:12px; }
+.tierEngagementPanel .styleDeviceToggle button[aria-pressed="true"] { border-color:#16765d; background:#effaf5; color:#12634f; font-weight:700; }
+.tierEngagementPanel .field { display:grid; gap:4px; margin-top:8px; font-size:12px; }
+.tierEngagementPanel .field input { min-height:32px; }
+.engagementStyleFields { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:8px; margin-top:10px; }
+.engagementStyleFields label { display:grid; gap:4px; min-width:0; color:#53635d; font-size:11px; }
+.engagementStyleFields input { width:100%; min-width:0; min-height:30px; box-sizing:border-box; }
+.engagementStyleFields input[type="color"] { padding:2px; }
+@media (max-width:700px) { .engagementStyleFields { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+.tierCountdown { margin:0 12px 8px; padding:7px 10px; border-radius:var(--engagement-radius,8px); background:var(--engagement-bg,#f1f5f3); color:var(--engagement-text,#171717); font-size:var(--engagement-size,13px); font-weight:var(--engagement-weight,700); text-align:center; }
+.scratchReveal { position:relative; width:100%; min-height:var(--scratch-height,220px); margin:0 0 10px; overflow:hidden; border-radius:var(--scratch-radius,10px); background:#d9b765; }
+.scratchRevealCanvas { display:block; width:100%; min-height:var(--scratch-height,220px); cursor:crosshair; }
+.scratchRevealHint { position:absolute; inset:20% 10% 26%; width:80%; height:54%; overflow:visible; transform:rotate(-5deg); pointer-events:none; }
+.scratchRevealHintPath { fill:none; stroke:rgba(255,255,255,.76); stroke-width:42; stroke-linecap:round; stroke-linejoin:round; }
+.scratchRevealTitle { position:absolute; inset:0; display:grid; place-items:center; padding:20px; color:var(--scratch-text-color,#4f3a12); font-size:var(--scratch-font-size,14px); font-weight:var(--scratch-font-weight,700); text-align:center; pointer-events:none; }

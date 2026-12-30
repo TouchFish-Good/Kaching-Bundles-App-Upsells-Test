@@ -35,7 +35,11 @@
       "cart_gift_badge": "उपहार",
       "cart_bundle_badge": "बंडल",
       "cart_multi_badge": "एकाधिक खरीद",
-      "bundle_discount_text": "बचाएं"
+      "bundle_discount_text": "बचाएं",
+      "countdown_label": "ऑफ़र {time} में समाप्त होगा",
+      "scratch_card_title": "और ऑफ़र देखने के लिए स्क्रैच करें",
+      "scratch_card_hint": "देखने के लिए स्क्रैच करें",
+      "scratch_card_revealed": "ऑफ़र दिखाई दे रहा है"
     }
   }
 }

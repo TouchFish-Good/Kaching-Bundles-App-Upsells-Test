@@ -27,6 +27,7 @@ const groupKey = {
   'Widget header': 'translationGroupRegionTitle', 'Offer badge': 'translationGroupOfferBadge', 'Cart details': 'translationGroupCartDetails',
   'Price summary': 'translationGroupPriceSummary', 'Cart button': 'translationGroupCartAction', 'Cart action': 'translationGroupCartAction', 'Cart feedback': 'translationGroupCartFeedback',
   'Tier selection': 'translationGroupTierSelection', 'Variant selection': 'translationGroupVariantSelection', 'Checkout note': 'translationGroupCheckout',
+  'Countdown': 'translationGroupCountdown', 'Scratch card': 'translationGroupScratchCard',
 } as const satisfies Record<(typeof storefrontCopy)[number]['location'], string>;
 
 const translationPreviewStyle = { ...defaultCampaignWidgetConfig(), showTierSavingsBadge: true, showCartVariantDetails: true, showPriceSummary: true };
@@ -90,7 +91,7 @@ export function Translations({ shopId, notify, fetcher, languageControl }: Props
   const hasConflict = copyState === 'ready' && conflicts.length > 0;
   useEffect(() => { setConflictNoticeOpen(hasConflict); }, [locale, hasConflict]);
   const canSave = dirty && !conflicts.length && load.status === "ready" && copyState === "ready";
-  const groups = ['Widget header', 'Offer badge', 'Cart details', 'Price summary', 'Cart button', 'Tier selection', 'Variant selection'].filter((group) => translationCopy.some((entry) => entry.location === group)) as Array<(typeof translationCopy)[number]['location']>;
+  const groups = ['Widget header', 'Offer badge', 'Cart details', 'Price summary', 'Cart button', 'Tier selection', 'Variant selection', 'Countdown', 'Scratch card'].filter((group) => translationCopy.some((entry) => entry.location === group)) as Array<(typeof translationCopy)[number]['location']>;
 
   useEffect(() => {
     const controller = new AbortController();

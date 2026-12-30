@@ -35,7 +35,11 @@
       "cart_gift_badge": "Hediye",
       "cart_bundle_badge": "Paket",
       "cart_multi_badge": "Çoklu alım",
-      "bundle_discount_text": "tasarruf edin"
+      "bundle_discount_text": "tasarruf edin",
+      "countdown_label": "Teklif {time} içinde sona eriyor",
+      "scratch_card_title": "Daha fazla teklif için kazıyın",
+      "scratch_card_hint": "Ortaya çıkarmak için kazıyın",
+      "scratch_card_revealed": "Teklif ortaya çıktı"
     }
   }
 }

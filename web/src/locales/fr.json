@@ -164,5 +164,7 @@
   "translationGroupCartFeedback": "Retour du panier",
   "translationGroupTierSelection": "Palier",
   "translationGroupVariantSelection": "Sélection des variantes",
-  "translationGroupCheckout": "Note de paiement"
+  "translationGroupCheckout": "Note de paiement",
+  "translationGroupCountdown": "Compte à rebours",
+  "translationGroupScratchCard": "Carte à gratter"
 }

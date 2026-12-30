@@ -35,7 +35,11 @@
       "cart_gift_badge": "Darilo",
       "cart_bundle_badge": "Komplet",
       "cart_multi_badge": "Nakup več kosov",
-      "bundle_discount_text": "Prihranite"
+      "bundle_discount_text": "Prihranite",
+      "countdown_label": "Ponudba se konča čez {time}",
+      "scratch_card_title": "Spraskajte za več ponudb",
+      "scratch_card_hint": "Spraskajte za razkritje",
+      "scratch_card_revealed": "Ponudba razkrita"
     }
   }
 }

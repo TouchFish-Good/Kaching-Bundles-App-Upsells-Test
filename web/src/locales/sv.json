@@ -164,5 +164,7 @@
   "translationGroupCartFeedback": "Varukorgsfeedback",
   "translationGroupTierSelection": "Nivå",
   "translationGroupVariantSelection": "Variantval",
-  "translationGroupCheckout": "Kassanotis"
+  "translationGroupCheckout": "Kassanotis",
+  "translationGroupCountdown": "Countdown",
+  "translationGroupScratchCard": "Scratch card"
 }

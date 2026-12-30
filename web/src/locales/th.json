@@ -164,5 +164,7 @@
   "translationGroupCartFeedback": "ผลลัพธ์รถเข็น",
   "translationGroupTierSelection": "ระดับ",
   "translationGroupVariantSelection": "การเลือกตัวเลือกสินค้า",
-  "translationGroupCheckout": "หมายเหตุการชำระเงิน"
+  "translationGroupCheckout": "หมายเหตุการชำระเงิน",
+  "translationGroupCountdown": "Countdown",
+  "translationGroupScratchCard": "Scratch card"
 }

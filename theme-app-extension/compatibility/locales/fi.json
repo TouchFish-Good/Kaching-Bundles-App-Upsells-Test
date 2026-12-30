@@ -35,7 +35,11 @@
       "cart_gift_badge": "Lahja",
       "cart_bundle_badge": "Paketti",
       "cart_multi_badge": "Usean tuotteen osto",
-      "bundle_discount_text": "Säästä"
+      "bundle_discount_text": "Säästä",
+      "countdown_label": "Tarjous päättyy {time} jälkeen",
+      "scratch_card_title": "Raaputa nähdäksesi lisää tarjouksia",
+      "scratch_card_hint": "Raaputa paljastaaksesi",
+      "scratch_card_revealed": "Tarjous paljastettu"
     }
   }
 }

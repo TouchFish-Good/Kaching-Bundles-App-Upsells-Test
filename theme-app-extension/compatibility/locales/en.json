@@ -35,7 +35,11 @@
       "cart_gift_badge": "Gift",
       "cart_bundle_badge": "Bundle",
       "cart_multi_badge": "Multi-buy",
-      "bundle_discount_text": "Save"
+      "bundle_discount_text": "Save",
+      "countdown_label": "Offer ends in {time}",
+      "scratch_card_title": "Scratch more special offers",
+      "scratch_card_hint": "Scratch to reveal",
+      "scratch_card_revealed": "Offer revealed"
     }
   }
 }

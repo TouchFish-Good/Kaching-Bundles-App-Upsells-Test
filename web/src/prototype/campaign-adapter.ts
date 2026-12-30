@@ -1,5 +1,6 @@
 import { normalizeOfferModule, type OfferModuleConfig } from '../../../shared/offer-core.mjs';
 import type { Campaign, Tier, CampaignListStatus } from './model';
+import type { CountdownConfig, ScratchCardConfig } from './engagement-config';
 import { defaultCampaignWidgetConfig, normalizeCampaignWidgetConfig, type CampaignWidgetConfig } from './widget-config';
 import { formatMinorMoney } from './money';
 import { scopeLabels } from './product-scope';
@@ -9,7 +10,7 @@ export type ServerCampaign = {
   id: string; name: string; status: 'draft' | 'active' | 'scheduled' | 'paused' | 'ended';
   discountName?: string;
   scope: { kind: 'all' | 'products' | 'collections'; productIds?: string[]; collectionIds?: string[]; excludedProductIds: string[] };
-  tiers: Array<{ tierId: string; displayOrder: number; quantity: number; discountType: 'none' | 'percentage' | 'fixed_amount' | 'fixed_price' | 'bundle_fixed_amount' | 'bundle_fixed_price'; discountValue?: number; marketOverrides?: Tier['marketOverrides']; recommended?: boolean; label?: string; subtitle?: string; tag?: string }>;
+  tiers: Array<{ tierId: string; displayOrder: number; quantity: number; discountType: 'none' | 'percentage' | 'fixed_amount' | 'fixed_price' | 'bundle_fixed_amount' | 'bundle_fixed_price'; discountValue?: number; marketOverrides?: Tier['marketOverrides']; recommended?: boolean; label?: string; subtitle?: string; tag?: string; countdown?: CountdownConfig; scratchCard?: ScratchCardConfig }>;
   combinesWith: { orderDiscounts: boolean; productDiscounts?: boolean; shippingDiscounts: boolean };
   startsAt?: string; endsAt?: string; neverExpires?: boolean; timeZone?: string; widget?: CampaignWidgetConfig;
   gifts?: OfferModuleConfig;
@@ -128,7 +129,7 @@ export function toAdminCampaign(server: ServerCampaign, productTitles: Record<st
     tiers: [...server.tiers].sort((a, b) => a.displayOrder - b.displayOrder).map((tier) => ({
       tierId: tier.tierId, quantity: tier.quantity, label: tier.label ?? '', subtitle: tier.subtitle, tag: tier.tag,
       discountType: tier.discountType, discountValue: tier.discountType === 'percentage' ? (tier.discountValue ?? 0) / 100 : tier.discountValue,
-      discountPercent: tier.discountType === 'percentage' ? (tier.discountValue ?? 0) / 100 : 0,
+      discountPercent: tier.discountType === 'percentage' ? (tier.discountValue ?? 0) / 100 : 0, countdown: tier.countdown, scratchCard: tier.scratchCard,
       marketOverrides: tier.marketOverrides, recommended: tier.recommended,
     })),
   };
@@ -147,7 +148,7 @@ export function toCampaignDraft(admin: Campaign, original?: ServerCampaign): Omi
     tiers: admin.tiers.map((tier, index) => {
       const discountType = tier.discountType ?? (tier.discountPercent ? 'percentage' : 'none');
       const discountValue = discountType === 'none' ? undefined : discountType === 'percentage' ? Math.round((tier.discountValue ?? tier.discountPercent) * 100) : tier.discountValue;
-      return { tierId: tier.tierId ?? crypto.randomUUID(), displayOrder: index, quantity: tier.quantity, discountType, discountValue, marketOverrides: tier.marketOverrides, recommended: tier.recommended, label: tier.label, subtitle: tier.subtitle, tag: tier.tag };
+      return { tierId: tier.tierId ?? crypto.randomUUID(), displayOrder: index, quantity: tier.quantity, discountType, discountValue, marketOverrides: tier.marketOverrides, recommended: tier.recommended, label: tier.label, subtitle: tier.subtitle, tag: tier.tag, countdown: tier.countdown, scratchCard: tier.scratchCard };
     }),
     startsAt: admin.startsAt, endsAt: admin.neverExpires ? undefined : admin.endsAt, neverExpires: admin.neverExpires ?? !admin.endsAt, timeZone: original?.timeZone ?? admin.timeZone,
     combinesWith: {

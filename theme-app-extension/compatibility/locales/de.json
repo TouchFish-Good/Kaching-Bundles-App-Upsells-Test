@@ -35,7 +35,11 @@
       "cart_gift_badge": "Geschenk",
       "cart_bundle_badge": "Set",
       "cart_multi_badge": "Mehrfachkauf",
-      "bundle_discount_text": "Spare"
+      "bundle_discount_text": "Spare",
+      "countdown_label": "Angebot endet in {time}",
+      "scratch_card_title": "Freirubbeln und weitere Angebote entdecken",
+      "scratch_card_hint": "Freirubbeln zum Aufdecken",
+      "scratch_card_revealed": "Angebot aufgedeckt"
     }
   }
 }

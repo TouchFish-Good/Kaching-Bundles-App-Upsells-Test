@@ -35,7 +35,11 @@
       "cart_gift_badge": "Cadeau",
       "cart_bundle_badge": "Bundel",
       "cart_multi_badge": "Meervoudige aankoop",
-      "bundle_discount_text": "Bespaar"
+      "bundle_discount_text": "Bespaar",
+      "countdown_label": "Aanbieding eindigt over {time}",
+      "scratch_card_title": "Kras voor meer speciale aanbiedingen",
+      "scratch_card_hint": "Kras om te onthullen",
+      "scratch_card_revealed": "Aanbieding onthuld"
     }
   }
 }

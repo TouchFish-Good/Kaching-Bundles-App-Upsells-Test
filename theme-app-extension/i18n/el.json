@@ -35,7 +35,11 @@
       "cart_gift_badge": "Δώρο",
       "cart_bundle_badge": "Πακέτο",
       "cart_multi_badge": "Πολλαπλή αγορά",
-      "bundle_discount_text": "Εξοικονομήστε"
+      "bundle_discount_text": "Εξοικονομήστε",
+      "countdown_label": "Η προσφορά λήγει σε {time}",
+      "scratch_card_title": "Ξύστε για περισσότερες προσφορές",
+      "scratch_card_hint": "Ξύστε για αποκάλυψη",
+      "scratch_card_revealed": "Η προσφορά αποκαλύφθηκε"
     }
   }
 }

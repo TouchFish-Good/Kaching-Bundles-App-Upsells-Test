@@ -35,7 +35,11 @@
       "cart_gift_badge": "贈品",
       "cart_bundle_badge": "捆綁",
       "cart_multi_badge": "多件",
-      "bundle_discount_text": "優惠"
+      "bundle_discount_text": "優惠",
+      "countdown_label": "優惠倒數：{time}",
+      "scratch_card_title": "刮開查看優惠",
+      "scratch_card_hint": "刮開即可揭示",
+      "scratch_card_revealed": "優惠已揭示"
     }
   }
 }

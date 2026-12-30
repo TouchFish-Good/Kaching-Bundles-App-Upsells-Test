@@ -35,7 +35,11 @@
       "cart_gift_badge": "Подарък",
       "cart_bundle_badge": "Комплект",
       "cart_multi_badge": "Множество артикули",
-      "bundle_discount_text": "Спестете"
+      "bundle_discount_text": "Спестете",
+      "countdown_label": "Офертата приключва след {time}",
+      "scratch_card_title": "Изтрийте, за да откриете още оферти",
+      "scratch_card_hint": "Изтрийте, за да разкриете",
+      "scratch_card_revealed": "Офертата е разкрита"
     }
   }
 }

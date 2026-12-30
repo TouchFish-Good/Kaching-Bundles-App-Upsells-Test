@@ -58,6 +58,7 @@ function publicCampaign(campaign: Campaign) {
       ...(tier.marketOverrides ? { marketOverrides: tier.marketOverrides } : {}),
       ...(tier.label ? { label: tier.label } : {}), ...(tier.subtitle ? { subtitle: tier.subtitle } : {}),
       ...(tier.tag ? { tag: tier.tag } : {}), ...(tier.recommended ? { recommended: true } : {}),
+      ...(tier.countdown ? { countdown: tier.countdown } : {}), ...(tier.scratchCard ? { scratchCard: tier.scratchCard } : {}),
     })), ...(campaign.widget ? { widget: campaign.widget } : {}),
   };
 }

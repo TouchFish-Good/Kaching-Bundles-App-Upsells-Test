@@ -11,6 +11,7 @@ const placeholdersByKey: Record<string, string[]> = {
   'widget.add_to_cart': ['quantity', 'price'], 'widget.add_to_cart_quantity': ['quantity'], 'widget.adding': [], 'widget.cart_failure': [], 'widget.cart_success': ['quantity', 'lines'],
   'widget.stock_shortage': ['item', 'quantity', 'available'], 'widget.no_stock': [], 'widget.sold_out': [], 'widget.color': [], 'widget.size': [], 'widget.checkout_note': [],
   'widget.calculated_at_checkout': [], 'widget.choose_option': [], 'widget.item_option': ['index', 'option'], 'widget.tier_items': ['quantity'], 'widget.cart_uncertain': [],
+  'widget.countdown_label': ['time'], 'widget.scratch_card_title': [], 'widget.scratch_card_hint': [], 'widget.scratch_card_revealed': [],
 };
 
 const MAX_TRANSLATION_VALUE_LENGTH = 64 * 1024;

@@ -35,7 +35,11 @@
       "cart_gift_badge": "Ajándék",
       "cart_bundle_badge": "Csomag",
       "cart_multi_badge": "Többdarabos vásárlás",
-      "bundle_discount_text": "Takarítson meg"
+      "bundle_discount_text": "Takarítson meg",
+      "countdown_label": "Az ajánlat lejár: {time}",
+      "scratch_card_title": "Kapard le további ajánlatokért",
+      "scratch_card_hint": "Kapard le a felfedéshez",
+      "scratch_card_revealed": "Ajánlat felfedve"
     }
   }
 }

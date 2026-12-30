@@ -164,5 +164,7 @@
   "translationGroupCartFeedback": "Phản hồi giỏ hàng",
   "translationGroupTierSelection": "Mức",
   "translationGroupVariantSelection": "Chọn biến thể",
-  "translationGroupCheckout": "Ghi chú thanh toán"
+  "translationGroupCheckout": "Ghi chú thanh toán",
+  "translationGroupCountdown": "Countdown",
+  "translationGroupScratchCard": "Scratch card"
 }

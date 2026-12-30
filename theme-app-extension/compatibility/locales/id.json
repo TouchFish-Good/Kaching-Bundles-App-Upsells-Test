@@ -35,7 +35,11 @@
       "cart_gift_badge": "Hadiah",
       "cart_bundle_badge": "Paket",
       "cart_multi_badge": "Pembelian banyak",
-      "bundle_discount_text": "Hemat"
+      "bundle_discount_text": "Hemat",
+      "countdown_label": "Penawaran berakhir dalam {time}",
+      "scratch_card_title": "Gosok untuk melihat penawaran lain",
+      "scratch_card_hint": "Gosok untuk membuka",
+      "scratch_card_revealed": "Penawaran terbuka"
     }
   }
 }

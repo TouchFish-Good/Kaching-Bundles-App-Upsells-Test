@@ -164,5 +164,7 @@
   "translationGroupCartFeedback": "Warenkorb-Feedback",
   "translationGroupTierSelection": "Staffel",
   "translationGroupVariantSelection": "Variantenauswahl",
-  "translationGroupCheckout": "Checkout-Hinweis"
+  "translationGroupCheckout": "Checkout-Hinweis",
+  "translationGroupCountdown": "Countdown",
+  "translationGroupScratchCard": "Rubbellos"
 }

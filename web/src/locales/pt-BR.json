@@ -164,5 +164,7 @@
   "translationGroupCartFeedback": "Feedback do carrinho",
   "translationGroupTierSelection": "Faixa",
   "translationGroupVariantSelection": "Seleção de variantes",
-  "translationGroupCheckout": "Nota do checkout"
+  "translationGroupCheckout": "Nota do checkout",
+  "translationGroupCountdown": "Countdown",
+  "translationGroupScratchCard": "Scratch card"
 }

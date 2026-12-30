@@ -12,7 +12,7 @@ import { MarketCombinationNotice } from './MarketCombinationNotice';
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { SaveBar } from "@shoplineos/app-bridge";
-import { Check, ChevronDown, Copy, GripVertical, Tag, Settings2, Paintbrush, Trash2 } from "lucide-react";
+import { Check, ChevronDown, Copy, GripVertical, Tag, Settings2, Paintbrush, Trash2, Clock3, Sparkles } from "lucide-react";
 import { DndContext, PointerSensor, closestCenter, useSensor, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -62,6 +62,7 @@ import { OfferModulePanel, type OfferMarketDraftTarget } from './OfferModulePane
 import { useOfferModulePreview } from './offer-preview-client';
 import { offerBundleLabelVariables } from './offer-ui-copy';
 import offerStyles from './offers.module.css';
+import { defaultCountdownConfig, defaultScratchCardConfig, normalizeCountdownConfig, normalizeScratchCardConfig, validateCountdownConfig } from './engagement-config';
 
 type Props = {
   hasPlatformDiscount?: boolean;
@@ -293,6 +294,7 @@ function EditorForm(props: Props) {
   }, [postApplyTierFocus, tiers]);
   const [widget, setWidget] = useState(() => initial.widget);
   const [activeStyleDevice, setActiveStyleDevice] = useState<'desktop' | 'mobile'>('desktop');
+  const [engagementDevice, setEngagementDevice] = useState<'desktop' | 'mobile'>('desktop');
   const [previewMarketId, setPreviewMarketId] = useState('');
   const [previewCountryChoice, setPreviewCountryChoice] = useState<{ marketId: string; code: string }>();
   const [priceDemand, setPriceDemand] = useState<{ productId: string; ids: string[] }>({ productId: '', ids: [] });
@@ -467,12 +469,13 @@ function EditorForm(props: Props) {
     setScheduleTouched(true);
     setEndsAt(value);
   };
-  const validationError = configError || (!summaryStartsAt ? ct('startRequired')
+  const engagementError = tiers.map((tier) => tier.countdown ? validateCountdownConfig(normalizeCountdownConfig(tier.countdown)) : '').find(Boolean) ?? '';
+  const validationError = configError || engagementError || (!summaryStartsAt ? ct('startRequired')
     : !neverExpires && !summaryEndsAt ? ct('endRequired')
     : invalidRange ? ct('endAfterStart')
     : "");
   const shownError = showRangeError ? ct('endAfterStart') : submitted ? validationError : '';
-  const errorTarget = !name.trim() ? "campaign-name" : !discountName.trim() ? "campaign-discount-name" : excluding && !excludedProductIds.length ? 'campaign-exclude-search' : scope === 'Specific products' && !selectedProductIds.length ? 'campaign-product-search' : scope === 'Product collections' && !selectedCollectionIds.length ? 'campaign-collection-search' : invalidTierIndex >= 0 ? `tier-quantity-${invalidTierIndex}` : invalidAmountIndex >= 0 ? `tier-amount-${invalidAmountIndex}` : invalidMarketIndex >= 0 ? `tier-discount-${invalidMarketIndex}` : invalidPriceIndex >= 0 ? `tier-discount-${invalidPriceIndex}` : invalidActiveColorKey ? `widget-color-${activeStyleDevice}-${invalidActiveColorKey}` : invalidDesktopColorKey ? `widget-color-desktop-${invalidDesktopColorKey}` : invalidMobileColorKey ? `widget-color-mobile-${invalidMobileColorKey}` : offerValidation ? `offer-${invalidOfferKind}-panel` : !summaryStartsAt ? "schedule-starts-at" : "schedule-ends-at";
+  const errorTarget = !name.trim() ? "campaign-name" : !discountName.trim() ? "campaign-discount-name" : excluding && !excludedProductIds.length ? 'campaign-exclude-search' : scope === 'Specific products' && !selectedProductIds.length ? 'campaign-product-search' : scope === 'Product collections' && !selectedCollectionIds.length ? 'campaign-collection-search' : invalidTierIndex >= 0 ? `tier-quantity-${invalidTierIndex}` : invalidAmountIndex >= 0 ? `tier-amount-${invalidAmountIndex}` : invalidMarketIndex >= 0 ? `tier-discount-${invalidMarketIndex}` : invalidPriceIndex >= 0 ? `tier-discount-${invalidPriceIndex}` : invalidActiveColorKey ? `widget-color-${activeStyleDevice}-${invalidActiveColorKey}` : invalidDesktopColorKey ? `widget-color-desktop-${invalidDesktopColorKey}` : invalidMobileColorKey ? `widget-color-mobile-${invalidMobileColorKey}` : offerValidation ? `offer-${invalidOfferKind}-panel` : engagementError ? 'tier-engagement' : !summaryStartsAt ? "schedule-starts-at" : "schedule-ends-at";
   const enabledCombinationTypes = getEnabledCombinationTypes({ combineOrder, combineProduct, combineShipping });
   const specifiedMarketRows = getSpecifiedMarketCombinationRows(tiers, Object.fromEntries((markets.data?.markets ?? []).map((market) => [market.id, market.name])), bundles, markets.state === 'ready' ? markets.data?.markets.filter(market => market.enabled).map(market => market.id) : undefined);
   const coverageCandidate: CampaignCoverageCandidate = {
@@ -815,6 +818,37 @@ function EditorForm(props: Props) {
     }
   }, [app, campaign, dirty, exitFromSaveBar, saveBarFinishText, saving]);
 
+  const renderEngagementControls = (index: number, tier: EditorTier) => {
+    const countdown = normalizeCountdownConfig(tier.countdown);
+    const scratchCard = normalizeScratchCardConfig(tier.scratchCard);
+    const deviceStyle = (config: typeof countdown) => config.style[engagementDevice];
+    const updateStyle = (kind: 'countdown' | 'scratchCard', key: keyof ReturnType<typeof normalizeCountdownConfig>['style']['desktop'], value: string | number) => {
+      const current = kind === 'countdown' ? countdown : scratchCard;
+      const next = { ...current, style: { ...current.style, [engagementDevice]: { ...current.style[engagementDevice], [key]: value } } };
+      updateTier(index, { [kind]: next } as Partial<Tier>);
+    };
+    const styleFields = (kind: 'countdown' | 'scratchCard', config: typeof countdown) => {
+      const style = deviceStyle(config);
+      return <div className={styles.engagementStyleFields}>
+        <label>{ct('scratchCardBackground')}<input type="color" value={style.backgroundColor} onChange={event => updateStyle(kind, 'backgroundColor', event.target.value)} /></label>
+        <label>{ct('scratchCardText')}<input type="color" value={style.textColor} onChange={event => updateStyle(kind, 'textColor', event.target.value)} /></label>
+        <label>{ct('scratchCardRadius')}<input type="number" min="0" max="64" value={style.radiusPx} onChange={event => updateStyle(kind, 'radiusPx', Number(event.target.value))} /></label>
+        <label>{ct('scratchCardFontSize')}<input type="number" min="10" max="48" value={style.fontSize} onChange={event => updateStyle(kind, 'fontSize', Number(event.target.value))} /></label>
+        <label>{ct('scratchCardFontWeight')}<input type="number" min="100" max="900" step="100" value={style.fontWeight} onChange={event => updateStyle(kind, 'fontWeight', Number(event.target.value))} /></label>
+      </div>;
+    };
+    return <div id={index === 0 ? 'tier-engagement' : undefined} className={styles.tierEngagementControls}>
+      <section className={styles.tierEngagementPanel}>
+        <div className={styles.panelHeader}><div><strong><Clock3 size={15} aria-hidden="true" />{ct('countdown')}</strong><small>{ct('countdownDescription')}</small></div><Toggle checked={countdown.enabled} onChange={() => updateTier(index, { countdown: { ...countdown, enabled: !countdown.enabled } })} label={ct('countdown')} /></div>
+        {countdown.enabled && <><div className={styles.styleDeviceToggle} role="group" aria-label={ct('countdown')}><button type="button" aria-pressed={engagementDevice === 'desktop'} onClick={() => setEngagementDevice('desktop')}>{ct('engagementDeviceDesktop')}</button><button type="button" aria-pressed={engagementDevice === 'mobile'} onClick={() => setEngagementDevice('mobile')}>{ct('engagementDeviceMobile')}</button></div><label className={styles.field}>{ct('countdownEndsAt')}<input type="datetime-local" value={countdown.endsAt ? toDateTimeInput(countdown.endsAt) : ''} onChange={event => updateTier(index, { countdown: { ...countdown, endsAt: fromDateTimeInput(event.target.value, countdown.endsAt) } })} /></label>{styleFields('countdown', countdown)}</>}
+      </section>
+      <section className={styles.tierEngagementPanel}>
+        <div className={styles.panelHeader}><div><strong><Sparkles size={15} aria-hidden="true" />{ct('scratchCard')}</strong><small>{ct('scratchCardDescription')}</small></div><Toggle checked={scratchCard.enabled} onChange={() => updateTier(index, { scratchCard: { ...scratchCard, enabled: !scratchCard.enabled } })} label={ct('scratchCard')} /></div>
+        {scratchCard.enabled && <><div className={styles.styleDeviceToggle} role="group" aria-label={ct('scratchCard')}><button type="button" aria-pressed={engagementDevice === 'desktop'} onClick={() => setEngagementDevice('desktop')}>{ct('engagementDeviceDesktop')}</button><button type="button" aria-pressed={engagementDevice === 'mobile'} onClick={() => setEngagementDevice('mobile')}>{ct('engagementDeviceMobile')}</button></div>{styleFields('scratchCard', scratchCard)}</>}
+      </section>
+    </div>;
+  };
+
   return <form className={styles.referenceEditor} onSubmit={(event) => { event.preventDefault(); void save(); }}>
     <header className={styles.editorTopbar}>
       <div><h1>{campaign ? ct('editCampaign') : t('createCampaign')}</h1></div>
@@ -924,6 +958,7 @@ function EditorForm(props: Props) {
             </div>;
           })}
         </div>}
+        {renderEngagementControls(index, tier)}
       </EditorPanel><div className={styles.tierPanelActions}>{tier.recommended && <span className={styles.defaultTierTag}>{ct('defaultSelected')}</span>}<button type="button" aria-label={ct('copyTier')} title={ct('copyTier')} onClick={() => copyTier(tier.tierId)}><Copy size={16} aria-hidden="true" /></button><button type="button" aria-label={ct('deleteTier')} title={ct('deleteTier')} disabled={tiers.length <= 1} onClick={(event) => { deleteTriggerRef.current = event.currentTarget; setPendingDeleteId(tier.tierId); }}><Trash2 size={16} aria-hidden="true" /></button></div></div></SortableTierRow>)}</div></SortableContext></DndContext>
       <span className={styles.srOnly} role="status" aria-live="polite">{orderAnnouncement}</span>
       <div className={styles.addOfferRow}><Button type="button" variant="secondary" onClick={addTier}>{ct('addTier')}</Button></div>

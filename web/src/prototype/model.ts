@@ -1,12 +1,13 @@
 import type { OfferModuleConfig } from '../../../shared/offer-core.mjs';
 export type { OfferModuleKind, OfferModuleConfig, OfferRule, OfferDeviceStyle, OfferTrigger, OfferMarketOverride } from '../../../shared/offer-core.mjs';
 import type { CampaignWidgetConfig } from './widget-config';
+import type { CountdownConfig, ScratchCardConfig } from './engagement-config';
 
 export type CampaignStatus = "Active" | "Scheduled" | "Paused" | "Pausing" | "Starting" | "Draft" | "Ended" | "Unverified";
 export type CampaignListStatus = "Active" | "Scheduled" | "Paused" | "Pausing" | "Starting" | "Draft" | "Ended" | "Unverified";
 export type WorkspacePage = "dashboard" | "campaigns" | "editor" | "detail" | "widget" | "translations" | "plan" | "feedback";
 export type MarketOverride = { mode: "auto_convert" } | { mode: "specified_amount"; amountMinor?: number; currencyCode: string };
-export type Tier = { tierId?: string; quantity: number; label: string; subtitle?: string; tag?: string; discountPercent: number; discountType?: "none" | "percentage" | "fixed_amount" | "fixed_price" | "bundle_fixed_amount" | "bundle_fixed_price"; discountValue?: number; marketOverrides?: Record<string, MarketOverride>; recommended?: boolean };
+export type Tier = { tierId?: string; quantity: number; label: string; subtitle?: string; tag?: string; discountPercent: number; discountType?: "none" | "percentage" | "fixed_amount" | "fixed_price" | "bundle_fixed_amount" | "bundle_fixed_price"; discountValue?: number; marketOverrides?: Record<string, MarketOverride>; recommended?: boolean; countdown?: CountdownConfig; scratchCard?: ScratchCardConfig };
 export type Campaign = {
   id: string;
   name: string;

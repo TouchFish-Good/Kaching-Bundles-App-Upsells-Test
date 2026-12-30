@@ -35,7 +35,11 @@
       "cart_gift_badge": "Gåva",
       "cart_bundle_badge": "Paket",
       "cart_multi_badge": "Flerköp",
-      "bundle_discount_text": "Spara"
+      "bundle_discount_text": "Spara",
+      "countdown_label": "Erbjudandet slutar om {time}",
+      "scratch_card_title": "Skrapa för fler specialerbjudanden",
+      "scratch_card_hint": "Skrapa för att avslöja",
+      "scratch_card_revealed": "Erbjudandet avslöjat"
     }
   }
 }

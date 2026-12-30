@@ -35,7 +35,11 @@
       "cart_gift_badge": "Poklon",
       "cart_bundle_badge": "Paket",
       "cart_multi_badge": "Višestruka kupnja",
-      "bundle_discount_text": "Uštedite"
+      "bundle_discount_text": "Uštedite",
+      "countdown_label": "Ponuda završava za {time}",
+      "scratch_card_title": "Ogrebite za još ponuda",
+      "scratch_card_hint": "Ogrebite za otkrivanje",
+      "scratch_card_revealed": "Ponuda otkrivena"
     }
   }
 }

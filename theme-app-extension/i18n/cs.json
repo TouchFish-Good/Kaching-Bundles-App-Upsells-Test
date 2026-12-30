@@ -35,7 +35,11 @@
       "cart_gift_badge": "Dárek",
       "cart_bundle_badge": "Balíček",
       "cart_multi_badge": "Více kusů",
-      "bundle_discount_text": "Ušetřete"
+      "bundle_discount_text": "Ušetřete",
+      "countdown_label": "Nabídka končí za {time}",
+      "scratch_card_title": "Setřete a objevte další nabídky",
+      "scratch_card_hint": "Setřete pro odhalení",
+      "scratch_card_revealed": "Nabídka odhalena"
     }
   }
 }

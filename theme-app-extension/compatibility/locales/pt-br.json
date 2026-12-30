@@ -35,7 +35,11 @@
       "cart_gift_badge": "Brinde",
       "cart_bundle_badge": "Kit",
       "cart_multi_badge": "Compra múltipla",
-      "bundle_discount_text": "Economize"
+      "bundle_discount_text": "Economize",
+      "countdown_label": "A oferta termina em {time}",
+      "scratch_card_title": "Raspe para descobrir mais ofertas",
+      "scratch_card_hint": "Raspe para revelar",
+      "scratch_card_revealed": "Oferta revelada"
     }
   }
 }

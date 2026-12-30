@@ -164,5 +164,7 @@
   "translationGroupCartFeedback": "Resultado del carrito",
   "translationGroupTierSelection": "Tramo",
   "translationGroupVariantSelection": "Selección de variantes",
-  "translationGroupCheckout": "Nota de pago"
+  "translationGroupCheckout": "Nota de pago",
+  "translationGroupCountdown": "Cuenta atrás",
+  "translationGroupScratchCard": "Tarjeta para rascar"
 }

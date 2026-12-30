@@ -323,8 +323,14 @@ const tierActionValues: Record<keyof typeof values, readonly [string, string, st
   'zh-Hant': ['複製檔位', '刪除檔位', '刪除此檔位？', '從活動中刪除{tier}？儲存活動後此變更才會生效。', '刪除檔位', '取消'],
 };
 const scheduleExtensionKeys = ['endRequired', 'neverExpires'] as const;
+const engagementEditorKeys = ['countdown', 'countdownDescription', 'countdownEndsAt', 'scratchCard', 'scratchCardDescription', 'scratchCardStyle', 'scratchCardBackground', 'scratchCardText', 'scratchCardRadius', 'scratchCardFontSize', 'scratchCardFontWeight', 'engagementDeviceDesktop', 'engagementDeviceMobile'] as const;
+const engagementMessages: Record<string, Record<(typeof engagementEditorKeys)[number], string>> = {
+  en: { countdown: 'Countdown', countdownDescription: 'Show a countdown on this tier.', countdownEndsAt: 'Countdown ends at', scratchCard: 'Scratch card', scratchCardDescription: 'Reveal this tier with a scratch card.', scratchCardStyle: 'Scratch card style', scratchCardBackground: 'Background', scratchCardText: 'Text', scratchCardRadius: 'Corner radius', scratchCardFontSize: 'Font size', scratchCardFontWeight: 'Font weight', engagementDeviceDesktop: 'PC', engagementDeviceMobile: 'Mobile' },
+  'zh-Hans': { countdown: '倒计时', countdownDescription: '在这个档位显示倒计时。', countdownEndsAt: '倒计时结束时间', scratchCard: '刮刮乐', scratchCardDescription: '使用刮刮卡揭示这个档位。', scratchCardStyle: '刮刮乐样式', scratchCardBackground: '背景颜色', scratchCardText: '文字颜色', scratchCardRadius: '圆角', scratchCardFontSize: '字体大小', scratchCardFontWeight: '字体粗细', engagementDeviceDesktop: 'PC', engagementDeviceMobile: 'M端' },
+  'zh-Hant': { countdown: '倒數計時', countdownDescription: '在這個檔位顯示倒數計時。', countdownEndsAt: '倒數結束時間', scratchCard: '刮刮樂', scratchCardDescription: '使用刮刮卡揭示這個檔位。', scratchCardStyle: '刮刮樂樣式', scratchCardBackground: '背景顏色', scratchCardText: '文字顏色', scratchCardRadius: '圓角', scratchCardFontSize: '字體大小', scratchCardFontWeight: '字體粗細', engagementDeviceDesktop: 'PC', engagementDeviceMobile: '行動版' },
+};
 const nameCoverageKeys = ['internalName', 'discountName', 'discountNameRequired', 'coverageConflictTitle', 'coverageConflictProductsTitle', 'coverageConflictCollectionsTitle', 'conflictActivityName', 'conflictDiscountName', 'conflictProductName', 'conflictCollectionName'] as const;
-export type CampaignEditorMessageKey = 'storeDiscountCombinationTitle' | keyof typeof coverageButtonMessages.en | 'previewCountry' | 'styleColorvariantSelectedBackground' | 'styleColorvariantSelectedText' | 'styleTypesavingsLabel' | BaseMessageKey | typeof supplementalKeys[number] | typeof styleExtensionKeys[number] | typeof detailKeys[number] | typeof splitTypeKeys[number] | typeof summaryColorKeys[number] | typeof styleRefinementKeys[number] | typeof statusStyleKeys[number] | typeof tierActionKeys[number] | typeof tierDragKeys[number] | typeof scheduleExtensionKeys[number] | typeof nameCoverageKeys[number] | typeof tierSavingsBadgeStyleKeys[number] | 'specifiedMarket' | 'marketPriceLoading' | 'marketPriceUnavailable' | 'marketConversionUnavailable' | 'startRequired' | 'collectionPriorityNotice' | 'marketCombinationNotice' | keyof typeof bundleDiscountMessages.en;
+export type CampaignEditorMessageKey = 'storeDiscountCombinationTitle' | keyof typeof coverageButtonMessages.en | 'previewCountry' | 'styleColorvariantSelectedBackground' | 'styleColorvariantSelectedText' | 'styleTypesavingsLabel' | BaseMessageKey | typeof supplementalKeys[number] | typeof styleExtensionKeys[number] | typeof detailKeys[number] | typeof splitTypeKeys[number] | typeof summaryColorKeys[number] | typeof styleRefinementKeys[number] | typeof statusStyleKeys[number] | typeof tierActionKeys[number] | typeof tierDragKeys[number] | typeof scheduleExtensionKeys[number] | typeof engagementEditorKeys[number] | typeof nameCoverageKeys[number] | typeof tierSavingsBadgeStyleKeys[number] | 'specifiedMarket' | 'marketPriceLoading' | 'marketPriceUnavailable' | 'marketConversionUnavailable' | 'startRequired' | 'collectionPriorityNotice' | 'marketCombinationNotice' | keyof typeof bundleDiscountMessages.en;
 const scheduleExtensionValues: Record<keyof typeof values, readonly [string, string]> = {
   en: ['Enter an end time or select Never expires.', 'Never expires'],
   fr: ['Saisissez une heure de fin ou sélectionnez Sans expiration.', 'Sans expiration'],
@@ -646,6 +652,10 @@ const storeDiscountCombinationTitles: Record<string, string> = {
 };
 
 export function campaignText(locale: string, key: CampaignEditorMessageKey, params: Record<string, string | number> = {}): string {
+  if (engagementEditorKeys.includes(key as (typeof engagementEditorKeys)[number])) {
+    const language = Object.keys(engagementMessages).find(code => code.toLowerCase() === locale.toLowerCase()) ?? 'en';
+    return engagementMessages[language][key as (typeof engagementEditorKeys)[number]];
+  }
   if (key === 'storeDiscountCombinationTitle') return storeDiscountCombinationTitles[locale.toLowerCase()] ?? storeDiscountCombinationTitles.en;
   if (key in coverageButtonMessages.en) {
     const language = Object.keys(coverageButtonMessages).find(code => code.toLowerCase() === locale.toLowerCase()) as keyof typeof coverageButtonMessages | undefined;

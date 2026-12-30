@@ -35,7 +35,11 @@
       "cart_gift_badge": "Omaggio",
       "cart_bundle_badge": "Pacchetto",
       "cart_multi_badge": "Acquisto multiplo",
-      "bundle_discount_text": "Risparmia"
+      "bundle_discount_text": "Risparmia",
+      "countdown_label": "L’offerta termina tra {time}",
+      "scratch_card_title": "Gratta per scoprire altre offerte",
+      "scratch_card_hint": "Gratta per rivelare",
+      "scratch_card_revealed": "Offerta rivelata"
     }
   }
 }

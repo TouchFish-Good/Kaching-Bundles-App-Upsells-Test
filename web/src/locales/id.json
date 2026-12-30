@@ -164,5 +164,7 @@
   "translationGroupCartFeedback": "Umpan balik keranjang",
   "translationGroupTierSelection": "Tingkat",
   "translationGroupVariantSelection": "Pilihan varian",
-  "translationGroupCheckout": "Catatan checkout"
+  "translationGroupCheckout": "Catatan checkout",
+  "translationGroupCountdown": "Countdown",
+  "translationGroupScratchCard": "Scratch card"
 }

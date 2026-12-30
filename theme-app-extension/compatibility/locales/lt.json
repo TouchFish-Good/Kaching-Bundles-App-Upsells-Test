@@ -35,7 +35,11 @@
       "cart_gift_badge": "Dovana",
       "cart_bundle_badge": "Rinkinys",
       "cart_multi_badge": "Kelių prekių pirkimas",
-      "bundle_discount_text": "Sutaupykite"
+      "bundle_discount_text": "Sutaupykite",
+      "countdown_label": "Pasiūlymas baigsis po {time}",
+      "scratch_card_title": "Nutrinkite ir atraskite daugiau pasiūlymų",
+      "scratch_card_hint": "Nutrinkite, kad atskleistumėte",
+      "scratch_card_revealed": "Pasiūlymas atskleistas"
     }
   }
 }

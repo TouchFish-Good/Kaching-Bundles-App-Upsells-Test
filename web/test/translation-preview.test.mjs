@@ -179,7 +179,7 @@ test('translation copy follows the seven requested groups and cart outcome contr
     const { translationCopy } = await vite.ssrLoadModule('/src/prototype/translation-preview.ts');
     const { translationEditorLabelLines } = await vite.ssrLoadModule('/src/prototype/translation-editor-labels.ts');
     const { APP_LOCALES } = await vite.ssrLoadModule('/src/prototype/admin-locale.ts');
-    assert.equal(translationCopy.length, 22);
+    assert.equal(translationCopy.length, 26);
     for (const key of ['widget.gifts.title', 'widget.bundles.title']) assert.ok(translationCopy.some(entry => entry.key === key && entry.location === 'Widget header'));
     for (const key of ['widget.description', 'widget.tier_rule', 'widget.checkout_note', 'widget.adding']) assert.equal(translationCopy.some((entry) => entry.key === key), false);
     assert.deepEqual([...new Set(translationCopy.map((entry) => entry.location))], ['Widget header', 'Offer badge', 'Cart details', 'Price summary', 'Cart button', 'Tier selection', 'Variant selection']);

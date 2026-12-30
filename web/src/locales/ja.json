@@ -164,5 +164,7 @@
   "translationGroupCartFeedback": "カートフィードバック",
   "translationGroupTierSelection": "ティア",
   "translationGroupVariantSelection": "バリエーション選択",
-  "translationGroupCheckout": "チェックアウト注記"
+  "translationGroupCheckout": "チェックアウト注記",
+  "translationGroupCountdown": "カウントダウン",
+  "translationGroupScratchCard": "スクラッチカード"
 }

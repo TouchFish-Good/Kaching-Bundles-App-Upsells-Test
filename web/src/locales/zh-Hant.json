@@ -164,5 +164,7 @@
   "translationGroupCartFeedback": "購物車回饋",
   "translationGroupTierSelection": "級距",
   "translationGroupVariantSelection": "規格選擇",
-  "translationGroupCheckout": "結帳提示"
+  "translationGroupCheckout": "結帳提示",
+  "translationGroupCountdown": "倒數計時",
+  "translationGroupScratchCard": "刮刮樂"
 }

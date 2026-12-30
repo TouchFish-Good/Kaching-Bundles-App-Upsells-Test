@@ -35,7 +35,11 @@
       "cart_gift_badge": "Quà tặng",
       "cart_bundle_badge": "Bộ sản phẩm",
       "cart_multi_badge": "Mua nhiều",
-      "bundle_discount_text": "Tiết kiệm"
+      "bundle_discount_text": "Tiết kiệm",
+      "countdown_label": "Ưu đãi kết thúc sau {time}",
+      "scratch_card_title": "Cào để khám phá thêm ưu đãi",
+      "scratch_card_hint": "Cào để mở",
+      "scratch_card_revealed": "Đã mở ưu đãi"
     }
   }
 }

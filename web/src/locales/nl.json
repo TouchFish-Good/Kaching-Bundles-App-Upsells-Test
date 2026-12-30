@@ -164,5 +164,7 @@
   "translationGroupCartFeedback": "Winkelwagenfeedback",
   "translationGroupTierSelection": "Staffel",
   "translationGroupVariantSelection": "Variantselectie",
-  "translationGroupCheckout": "Checkoutnotitie"
+  "translationGroupCheckout": "Checkoutnotitie",
+  "translationGroupCountdown": "Countdown",
+  "translationGroupScratchCard": "Scratch card"
 }
