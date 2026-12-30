@@ -826,3 +826,62 @@ test('batch error identifies the affected campaign and gift instead of exposing 
     assert.doesNotMatch(error,/ownership/);
   });
 });
+
+test('mixed activation skips active rows, starts scheduled rows and formats the overlap once', async () => {
+  const rows = [
+    { ...deletableOffer, id: 'live', name: 'Spring sale', status: 'active', platformStatus: 'active', platformDiscountId: 'a' },
+    { ...deletableOffer, id: 'ended', name: 'Winter sale', status: 'paused', platformStatus: 'paused', platformDiscountId: 'b' },
+    { ...deletableOffer, id: 'future', name: 'Fall sale', status: 'scheduled', startsAt: '2099-01-01T00:00:00Z', platformStatus: 'active', platformDiscountId: 'c' },
+  ];
+  let finish;
+  const response = new Promise(resolve => { finish = resolve; });
+  const writes = [];
+  await workspace('/quantity-breaks', (url, init) => {
+    if (url.split('?')[0].endsWith('/campaigns')) return Response.json({ campaigns: rows });
+    if (url.endsWith('/campaigns/batch-status')) {
+      writes.push(JSON.parse(init.body).campaigns.map(c => c.id));
+      return response;
+    }
+    return null;
+  }, async ({ document, flush }) => {
+    const enable = role => [...document.querySelectorAll('[role="' + role + '"] button')].find(b => b.textContent === 'Enable');
+    const row = id => document.querySelector('a[href$="/' + id + '/edit"]').closest('tr');
+    await act(async () => document.querySelector('input[aria-label="Select all campaigns on this page"]').click());
+    await act(async () => enable('toolbar').click());
+    const confirmation = document.querySelector('[role="dialog"] p').textContent;
+    assert.match(confirmation, /2.*1.*active/i);
+    await act(async () => enable('dialog').click());
+    assert.deepEqual(writes, [['ended', 'future']]);
+    assert.match(row('live').textContent, /Active/);
+    assert.doesNotMatch(row('live').textContent, /Starting/);
+    for (const id of ['ended', 'future']) assert.match(row(id).textContent, /Starting/);
+    finish(Response.json({ results: [
+      { id: 'future', outcome: 'activated' },
+      { id: 'ended', outcome: 'conflict', message: 'Winter sale conflicts with Spring sale: Coat.', conflict: {
+        campaignId: 'ended', campaignName: 'Winter sale', conflictingCampaignId: 'live', conflictingCampaignName: 'Spring sale',
+        overlap: { type: 'products', ids: ['101'], names: ['Coat'] },
+      } },
+    ] }));
+    await flush();
+    const text = document.querySelector('[role="alert"]').textContent;
+    assert.equal(text.split('Winter sale').length, 2);
+    assert.match(text, /Spring sale/);
+    assert.match(text, /Coat/);
+    assert.match(text, /1.*skipped/i);
+    assert.match(text, /1 campaigns enabled/);
+    assert.doesNotMatch(row('ended').textContent, /Starting/);
+  });
+});
+
+test('an active-only selection cannot submit an empty activation', async () => {
+  const live = { ...deletableOffer, status: 'active', platformStatus: 'active', platformDiscountId: 'live' };
+  await workspace('/quantity-breaks', url => url.split('?')[0].endsWith('/campaigns') ? Response.json({ campaigns: [live] }) : null,
+    async ({ document, calls }) => {
+      await act(async () => document.querySelector('input[aria-label="Select all campaigns on this page"]').click());
+      const button = [...document.querySelectorAll('[role="toolbar"] button')].find(b => b.textContent === 'Enable');
+      assert.equal(button.disabled, true);
+      await act(async () => button.click());
+      assert.equal(document.querySelector('[role="dialog"]'), null);
+      assert.ok(!calls.some(url => url.endsWith('/campaigns/batch-status')));
+    });
+});

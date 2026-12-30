@@ -1,5 +1,6 @@
 import type { AdminLocale } from './admin-locale';
-import type { OfferIssue } from './campaign-api';
+import { campaignText } from './campaign-editor-messages';
+import type { CampaignStatusResult, OfferIssue } from './campaign-api';
 import { offerText } from './offer-messages';
 
 type Copy = [skipped: string, missing: string, remove: string, refresh: string];
@@ -29,4 +30,96 @@ export function batchCopy(locale: string) {
 
 export function offerIssueMessage(locale: string, issue: OfferIssue) {
   return [offerText(locale, issue.kind), issue.productTitle || issue.productId, batchCopy(locale).missing].join(' · ');
+}
+
+type ActivationText = [
+  confirm: string, skipped: string, failed: string, overlap: string, products: string, collections: string,
+];
+const activation: Record<AdminLocale, ActivationText> = {
+  'zh-Hans': [
+    '将立即启用 {count} 个活动，跳过 {skip} 个已生效活动。', '已跳过 {skip} 个已生效活动。', '启用失败',
+    '活动「{name}」与「{other}」存在商品范围冲突。', '冲突商品', '冲突商品分类',
+  ],
+  'zh-Hant': [
+    '將立即啟用 {count} 個活動，略過 {skip} 個已生效活動。', '已略過 {skip} 個已生效活動。', '啟用失敗',
+    '活動「{name}」與「{other}」的商品範圍重疊。', '衝突商品', '衝突商品分類',
+  ],
+  en: [
+    'Enable {count} now and skip {skip} already active?', '{skip} already active and skipped.', 'Activation failed',
+    '“{name}” and “{other}” have overlapping product scopes.', 'Overlapping products', 'Overlapping collections',
+  ],
+  fr: [
+    'À activer maintenant : {count}. Déjà actives et ignorées : {skip}.', 'Campagnes déjà actives ignorées : {skip}.', 'Échec de l’activation',
+    'Les sélections de produits de « {name} » et « {other} » se chevauchent.', 'Produits communs', 'Collections communes',
+  ],
+  de: [
+    'Jetzt aktivieren: {count}. Bereits aktiv und daher übersprungen: {skip}.', 'Bereits aktiv und übersprungen: {skip}.', 'Aktivierung fehlgeschlagen',
+    'Die Produktauswahl von „{name}“ und „{other}“ überschneidet sich.', 'Gemeinsame Produkte', 'Gemeinsame Kollektionen',
+  ],
+  es: [
+    'Campañas que se activarán ahora: {count}. Ya activas que se omitirán: {skip}.', 'Campañas omitidas por estar activas: {skip}.', 'Error de activación',
+    'Las selecciones de productos de «{name}» y «{other}» se superponen.', 'Productos en común', 'Colecciones en común',
+  ],
+  it: [
+    'Campagne da attivare ora: {count}. Campagne da saltare perché già attive: {skip}.', 'Campagne già attive saltate: {skip}.', 'Attivazione non riuscita',
+    'Le selezioni di prodotti di «{name}» e «{other}» si sovrappongono.', 'Prodotti in comune', 'Collezioni in comune',
+  ],
+  nl: [
+    'Nu activeren: {count}. Al actief en over te slaan: {skip}.', 'Overgeslagen omdat ze al actief zijn: {skip}.', 'Activeren mislukt',
+    'De productselecties van “{name}” en “{other}” overlappen.', 'Overlappende producten', 'Overlappende collecties',
+  ],
+  sv: [
+    'Aktivera nu: {count}. Hoppa över redan aktiva: {skip}.', 'Redan aktiva som hoppades över: {skip}.', 'Aktiveringen misslyckades',
+    'Produkturvalen för ”{name}” och ”{other}” överlappar.', 'Gemensamma produkter', 'Gemensamma kollektioner',
+  ],
+  tr: [
+    'Hemen etkinleştirilecek kampanya sayısı: {count}. Zaten etkin olduğu için atlanacak: {skip}.', 'Zaten etkin olduğu için atlanan kampanya sayısı: {skip}.', 'Etkinleştirme başarısız',
+    '“{name}” ve “{other}” kampanyalarının ürün seçimleri çakışıyor.', 'Çakışan ürünler', 'Çakışan koleksiyonlar',
+  ],
+  'pt-BR': [
+    'Campanhas a ativar agora: {count}. Já ativas que serão ignoradas: {skip}.', 'Campanhas ignoradas por já estarem ativas: {skip}.', 'Falha na ativação',
+    'As seleções de produtos de “{name}” e “{other}” se sobrepõem.', 'Produtos em comum', 'Coleções em comum',
+  ],
+  ms: [
+    'Aktifkan {count} kempen sekarang dan langkau {skip} kempen yang sudah aktif.', '{skip} kempen yang sudah aktif dilangkau.', 'Pengaktifan gagal',
+    'Pilihan produk untuk “{name}” dan “{other}” bertindih.', 'Produk bertindih', 'Koleksi bertindih',
+  ],
+  th: [
+    'เปิดใช้งาน {count} แคมเปญทันที และข้าม {skip} แคมเปญที่เปิดใช้งานแล้ว', 'ข้าม {skip} แคมเปญที่เปิดใช้งานแล้ว', 'เปิดใช้งานไม่สำเร็จ',
+    'รายการสินค้าของ “{name}” และ “{other}” ซ้ำกัน', 'สินค้าที่ซ้ำกัน', 'คอลเลกชันที่ซ้ำกัน',
+  ],
+  id: [
+    'Aktifkan {count} kampanye sekarang dan lewati {skip} kampanye yang sudah aktif.', '{skip} kampanye yang sudah aktif dilewati.', 'Aktivasi gagal',
+    'Pilihan produk untuk “{name}” dan “{other}” tumpang tindih.', 'Produk yang sama', 'Koleksi yang sama',
+  ],
+  vi: [
+    'Kích hoạt ngay {count} chiến dịch và bỏ qua {skip} chiến dịch đã hoạt động.', 'Đã bỏ qua {skip} chiến dịch đang hoạt động.', 'Kích hoạt thất bại',
+    'Phạm vi sản phẩm của “{name}” và “{other}” trùng nhau.', 'Sản phẩm trùng', 'Bộ sưu tập trùng',
+  ],
+  ja: [
+    '{count} 件を今すぐ有効にし、有効な {skip} 件をスキップします。', 'すでに有効な {skip} 件をスキップしました。', '有効化に失敗しました',
+    '「{name}」と「{other}」の対象商品が重複しています。', '重複する商品', '重複するコレクション',
+  ],
+};
+
+export function activationCopy(locale: string) {
+  const [confirm, skipped, failed] = activation[locale as AdminLocale] ?? activation.en;
+  return {
+    confirm: (count: number, skip: number) => confirm.replace('{count}', String(count)).replace('{skip}', String(skip)),
+    skipped: (skip: number) => skipped.replace('{skip}', String(skip)),
+    failed,
+  };
+}
+
+export function scopeConflictMessage(locale: string, conflict: NonNullable<CampaignStatusResult['conflict']>) {
+  const [, , , template, products, collections] = activation[locale as AdminLocale] ?? activation.en;
+  const summary = template.replace(/\{(name|other)\}/g, (_, key) =>
+    key === 'name' ? conflict.campaignName : conflict.conflictingCampaignName);
+  const { type, ids, names } = conflict.overlap;
+  if (type === 'all') return summary + ' ' + campaignText(locale, 'allProducts');
+  const items = ids.length ? ids.map((id, index) => names[index]?.trim() || id) : names;
+  if (!items.length) return summary;
+  const eastAsian = /^(zh|ja)/.test(locale);
+  return summary + ' ' + (type === 'collections' ? collections : products)
+    + (eastAsian ? '：' : ': ') + items.join(eastAsian ? '、' : ', ');
 }

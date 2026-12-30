@@ -80,3 +80,35 @@ test('fixed prices follow currency precision and avoid guessing while currency i
     }
   } finally { await vite.close(); }
 });
+
+test('mixed activation and scope conflicts use the selected admin language and preserve merchant names', async () => {
+  const vite = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' });
+  try {
+    const { activationCopy, scopeConflictMessage } = await vite.ssrLoadModule('/src/prototype/campaign-batch-feedback.ts');
+    const { APP_LOCALES } = await vite.ssrLoadModule('/src/prototype/admin-locale.ts');
+    const conflict = { campaignId: 'B', campaignName: '秋季 $&', conflictingCampaignId: 'A', conflictingCampaignName: '春季 {n}' };
+    const outputs = new Set();
+    for (const locale of APP_LOCALES) {
+      const copy = activationCopy(locale);
+      const confirmation = copy.confirm(2, 3);
+      assert.match(confirmation, /2/);
+      assert.match(confirmation, /3/);
+      assert.match(copy.skipped(4), /4/);
+      for (const type of ['products', 'collections', 'all']) {
+        const overlap = { type, ids: type === 'all' ? [] : ['123'], names: type === 'products' ? ['Coat'] : [] };
+        const message = scopeConflictMessage(locale, { ...conflict, overlap });
+        assert.ok(message.includes(conflict.campaignName) && message.includes(conflict.conflictingCampaignName));
+        assert.doesNotMatch(message, /undefined|: \.|：\s*$/);
+        if (type !== 'all') assert.ok(message.includes(type === 'products' ? 'Coat' : '123'));
+        outputs.add(message);
+      }
+    }
+    assert.equal(outputs.size, APP_LOCALES.length * 3);
+    assert.equal(activationCopy('zh-Hans').confirm(1, 1), '将立即启用 1 个活动，跳过 1 个已生效活动。');
+    for (const [type, label] of [['products','冲突商品'], ['collections','冲突商品分类'], ['all','全部商品']]) {
+      const message = scopeConflictMessage('zh-Hans', { ...conflict, overlap: { type, ids: [], names: ['外套'] } });
+      assert.ok(message.includes(label));
+      assert.doesNotMatch(message, /conflicts with/);
+    }
+  } finally { await vite.close(); }
+});
